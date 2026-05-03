@@ -79,5 +79,6 @@ src/MessagingApp.Api/wwwroot/media/videos/*
 !src/MessagingApp.Api/wwwroot/media/images/.gitkeep
 !src/MessagingApp.Api/wwwroot/media/thumbnails/.gitkeep
 !src/MessagingApp.Api/wwwroot/media/videos/.gitkeep
+
 # Local backups
 *.backup
