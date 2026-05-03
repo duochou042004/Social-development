@@ -10,6 +10,7 @@ interface MessageSearchProps {
   onJumpToMessage: (messageId: string) => void;
   onClose: () => void;
   groupId?: string;
+  senderOptions?: Array<{ id: string; displayName: string }>;
 }
 
 export const MessageSearch: React.FC<MessageSearchProps> = ({
@@ -19,6 +20,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
   onJumpToMessage,
   onClose,
   groupId,
+  senderOptions = [],
 }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Message[]>([]);
@@ -27,7 +29,18 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [senderId, setSenderId] = useState('');
   const [type, setType] = useState('');
+  const [searchError, setSearchError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const messagesRef = useRef(messages);
+  const onSearchResultsRef = useRef(onSearchResults);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    onSearchResultsRef.current = onSearchResults;
+  }, [onSearchResults]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -46,17 +59,21 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
 
   useEffect(() => {
     let isCancelled = false;
+    const hasQuery = query.trim().length >= 2;
+    const hasFilter = Boolean(senderId || type);
 
-    if (query.length >= 2) {
+    if (hasQuery || hasFilter) {
       const search = async () => {
         setLoading(true);
+        setSearchError('');
         try {
           const serverResults = await apiService.searchMessages(conversationId, query, 100, senderId || undefined, type || undefined);
           if (isCancelled) return;
 
           const serverIds = new Set(serverResults.map((message) => message.id));
-          const localMatches = messages.filter((message) =>
-            message.content?.toLowerCase().includes(query.toLowerCase())
+          const lowerQuery = query.trim().toLowerCase();
+          const localMatches = messagesRef.current.filter((message) =>
+            (!lowerQuery || message.content?.toLowerCase().includes(lowerQuery))
             && !serverIds.has(message.id)
             && (!senderId || message.senderId === senderId)
             && (!type || message.type === type)
@@ -67,17 +84,21 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
 
           setResults(combined);
           setCurrentIndex(0);
-          onSearchResults(combined, query);
+          onSearchResultsRef.current(combined, query);
         } catch (error) {
           console.error('Failed to search messages:', error);
           if (isCancelled) return;
 
-          const filtered = messages.filter(msg =>
-            msg.content?.toLowerCase().includes(query.toLowerCase())
+          const lowerQuery = query.trim().toLowerCase();
+          const filtered = messagesRef.current.filter(msg =>
+            (!lowerQuery || msg.content?.toLowerCase().includes(lowerQuery))
+            && (!senderId || msg.senderId === senderId)
+            && (!type || msg.type === type)
           );
+          setSearchError('Search is using loaded messages only. Please wait before searching again.');
           setResults(filtered);
           setCurrentIndex(0);
-          onSearchResults(filtered, query);
+          onSearchResultsRef.current(filtered, query);
         } finally {
           if (!isCancelled) {
             setLoading(false);
@@ -85,7 +106,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
         }
       };
 
-      const timeoutId = window.setTimeout(search, 250);
+      const timeoutId = window.setTimeout(search, 600);
 
       return () => {
         isCancelled = true;
@@ -94,10 +115,15 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
     } else {
       setResults([]);
       setCurrentIndex(0);
-      onSearchResults([], '');
+      setSearchError('');
+      onSearchResultsRef.current([], '');
       setLoading(false);
     }
-  }, [query, conversationId, messages, onSearchResults, senderId, type]);
+  }, [query, conversationId, senderId, type]);
+
+  const availableSenders = members.length > 0
+    ? members.map(member => ({ id: member.userId, displayName: member.displayName }))
+    : senderOptions;
 
   const handleNext = () => {
     if (results.length > 0) {
@@ -171,15 +197,15 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
         </button>
       </div>
       <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {members.length > 0 && (
+        {availableSenders.length > 0 && (
           <select
             value={senderId}
             onChange={(event) => setSenderId(event.target.value)}
             className="px-3 py-2 border-2 border-black rounded-lg font-bold bg-white"
           >
-            <option value="">All members</option>
-            {members.map(member => (
-              <option key={member.userId} value={member.userId}>{member.displayName}</option>
+            <option value="">All senders</option>
+            {availableSenders.map(sender => (
+              <option key={sender.id} value={sender.id}>{sender.displayName}</option>
             ))}
           </select>
         )}
@@ -201,6 +227,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
       {query.length >= 2 && results.length === 0 && (
         <p className="text-sm font-bold text-gray-600 mt-2">No messages found</p>
       )}
+      {searchError && <p className="text-sm font-bold text-orange-700 mt-2">{searchError}</p>}
     </div>
   );
 };

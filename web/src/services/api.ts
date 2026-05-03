@@ -323,7 +323,8 @@ class ApiService {
   }
 
   async searchMessages(conversationId: string, query: string, limit = 50, senderId?: string, type?: string): Promise<Message[]> {
-    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (query.trim()) params.set('q', query.trim());
     if (senderId) params.set('senderId', senderId);
     if (type) params.set('type', type);
     const response = await this.api.get(`/messages/${conversationId}/search?${params.toString()}`);

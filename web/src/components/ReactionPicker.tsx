@@ -96,6 +96,20 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
   onReactionClick,
 }) => {
   const [openEmoji, setOpenEmoji] = useState<string | null>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openEmoji) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (detailsRef.current && !detailsRef.current.contains(event.target as Node)) {
+        setOpenEmoji(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openEmoji]);
 
   if (!reactions || reactions.length === 0) return null;
 
@@ -116,6 +130,7 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
           <div key={emoji} className="relative">
             <button
               onClick={(event) => {
+                event.stopPropagation();
                 if (event.detail === 2) {
                   onReactionClick(emoji);
                   setOpenEmoji(null);
@@ -136,20 +151,32 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
             </button>
 
             {openEmoji === emoji && (
-              <div className="absolute left-0 bottom-full mb-1 z-40 w-56 rounded-xl border-2 border-black bg-white p-2 shadow-brutal-sm">
+              <div
+                ref={detailsRef}
+                onClick={(event) => event.stopPropagation()}
+                className="absolute left-0 bottom-full mb-2 z-40 w-64 rounded-xl border-2 border-black bg-white p-3 shadow-brutal-sm"
+              >
                 <div className="mb-1 flex items-center justify-between border-b border-gray-200 pb-1">
-                  <span className="font-bold">{emoji}</span>
+                  <span className="font-bold">{emoji} reacted by</span>
                   <span className="text-xs font-bold text-gray-500">{emojiReactions.length} reaction{emojiReactions.length > 1 ? 's' : ''}</span>
                 </div>
-                <div className="max-h-40 overflow-y-auto space-y-1">
+                <div className="max-h-44 overflow-y-auto space-y-2 py-1">
                   {emojiReactions.map((reaction) => (
-                    <div key={`${reaction.userId}-${reaction.createdAt}`} className="truncate text-xs font-medium text-gray-700">
-                      {reaction.userId === currentUserId ? 'You' : reaction.userDisplayName || 'Unknown user'}
+                    <div key={`${reaction.userId}-${reaction.createdAt}`} className="flex items-center gap-2 text-sm font-bold text-gray-800">
+                      {reaction.userAvatarUrl ? (
+                        <img src={reaction.userAvatarUrl} alt="" className="h-7 w-7 rounded-full border-2 border-black object-cover" />
+                      ) : (
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-black bg-yellow-200 text-xs font-black">
+                          {(reaction.userId === currentUserId ? 'You' : reaction.userDisplayName || 'U').slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="truncate">{reaction.userId === currentUserId ? 'You' : reaction.userDisplayName || 'Unknown user'}</span>
                     </div>
                   ))}
                 </div>
                 <button
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     onReactionClick(emoji);
                     setOpenEmoji(null);
                   }}
