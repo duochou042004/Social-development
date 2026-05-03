@@ -13,6 +13,7 @@ public class ChatHub : Hub
     private readonly IMessageService _messageService;
     private readonly IConversationService _conversationService;
     private readonly IUserService _userService;
+    private readonly IGroupService _groupService;
     private readonly ILogger<ChatHub> _logger;
     private static readonly ConcurrentDictionary<Guid, string> _userConnections = new();
 
@@ -20,11 +21,13 @@ public class ChatHub : Hub
         IMessageService messageService,
         IConversationService conversationService,
         IUserService userService,
+        IGroupService groupService,
         ILogger<ChatHub> logger)
     {
         _messageService = messageService;
         _conversationService = conversationService;
         _userService = userService;
+        _groupService = groupService;
         _logger = logger;
     }
 
@@ -115,10 +118,6 @@ public class ChatHub : Hub
 
         try
         {
-            // Create message
-            var message = await _messageService.CreateMessageAsync(userId.Value, request);
-
-            // Get conversation to find recipients
             var conversation = await _conversationService.GetConversationByIdAsync(
                 request.ConversationId, userId.Value);
 
@@ -126,6 +125,14 @@ public class ChatHub : Hub
             {
                 _logger.LogWarning("Conversation not found: {ConversationId}", request.ConversationId);
                 return;
+            }
+
+            // Create message only after authorization has been confirmed.
+            var message = await _messageService.CreateMessageAsync(userId.Value, request);
+
+            if (conversation.Type is "Group" or "Channel")
+            {
+                await Clients.Group(GetSignalRGroupName(request.ConversationId)).SendAsync(conversation.Type == "Channel" ? "ChannelPostPublished" : "GroupMessageSent", request.ConversationId, message);
             }
 
             // Confirm to sender FIRST with initial status='sent'
@@ -180,6 +187,34 @@ public class ChatHub : Hub
             _logger.LogError(ex, "Error sending message");
             await Clients.Caller.SendAsync("MessageError", "Failed to send message");
         }
+    }
+
+    public async Task JoinGroup(Guid groupId)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        var group = await _groupService.GetGroupAsync(groupId, userId.Value);
+        if (group == null)
+        {
+            await Clients.Caller.SendAsync("MessageError", "Cannot join group hub");
+            return;
+        }
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, GetSignalRGroupName(group.ConversationId));
+        await Clients.Caller.SendAsync("JoinedGroup", groupId);
+    }
+
+    public async Task LeaveGroup(Guid groupId)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        var group = await _groupService.GetGroupAsync(groupId, userId.Value);
+        if (group == null) return;
+
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GetSignalRGroupName(group.ConversationId));
+        await Clients.Caller.SendAsync("LeftGroup", groupId);
     }
 
     // Phase 2: Send media message
@@ -407,6 +442,12 @@ public class ChatHub : Hub
                 return;
             }
 
+            if (!await _messageService.CanAccessConversationAsync(userId.Value, originalMessage.ConversationId))
+            {
+                await Clients.Caller.SendAsync("MessageError", "Cannot forward this message");
+                return;
+            }
+
             if (!Guid.TryParse(toConversationId, out var targetConversationId))
             {
                 await Clients.Caller.SendAsync("MessageError", "Invalid conversation ID");
@@ -470,6 +511,12 @@ public class ChatHub : Hub
             if (originalMessage == null)
             {
                 await Clients.Caller.SendAsync("MessageError", "Message not found");
+                return;
+            }
+
+            if (!await _messageService.CanAccessConversationAsync(userId.Value, originalMessage.ConversationId))
+            {
+                await Clients.Caller.SendAsync("MessageError", "Cannot forward this message");
                 return;
             }
 
@@ -643,7 +690,7 @@ public class ChatHub : Hub
                     }
                 }
                 
-                await _messageService.UpdateMessageStatusAsync(message.Id, "read");
+                await _messageService.MarkMessageReadAsync(message.Id, userId.Value);
             }
 
             await _conversationService.ResetUnreadCountAsync(conversationId, userId.Value);
@@ -687,7 +734,7 @@ public class ChatHub : Hub
             _logger.LogInformation("Marking message {MessageId} as read by user {UserId}", 
                 messageId, userId.Value);
 
-            await _messageService.UpdateMessageStatusAsync(messageId, "read");
+            await _messageService.MarkMessageReadAsync(messageId, userId.Value);
 
             var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
             if (conversation == null)
@@ -734,4 +781,6 @@ public class ChatHub : Hub
         _userConnections.TryGetValue(userId, out var connectionId);
         return connectionId;
     }
+
+    private static string GetSignalRGroupName(Guid conversationId) => $"conversation:{conversationId}";
 }

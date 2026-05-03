@@ -100,12 +100,22 @@ builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();
+builder.Services.AddScoped<IGroupService, GroupService>();
+builder.Services.AddScoped<IChannelService, ChannelService>();
 
 // Add HttpClient for external API calls (Giphy)
 builder.Services.AddHttpClient();
 
-// Add SignalR
-builder.Services.AddSignalR();
+// Add SignalR with Redis backplane when configured
+var signalRBuilder = builder.Services.AddSignalR();
+var redisConnectionString = builder.Configuration.GetConnectionString("RedisConnection");
+if (!string.IsNullOrWhiteSpace(redisConnectionString))
+{
+    signalRBuilder.AddStackExchangeRedis(redisConnectionString, options =>
+    {
+        options.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal("messaging-app");
+    });
+}
 
 // Configure Rate Limiting
 builder.Services.AddMemoryCache();

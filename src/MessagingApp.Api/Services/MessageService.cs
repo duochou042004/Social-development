@@ -9,8 +9,13 @@ namespace MessagingApp.Api.Services;
 public interface IMessageService
 {
     Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request);
+    Task<bool> CanSendMessageAsync(Guid senderId, Guid conversationId);
+    Task<bool> CanAccessConversationAsync(Guid userId, Guid conversationId);
     Task<List<MessageDto>> GetConversationMessagesAsync(Guid conversationId, Guid userId, int skip = 0, int limit = 50);
     Task<bool> UpdateMessageStatusAsync(string messageId, string status);
+    Task<bool> MarkMessageReadAsync(string messageId, Guid userId);
+    Task<bool> SetMessagePinnedAsync(string messageId, bool isPinned);
+    Task<bool> TrackViewAsync(string messageId, Guid userId);
     Task<MessageDto?> GetLastMessageAsync(Guid conversationId);
     Task<List<MessageDto>> GetUnreadMessagesAsync(Guid conversationId, Guid userId);
     Task<List<MessageDto>> GetPendingMessagesForUserAsync(Guid userId);
@@ -19,7 +24,7 @@ public interface IMessageService
     Task<bool> DeleteMessageAsync(string messageId, Guid userId, bool deleteForEveryone);
     Task<MessageDto?> AddReactionAsync(string messageId, Guid userId, string emoji);
     Task<MessageDto?> RemoveReactionAsync(string messageId, Guid userId, string emoji);
-    Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50);
+    Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50, Guid? senderId = null, string? type = null);
 }
 
 public class MessageService : IMessageService
@@ -37,10 +42,21 @@ public class MessageService : IMessageService
 
     public async Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request)
     {
+        if (!await CanSendMessageAsync(senderId, request.ConversationId))
+        {
+            throw new UnauthorizedAccessException("User cannot send messages to this conversation");
+        }
+
+        var groupId = request.GroupId ?? await _dbContext.Groups
+            .Where(g => g.ConversationId == request.ConversationId && !g.IsDeleted)
+            .Select(g => (Guid?)g.Id)
+            .FirstOrDefaultAsync();
+
         var message = new Message
         {
             TempId = request.TempId,
             ConversationId = request.ConversationId,
+            GroupId = groupId,
             SenderId = senderId,
             Content = request.Content,
             Type = request.Type,
@@ -48,6 +64,9 @@ public class MessageService : IMessageService
             ThumbnailUrl = request.ThumbnailUrl,
             ReplyToMessageId = request.ReplyToMessageId,
             IsForwarded = request.IsForwarded,
+            Mentions = request.Mentions.Distinct().ToList(),
+            IsSystemMessage = request.IsSystemMessage,
+            SystemMessageType = request.SystemMessageType,
             Status = "sent",
             CreatedAt = DateTime.UtcNow
         };
@@ -74,8 +93,99 @@ public class MessageService : IMessageService
         return await MapToMessageDtoAsync(message);
     }
 
+    public async Task<bool> CanAccessConversationAsync(Guid userId, Guid conversationId)
+    {
+        var conversation = await _dbContext.Conversations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == conversationId);
+
+        if (conversation == null)
+        {
+            return false;
+        }
+
+        if (conversation.Type is "Group" or "Channel")
+        {
+            var group = await _dbContext.Groups
+                .AsNoTracking()
+                .FirstOrDefaultAsync(g => g.ConversationId == conversationId && !g.IsDeleted);
+
+            if (group == null)
+            {
+                return false;
+            }
+
+            if (conversation.Type == "Channel")
+            {
+                return await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == group.Id && uc.UserId == userId)
+                    || await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned);
+            }
+
+            return await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned);
+        }
+
+        return await _dbContext.UserConversations.AnyAsync(uc => uc.ConversationId == conversationId && uc.UserId == userId);
+    }
+
+    public async Task<bool> CanSendMessageAsync(Guid senderId, Guid conversationId)
+    {
+        var conversation = await _dbContext.Conversations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == conversationId);
+
+        if (conversation == null)
+        {
+            return false;
+        }
+
+        if (conversation.Type == "OneToOne")
+        {
+            return await _dbContext.UserConversations.AnyAsync(uc => uc.ConversationId == conversationId && uc.UserId == senderId);
+        }
+
+        var group = await _dbContext.Groups
+            .Include(g => g.Settings)
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.ConversationId == conversationId && !g.IsDeleted);
+
+        if (group == null)
+        {
+            return false;
+        }
+
+        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == senderId && !ug.IsBanned);
+        if (member == null)
+        {
+            return false;
+        }
+
+        var isElevated = member.Role is "Owner" or "Admin";
+
+        if (conversation.Type == "Channel")
+        {
+            return isElevated;
+        }
+
+        if (member.MutedUntil == null)
+        {
+            return group.Settings?.WhoCanSendMessage != "OnlyAdmins" || isElevated;
+        }
+
+        if (member.MutedUntil > DateTime.UtcNow)
+        {
+            return false;
+        }
+
+        return group.Settings?.WhoCanSendMessage != "OnlyAdmins" || isElevated;
+    }
+
     public async Task<List<MessageDto>> GetConversationMessagesAsync(Guid conversationId, Guid userId, int skip = 0, int limit = 50)
     {
+        if (!await CanAccessConversationAsync(userId, conversationId))
+        {
+            return new List<MessageDto>();
+        }
+
         // Filter out messages deleted for the current user
         var filter = Builders<Message>.Filter.And(
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
@@ -118,6 +228,57 @@ public class MessageService : IMessageService
 
         _logger.LogInformation("Message status updated: {MessageId} to {Status}", messageId, status);
 
+        return result.ModifiedCount > 0;
+    }
+
+    public async Task<bool> MarkMessageReadAsync(string messageId, Guid userId)
+    {
+        var message = await _mongoContext.Messages.Find(Builders<Message>.Filter.Eq(m => m.Id, messageId)).FirstOrDefaultAsync();
+        if (message == null || !await CanAccessConversationAsync(userId, message.ConversationId))
+        {
+            return false;
+        }
+
+        var update = Builders<Message>.Update
+            .AddToSet(m => m.ViewedBy, userId)
+            .Set(m => m.ReadAt, DateTime.UtcNow);
+
+        if (message.SenderId != userId)
+        {
+            update = update.Set(m => m.Status, "read");
+        }
+
+        var result = await _mongoContext.Messages.UpdateOneAsync(Builders<Message>.Filter.Eq(m => m.Id, messageId), update);
+        return result.ModifiedCount > 0;
+    }
+
+    public async Task<bool> SetMessagePinnedAsync(string messageId, bool isPinned)
+    {
+        var result = await _mongoContext.Messages.UpdateOneAsync(
+            Builders<Message>.Filter.Eq(m => m.Id, messageId),
+            Builders<Message>.Update.Set(m => m.IsPinned, isPinned));
+
+        return result.ModifiedCount > 0;
+    }
+
+    public async Task<bool> TrackViewAsync(string messageId, Guid userId)
+    {
+        var message = await _mongoContext.Messages.Find(Builders<Message>.Filter.Eq(m => m.Id, messageId)).FirstOrDefaultAsync();
+        if (message == null || message.SenderId == userId || !await CanAccessConversationAsync(userId, message.ConversationId))
+        {
+            return false;
+        }
+
+        if (message.ViewedBy?.Contains(userId) == true)
+        {
+            return true;
+        }
+
+        var update = Builders<Message>.Update
+            .AddToSet(m => m.ViewedBy, userId)
+            .Inc(m => m.ViewCount, 1);
+
+        var result = await _mongoContext.Messages.UpdateOneAsync(Builders<Message>.Filter.Eq(m => m.Id, messageId), update);
         return result.ModifiedCount > 0;
     }
 
@@ -220,6 +381,8 @@ public class MessageService : IMessageService
 
         if (message == null) return null;
 
+        if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
+
         // Check if within 15 minutes
         if (DateTime.UtcNow - message.CreatedAt > TimeSpan.FromMinutes(15))
         {
@@ -249,6 +412,8 @@ public class MessageService : IMessageService
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
 
         if (message == null) return false;
+
+        if (!await CanAccessConversationAsync(userId, message.ConversationId)) return false;
 
         if (deleteForEveryone)
         {
@@ -281,6 +446,8 @@ public class MessageService : IMessageService
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
 
         if (message == null) return null;
+
+        if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
 
         // Initialize Reactions if null (old messages)
         message.Reactions ??= new List<MessageReaction>();
@@ -324,6 +491,8 @@ public class MessageService : IMessageService
 
         if (message == null) return null;
 
+        if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
+
         // Initialize Reactions if null (old messages)
         message.Reactions ??= new List<MessageReaction>();
 
@@ -338,16 +507,29 @@ public class MessageService : IMessageService
         return await MapToMessageDtoAsync(message);
     }
 
-    public async Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50)
+    public async Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50, Guid? senderId = null, string? type = null)
     {
         var safeLimit = Math.Clamp(limit, 1, 100);
 
         // Regex is retained as a safe fallback for local/dev MongoDB setups where text index may not be ready yet.
-        var filter = Builders<Message>.Filter.And(
+        var filters = new List<FilterDefinition<Message>>
+        {
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
             Builders<Message>.Filter.Regex(m => m.Content, new MongoDB.Bson.BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(query), "i")),
             Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false)
-        );
+        };
+
+        if (senderId.HasValue)
+        {
+            filters.Add(Builders<Message>.Filter.Eq(m => m.SenderId, senderId.Value));
+        }
+
+        if (!string.IsNullOrWhiteSpace(type))
+        {
+            filters.Add(Builders<Message>.Filter.Eq(m => m.Type, type));
+        }
+
+        var filter = Builders<Message>.Filter.And(filters);
         var sort = Builders<Message>.Sort.Descending(m => m.CreatedAt);
 
         var messages = await _mongoContext.Messages
@@ -367,12 +549,21 @@ public class MessageService : IMessageService
 
     private async Task<MessageDto> MapToMessageDtoAsync(Message m)
     {
+        var sender = await _dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Id == m.SenderId)
+            .Select(u => new { u.DisplayName, u.AvatarUrl })
+            .FirstOrDefaultAsync();
+
         var dto = new MessageDto
         {
             Id = m.Id,
             TempId = m.TempId,
             ConversationId = m.ConversationId,
+            GroupId = m.GroupId,
             SenderId = m.SenderId,
+            SenderDisplayName = sender?.DisplayName,
+            SenderAvatarUrl = sender?.AvatarUrl,
             Content = m.IsDeletedForEveryone ? "This message was deleted" : m.Content,
             Type = m.Type,
             MediaUrl = m.IsDeletedForEveryone ? null : m.MediaUrl,
@@ -382,6 +573,12 @@ public class MessageService : IMessageService
             IsEdited = m.IsEdited,
             EditedAt = m.EditedAt,
             IsForwarded = m.IsForwarded,
+            Mentions = m.Mentions ?? new List<Guid>(),
+            IsPinned = m.IsPinned,
+            IsSystemMessage = m.IsSystemMessage,
+            SystemMessageType = m.SystemMessageType,
+            ViewCount = m.ViewCount,
+            ViewedBy = m.ViewedBy ?? new List<Guid>(),
             IsDeletedForEveryone = m.IsDeletedForEveryone,
             CreatedAt = m.CreatedAt,
             ReadAt = m.ReadAt,

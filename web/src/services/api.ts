@@ -13,6 +13,11 @@ import type {
   MediaUploadResult,
   Sticker,
   StickerPack,
+  Group,
+  GroupMember,
+  CreateGroupRequest,
+  Channel,
+  CreateChannelRequest,
 } from '../types';
 
 const API_BASE_URL = 'http://localhost:5071/api';
@@ -171,14 +176,96 @@ class ApiService {
     return response.data;
   }
 
+  // Group endpoints
+  async createGroup(data: CreateGroupRequest): Promise<Group> {
+    const response = await this.api.post('/groups', data);
+    return response.data;
+  }
+
+  async getGroup(id: string): Promise<Group> {
+    const response = await this.api.get(`/groups/${id}`);
+    return response.data;
+  }
+
+  async getGroupMembers(id: string, skip = 0, limit = 50): Promise<GroupMember[]> {
+    const response = await this.api.get(`/groups/${id}/members?skip=${skip}&limit=${limit}`);
+    return response.data;
+  }
+
+  async addGroupMembers(id: string, userIds: string[]): Promise<ApiMessageResponse> {
+    const response = await this.api.post(`/groups/${id}/members`, { userIds });
+    return response.data;
+  }
+
+  async updateGroupMemberRole(id: string, userId: string, role: 'Admin' | 'Member'): Promise<ApiMessageResponse> {
+    const response = await this.api.put(`/groups/${id}/members/${userId}/role`, { role });
+    return response.data;
+  }
+
+  async removeGroupMember(id: string, userId: string): Promise<void> {
+    await this.api.delete(`/groups/${id}/members/${userId}`);
+  }
+
+  async muteGroupMember(id: string, userId: string, mutedUntil?: string): Promise<ApiMessageResponse> {
+    const response = await this.api.post(`/groups/${id}/members/${userId}/mute`, { mutedUntil });
+    return response.data;
+  }
+
+  async banGroupMember(id: string, userId: string): Promise<ApiMessageResponse> {
+    const response = await this.api.post(`/groups/${id}/members/${userId}/ban`, {});
+    return response.data;
+  }
+
+  async createInviteLink(id: string, expiresAt?: string, maxUses?: number): Promise<{ token: string }> {
+    const response = await this.api.post(`/groups/${id}/invite-links`, { expiresAt, maxUses });
+    return response.data;
+  }
+
+  async pinMessage(groupId: string, messageId: string): Promise<void> {
+    await this.api.post(`/groups/${groupId}/pins`, { messageId });
+  }
+
+  async unpinMessage(groupId: string, messageId: string): Promise<void> {
+    await this.api.delete(`/groups/${groupId}/pins/${messageId}`);
+  }
+
+  // Channel endpoints
+  async createChannel(data: CreateChannelRequest): Promise<Channel> {
+    const response = await this.api.post('/channels', data);
+    return response.data;
+  }
+
+  async exploreChannels(query?: string): Promise<Channel[]> {
+    const qs = query ? `?q=${encodeURIComponent(query)}` : '';
+    const response = await this.api.get(`/channels/explore${qs}`);
+    return response.data;
+  }
+
+  async subscribeChannel(id: string): Promise<ApiMessageResponse> {
+    const response = await this.api.post(`/channels/${id}/subscribe`);
+    return response.data;
+  }
+
+  async unsubscribeChannel(id: string): Promise<void> {
+    await this.api.delete(`/channels/${id}/subscribe`);
+  }
+
+  async createChannelPost(id: string, data: { content?: string; type?: string; mediaUrl?: string; thumbnailUrl?: string }): Promise<Message> {
+    const response = await this.api.post(`/channels/${id}/posts`, data);
+    return response.data;
+  }
+
   // Message endpoints
   async getMessages(conversationId: string, skip = 0, limit = 50): Promise<Message[]> {
     const response = await this.api.get(`/messages/${conversationId}?skip=${skip}&limit=${limit}`);
     return response.data;
   }
 
-  async searchMessages(conversationId: string, query: string, limit = 50): Promise<Message[]> {
-    const response = await this.api.get(`/messages/${conversationId}/search?q=${encodeURIComponent(query)}&limit=${limit}`);
+  async searchMessages(conversationId: string, query: string, limit = 50, senderId?: string, type?: string): Promise<Message[]> {
+    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    if (senderId) params.set('senderId', senderId);
+    if (type) params.set('type', type);
+    const response = await this.api.get(`/messages/${conversationId}/search?${params.toString()}`);
     return response.data;
   }
 

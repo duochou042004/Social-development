@@ -33,6 +33,11 @@ public class MessagesController : ControllerBase
             var userId = GetUserId();
             if (userId == null) return Unauthorized();
 
+            if (!await _messageService.CanAccessConversationAsync(userId.Value, conversationId))
+            {
+                return Forbid();
+            }
+
             var messages = await _messageService.GetConversationMessagesAsync(conversationId, userId.Value, skip, limit);
             return Ok(messages);
         }
@@ -44,7 +49,7 @@ public class MessagesController : ControllerBase
     }
 
     [HttpGet("{conversationId}/search")]
-    public async Task<IActionResult> SearchMessages(Guid conversationId, [FromQuery] string q, [FromQuery] int limit = 50)
+    public async Task<IActionResult> SearchMessages(Guid conversationId, [FromQuery] string q, [FromQuery] int limit = 50, [FromQuery] Guid? senderId = null, [FromQuery] string? type = null)
     {
         try
         {
@@ -62,7 +67,7 @@ public class MessagesController : ControllerBase
                 return Forbid();
             }
 
-            var messages = await _messageService.SearchMessagesAsync(conversationId, q, limit);
+            var messages = await _messageService.SearchMessagesAsync(conversationId, q, limit, senderId, type);
             return Ok(messages);
         }
         catch (Exception ex)
@@ -180,6 +185,11 @@ public class MessagesController : ControllerBase
             if (originalMessage == null)
             {
                 return NotFound(new { message = "Message not found" });
+            }
+
+            if (!await _messageService.CanAccessConversationAsync(userId.Value, originalMessage.ConversationId))
+            {
+                return Forbid();
             }
 
             var forwardedMessages = new List<MessageDto>();

@@ -7,6 +7,8 @@ public class SendMessageRequest
     [Required]
     public Guid ConversationId { get; set; }
 
+    public Guid? GroupId { get; set; }
+
     [StringLength(5000)]
     public string? Content { get; set; }
 
@@ -18,6 +20,9 @@ public class SendMessageRequest
     public string? ReplyToMessageId { get; set; }
     public bool IsForwarded { get; set; } = false;
     public string? TempId { get; set; }
+    public List<Guid> Mentions { get; set; } = new();
+    public bool IsSystemMessage { get; set; }
+    public string? SystemMessageType { get; set; }
 }
 
 public class MessageMetadataDto
@@ -43,7 +48,10 @@ public class MessageDto
     public string Id { get; set; } = string.Empty;
     public string? TempId { get; set; }
     public Guid ConversationId { get; set; }
+    public Guid? GroupId { get; set; }
     public Guid SenderId { get; set; }
+    public string? SenderDisplayName { get; set; }
+    public string? SenderAvatarUrl { get; set; }
     public string? Content { get; set; }
     public string Type { get; set; } = string.Empty;
     public string? MediaUrl { get; set; }
@@ -56,6 +64,12 @@ public class MessageDto
     public bool IsEdited { get; set; }
     public DateTime? EditedAt { get; set; }
     public bool IsForwarded { get; set; }
+    public List<Guid> Mentions { get; set; } = new();
+    public bool IsPinned { get; set; }
+    public bool IsSystemMessage { get; set; }
+    public string? SystemMessageType { get; set; }
+    public int ViewCount { get; set; }
+    public List<Guid> ViewedBy { get; set; } = new();
     public bool IsDeletedForEveryone { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ReadAt { get; set; }

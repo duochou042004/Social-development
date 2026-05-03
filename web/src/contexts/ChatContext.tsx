@@ -16,7 +16,7 @@ interface ChatContextType {
   loadConversations: () => Promise<void>;
   loadMessages: (conversationId: string, skip?: number) => Promise<void>;
   loadMoreMessages: (conversationId: string) => Promise<boolean>;
-  sendMessage: (conversationId: string, content: string, replyToMessageId?: string) => Promise<void>;
+  sendMessage: (conversationId: string, content: string, replyToMessageId?: string, mentions?: string[]) => Promise<void>;
   sendMediaMessage: (conversationId: string, type: string, mediaUrl: string, thumbnailUrl?: string, metadata?: MessageMetadata) => Promise<void>;
   editMessage: (messageId: string, newContent: string) => Promise<void>;
   deleteMessage: (messageId: string, deleteForEveryone: boolean) => Promise<void>;
@@ -595,7 +595,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const sendMessage = async (conversationId: string, content: string, replyToMessageId?: string) => {
+  const sendMessage = async (conversationId: string, content: string, replyToMessageId?: string, mentions: string[] = []) => {
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     
     const optimisticMessage: Message = {
@@ -604,6 +604,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       conversationId,
       senderId: user?.id || '',
       content,
+      mentions,
       type: 'text',
       status: navigator.onLine ? 'sending' : 'pending',
       createdAt: new Date().toISOString(),
@@ -646,6 +647,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         content,
         type: 'text',
         replyToMessageId,
+        mentions,
         tempId,
       });
     } catch (error) {

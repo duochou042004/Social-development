@@ -1,0 +1,765 @@
+using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
+using MessagingApp.Api.Data;
+using MessagingApp.Api.DTOs;
+using MessagingApp.Api.Models;
+
+namespace MessagingApp.Api.Services;
+
+public class GroupService : IGroupService
+{
+    private static readonly HashSet<string> ElevatedRoles = new(StringComparer.OrdinalIgnoreCase) { "Owner", "Admin" };
+
+    private readonly MessagingDbContext _dbContext;
+    private readonly IMessageService _messageService;
+    private readonly ILogger<GroupService> _logger;
+
+    public GroupService(MessagingDbContext dbContext, IMessageService messageService, ILogger<GroupService> logger)
+    {
+        _dbContext = dbContext;
+        _messageService = messageService;
+        _logger = logger;
+    }
+
+    public async Task<GroupDto?> CreateGroupAsync(Guid currentUserId, CreateGroupRequest request)
+    {
+        var distinctMemberIds = request.MemberIds
+            .Where(id => id != Guid.Empty && id != currentUserId)
+            .Distinct()
+            .ToList();
+
+        var existingUsers = await _dbContext.Users
+            .Where(u => distinctMemberIds.Contains(u.Id))
+            .Select(u => u.Id)
+            .ToListAsync();
+
+        var participantIds = new[] { currentUserId }.Concat(existingUsers).Distinct().ToList();
+
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        var groupId = await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+
+            var conversation = new Conversation
+            {
+                Type = "Group",
+                CreatedAt = DateTime.UtcNow
+            };
+            _dbContext.Conversations.Add(conversation);
+            await _dbContext.SaveChangesAsync();
+
+            var group = new Group
+            {
+                ConversationId = conversation.Id,
+                Name = request.Name.Trim(),
+                Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+                AvatarUrl = request.AvatarUrl,
+                OwnerId = currentUserId,
+                Type = "Group",
+                CreatedAt = DateTime.UtcNow,
+                Settings = new GroupSettings()
+            };
+            _dbContext.Groups.Add(group);
+            await _dbContext.SaveChangesAsync();
+
+            foreach (var participantId in participantIds)
+            {
+                _dbContext.UserConversations.Add(new UserConversation
+                {
+                    UserId = participantId,
+                    ConversationId = conversation.Id,
+                    JoinedAt = DateTime.UtcNow
+                });
+
+                _dbContext.UserGroups.Add(new UserGroup
+                {
+                    UserId = participantId,
+                    GroupId = group.Id,
+                    Role = participantId == currentUserId ? "Owner" : "Member",
+                    JoinedAt = DateTime.UtcNow
+                });
+            }
+
+            await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return group.Id;
+        });
+
+        var createdGroup = await _dbContext.Groups.FirstAsync(g => g.Id == groupId);
+        _logger.LogInformation("Group {GroupId} created by user {UserId} with {MemberCount} members", groupId, currentUserId, participantIds.Count);
+
+        await CreateSystemMessageAsync(createdGroup, currentUserId, "create", "Group created");
+
+        return await GetGroupAsync(groupId, currentUserId);
+    }
+
+    public async Task<GroupDto?> GetGroupAsync(Guid groupId, Guid currentUserId)
+    {
+        var group = await BuildGroupQuery()
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || !IsActiveMember(group, currentUserId))
+        {
+            return null;
+        }
+
+        return MapToDto(group, currentUserId);
+    }
+
+    public async Task<GroupDto?> UpdateGroupAsync(Guid groupId, Guid currentUserId, UpdateGroupRequest request)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || !CanManageGroupInfo(group, currentUserId))
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Name))
+        {
+            group.Name = request.Name.Trim();
+        }
+
+        if (request.Description != null)
+        {
+            group.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        }
+
+        if (request.AvatarUrl != null)
+        {
+            group.AvatarUrl = string.IsNullOrWhiteSpace(request.AvatarUrl) ? null : request.AvatarUrl;
+        }
+
+        group.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+
+        await CreateSystemMessageAsync(group, currentUserId, "update", "Group information was updated");
+
+        return await GetGroupAsync(groupId, currentUserId);
+    }
+
+    public async Task<bool> DeleteGroupAsync(Guid groupId, Guid currentUserId)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || group.OwnerId != currentUserId)
+        {
+            return false;
+        }
+
+        group.IsDeleted = true;
+        group.UpdatedAt = DateTime.UtcNow;
+        _dbContext.UserConversations.RemoveRange(_dbContext.UserConversations.Where(uc => uc.ConversationId == group.ConversationId));
+        await _dbContext.SaveChangesAsync();
+
+        _logger.LogInformation("Group {GroupId} soft deleted by owner {UserId}", groupId, currentUserId);
+        return true;
+    }
+
+    public async Task<List<GroupMemberDto>> GetMembersAsync(Guid groupId, Guid currentUserId, int skip = 0, int limit = 50)
+    {
+        var canAccess = await _dbContext.UserGroups
+            .AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned);
+
+        if (!canAccess)
+        {
+            return new List<GroupMemberDto>();
+        }
+
+        var safeLimit = Math.Clamp(limit, 1, 100);
+        return await _dbContext.UserGroups
+            .Include(ug => ug.User)
+            .Where(ug => ug.GroupId == groupId && !ug.IsBanned)
+            .OrderBy(ug => ug.Role == "Owner" ? 0 : ug.Role == "Admin" ? 1 : 2)
+            .ThenBy(ug => ug.User.DisplayName)
+            .Skip(Math.Max(0, skip))
+            .Take(safeLimit)
+            .Select(ug => new GroupMemberDto
+            {
+                UserId = ug.UserId,
+                DisplayName = ug.User.DisplayName,
+                AvatarUrl = ug.User.AvatarUrl,
+                Role = ug.Role,
+                JoinedAt = ug.JoinedAt,
+                MutedUntil = ug.MutedUntil,
+                IsBanned = ug.IsBanned
+            })
+            .ToListAsync();
+    }
+
+    public async Task<bool> AddMembersAsync(Guid groupId, Guid currentUserId, AddGroupMembersRequest request)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || !CanAddMembers(group, currentUserId))
+        {
+            return false;
+        }
+
+        var userIds = request.UserIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        var existingUserIds = await _dbContext.Users
+            .Where(u => userIds.Contains(u.Id))
+            .Select(u => u.Id)
+            .ToListAsync();
+
+        var existingMemberIds = await _dbContext.UserGroups
+            .Where(ug => ug.GroupId == groupId)
+            .Select(ug => ug.UserId)
+            .ToListAsync();
+
+        var newMemberIds = existingUserIds.Except(existingMemberIds).ToList();
+        if (newMemberIds.Count == 0)
+        {
+            return true;
+        }
+
+        foreach (var userId in newMemberIds)
+        {
+            _dbContext.UserGroups.Add(new UserGroup
+            {
+                GroupId = group.Id,
+                UserId = userId,
+                Role = "Member",
+                JoinedAt = DateTime.UtcNow
+            });
+
+            _dbContext.UserConversations.Add(new UserConversation
+            {
+                ConversationId = group.ConversationId,
+                UserId = userId,
+                JoinedAt = DateTime.UtcNow
+            });
+        }
+
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, "add_member", "New members were added to the group");
+        return true;
+    }
+
+    public async Task<bool> RemoveMemberAsync(Guid groupId, Guid currentUserId, Guid userId)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null)
+        {
+            return false;
+        }
+
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId);
+
+        if (currentMember == null || targetMember == null)
+        {
+            return false;
+        }
+
+        var isSelfLeave = currentUserId == userId;
+        if (targetMember.Role == "Owner")
+        {
+            return false;
+        }
+
+        if (!isSelfLeave && !CanRemoveMember(currentMember.Role, targetMember.Role))
+        {
+            return false;
+        }
+
+        _dbContext.UserGroups.Remove(targetMember);
+
+        var userConversation = await _dbContext.UserConversations
+            .FirstOrDefaultAsync(uc => uc.UserId == userId && uc.ConversationId == group.ConversationId);
+        if (userConversation != null)
+        {
+            _dbContext.UserConversations.Remove(userConversation);
+        }
+
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, isSelfLeave ? "leave" : "remove_member", isSelfLeave ? "A member left the group" : "A member was removed from the group");
+        return true;
+    }
+
+    public async Task<bool> UpdateMemberRoleAsync(Guid groupId, Guid currentUserId, Guid userId, UpdateGroupMemberRoleRequest request)
+    {
+        if (request.Role == "Owner")
+        {
+            return false;
+        }
+
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || group.OwnerId != currentUserId || userId == currentUserId)
+        {
+            return false;
+        }
+
+        var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
+        if (targetMember == null || targetMember.Role == "Owner")
+        {
+            return false;
+        }
+
+        targetMember.Role = request.Role;
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, "role", "A member role was updated");
+        return true;
+    }
+
+    public async Task<bool> TransferOwnershipAsync(Guid groupId, Guid currentUserId, TransferGroupOwnershipRequest request)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || group.OwnerId != currentUserId || request.NewOwnerId == currentUserId)
+        {
+            return false;
+        }
+
+        var currentOwner = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && ug.Role == "Owner");
+        var newOwner = group.UserGroups.FirstOrDefault(ug => ug.UserId == request.NewOwnerId && !ug.IsBanned);
+        if (currentOwner == null || newOwner == null)
+        {
+            return false;
+        }
+
+        currentOwner.Role = "Admin";
+        newOwner.Role = "Owner";
+        group.OwnerId = request.NewOwnerId;
+        group.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, "transfer_owner", "Group ownership was transferred");
+        return true;
+    }
+
+    public async Task<GroupSettingsDto?> UpdateSettingsAsync(Guid groupId, Guid currentUserId, UpdateGroupSettingsRequest request)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.Settings)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || group.OwnerId != currentUserId)
+        {
+            return null;
+        }
+
+        group.Settings ??= new GroupSettings { GroupId = groupId };
+        group.Settings.WhoCanSendMessage = request.WhoCanSendMessage;
+        group.Settings.WhoCanAddMember = request.WhoCanAddMember;
+        group.Settings.WhoCanEditInfo = request.WhoCanEditInfo;
+        group.Settings.RequireApprovalToJoin = request.RequireApprovalToJoin;
+        group.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, "settings", "Group settings were updated");
+
+        return new GroupSettingsDto
+        {
+            WhoCanSendMessage = group.Settings.WhoCanSendMessage,
+            WhoCanAddMember = group.Settings.WhoCanAddMember,
+            WhoCanEditInfo = group.Settings.WhoCanEditInfo,
+            RequireApprovalToJoin = group.Settings.RequireApprovalToJoin
+        };
+    }
+
+    public async Task<bool> MuteMemberAsync(Guid groupId, Guid currentUserId, Guid userId, MuteGroupMemberRequest request)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null) return false;
+
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
+        if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !CanRemoveMember(currentMember.Role, targetMember.Role))
+        {
+            return false;
+        }
+
+        targetMember.MutedUntil = request.MutedUntil ?? DateTime.MaxValue;
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, "mute", "A member was muted");
+        return true;
+    }
+
+    public async Task<bool> BanMemberAsync(Guid groupId, Guid currentUserId, Guid userId, MuteGroupMemberRequest request)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null) return false;
+
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId);
+        if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !CanRemoveMember(currentMember.Role, targetMember.Role))
+        {
+            return false;
+        }
+
+        targetMember.IsBanned = true;
+        targetMember.MutedUntil = DateTime.MaxValue;
+
+        var userConversation = await _dbContext.UserConversations
+            .FirstOrDefaultAsync(uc => uc.UserId == userId && uc.ConversationId == group.ConversationId);
+        if (userConversation != null)
+        {
+            _dbContext.UserConversations.Remove(userConversation);
+        }
+
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, "ban", "A member was banned");
+        return true;
+    }
+
+    public async Task<bool> UnbanMemberAsync(Guid groupId, Guid currentUserId, Guid userId)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+
+        if (group == null || !ElevatedRoles.Contains(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId)?.Role ?? string.Empty))
+        {
+            return false;
+        }
+
+        var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && ug.IsBanned);
+        if (targetMember == null) return false;
+
+        targetMember.IsBanned = false;
+        targetMember.MutedUntil = null;
+        if (!await _dbContext.UserConversations.AnyAsync(uc => uc.UserId == userId && uc.ConversationId == group.ConversationId))
+        {
+            _dbContext.UserConversations.Add(new UserConversation
+            {
+                UserId = userId,
+                ConversationId = group.ConversationId,
+                JoinedAt = DateTime.UtcNow
+            });
+        }
+
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<List<GroupMemberDto>> GetBannedMembersAsync(Guid groupId, Guid currentUserId)
+    {
+        var canManage = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin") && !ug.IsBanned);
+        if (!canManage) return new List<GroupMemberDto>();
+
+        return await _dbContext.UserGroups
+            .Include(ug => ug.User)
+            .Where(ug => ug.GroupId == groupId && ug.IsBanned)
+            .Select(ug => new GroupMemberDto
+            {
+                UserId = ug.UserId,
+                DisplayName = ug.User.DisplayName,
+                AvatarUrl = ug.User.AvatarUrl,
+                Role = ug.Role,
+                JoinedAt = ug.JoinedAt,
+                MutedUntil = ug.MutedUntil,
+                IsBanned = ug.IsBanned
+            })
+            .ToListAsync();
+    }
+
+    public async Task<GroupInviteLinkDto?> CreateInviteLinkAsync(Guid groupId, Guid currentUserId, CreateGroupInviteLinkRequest request)
+    {
+        var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+        if (group == null || !CanAddMembers(group, currentUserId)) return null;
+
+        var link = new GroupInviteLink
+        {
+            GroupId = groupId,
+            CreatedById = currentUserId,
+            Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(18)).ToLowerInvariant(),
+            ExpiresAt = request.ExpiresAt,
+            MaxUses = request.MaxUses,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.GroupInviteLinks.Add(link);
+        await _dbContext.SaveChangesAsync();
+        return MapInviteLink(link);
+    }
+
+    public async Task<InvitePreviewDto?> GetInvitePreviewAsync(string token, Guid? currentUserId)
+    {
+        var link = await _dbContext.GroupInviteLinks
+            .Include(l => l.Group)
+            .ThenInclude(g => g.UserGroups)
+            .FirstOrDefaultAsync(l => l.Token == token);
+
+        if (link == null) return null;
+
+        var error = GetInviteError(link, currentUserId);
+        return new InvitePreviewDto
+        {
+            GroupId = link.GroupId,
+            Name = link.Group.Name,
+            Description = link.Group.Description,
+            AvatarUrl = link.Group.AvatarUrl,
+            Type = link.Group.Type,
+            MemberCount = link.Group.UserGroups.Count(ug => !ug.IsBanned),
+            CanJoin = error == null,
+            Error = error
+        };
+    }
+
+    public async Task<GroupDto?> JoinByInviteAsync(string token, Guid currentUserId)
+    {
+        var link = await _dbContext.GroupInviteLinks
+            .Include(l => l.Group)
+            .ThenInclude(g => g.UserGroups)
+            .Include(l => l.Group.Settings)
+            .FirstOrDefaultAsync(l => l.Token == token);
+
+        if (link == null || GetInviteError(link, currentUserId) != null)
+        {
+            return null;
+        }
+
+        var existing = link.Group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId);
+        if (existing != null)
+        {
+            if (existing.IsBanned) return null;
+            return await GetGroupAsync(link.GroupId, currentUserId);
+        }
+
+        _dbContext.UserGroups.Add(new UserGroup
+        {
+            GroupId = link.GroupId,
+            UserId = currentUserId,
+            Role = "Member",
+            JoinedAt = DateTime.UtcNow
+        });
+        _dbContext.UserConversations.Add(new UserConversation
+        {
+            ConversationId = link.Group.ConversationId,
+            UserId = currentUserId,
+            JoinedAt = DateTime.UtcNow
+        });
+        link.UsedCount++;
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(link.Group, currentUserId, "join", "A member joined the group");
+        return await GetGroupAsync(link.GroupId, currentUserId);
+    }
+
+    public async Task<bool> RevokeInviteLinkAsync(Guid groupId, Guid currentUserId, Guid linkId)
+    {
+        var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+        if (group == null || !CanAddMembers(group, currentUserId)) return false;
+
+        var link = await _dbContext.GroupInviteLinks.FirstOrDefaultAsync(l => l.Id == linkId && l.GroupId == groupId);
+        if (link == null) return false;
+
+        link.IsRevoked = true;
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<PinnedMessageDto?> PinMessageAsync(Guid groupId, Guid currentUserId, PinMessageRequest request)
+    {
+        var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+        if (group == null || !ElevatedRoles.Contains(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
+        {
+            return null;
+        }
+
+        var existing = await _dbContext.PinnedMessages.FirstOrDefaultAsync(p => p.GroupId == groupId && p.MessageId == request.MessageId);
+        if (existing != null) return MapPinnedMessage(existing);
+
+        var pin = new PinnedMessage
+        {
+            GroupId = groupId,
+            MessageId = request.MessageId,
+            PinnedById = currentUserId,
+            PinnedAt = DateTime.UtcNow
+        };
+        _dbContext.PinnedMessages.Add(pin);
+        await _messageService.SetMessagePinnedAsync(request.MessageId, true);
+        await _dbContext.SaveChangesAsync();
+        await CreateSystemMessageAsync(group, currentUserId, "pin", "A message was pinned");
+        return MapPinnedMessage(pin);
+    }
+
+    public async Task<bool> UnpinMessageAsync(Guid groupId, Guid currentUserId, string messageId)
+    {
+        var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+        if (group == null || !ElevatedRoles.Contains(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
+        {
+            return false;
+        }
+
+        var pin = await _dbContext.PinnedMessages.FirstOrDefaultAsync(p => p.GroupId == groupId && p.MessageId == messageId);
+        if (pin == null) return true;
+
+        _dbContext.PinnedMessages.Remove(pin);
+        await _messageService.SetMessagePinnedAsync(messageId, false);
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<List<PinnedMessageDto>> GetPinnedMessagesAsync(Guid groupId, Guid currentUserId)
+    {
+        var canAccess = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned);
+        if (!canAccess) return new List<PinnedMessageDto>();
+
+        return await _dbContext.PinnedMessages
+            .Where(p => p.GroupId == groupId)
+            .OrderByDescending(p => p.PinnedAt)
+            .Select(p => new PinnedMessageDto
+            {
+                Id = p.Id,
+                GroupId = p.GroupId,
+                MessageId = p.MessageId,
+                PinnedById = p.PinnedById,
+                PinnedAt = p.PinnedAt
+            })
+            .ToListAsync();
+    }
+
+    private IQueryable<Group> BuildGroupQuery()
+    {
+        return _dbContext.Groups
+            .Include(g => g.Settings)
+            .Include(g => g.UserGroups)
+            .ThenInclude(ug => ug.User);
+    }
+
+    private static bool IsActiveMember(Group group, Guid userId)
+    {
+        return group.UserGroups.Any(ug => ug.UserId == userId && !ug.IsBanned);
+    }
+
+    private static bool CanManageGroupInfo(Group group, Guid userId)
+    {
+        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
+        if (member == null) return false;
+
+        return group.Settings?.WhoCanEditInfo == "AllMembers" || ElevatedRoles.Contains(member.Role);
+    }
+
+    private static bool CanAddMembers(Group group, Guid userId)
+    {
+        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
+        if (member == null) return false;
+
+        return group.Settings?.WhoCanAddMember == "AllMembers" || ElevatedRoles.Contains(member.Role);
+    }
+
+    private static bool CanRemoveMember(string currentRole, string targetRole)
+    {
+        if (currentRole == "Owner") return true;
+        return currentRole == "Admin" && targetRole == "Member";
+    }
+
+    private async Task CreateSystemMessageAsync(Group group, Guid actorId, string type, string content)
+    {
+        try
+        {
+            await _messageService.CreateMessageAsync(actorId, new SendMessageRequest
+            {
+                ConversationId = group.ConversationId,
+                GroupId = group.Id,
+                Type = "system",
+                Content = content,
+                IsSystemMessage = true,
+                SystemMessageType = type
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to create system message for group {GroupId}", group.Id);
+        }
+    }
+
+    private static string? GetInviteError(GroupInviteLink link, Guid? currentUserId)
+    {
+        if (link.IsRevoked) return "Invite link was revoked";
+        if (link.ExpiresAt.HasValue && link.ExpiresAt <= DateTime.UtcNow) return "Invite link has expired";
+        if (link.MaxUses.HasValue && link.UsedCount >= link.MaxUses.Value) return "Invite link reached its usage limit";
+        if (link.Group.IsDeleted) return "Group no longer exists";
+        if (currentUserId.HasValue && link.Group.UserGroups.Any(ug => ug.UserId == currentUserId.Value && ug.IsBanned)) return "You are banned from this group";
+        return null;
+    }
+
+    private static GroupInviteLinkDto MapInviteLink(GroupInviteLink link)
+    {
+        return new GroupInviteLinkDto
+        {
+            Id = link.Id,
+            GroupId = link.GroupId,
+            Token = link.Token,
+            ExpiresAt = link.ExpiresAt,
+            MaxUses = link.MaxUses,
+            UsedCount = link.UsedCount,
+            IsRevoked = link.IsRevoked,
+            CreatedAt = link.CreatedAt
+        };
+    }
+
+    private static PinnedMessageDto MapPinnedMessage(PinnedMessage pin)
+    {
+        return new PinnedMessageDto
+        {
+            Id = pin.Id,
+            GroupId = pin.GroupId,
+            MessageId = pin.MessageId,
+            PinnedById = pin.PinnedById,
+            PinnedAt = pin.PinnedAt
+        };
+    }
+
+    private static GroupDto MapToDto(Group group, Guid currentUserId)
+    {
+        var currentMember = group.UserGroups.First(ug => ug.UserId == currentUserId);
+        var activeMembers = group.UserGroups.Where(ug => !ug.IsBanned).ToList();
+
+        return new GroupDto
+        {
+            Id = group.Id,
+            ConversationId = group.ConversationId,
+            Name = group.Name,
+            Description = group.Description,
+            AvatarUrl = group.AvatarUrl,
+            OwnerId = group.OwnerId,
+            Type = group.Type,
+            IsPublic = group.IsPublic,
+            CreatedAt = group.CreatedAt,
+            MemberCount = activeMembers.Count,
+            CurrentUserRole = currentMember.Role,
+            Settings = group.Settings == null ? null : new GroupSettingsDto
+            {
+                WhoCanSendMessage = group.Settings.WhoCanSendMessage,
+                WhoCanAddMember = group.Settings.WhoCanAddMember,
+                WhoCanEditInfo = group.Settings.WhoCanEditInfo,
+                RequireApprovalToJoin = group.Settings.RequireApprovalToJoin
+            },
+            Members = activeMembers
+                .OrderBy(ug => ug.Role == "Owner" ? 0 : ug.Role == "Admin" ? 1 : 2)
+                .ThenBy(ug => ug.User.DisplayName)
+                .Take(20)
+                .Select(ug => new GroupMemberDto
+                {
+                    UserId = ug.UserId,
+                    DisplayName = ug.User.DisplayName,
+                    AvatarUrl = ug.User.AvatarUrl,
+                    Role = ug.Role,
+                    JoinedAt = ug.JoinedAt,
+                    MutedUntil = ug.MutedUntil,
+                    IsBanned = ug.IsBanned
+                })
+                .ToList()
+        };
+    }
+}

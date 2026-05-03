@@ -1,0 +1,106 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using MessagingApp.Api.DTOs;
+using MessagingApp.Api.Services;
+
+namespace MessagingApp.Api.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/channels")]
+public class ChannelsController : ControllerBase
+{
+    private readonly IChannelService _channelService;
+
+    public ChannelsController(IChannelService channelService)
+    {
+        _channelService = channelService;
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<ChannelDto>> CreateChannel([FromBody] CreateChannelRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var channel = await _channelService.CreateChannelAsync(userId.Value, request);
+        return channel == null ? BadRequest(new { message = "Cannot create channel. Channel name may already exist." }) : CreatedAtAction(nameof(GetChannel), new { id = channel.Id }, channel);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ChannelDto>> GetChannel(Guid id)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var channel = await _channelService.GetChannelAsync(id, userId.Value);
+        return channel == null ? NotFound(new { message = "Channel not found" }) : Ok(channel);
+    }
+
+    [HttpGet("explore")]
+    public async Task<ActionResult<List<ChannelDto>>> Explore([FromQuery] string? q, [FromQuery] string? category, [FromQuery] int skip = 0, [FromQuery] int limit = 50)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var channels = await _channelService.ExploreChannelsAsync(userId.Value, q, category, skip, limit);
+        return Ok(channels);
+    }
+
+    [HttpGet("search")]
+    public async Task<ActionResult<List<ChannelDto>>> Search([FromQuery] string q, [FromQuery] int skip = 0, [FromQuery] int limit = 50)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var channels = await _channelService.ExploreChannelsAsync(userId.Value, q, null, skip, limit);
+        return Ok(channels);
+    }
+
+    [HttpPost("{id:guid}/subscribe")]
+    public async Task<IActionResult> Subscribe(Guid id)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var subscribed = await _channelService.SubscribeAsync(id, userId.Value);
+        return subscribed ? Ok(new { message = "Subscribed successfully" }) : BadRequest(new { message = "Cannot subscribe" });
+    }
+
+    [HttpDelete("{id:guid}/subscribe")]
+    public async Task<IActionResult> Unsubscribe(Guid id)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var unsubscribed = await _channelService.UnsubscribeAsync(id, userId.Value);
+        return unsubscribed ? NoContent() : BadRequest(new { message = "Cannot unsubscribe" });
+    }
+
+    [HttpPost("{id:guid}/posts")]
+    public async Task<ActionResult<MessageDto>> CreatePost(Guid id, [FromBody] ChannelPostRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var post = await _channelService.CreatePostAsync(id, userId.Value, request);
+        return post == null ? Forbid() : Ok(post);
+    }
+
+    [HttpPost("{id:guid}/posts/{postId}/view")]
+    public async Task<IActionResult> TrackView(Guid id, string postId)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var tracked = await _channelService.TrackViewAsync(id, postId, userId.Value);
+        return tracked ? Ok(new { message = "View tracked" }) : BadRequest(new { message = "Cannot track view" });
+    }
+
+    private Guid? GetUserId()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+        return userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var userId) ? userId : null;
+    }
+}

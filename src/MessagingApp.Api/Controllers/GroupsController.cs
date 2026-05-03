@@ -1,0 +1,322 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using MessagingApp.Api.DTOs;
+using MessagingApp.Api.Services;
+
+namespace MessagingApp.Api.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/groups")]
+public class GroupsController : ControllerBase
+{
+    private readonly IGroupService _groupService;
+    private readonly ILogger<GroupsController> _logger;
+
+    public GroupsController(IGroupService groupService, ILogger<GroupsController> logger)
+    {
+        _groupService = groupService;
+        _logger = logger;
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<GroupDto>> CreateGroup([FromBody] CreateGroupRequest request)
+    {
+        try
+        {
+            var userId = GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var group = await _groupService.CreateGroupAsync(userId.Value, request);
+            if (group == null)
+            {
+                return BadRequest(new { message = "Failed to create group" });
+            }
+
+            return CreatedAtAction(nameof(GetGroup), new { id = group.Id }, group);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating group");
+            return StatusCode(500, new { message = "Failed to create group" });
+        }
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<GroupDto>> GetGroup(Guid id)
+    {
+        try
+        {
+            var userId = GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var group = await _groupService.GetGroupAsync(id, userId.Value);
+            if (group == null)
+            {
+                return NotFound(new { message = "Group not found" });
+            }
+
+            return Ok(group);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting group {GroupId}", id);
+            return StatusCode(500, new { message = "Failed to retrieve group" });
+        }
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<GroupDto>> UpdateGroup(Guid id, [FromBody] UpdateGroupRequest request)
+    {
+        try
+        {
+            var userId = GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var group = await _groupService.UpdateGroupAsync(id, userId.Value, request);
+            if (group == null)
+            {
+                return Forbid();
+            }
+
+            return Ok(group);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating group {GroupId}", id);
+            return StatusCode(500, new { message = "Failed to update group" });
+        }
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteGroup(Guid id)
+    {
+        try
+        {
+            var userId = GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var deleted = await _groupService.DeleteGroupAsync(id, userId.Value);
+            if (!deleted)
+            {
+                return Forbid();
+            }
+
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting group {GroupId}", id);
+            return StatusCode(500, new { message = "Failed to delete group" });
+        }
+    }
+
+    [HttpGet("{id:guid}/members")]
+    public async Task<ActionResult<List<GroupMemberDto>>> GetMembers(Guid id, [FromQuery] int skip = 0, [FromQuery] int limit = 50)
+    {
+        try
+        {
+            var userId = GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var members = await _groupService.GetMembersAsync(id, userId.Value, skip, limit);
+            return Ok(members);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting group members {GroupId}", id);
+            return StatusCode(500, new { message = "Failed to retrieve group members" });
+        }
+    }
+
+    [HttpPost("{id:guid}/members")]
+    public async Task<IActionResult> AddMembers(Guid id, [FromBody] AddGroupMembersRequest request)
+    {
+        try
+        {
+            var userId = GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var added = await _groupService.AddMembersAsync(id, userId.Value, request);
+            if (!added)
+            {
+                return Forbid();
+            }
+
+            return Ok(new { message = "Members added successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error adding group members {GroupId}", id);
+            return StatusCode(500, new { message = "Failed to add group members" });
+        }
+    }
+
+    [HttpDelete("{id:guid}/members/{userId:guid}")]
+    public async Task<IActionResult> RemoveMember(Guid id, Guid userId)
+    {
+        try
+        {
+            var currentUserId = GetUserId();
+            if (currentUserId == null) return Unauthorized();
+
+            var removed = await _groupService.RemoveMemberAsync(id, currentUserId.Value, userId);
+            if (!removed)
+            {
+                return Forbid();
+            }
+
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing group member {GroupId} {UserId}", id, userId);
+            return StatusCode(500, new { message = "Failed to remove group member" });
+        }
+    }
+
+    [HttpPut("{id:guid}/members/{userId:guid}/role")]
+    public async Task<IActionResult> UpdateMemberRole(Guid id, Guid userId, [FromBody] UpdateGroupMemberRoleRequest request)
+    {
+        try
+        {
+            var currentUserId = GetUserId();
+            if (currentUserId == null) return Unauthorized();
+
+            var updated = await _groupService.UpdateMemberRoleAsync(id, currentUserId.Value, userId, request);
+            if (!updated)
+            {
+                return Forbid();
+            }
+
+            return Ok(new { message = "Member role updated successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating group member role {GroupId} {UserId}", id, userId);
+            return StatusCode(500, new { message = "Failed to update member role" });
+        }
+    }
+
+    [HttpPut("{id:guid}/owner")]
+    public async Task<IActionResult> TransferOwnership(Guid id, [FromBody] TransferGroupOwnershipRequest request)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var updated = await _groupService.TransferOwnershipAsync(id, currentUserId.Value, request);
+        return updated ? Ok(new { message = "Ownership transferred successfully" }) : Forbid();
+    }
+
+    [HttpPut("{id:guid}/settings")]
+    public async Task<ActionResult<GroupSettingsDto>> UpdateSettings(Guid id, [FromBody] UpdateGroupSettingsRequest request)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var settings = await _groupService.UpdateSettingsAsync(id, currentUserId.Value, request);
+        return settings == null ? Forbid() : Ok(settings);
+    }
+
+    [HttpPost("{id:guid}/members/{userId:guid}/mute")]
+    public async Task<IActionResult> MuteMember(Guid id, Guid userId, [FromBody] MuteGroupMemberRequest request)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var muted = await _groupService.MuteMemberAsync(id, currentUserId.Value, userId, request);
+        return muted ? Ok(new { message = "Member muted successfully" }) : Forbid();
+    }
+
+    [HttpPost("{id:guid}/members/{userId:guid}/ban")]
+    public async Task<IActionResult> BanMember(Guid id, Guid userId, [FromBody] MuteGroupMemberRequest request)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var banned = await _groupService.BanMemberAsync(id, currentUserId.Value, userId, request);
+        return banned ? Ok(new { message = "Member banned successfully" }) : Forbid();
+    }
+
+    [HttpPost("{id:guid}/members/{userId:guid}/unban")]
+    public async Task<IActionResult> UnbanMember(Guid id, Guid userId)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var unbanned = await _groupService.UnbanMemberAsync(id, currentUserId.Value, userId);
+        return unbanned ? Ok(new { message = "Member unbanned successfully" }) : Forbid();
+    }
+
+    [HttpGet("{id:guid}/banned-members")]
+    public async Task<ActionResult<List<GroupMemberDto>>> GetBannedMembers(Guid id)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var members = await _groupService.GetBannedMembersAsync(id, currentUserId.Value);
+        return Ok(members);
+    }
+
+    [HttpPost("{id:guid}/invite-links")]
+    public async Task<ActionResult<GroupInviteLinkDto>> CreateInviteLink(Guid id, [FromBody] CreateGroupInviteLinkRequest request)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var link = await _groupService.CreateInviteLinkAsync(id, currentUserId.Value, request);
+        return link == null ? Forbid() : Ok(link);
+    }
+
+    [HttpDelete("{id:guid}/invite-links/{linkId:guid}")]
+    public async Task<IActionResult> RevokeInviteLink(Guid id, Guid linkId)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var revoked = await _groupService.RevokeInviteLinkAsync(id, currentUserId.Value, linkId);
+        return revoked ? NoContent() : Forbid();
+    }
+
+    [HttpGet("{id:guid}/pins")]
+    public async Task<ActionResult<List<PinnedMessageDto>>> GetPinnedMessages(Guid id)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var pins = await _groupService.GetPinnedMessagesAsync(id, currentUserId.Value);
+        return Ok(pins);
+    }
+
+    [HttpPost("{id:guid}/pins")]
+    public async Task<ActionResult<PinnedMessageDto>> PinMessage(Guid id, [FromBody] PinMessageRequest request)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var pin = await _groupService.PinMessageAsync(id, currentUserId.Value, request);
+        return pin == null ? Forbid() : Ok(pin);
+    }
+
+    [HttpDelete("{id:guid}/pins/{messageId}")]
+    public async Task<IActionResult> UnpinMessage(Guid id, string messageId)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+
+        var unpinned = await _groupService.UnpinMessageAsync(id, currentUserId.Value, messageId);
+        return unpinned ? NoContent() : Forbid();
+    }
+
+    private Guid? GetUserId()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+        if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var userId))
+        {
+            return userId;
+        }
+
+        return null;
+    }
+}
