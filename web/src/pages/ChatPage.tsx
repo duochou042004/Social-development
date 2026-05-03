@@ -580,10 +580,23 @@ const ChatPage: React.FC = () => {
     }
   };
 
-  const handleMessageSearchResults = (results: Message[], query: string) => {
+  const handleMessageSearchResults = useCallback((results: Message[], query: string) => {
     setSearchHighlightedMessages(new Set(results.map(m => m.id)));
     setCurrentSearchQuery(query);
-  };
+  }, []);
+
+  const searchSenderOptions = useCallback(() => {
+    if (!currentConversation) return [];
+
+    if (currentConversation.type === 'OneToOne') {
+      return [
+        ...(user ? [{ id: user.id, displayName: 'You' }] : []),
+        ...(currentConversation.otherUser ? [{ id: currentConversation.otherUser.id, displayName: currentConversation.otherUser.displayName }] : [])
+      ];
+    }
+
+    return groupMembers.map(member => ({ id: member.userId, displayName: member.displayName }));
+  }, [currentConversation, groupMembers, user]);
 
   const escapeRegExp = (value: string) => {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -925,6 +938,7 @@ const ChatPage: React.FC = () => {
                 conversationId={currentConversationId}
                 messages={messages}
                 groupId={currentConversation.groupId}
+                senderOptions={searchSenderOptions()}
                 onSearchResults={handleMessageSearchResults}
                 onJumpToMessage={handleJumpToMessage}
                 onClose={() => {

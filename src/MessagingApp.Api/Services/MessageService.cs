@@ -515,9 +515,13 @@ public class MessageService : IMessageService
         var filters = new List<FilterDefinition<Message>>
         {
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
-            Builders<Message>.Filter.Regex(m => m.Content, new MongoDB.Bson.BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(query), "i")),
             Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false)
         };
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            filters.Add(Builders<Message>.Filter.Regex(m => m.Content, new MongoDB.Bson.BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(query.Trim()), "i")));
+        }
 
         if (senderId.HasValue)
         {

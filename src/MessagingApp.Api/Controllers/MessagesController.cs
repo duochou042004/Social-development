@@ -49,13 +49,13 @@ public class MessagesController : ControllerBase
     }
 
     [HttpGet("{conversationId}/search")]
-    public async Task<IActionResult> SearchMessages(Guid conversationId, [FromQuery] string q, [FromQuery] int limit = 50, [FromQuery] Guid? senderId = null, [FromQuery] string? type = null)
+    public async Task<IActionResult> SearchMessages(Guid conversationId, [FromQuery] string? q, [FromQuery] int limit = 50, [FromQuery] Guid? senderId = null, [FromQuery] string? type = null)
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(q))
+            if (string.IsNullOrWhiteSpace(q) && !senderId.HasValue && string.IsNullOrWhiteSpace(type))
             {
-                return BadRequest(new { message = "Search query is required" });
+                return BadRequest(new { message = "Search query or filter is required" });
             }
 
             var userId = GetUserId();
@@ -67,7 +67,7 @@ public class MessagesController : ControllerBase
                 return Forbid();
             }
 
-            var messages = await _messageService.SearchMessagesAsync(conversationId, q, limit, senderId, type);
+            var messages = await _messageService.SearchMessagesAsync(conversationId, q ?? string.Empty, limit, senderId, type);
             return Ok(messages);
         }
         catch (Exception ex)

@@ -538,11 +538,15 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     signalRService.onGroupDeleted((payload) => {
       const groupId = String(payload);
-      setConversations(prev => prev.filter(conv => conv.groupId !== groupId));
-      if (conversations.find(conv => conv.id === currentConversationId && conv.groupId === groupId)) {
-        setCurrentConversationId(null);
-        setMessages([]);
-      }
+      setConversations(prev => {
+        const removedCurrentConversation = prev.some(conv => conv.id === currentConversationId && conv.groupId === groupId);
+        if (removedCurrentConversation) {
+          setCurrentConversationId(null);
+          setMessages([]);
+        }
+
+        return prev.filter(conv => conv.groupId !== groupId);
+      });
     });
 
     const handleRealtimeGroupMessage = (conversationId: string, message: Message) => {
@@ -583,7 +587,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       signalRService.offReactionUpdated();
       signalRService.offPhase3Events();
     };
-  }, [isAuthenticated, currentConversationId, messages, user?.id, conversations]);
+  }, [isAuthenticated, currentConversationId, user?.id]);
 
   const loadConversations = async () => {
     setLoadingConversations(true);
