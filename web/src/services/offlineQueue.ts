@@ -30,6 +30,7 @@ class OfflineQueueService {
 
   async queueMediaMessage(
     conversationId: string,
+    mediaType: string,
     mediaUrl: string,
     thumbnailUrl?: string,
     metadata?: MessageMetadata
@@ -39,6 +40,7 @@ class OfflineQueueService {
       id,
       conversationId,
       type: 'media',
+      mediaType,
       mediaUrl,
       thumbnailUrl,
       metadata,
@@ -100,7 +102,7 @@ class OfflineQueueService {
           if (message.type === 'text' && message.content) {
             await sendTextFn(message.conversationId, message.content, message.replyToMessageId);
           } else if (message.type === 'media' && message.mediaUrl) {
-            const mediaType = this.getMediaType(message.metadata);
+            const mediaType = message.mediaType || this.getMediaType(message.metadata);
             await sendMediaFn(message.conversationId, mediaType, message.mediaUrl, message.thumbnailUrl, message.metadata);
           }
 
@@ -135,7 +137,7 @@ class OfflineQueueService {
     
     if (metadata.mimeType.startsWith('image/')) return 'image';
     if (metadata.mimeType.startsWith('video/')) return 'video';
-    if (metadata.mimeType.startsWith('audio/')) return 'audio';
+    if (metadata.mimeType.startsWith('audio/')) return 'voice';
     return 'file';
   }
 

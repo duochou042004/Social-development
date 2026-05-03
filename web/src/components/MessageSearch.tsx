@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, X, ArrowDown } from 'lucide-react';
 import type { Message } from '../types';
+import { apiService } from '../services';
 
 interface MessageSearchProps {
   conversationId: string;
@@ -11,6 +12,7 @@ interface MessageSearchProps {
 }
 
 export const MessageSearch: React.FC<MessageSearchProps> = ({
+  conversationId,
   messages,
   onSearchResults,
   onJumpToMessage,
@@ -19,6 +21,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Message[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -26,19 +29,56 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
   }, []);
 
   useEffect(() => {
+    let isCancelled = false;
+
     if (query.length >= 2) {
-      const filtered = messages.filter(msg => 
-        msg.content?.toLowerCase().includes(query.toLowerCase())
-      );
-      setResults(filtered);
-      setCurrentIndex(0);
-      onSearchResults(filtered, query);
+      const search = async () => {
+        setLoading(true);
+        try {
+          const serverResults = await apiService.searchMessages(conversationId, query, 100);
+          if (isCancelled) return;
+
+          const serverIds = new Set(serverResults.map((message) => message.id));
+          const localMatches = messages.filter((message) =>
+            message.content?.toLowerCase().includes(query.toLowerCase()) && !serverIds.has(message.id)
+          );
+          const combined = [...serverResults, ...localMatches].sort(
+            (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+
+          setResults(combined);
+          setCurrentIndex(0);
+          onSearchResults(combined, query);
+        } catch (error) {
+          console.error('Failed to search messages:', error);
+          if (isCancelled) return;
+
+          const filtered = messages.filter(msg =>
+            msg.content?.toLowerCase().includes(query.toLowerCase())
+          );
+          setResults(filtered);
+          setCurrentIndex(0);
+          onSearchResults(filtered, query);
+        } finally {
+          if (!isCancelled) {
+            setLoading(false);
+          }
+        }
+      };
+
+      const timeoutId = window.setTimeout(search, 250);
+
+      return () => {
+        isCancelled = true;
+        clearTimeout(timeoutId);
+      };
     } else {
       setResults([]);
       setCurrentIndex(0);
       onSearchResults([], '');
+      setLoading(false);
     }
-  }, [query, messages, onSearchResults]);
+  }, [query, conversationId, messages, onSearchResults]);
 
   const handleNext = () => {
     if (results.length > 0) {
@@ -102,6 +142,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
             </button>
           </div>
         )}
+        {loading && <span className="text-sm font-bold text-gray-600">Searching...</span>}
         <button
           onClick={onClose}
           className="brutal-btn-white px-2 py-2"

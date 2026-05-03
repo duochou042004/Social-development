@@ -53,6 +53,15 @@ public class MessagesController : ControllerBase
                 return BadRequest(new { message = "Search query is required" });
             }
 
+            var userId = GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
+            if (conversation == null)
+            {
+                return Forbid();
+            }
+
             var messages = await _messageService.SearchMessagesAsync(conversationId, q, limit);
             return Ok(messages);
         }
@@ -180,6 +189,17 @@ public class MessagesController : ControllerBase
                 // Check if user is part of the conversation
                 var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
                 if (conversation == null) continue;
+
+                if (!string.IsNullOrWhiteSpace(request.Comment))
+                {
+                    var commentMessage = await _messageService.CreateMessageAsync(userId.Value, new SendMessageRequest
+                    {
+                        ConversationId = conversationId,
+                        Content = request.Comment.Trim(),
+                        Type = "text"
+                    });
+                    forwardedMessages.Add(commentMessage);
+                }
 
                 // Create forwarded message
                 var forwardRequest = new SendMessageRequest

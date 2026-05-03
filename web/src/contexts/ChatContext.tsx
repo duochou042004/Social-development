@@ -28,7 +28,7 @@ interface ChatContextType {
   searchMessages: (conversationId: string, query: string) => Promise<Message[]>;
   replyToMessage: (message: Message) => void;
   cancelReply: () => void;
-  forwardMessage: (messageId: string, toConversationId: string) => Promise<void>;
+  forwardMessage: (messageId: string, toConversationIds: string[], comment?: string) => Promise<void>;
   clearError: () => void;
 }
 
@@ -700,7 +700,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       if (!navigator.onLine) {
         // Queue for offline
-        await offlineQueueService.queueMediaMessage(conversationId, mediaUrl, thumbnailUrl, metadata);
+        await offlineQueueService.queueMediaMessage(conversationId, type, mediaUrl, thumbnailUrl, metadata);
         console.log('📥 Media message queued for offline sync');
         return;
       }
@@ -719,7 +719,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       
       // Only queue if truly offline, not just SignalR connection issues
       if (!navigator.onLine) {
-        await offlineQueueService.queueMediaMessage(conversationId, mediaUrl, thumbnailUrl, metadata);
+        await offlineQueueService.queueMediaMessage(conversationId, type, mediaUrl, thumbnailUrl, metadata);
         console.log('📥 Media message queued for retry after error');
         
         setMessages((prev) => 
@@ -816,9 +816,9 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setReplyingTo(null);
   };
 
-  const forwardMessage = async (messageId: string, toConversationId: string) => {
+  const forwardMessage = async (messageId: string, toConversationIds: string[], comment?: string) => {
     try {
-      await signalRService.forwardMessage(messageId, toConversationId);
+      await signalRService.forwardMessages(messageId, toConversationIds, comment);
     } catch (error) {
       console.error('Failed to forward message:', error);
       throw error;

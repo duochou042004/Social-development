@@ -95,6 +95,8 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
   currentUserId,
   onReactionClick,
 }) => {
+  const [openEmoji, setOpenEmoji] = useState<string | null>(null);
+
   if (!reactions || reactions.length === 0) return null;
 
   // Group reactions by emoji
@@ -111,18 +113,53 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
       {Object.entries(grouped).map(([emoji, userIds]) => {
         const hasReacted = userIds.includes(currentUserId);
         return (
-          <button
-            key={emoji}
-            onClick={() => onReactionClick(emoji)}
-            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs border-2 transition-colors ${
-              hasReacted
-                ? 'bg-blue-100 border-blue-400'
-                : 'bg-gray-100 border-gray-300 hover:bg-gray-200'
-            }`}
-          >
-            <span>{emoji}</span>
-            {userIds.length > 1 && <span className="text-gray-600">{userIds.length}</span>}
-          </button>
+          <div key={emoji} className="relative">
+            <button
+              onClick={(event) => {
+                if (event.detail === 2) {
+                  onReactionClick(emoji);
+                  setOpenEmoji(null);
+                  return;
+                }
+
+                setOpenEmoji(openEmoji === emoji ? null : emoji);
+              }}
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs border-2 transition-colors ${
+                hasReacted
+                  ? 'bg-blue-100 border-blue-400'
+                  : 'bg-gray-100 border-gray-300 hover:bg-gray-200'
+              }`}
+              title="Click to view reactions, double-click to toggle yours"
+            >
+              <span>{emoji}</span>
+              {userIds.length > 1 && <span className="text-gray-600">{userIds.length}</span>}
+            </button>
+
+            {openEmoji === emoji && (
+              <div className="absolute left-0 bottom-full mb-1 z-40 w-56 rounded-xl border-2 border-black bg-white p-2 shadow-brutal-sm">
+                <div className="mb-1 flex items-center justify-between border-b border-gray-200 pb-1">
+                  <span className="font-bold">{emoji}</span>
+                  <span className="text-xs font-bold text-gray-500">{userIds.length} reaction{userIds.length > 1 ? 's' : ''}</span>
+                </div>
+                <div className="max-h-40 overflow-y-auto space-y-1">
+                  {userIds.map((userId) => (
+                    <div key={userId} className="truncate text-xs font-medium text-gray-700">
+                      {userId === currentUserId ? 'You' : userId}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={() => {
+                    onReactionClick(emoji);
+                    setOpenEmoji(null);
+                  }}
+                  className="mt-2 w-full rounded-lg border-2 border-black bg-yellow-100 px-2 py-1 text-xs font-bold hover:bg-yellow-200"
+                >
+                  {hasReacted ? 'Remove my reaction' : 'Add my reaction'}
+                </button>
+              </div>
+            )}
+          </div>
         );
       })}
     </div>

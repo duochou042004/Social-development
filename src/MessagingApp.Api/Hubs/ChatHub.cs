@@ -452,6 +452,115 @@ public class ChatHub : Hub
         }
     }
 
+    // Phase 2: Forward message to multiple conversations with optional comment
+    public async Task ForwardMessages(string messageId, List<string> toConversationIds, string? comment)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        try
+        {
+            if (toConversationIds.Count == 0)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Select at least one conversation");
+                return;
+            }
+
+            var originalMessage = await _messageService.GetMessageByIdAsync(messageId);
+            if (originalMessage == null)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Message not found");
+                return;
+            }
+
+            foreach (var toConversationId in toConversationIds.Distinct())
+            {
+                if (!Guid.TryParse(toConversationId, out var targetConversationId))
+                {
+                    continue;
+                }
+
+                var targetConversation = await _conversationService.GetConversationByIdAsync(targetConversationId, userId.Value);
+                if (targetConversation == null)
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(comment))
+                {
+                    var commentMessage = await _messageService.CreateMessageAsync(userId.Value, new SendMessageRequest
+                    {
+                        ConversationId = targetConversationId,
+                        Content = comment.Trim(),
+                        Type = "text"
+                    });
+                    await DeliverCreatedMessageAsync(userId.Value, commentMessage, targetConversation);
+                }
+
+                var request = new SendMessageRequest
+                {
+                    ConversationId = targetConversationId,
+                    Content = originalMessage.Content,
+                    Type = originalMessage.Type,
+                    MediaUrl = originalMessage.MediaUrl,
+                    ThumbnailUrl = originalMessage.ThumbnailUrl,
+                    IsForwarded = true,
+                    Metadata = originalMessage.Metadata != null ? new MessageMetadataDto
+                    {
+                        Duration = originalMessage.Metadata.Duration,
+                        Size = originalMessage.Metadata.Size,
+                        Width = originalMessage.Metadata.Width,
+                        Height = originalMessage.Metadata.Height,
+                        Waveform = originalMessage.Metadata.Waveform,
+                        FileName = originalMessage.Metadata.FileName,
+                        MimeType = originalMessage.Metadata.MimeType
+                    } : null
+                };
+
+                var forwardedMessage = await _messageService.CreateMessageAsync(userId.Value, request);
+                await DeliverCreatedMessageAsync(userId.Value, forwardedMessage, targetConversation);
+            }
+
+            _logger.LogInformation("Message {MessageId} forwarded to {Count} conversations by user {UserId}",
+                messageId, toConversationIds.Count, userId.Value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error forwarding messages");
+            await Clients.Caller.SendAsync("MessageError", "Failed to forward message");
+        }
+    }
+
+    private async Task DeliverCreatedMessageAsync(Guid senderId, MessageDto message, ConversationDto conversation)
+    {
+        await Clients.Caller.SendAsync("MessageSent", message);
+
+        var delivered = false;
+        foreach (var participant in conversation.Participants)
+        {
+            if (participant.Id == senderId) continue;
+
+            if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+            {
+                message.Status = "delivered";
+                await Clients.Client(connectionId).SendAsync("ReceiveMessage", message);
+                await _conversationService.IncrementUnreadCountAsync(message.ConversationId, participant.Id);
+                delivered = true;
+            }
+        }
+
+        if (delivered)
+        {
+            await _messageService.UpdateMessageStatusAsync(message.Id, "delivered");
+            await Clients.Caller.SendAsync("MessageStatusUpdated", new
+            {
+                MessageId = message.Id,
+                Status = "delivered",
+                ReadAt = (DateTime?)null
+            });
+        }
+    }
+
     public async Task TypingIndicator(Guid conversationId, bool isTyping)
     {
         var userId = GetUserId();

@@ -155,6 +155,13 @@ class SignalRService {
     await this.connection.invoke('ForwardMessage', messageId, toConversationId);
   }
 
+  async forwardMessages(messageId: string, toConversationIds: string[], comment?: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('ForwardMessages', messageId, toConversationIds, comment || null);
+  }
+
   // Send typing indicator
   async sendTypingIndicator(conversationId: string, isTyping: boolean): Promise<void> {
     if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {

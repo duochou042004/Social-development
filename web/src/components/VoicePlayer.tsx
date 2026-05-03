@@ -18,6 +18,7 @@ export const VoicePlayer: React.FC<VoicePlayerProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(duration);
+  const [playbackRate, setPlaybackRate] = useState(1);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -55,6 +56,16 @@ export const VoicePlayer: React.FC<VoicePlayerProps> = ({
       audio.pause();
     } else {
       audio.play();
+    }
+  };
+
+  const togglePlaybackRate = () => {
+    const rates = [1, 1.5, 2];
+    const currentIndex = rates.indexOf(playbackRate);
+    const nextRate = rates[(currentIndex + 1) % rates.length];
+    setPlaybackRate(nextRate);
+    if (audioRef.current) {
+      audioRef.current.playbackRate = nextRate;
     }
   };
 
@@ -124,6 +135,16 @@ export const VoicePlayer: React.FC<VoicePlayerProps> = ({
       <span className={`text-xs font-mono min-w-[40px] text-right ${isOwn ? 'text-white' : 'text-gray-600'}`}>
         {formatTime(isPlaying ? currentTime : audioDuration)}
       </span>
+
+      <button
+        onClick={togglePlaybackRate}
+        className={`rounded-full border-2 border-black px-2 py-1 text-xs font-bold ${
+          isOwn ? 'bg-white text-black hover:bg-gray-100' : 'bg-yellow-100 text-gray-800 hover:bg-yellow-200'
+        }`}
+        title="Playback speed"
+      >
+        {playbackRate}x
+      </button>
     </div>
   );
 };
