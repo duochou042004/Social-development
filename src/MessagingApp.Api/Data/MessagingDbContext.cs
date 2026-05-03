@@ -16,6 +16,9 @@ public class MessagingDbContext : DbContext
     public DbSet<StickerPack> StickerPacks { get; set; } = null!;
     public DbSet<Sticker> Stickers { get; set; } = null!;
     public DbSet<UserStickerPack> UserStickerPacks { get; set; } = null!;
+    public DbSet<Group> Groups { get; set; } = null!;
+    public DbSet<UserGroup> UserGroups { get; set; } = null!;
+    public DbSet<GroupSettings> GroupSettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +29,59 @@ public class MessagingDbContext : DbContext
         {
             entity.HasIndex(u => u.PhoneNumber).IsUnique();
             entity.Property(u => u.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+        });
+
+        // Group configuration
+        modelBuilder.Entity<Group>(entity =>
+        {
+            entity.HasIndex(g => g.ConversationId).IsUnique();
+            entity.HasIndex(g => g.OwnerId);
+            entity.Property(g => g.Type).HasDefaultValue("Group");
+            entity.Property(g => g.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(g => g.IsDeleted).HasDefaultValue(false);
+
+            entity.HasOne(g => g.Conversation)
+                .WithOne()
+                .HasForeignKey<Group>(g => g.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(g => g.Owner)
+                .WithMany()
+                .HasForeignKey(g => g.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // UserGroup configuration
+        modelBuilder.Entity<UserGroup>(entity =>
+        {
+            entity.HasIndex(ug => new { ug.UserId, ug.GroupId }).IsUnique();
+            entity.HasIndex(ug => ug.GroupId);
+            entity.Property(ug => ug.Role).HasDefaultValue("Member");
+            entity.Property(ug => ug.JoinedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(ug => ug.UnreadCount).HasDefaultValue(0);
+
+            entity.HasOne(ug => ug.User)
+                .WithMany()
+                .HasForeignKey(ug => ug.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ug => ug.Group)
+                .WithMany(g => g.UserGroups)
+                .HasForeignKey(ug => ug.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // GroupSettings configuration
+        modelBuilder.Entity<GroupSettings>(entity =>
+        {
+            entity.Property(gs => gs.WhoCanSendMessage).HasDefaultValue("AllMembers");
+            entity.Property(gs => gs.WhoCanAddMember).HasDefaultValue("OnlyAdmins");
+            entity.Property(gs => gs.WhoCanEditInfo).HasDefaultValue("OnlyAdmins");
+
+            entity.HasOne(gs => gs.Group)
+                .WithOne(g => g.Settings)
+                .HasForeignKey<GroupSettings>(gs => gs.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Conversation configuration

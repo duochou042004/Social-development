@@ -100,6 +100,7 @@ builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();
+builder.Services.AddScoped<IGroupService, GroupService>();
 
 // Add HttpClient for external API calls (Giphy)
 builder.Services.AddHttpClient();
