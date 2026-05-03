@@ -16,6 +16,11 @@ public class ConversationDto
     public List<UserDto> Participants { get; set; } = new();
     public MessageDto? LastMessage { get; set; }
     public int UnreadCount { get; set; }
+    public Guid? GroupId { get; set; }
+    public string? GroupName { get; set; }
+    public string? GroupAvatarUrl { get; set; }
+    public int? MemberCount { get; set; }
+    public string? CurrentUserRole { get; set; }
 }
 
 public class ConversationListDto
@@ -26,4 +31,9 @@ public class ConversationListDto
     public MessageDto? LastMessage { get; set; }
     public int UnreadCount { get; set; }
     public DateTime CreatedAt { get; set; }
+    public Guid? GroupId { get; set; }
+    public string? GroupName { get; set; }
+    public string? GroupAvatarUrl { get; set; }
+    public int? MemberCount { get; set; }
+    public string? CurrentUserRole { get; set; }
 }

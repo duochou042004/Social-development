@@ -22,6 +22,32 @@ namespace MessagingApp.Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MessagingApp.Api.Models.Channel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("LastPostAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PostCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("SubscriberCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Channels");
+                });
+
             modelBuilder.Entity("MessagingApp.Api.Models.Conversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -101,6 +127,55 @@ namespace MessagingApp.Api.Migrations
                     b.ToTable("Groups");
                 });
 
+            modelBuilder.Entity("MessagingApp.Api.Models.GroupInviteLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsRevoked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("UsedCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("GroupInviteLinks");
+                });
+
             modelBuilder.Entity("MessagingApp.Api.Models.GroupSettings", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -133,6 +208,37 @@ namespace MessagingApp.Api.Migrations
                     b.HasKey("GroupId");
 
                     b.ToTable("GroupSettings");
+                });
+
+            modelBuilder.Entity("MessagingApp.Api.Models.PinnedMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("PinnedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid>("PinnedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PinnedById");
+
+                    b.HasIndex("GroupId", "MessageId")
+                        .IsUnique();
+
+                    b.ToTable("PinnedMessages");
                 });
 
             modelBuilder.Entity("MessagingApp.Api.Models.RefreshToken", b =>
@@ -270,6 +376,42 @@ namespace MessagingApp.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("MessagingApp.Api.Models.UserChannel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("MutedUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NotificationSetting")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("All");
+
+                    b.Property<DateTime>("SubscribedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChannelId");
+
+                    b.HasIndex("UserId", "ChannelId")
+                        .IsUnique();
+
+                    b.ToTable("UserChannels");
+                });
+
             modelBuilder.Entity("MessagingApp.Api.Models.UserConversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -375,6 +517,17 @@ namespace MessagingApp.Api.Migrations
                     b.ToTable("UserStickerPacks");
                 });
 
+            modelBuilder.Entity("MessagingApp.Api.Models.Channel", b =>
+                {
+                    b.HasOne("MessagingApp.Api.Models.Group", "Group")
+                        .WithOne("Channel")
+                        .HasForeignKey("MessagingApp.Api.Models.Channel", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+                });
+
             modelBuilder.Entity("MessagingApp.Api.Models.Group", b =>
                 {
                     b.HasOne("MessagingApp.Api.Models.Conversation", "Conversation")
@@ -394,6 +547,25 @@ namespace MessagingApp.Api.Migrations
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("MessagingApp.Api.Models.GroupInviteLink", b =>
+                {
+                    b.HasOne("MessagingApp.Api.Models.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MessagingApp.Api.Models.Group", "Group")
+                        .WithMany("InviteLinks")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Group");
+                });
+
             modelBuilder.Entity("MessagingApp.Api.Models.GroupSettings", b =>
                 {
                     b.HasOne("MessagingApp.Api.Models.Group", "Group")
@@ -403,6 +575,25 @@ namespace MessagingApp.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("MessagingApp.Api.Models.PinnedMessage", b =>
+                {
+                    b.HasOne("MessagingApp.Api.Models.Group", "Group")
+                        .WithMany("PinnedMessages")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MessagingApp.Api.Models.User", "PinnedBy")
+                        .WithMany()
+                        .HasForeignKey("PinnedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("PinnedBy");
                 });
 
             modelBuilder.Entity("MessagingApp.Api.Models.RefreshToken", b =>
@@ -425,6 +616,25 @@ namespace MessagingApp.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("StickerPack");
+                });
+
+            modelBuilder.Entity("MessagingApp.Api.Models.UserChannel", b =>
+                {
+                    b.HasOne("MessagingApp.Api.Models.Channel", "Channel")
+                        .WithMany("UserChannels")
+                        .HasForeignKey("ChannelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MessagingApp.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Channel");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MessagingApp.Api.Models.UserConversation", b =>
@@ -484,6 +694,11 @@ namespace MessagingApp.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MessagingApp.Api.Models.Channel", b =>
+                {
+                    b.Navigation("UserChannels");
+                });
+
             modelBuilder.Entity("MessagingApp.Api.Models.Conversation", b =>
                 {
                     b.Navigation("UserConversations");
@@ -491,6 +706,12 @@ namespace MessagingApp.Api.Migrations
 
             modelBuilder.Entity("MessagingApp.Api.Models.Group", b =>
                 {
+                    b.Navigation("Channel");
+
+                    b.Navigation("InviteLinks");
+
+                    b.Navigation("PinnedMessages");
+
                     b.Navigation("Settings");
 
                     b.Navigation("UserGroups");

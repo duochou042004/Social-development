@@ -43,5 +43,19 @@ public class MongoDbContext
             .Ascending(m => m.Type)
             .Descending(m => m.CreatedAt);
         await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(typeIndexKeys));
+
+        var groupIndexKeys = Builders<Message>.IndexKeys
+            .Ascending(m => m.GroupId)
+            .Descending(m => m.CreatedAt);
+        await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(groupIndexKeys));
+
+        var pinIndexKeys = Builders<Message>.IndexKeys
+            .Ascending(m => m.GroupId)
+            .Ascending(m => m.IsPinned)
+            .Descending(m => m.CreatedAt);
+        await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(pinIndexKeys));
+
+        var mentionIndexKeys = Builders<Message>.IndexKeys.Ascending(m => m.Mentions);
+        await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(mentionIndexKeys));
     }
 }

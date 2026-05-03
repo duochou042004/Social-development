@@ -45,4 +45,7 @@ public class Group
 
     public ICollection<UserGroup> UserGroups { get; set; } = new List<UserGroup>();
     public GroupSettings? Settings { get; set; }
+    public Channel? Channel { get; set; }
+    public ICollection<GroupInviteLink> InviteLinks { get; set; } = new List<GroupInviteLink>();
+    public ICollection<PinnedMessage> PinnedMessages { get; set; } = new List<PinnedMessage>();
 }

@@ -17,9 +17,12 @@ export interface MessageReaction {
 export interface Message {
   id: string;
   conversationId: string;
+  groupId?: string;
   senderId: string;
+  senderDisplayName?: string;
+  senderAvatarUrl?: string;
   content?: string;
-  type: 'text' | 'image' | 'video' | 'voice' | 'sticker' | 'gif' | 'file';
+  type: 'text' | 'image' | 'video' | 'voice' | 'sticker' | 'gif' | 'file' | 'system';
   mediaUrl?: string;
   thumbnailUrl?: string;
   metadata?: MessageMetadata;
@@ -30,6 +33,12 @@ export interface Message {
   isEdited: boolean;
   editedAt?: string;
   isForwarded: boolean;
+  mentions?: string[];
+  isPinned?: boolean;
+  isSystemMessage?: boolean;
+  systemMessageType?: string;
+  viewCount?: number;
+  viewedBy?: string[];
   isDeletedForEveryone: boolean;
   deletedForUsers?: string[];
   createdAt: string;
@@ -40,6 +49,7 @@ export interface Message {
 
 export interface SendMessageRequest {
   conversationId: string;
+  groupId?: string;
   content?: string;
   type?: string;
   mediaUrl?: string;
@@ -48,6 +58,7 @@ export interface SendMessageRequest {
   replyToMessageId?: string;
   isForwarded?: boolean;
   tempId?: string;
+  mentions?: string[];
 }
 
 export interface Conversation {
@@ -57,6 +68,11 @@ export interface Conversation {
   participants: import('./auth').User[];
   lastMessage?: Message;
   unreadCount: number;
+  groupId?: string;
+  groupName?: string;
+  groupAvatarUrl?: string;
+  memberCount?: number;
+  currentUserRole?: 'Owner' | 'Admin' | 'Member';
 }
 
 export interface ConversationListItem {
@@ -66,6 +82,11 @@ export interface ConversationListItem {
   lastMessage?: Message;
   unreadCount: number;
   createdAt: string;
+  groupId?: string;
+  groupName?: string;
+  groupAvatarUrl?: string;
+  memberCount?: number;
+  currentUserRole?: 'Owner' | 'Admin' | 'Member';
 }
 
 export interface CreateConversationRequest {
@@ -89,4 +110,68 @@ export interface MediaUploadResult {
   duration?: number;
   mimeType?: string;
   error?: string;
+}
+
+export interface GroupMember {
+  userId: string;
+  displayName: string;
+  avatarUrl?: string;
+  role: 'Owner' | 'Admin' | 'Member';
+  joinedAt: string;
+  mutedUntil?: string;
+  isBanned: boolean;
+}
+
+export interface GroupSettings {
+  whoCanSendMessage: 'AllMembers' | 'OnlyAdmins';
+  whoCanAddMember: 'AllMembers' | 'OnlyAdmins';
+  whoCanEditInfo: 'AllMembers' | 'OnlyAdmins';
+  requireApprovalToJoin: boolean;
+}
+
+export interface Group {
+  id: string;
+  conversationId: string;
+  name: string;
+  description?: string;
+  avatarUrl?: string;
+  ownerId: string;
+  type: 'Group' | 'Channel';
+  isPublic: boolean;
+  createdAt: string;
+  memberCount: number;
+  currentUserRole: 'Owner' | 'Admin' | 'Member';
+  settings?: GroupSettings;
+  members: GroupMember[];
+}
+
+export interface CreateGroupRequest {
+  name: string;
+  description?: string;
+  avatarUrl?: string;
+  memberIds: string[];
+}
+
+export interface Channel {
+  id: string;
+  conversationId: string;
+  name: string;
+  description?: string;
+  avatarUrl?: string;
+  ownerId: string;
+  isPublic: boolean;
+  category?: string;
+  subscriberCount: number;
+  postCount: number;
+  createdAt: string;
+  isSubscribed: boolean;
+  currentUserRole?: 'Owner' | 'Admin' | 'Member';
+}
+
+export interface CreateChannelRequest {
+  name: string;
+  description?: string;
+  avatarUrl?: string;
+  isPublic: boolean;
+  category?: string;
 }

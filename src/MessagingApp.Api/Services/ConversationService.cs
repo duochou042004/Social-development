@@ -62,6 +62,7 @@ public class ConversationService : IConversationService
         }
 
         var lastMessage = await _messageService.GetLastMessageAsync(conversationId);
+        var groupInfo = await GetConversationGroupInfoAsync(conversationId, currentUserId);
 
         return new ConversationDto
         {
@@ -78,7 +79,12 @@ public class ConversationService : IConversationService
                 LastSeenAt = uc.User.LastSeenAt
             }).ToList(),
             LastMessage = lastMessage,
-            UnreadCount = userConversation.UnreadCount
+            UnreadCount = userConversation.UnreadCount,
+            GroupId = groupInfo?.GroupId,
+            GroupName = groupInfo?.GroupName,
+            GroupAvatarUrl = groupInfo?.GroupAvatarUrl,
+            MemberCount = groupInfo?.MemberCount,
+            CurrentUserRole = groupInfo?.CurrentUserRole
         };
     }
 
@@ -102,6 +108,7 @@ public class ConversationService : IConversationService
                 .FirstOrDefault();
 
             var lastMessage = await _messageService.GetLastMessageAsync(uc.ConversationId);
+            var groupInfo = await GetConversationGroupInfoAsync(uc.ConversationId, userId);
 
             result.Add(new ConversationListDto
             {
@@ -118,7 +125,12 @@ public class ConversationService : IConversationService
                 } : null,
                 LastMessage = lastMessage,
                 UnreadCount = uc.UnreadCount,
-                CreatedAt = uc.Conversation.CreatedAt
+                CreatedAt = uc.Conversation.CreatedAt,
+                GroupId = groupInfo?.GroupId,
+                GroupName = groupInfo?.GroupName,
+                GroupAvatarUrl = groupInfo?.GroupAvatarUrl,
+                MemberCount = groupInfo?.MemberCount,
+                CurrentUserRole = groupInfo?.CurrentUserRole
             });
         }
 
@@ -240,5 +252,38 @@ public class ConversationService : IConversationService
             userConversation.UnreadCount = 0;
             await _dbContext.SaveChangesAsync();
         }
+    }
+
+    private async Task<ConversationGroupInfo?> GetConversationGroupInfoAsync(Guid conversationId, Guid currentUserId)
+    {
+        var group = await _dbContext.Groups
+            .Include(g => g.UserGroups)
+            .Include(g => g.Channel)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.ConversationId == conversationId && !g.IsDeleted);
+
+        if (group == null)
+        {
+            return null;
+        }
+
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        return new ConversationGroupInfo
+        {
+            GroupId = group.Id,
+            GroupName = group.Name,
+            GroupAvatarUrl = group.AvatarUrl,
+            MemberCount = group.Type == "Channel" ? group.Channel?.SubscriberCount ?? 0 : group.UserGroups.Count(ug => !ug.IsBanned),
+            CurrentUserRole = currentMember?.Role
+        };
+    }
+
+    private sealed class ConversationGroupInfo
+    {
+        public Guid GroupId { get; set; }
+        public string GroupName { get; set; } = string.Empty;
+        public string? GroupAvatarUrl { get; set; }
+        public int MemberCount { get; set; }
+        public string? CurrentUserRole { get; set; }
     }
 }

@@ -16,6 +16,11 @@ public class Message
     [BsonRepresentation(BsonType.String)]
     public Guid ConversationId { get; set; }
 
+    [BsonElement("groupId")]
+    [BsonRepresentation(BsonType.String)]
+    [BsonIgnoreIfDefault]
+    public Guid? GroupId { get; set; }
+
     [BsonElement("senderId")]
     [BsonRepresentation(BsonType.String)]
     public Guid SenderId { get; set; }
@@ -54,6 +59,26 @@ public class Message
 
     [BsonElement("isForwarded")]
     public bool IsForwarded { get; set; } = false;
+
+    [BsonElement("mentions")]
+    [BsonIgnoreIfNull]
+    public List<Guid>? Mentions { get; set; } = new();
+
+    [BsonElement("isPinned")]
+    public bool IsPinned { get; set; }
+
+    [BsonElement("isSystemMessage")]
+    public bool IsSystemMessage { get; set; }
+
+    [BsonElement("systemMessageType")]
+    public string? SystemMessageType { get; set; }
+
+    [BsonElement("viewCount")]
+    public int ViewCount { get; set; }
+
+    [BsonElement("viewedBy")]
+    [BsonIgnoreIfNull]
+    public List<Guid>? ViewedBy { get; set; } = new();
 
     [BsonElement("deletedForUsers")]
     [BsonIgnoreIfNull]

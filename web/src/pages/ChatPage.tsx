@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth, useChat } from '../contexts';
 import { useNavigate } from 'react-router-dom';
-import { Menu, Settings, X, MessageSquare, Send, Loader, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon } from 'lucide-react';
+import { Menu, Settings, X, MessageSquare, Send, Loader, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon, Users, Radio } from 'lucide-react';
 import { apiService } from '../services';
 import { 
   Avatar, 
@@ -22,7 +22,7 @@ import {
   StickerPicker
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
-import type { User, Message, MessageMetadata } from '../types';
+import type { User, Message, MessageMetadata, Channel } from '../types';
 
 const ChatPage: React.FC = () => {
   const navigate = useNavigate();
@@ -34,6 +34,7 @@ const ChatPage: React.FC = () => {
     typingUsers,
     loadingConversations,
     loadingMessages,
+    loadConversations,
     replyingTo,
     error,
     setCurrentConversation,
@@ -99,6 +100,19 @@ const ChatPage: React.FC = () => {
   const [lastTap, setLastTap] = useState<{ messageId: string; time: number } | null>(null);
   const [forwardTargets, setForwardTargets] = useState<Set<string>>(new Set());
   const [forwardComment, setForwardComment] = useState('');
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const [showExploreChannels, setShowExploreChannels] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [groupDescription, setGroupDescription] = useState('');
+  const [selectedGroupMembers, setSelectedGroupMembers] = useState<User[]>([]);
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
+  const [memberSearchResults, setMemberSearchResults] = useState<User[]>([]);
+  const [channelName, setChannelName] = useState('');
+  const [channelDescription, setChannelDescription] = useState('');
+  const [channelCategory, setChannelCategory] = useState('');
+  const [channelIsPublic, setChannelIsPublic] = useState(true);
+  const [channels, setChannels] = useState<Channel[]>([]);
 
   // Auto scroll to bottom when new messages arrive
   useEffect(() => {
@@ -162,6 +176,89 @@ const ChatPage: React.FC = () => {
     }
   };
 
+  const conversationUser = (conv: typeof conversations[number] | undefined): User | null => {
+    if (!conv) return null;
+    if (conv.type === 'Group' || conv.type === 'Channel') {
+      return {
+        id: conv.groupId || conv.id,
+        phoneNumber: conv.type === 'Channel' ? `${conv.memberCount || 0} subscribers` : `${conv.memberCount || 0} members`,
+        displayName: conv.groupName || (conv.type === 'Channel' ? 'Channel' : 'Group'),
+        avatarUrl: conv.groupAvatarUrl,
+        createdAt: conv.createdAt
+      };
+    }
+
+    return conv.otherUser || null;
+  };
+
+  const getMessageSender = (message: Message): User | undefined => {
+    if (!message.senderDisplayName && !message.senderAvatarUrl) return undefined;
+    return {
+      id: message.senderId,
+      phoneNumber: '',
+      displayName: message.senderDisplayName || 'Member',
+      avatarUrl: message.senderAvatarUrl,
+      createdAt: message.createdAt
+    };
+  };
+
+  const handleMemberSearch = async (query: string) => {
+    setMemberSearchQuery(query);
+    if (query.length < 2) {
+      setMemberSearchResults([]);
+      return;
+    }
+
+    const results = await apiService.searchUsers(query);
+    setMemberSearchResults(results.filter(result => result.id !== user?.id && !selectedGroupMembers.some(member => member.id === result.id)));
+  };
+
+  const handleCreateGroup = async () => {
+    if (!groupName.trim()) return;
+    const group = await apiService.createGroup({
+      name: groupName.trim(),
+      description: groupDescription.trim() || undefined,
+      memberIds: selectedGroupMembers.map(member => member.id)
+    });
+    await loadConversations();
+    await setCurrentConversation(group.conversationId);
+    setShowCreateGroup(false);
+    setGroupName('');
+    setGroupDescription('');
+    setSelectedGroupMembers([]);
+    setMemberSearchQuery('');
+    setMemberSearchResults([]);
+  };
+
+  const handleCreateChannel = async () => {
+    if (!channelName.trim()) return;
+    const channel = await apiService.createChannel({
+      name: channelName.trim(),
+      description: channelDescription.trim() || undefined,
+      category: channelCategory.trim() || undefined,
+      isPublic: channelIsPublic
+    });
+    await loadConversations();
+    await setCurrentConversation(channel.conversationId);
+    setShowCreateChannel(false);
+    setChannelName('');
+    setChannelDescription('');
+    setChannelCategory('');
+    setChannelIsPublic(true);
+  };
+
+  const handleExploreChannels = async () => {
+    const result = await apiService.exploreChannels();
+    setChannels(result);
+    setShowExploreChannels(true);
+  };
+
+  const handleSubscribeChannel = async (channel: Channel) => {
+    await apiService.subscribeChannel(channel.id);
+    await loadConversations();
+    setChannels(prev => prev.map(item => item.id === channel.id ? { ...item, isSubscribed: true, subscriberCount: item.subscriberCount + 1 } : item));
+  };
+
   const handleSendMessage = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!messageInput.trim() || !currentConversationId) return;
@@ -171,12 +268,27 @@ const ChatPage: React.FC = () => {
         await editMessage(editingMessage.id, messageInput);
         setEditingMessage(null);
       } else {
-        await sendMessage(currentConversationId, messageInput, replyingTo?.id);
+        const mentions = await buildMentions(messageInput);
+        await sendMessage(currentConversationId, messageInput, replyingTo?.id, mentions);
       }
       setMessageInput('');
     } catch (error) {
       console.error('Failed to send message:', error);
     }
+  };
+
+  const buildMentions = async (content: string): Promise<string[]> => {
+    if (!currentConversation?.groupId || !/@/i.test(content)) return [];
+
+    const members = await apiService.getGroupMembers(currentConversation.groupId, 0, 100);
+    if (content.toLowerCase().includes('@all')) {
+      return members.map(member => member.userId).filter(id => id !== user?.id);
+    }
+
+    const lowerContent = content.toLowerCase();
+    return members
+      .filter(member => lowerContent.includes(`@${member.displayName.toLowerCase()}`))
+      .map(member => member.userId);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -295,6 +407,23 @@ const ChatPage: React.FC = () => {
     );
   };
 
+  const renderMessageText = (message: Message): React.ReactNode => {
+    const content = message.content || '';
+    if (searchHighlightedMessages.has(message.id) && currentSearchQuery) {
+      return highlightText(content, currentSearchQuery);
+    }
+
+    if (message.mentions?.includes(user?.id || '') || content.toLowerCase().includes('@all')) {
+      const parts = content.split(/(@all|@[^\s]+)/gi);
+      return parts.map((part, index) => part.startsWith('@')
+        ? <mark key={index} className="bg-blue-200 text-blue-900 font-black rounded px-1">{part}</mark>
+        : <React.Fragment key={index}>{part}</React.Fragment>
+      );
+    }
+
+    return content;
+  };
+
   const handleReaction = async (messageId: string, emoji: string) => {
     // Check if user already reacted with this emoji
     const message = messages.find(m => m.id === messageId);
@@ -348,6 +477,7 @@ const ChatPage: React.FC = () => {
   };
 
   const currentConversation = conversations.find((c) => c.id === currentConversationId);
+  const canSendInCurrentConversation = currentConversation?.type !== 'Channel' || currentConversation.currentUserRole === 'Owner' || currentConversation.currentUserRole === 'Admin';
   const typingUsersInCurrentConv = currentConversationId
     ? typingUsers.get(currentConversationId) || []
     : [];
@@ -430,6 +560,19 @@ const ChatPage: React.FC = () => {
           >
             {showSearch ? '← Back to Chats' : '+ New Chat'}
           </button>
+          {!showSearch && (
+            <div className="grid grid-cols-2 gap-2 mb-3 sm:mb-4">
+              <button onClick={() => setShowCreateGroup(true)} className="brutal-btn-white text-xs sm:text-sm py-2 flex items-center justify-center gap-2">
+                <Users size={16} /> Group
+              </button>
+              <button onClick={() => setShowCreateChannel(true)} className="brutal-btn-white text-xs sm:text-sm py-2 flex items-center justify-center gap-2">
+                <Radio size={16} /> Channel
+              </button>
+              <button onClick={handleExploreChannels} className="brutal-btn-white col-span-2 text-xs sm:text-sm py-2">
+                Explore channels
+              </button>
+            </div>
+          )}
 
           {/* Search */}
           {showSearch && (
@@ -479,7 +622,7 @@ const ChatPage: React.FC = () => {
                 key={conv.id}
                 conversationId={conv.id}
                 onSwipeLeft={() => {
-                  if (window.confirm(`Delete conversation with ${conv.otherUser?.displayName}?`)) {
+                  if (window.confirm(`Delete conversation with ${conversationUser(conv)?.displayName}?`)) {
                     // TODO: Implement delete conversation API
                     console.log('Delete conversation:', conv.id);
                   }
@@ -493,10 +636,10 @@ const ChatPage: React.FC = () => {
                   className={`conversation-item ${conv.id === currentConversationId ? 'active' : ''}`}
                 >
                   <div className="flex items-center gap-2.5 sm:gap-3">
-                    <Avatar user={conv.otherUser} size="md" />
+                    <Avatar user={conversationUser(conv)} size="md" fallbackColor={conv.type === 'Channel' ? '#BFDBFE' : conv.type === 'Group' ? '#BBF7D0' : '#FCA5A5'} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-0.5 sm:mb-1">
-                      <p className="font-bold text-base sm:text-lg truncate">{conv.otherUser?.displayName}</p>
+                      <p className="font-bold text-base sm:text-lg truncate">{conversationUser(conv)?.displayName}</p>
                       {conv.unreadCount > 0 && (
                         <span className="brutal-badge-danger text-xs px-1.5 sm:px-2">
                           {conv.unreadCount}
@@ -554,11 +697,13 @@ const ChatPage: React.FC = () => {
                   onClick={() => currentConversation.otherUser && navigate(`/profile/${currentConversation.otherUser.id}`)}
                   className="flex items-center gap-2 sm:gap-3 cursor-pointer hover:bg-[#FCD34D] transition-colors rounded-lg p-1.5 sm:p-2 -m-1.5 sm:-m-2 flex-1 min-w-0"
                 >
-                  <Avatar user={currentConversation.otherUser} size="md" />
+                  <Avatar user={conversationUser(currentConversation)} size="md" fallbackColor={currentConversation.type === 'Channel' ? '#BFDBFE' : currentConversation.type === 'Group' ? '#BBF7D0' : '#FCA5A5'} />
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-base sm:text-xl truncate">{currentConversation.otherUser?.displayName}</p>
+                    <p className="font-bold text-base sm:text-xl truncate">{conversationUser(currentConversation)?.displayName}</p>
                     <p className="text-xs sm:text-sm font-medium text-gray-600 truncate">
-                      {currentConversation.otherUser?.phoneNumber}
+                      {currentConversation.type === 'Group' || currentConversation.type === 'Channel'
+                        ? `${currentConversation.memberCount || 0} ${currentConversation.type === 'Channel' ? 'subscribers' : 'members'} · ${currentConversation.currentUserRole || 'Member'}`
+                        : currentConversation.otherUser?.phoneNumber}
                     </p>
                   </div>
                 </div>
@@ -646,7 +791,7 @@ const ChatPage: React.FC = () => {
                             onClick={() => handleDoubleTap(message.id)}
                           >
                             {!isOwn && (
-                              <Avatar user={currentConversation.otherUser} size="sm" className="mr-2 mt-1" />
+                              <Avatar user={currentConversation.type === 'Group' || currentConversation.type === 'Channel' ? getMessageSender(message) : currentConversation.otherUser} size="sm" className="mr-2 mt-1" />
                             )}
                             <div className="relative">
                               <div
@@ -657,6 +802,16 @@ const ChatPage: React.FC = () => {
                                 } cursor-pointer select-none`}
                               >
                                 {/* Forward indicator */}
+                                {!isOwn && (currentConversation.type === 'Group' || currentConversation.type === 'Channel') && (
+                                  <p className="text-xs font-black mb-1 text-blue-700">
+                                    {getMessageSender(message)?.displayName || 'Member'}
+                                  </p>
+                                )}
+
+                                {message.isSystemMessage && (
+                                  <p className="text-center text-xs font-bold opacity-75 italic">{message.content}</p>
+                                )}
+
                                 {message.isForwarded && (
                                   <div className="flex items-center gap-1 mb-1 text-xs opacity-60 italic">
                                     <Forward size={12} />
@@ -735,11 +890,9 @@ const ChatPage: React.FC = () => {
                                 )}
                                 
                                 {/* Text content */}
-                                {message.content && (
+                                {message.content && !message.isSystemMessage && (
                                   <p className="break-words">
-                                    {searchHighlightedMessages.has(message.id) && currentSearchQuery
-                                        ? highlightText(message.content, currentSearchQuery)
-                                        : message.content}
+                                    {renderMessageText(message)}
                                   </p>
                                 )}
                                 
@@ -761,6 +914,9 @@ const ChatPage: React.FC = () => {
                                       {message.status === 'sent' && <Check size={12} className="text-gray-400" />}
                                       {message.status === 'delivered' && <CheckCheck size={12} className="text-gray-600" />}
                                       {message.status === 'read' && <CheckCheck size={12} className="text-blue-500" />}
+                                      {currentConversation.type === 'Channel' && typeof message.viewCount === 'number' && (
+                                        <span className="ml-1 text-gray-600">{message.viewCount} views</span>
+                                      )}
                                     </span>
                                   )}
                                 </div>
@@ -808,6 +964,12 @@ const ChatPage: React.FC = () => {
             {/* Message Input - Sticky at bottom */}
             <div className="border-t-4 border-black bg-white p-3 sm:p-4 flex-shrink-0">
               {/* Reply Preview */}
+              {!canSendInCurrentConversation && (
+                <div className="brutal-badge-warning w-full text-center mb-2">
+                  Only channel admins can publish posts.
+                </div>
+              )}
+
               {replyingTo && (
                 <div className="flex items-center gap-2 mb-2 p-2 bg-blue-50 border-l-4 border-blue-500 rounded-r-lg">
                   <span className="text-sm text-gray-600 flex-1 truncate flex items-center gap-1">
@@ -844,6 +1006,7 @@ const ChatPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowMediaPicker(!showMediaPicker)}
+                      disabled={!canSendInCurrentConversation}
                       className="brutal-btn-white p-2 sm:p-3"
                       title="Attach media"
                     >
@@ -862,6 +1025,7 @@ const ChatPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowMoreOptions(!showMoreOptions)}
+                      disabled={!canSendInCurrentConversation}
                       className="brutal-btn-white p-2"
                       title="More options"
                     >
@@ -920,6 +1084,7 @@ const ChatPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowGifPicker(true)}
+                    disabled={!canSendInCurrentConversation}
                     className="brutal-btn-white p-3 hidden sm:flex"
                     title="Send GIF"
                   >
@@ -929,6 +1094,7 @@ const ChatPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowStickerPicker(true)}
+                    disabled={!canSendInCurrentConversation}
                     className="brutal-btn-white p-3 hidden sm:flex"
                     title="Send Sticker"
                   >
@@ -938,6 +1104,7 @@ const ChatPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowVoiceRecorder(true)}
+                    disabled={!canSendInCurrentConversation}
                     className="brutal-btn-white p-3 hidden sm:flex"
                     title="Voice message"
                   >
@@ -951,6 +1118,7 @@ const ChatPage: React.FC = () => {
                       handleTyping();
                     }}
                     onKeyDown={handleKeyDown}
+                    disabled={!canSendInCurrentConversation}
                     placeholder={editingMessage ? "Edit..." : "Message..."}
                     className="brutal-input flex-1 resize-none min-h-[42px] max-h-[200px] py-2.5 sm:py-3 text-sm sm:text-base"
                     rows={1}
@@ -966,7 +1134,7 @@ const ChatPage: React.FC = () => {
                   />
                   <button
                     type="submit"
-                    disabled={!messageInput.trim()}
+                    disabled={!messageInput.trim() || !canSendInCurrentConversation}
                     className="brutal-btn-primary px-4 sm:px-8 flex items-center gap-1.5 sm:gap-2 h-[42px] sm:h-[48px] text-sm sm:text-base flex-shrink-0"
                   >
                     <span className="hidden sm:inline">{editingMessage ? 'Save' : 'Send'}</span>
@@ -1139,6 +1307,109 @@ const ChatPage: React.FC = () => {
               >
                 Forward
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Group Modal */}
+      {showCreateGroup && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="brutal-card bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-black text-xl flex items-center gap-2"><Users size={22} /> Create group</h3>
+              <button onClick={() => setShowCreateGroup(false)}><X size={24} /></button>
+            </div>
+            <div className="space-y-3">
+              <input value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name" className="brutal-input w-full" maxLength={120} />
+              <textarea value={groupDescription} onChange={(e) => setGroupDescription(e.target.value)} placeholder="Description (optional)" className="brutal-input w-full resize-none" rows={3} maxLength={1000} />
+              <div>
+                <p className="font-bold mb-2">Initial members</p>
+                <input value={memberSearchQuery} onChange={(e) => handleMemberSearch(e.target.value)} placeholder="Search users to add..." className="brutal-input w-full" />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {selectedGroupMembers.map(member => (
+                    <button key={member.id} onClick={() => setSelectedGroupMembers(prev => prev.filter(item => item.id !== member.id))} className="brutal-badge-warning">
+                      {member.displayName} ×
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 space-y-2 max-h-48 overflow-y-auto">
+                  {memberSearchResults.map(result => (
+                    <button
+                      key={result.id}
+                      onClick={() => {
+                        setSelectedGroupMembers(prev => [...prev, result]);
+                        setMemberSearchResults(prev => prev.filter(item => item.id !== result.id));
+                      }}
+                      className="w-full conversation-item text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Avatar user={result} size="sm" />
+                        <span className="font-bold">{result.displayName}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button onClick={handleCreateGroup} disabled={!groupName.trim()} className="brutal-btn-primary w-full disabled:opacity-50">
+                Create group
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Channel Modal */}
+      {showCreateChannel && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="brutal-card bg-white w-full max-w-lg">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-black text-xl flex items-center gap-2"><Radio size={22} /> Create channel</h3>
+              <button onClick={() => setShowCreateChannel(false)}><X size={24} /></button>
+            </div>
+            <div className="space-y-3">
+              <input value={channelName} onChange={(e) => setChannelName(e.target.value)} placeholder="Channel name" className="brutal-input w-full" maxLength={120} />
+              <textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} placeholder="Description (optional)" className="brutal-input w-full resize-none" rows={3} maxLength={1000} />
+              <input value={channelCategory} onChange={(e) => setChannelCategory(e.target.value)} placeholder="Category (optional)" className="brutal-input w-full" maxLength={80} />
+              <label className="flex items-center gap-2 font-bold">
+                <input type="checkbox" checked={channelIsPublic} onChange={(e) => setChannelIsPublic(e.target.checked)} />
+                Public discoverable channel
+              </label>
+              <button onClick={handleCreateChannel} disabled={!channelName.trim()} className="brutal-btn-primary w-full disabled:opacity-50">
+                Create channel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Explore Channels Modal */}
+      {showExploreChannels && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="brutal-card bg-white w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-black text-xl flex items-center gap-2"><Radio size={22} /> Explore channels</h3>
+              <button onClick={() => setShowExploreChannels(false)}><X size={24} /></button>
+            </div>
+            <div className="space-y-2 overflow-y-auto">
+              {channels.length === 0 ? (
+                <p className="font-bold text-gray-500 text-center py-8">No public channels found</p>
+              ) : channels.map(channel => (
+                <div key={channel.id} className="border-2 border-black rounded-xl p-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-black truncate">{channel.name}</p>
+                    <p className="text-xs font-bold text-gray-600 truncate">{channel.subscriberCount} subscribers · {channel.category || 'General'}</p>
+                    {channel.description && <p className="text-xs text-gray-500 truncate">{channel.description}</p>}
+                  </div>
+                  <button
+                    onClick={() => handleSubscribeChannel(channel)}
+                    disabled={channel.isSubscribed}
+                    className="brutal-btn-primary text-xs px-3 py-2 disabled:opacity-50"
+                  >
+                    {channel.isSubscribed ? 'Subscribed' : 'Subscribe'}
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         </div>

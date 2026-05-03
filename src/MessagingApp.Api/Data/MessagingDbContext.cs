@@ -19,6 +19,10 @@ public class MessagingDbContext : DbContext
     public DbSet<Group> Groups { get; set; } = null!;
     public DbSet<UserGroup> UserGroups { get; set; } = null!;
     public DbSet<GroupSettings> GroupSettings { get; set; } = null!;
+    public DbSet<GroupInviteLink> GroupInviteLinks { get; set; } = null!;
+    public DbSet<PinnedMessage> PinnedMessages { get; set; } = null!;
+    public DbSet<Channel> Channels { get; set; } = null!;
+    public DbSet<UserChannel> UserChannels { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -81,6 +85,74 @@ public class MessagingDbContext : DbContext
             entity.HasOne(gs => gs.Group)
                 .WithOne(g => g.Settings)
                 .HasForeignKey<GroupSettings>(gs => gs.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // GroupInviteLink configuration
+        modelBuilder.Entity<GroupInviteLink>(entity =>
+        {
+            entity.HasIndex(link => link.Token).IsUnique();
+            entity.HasIndex(link => link.GroupId);
+            entity.Property(link => link.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(link => link.UsedCount).HasDefaultValue(0);
+            entity.Property(link => link.IsRevoked).HasDefaultValue(false);
+
+            entity.HasOne(link => link.Group)
+                .WithMany(g => g.InviteLinks)
+                .HasForeignKey(link => link.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(link => link.CreatedBy)
+                .WithMany()
+                .HasForeignKey(link => link.CreatedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PinnedMessage configuration
+        modelBuilder.Entity<PinnedMessage>(entity =>
+        {
+            entity.HasIndex(pin => new { pin.GroupId, pin.MessageId }).IsUnique();
+            entity.Property(pin => pin.PinnedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(pin => pin.Group)
+                .WithMany(g => g.PinnedMessages)
+                .HasForeignKey(pin => pin.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(pin => pin.PinnedBy)
+                .WithMany()
+                .HasForeignKey(pin => pin.PinnedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Channel configuration
+        modelBuilder.Entity<Channel>(entity =>
+        {
+            entity.HasKey(channel => channel.Id);
+            entity.Property(channel => channel.SubscriberCount).HasDefaultValue(0);
+            entity.Property(channel => channel.PostCount).HasDefaultValue(0);
+
+            entity.HasOne(channel => channel.Group)
+                .WithOne(group => group.Channel)
+                .HasForeignKey<Channel>(channel => channel.Id)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // UserChannel configuration
+        modelBuilder.Entity<UserChannel>(entity =>
+        {
+            entity.HasIndex(uc => new { uc.UserId, uc.ChannelId }).IsUnique();
+            entity.Property(uc => uc.NotificationSetting).HasDefaultValue("All");
+            entity.Property(uc => uc.SubscribedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(uc => uc.User)
+                .WithMany()
+                .HasForeignKey(uc => uc.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(uc => uc.Channel)
+                .WithMany(c => c.UserChannels)
+                .HasForeignKey(uc => uc.ChannelId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
