@@ -555,6 +555,17 @@ public class MessageService : IMessageService
             .Select(u => new { u.DisplayName, u.AvatarUrl })
             .FirstOrDefaultAsync();
 
+        var reactions = m.Reactions ?? new List<MessageReaction>();
+        var reactionUserIds = reactions.Select(r => r.UserId).Distinct().ToList();
+        var reactionUsers = reactionUserIds.Count == 0
+            ? new Dictionary<Guid, (string DisplayName, string? AvatarUrl)>()
+            : (await _dbContext.Users
+                .AsNoTracking()
+                .Where(u => reactionUserIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.DisplayName, u.AvatarUrl })
+                .ToListAsync())
+                .ToDictionary(u => u.Id, u => (u.DisplayName, u.AvatarUrl));
+
         var dto = new MessageDto
         {
             Id = m.Id,
@@ -582,9 +593,11 @@ public class MessageService : IMessageService
             IsDeletedForEveryone = m.IsDeletedForEveryone,
             CreatedAt = m.CreatedAt,
             ReadAt = m.ReadAt,
-            Reactions = (m.Reactions ?? new List<MessageReaction>()).Select(r => new MessageReactionDto
+            Reactions = reactions.Select(r => new MessageReactionDto
             {
                 UserId = r.UserId,
+                UserDisplayName = reactionUsers.TryGetValue(r.UserId, out var reactionUser) ? reactionUser.DisplayName : null,
+                UserAvatarUrl = reactionUsers.TryGetValue(r.UserId, out reactionUser) ? reactionUser.AvatarUrl : null,
                 Emoji = r.Emoji,
                 CreatedAt = r.CreatedAt
             }).ToList()

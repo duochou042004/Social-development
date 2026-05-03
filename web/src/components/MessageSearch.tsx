@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, X, ArrowDown } from 'lucide-react';
-import type { Message } from '../types';
+import type { GroupMember, Message } from '../types';
 import { apiService } from '../services';
 
 interface MessageSearchProps {
@@ -9,6 +9,7 @@ interface MessageSearchProps {
   onSearchResults: (results: Message[], query: string) => void;
   onJumpToMessage: (messageId: string) => void;
   onClose: () => void;
+  groupId?: string;
 }
 
 export const MessageSearch: React.FC<MessageSearchProps> = ({
@@ -17,16 +18,31 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
   onSearchResults,
   onJumpToMessage,
   onClose,
+  groupId,
 }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Message[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [members, setMembers] = useState<GroupMember[]>([]);
+  const [senderId, setSenderId] = useState('');
+  const [type, setType] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    if (!groupId) {
+      setMembers([]);
+      return;
+    }
+
+    apiService.getGroupMembers(groupId, 0, 100)
+      .then(setMembers)
+      .catch(() => setMembers([]));
+  }, [groupId]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -35,12 +51,15 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
       const search = async () => {
         setLoading(true);
         try {
-          const serverResults = await apiService.searchMessages(conversationId, query, 100);
+          const serverResults = await apiService.searchMessages(conversationId, query, 100, senderId || undefined, type || undefined);
           if (isCancelled) return;
 
           const serverIds = new Set(serverResults.map((message) => message.id));
           const localMatches = messages.filter((message) =>
-            message.content?.toLowerCase().includes(query.toLowerCase()) && !serverIds.has(message.id)
+            message.content?.toLowerCase().includes(query.toLowerCase())
+            && !serverIds.has(message.id)
+            && (!senderId || message.senderId === senderId)
+            && (!type || message.type === type)
           );
           const combined = [...serverResults, ...localMatches].sort(
             (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -78,7 +97,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
       onSearchResults([], '');
       setLoading(false);
     }
-  }, [query, conversationId, messages, onSearchResults]);
+  }, [query, conversationId, messages, onSearchResults, senderId, type]);
 
   const handleNext = () => {
     if (results.length > 0) {
@@ -150,6 +169,34 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
         >
           <X size={20} strokeWidth={2.5} />
         </button>
+      </div>
+      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {members.length > 0 && (
+          <select
+            value={senderId}
+            onChange={(event) => setSenderId(event.target.value)}
+            className="px-3 py-2 border-2 border-black rounded-lg font-bold bg-white"
+          >
+            <option value="">All members</option>
+            {members.map(member => (
+              <option key={member.userId} value={member.userId}>{member.displayName}</option>
+            ))}
+          </select>
+        )}
+        <select
+          value={type}
+          onChange={(event) => setType(event.target.value)}
+          className="px-3 py-2 border-2 border-black rounded-lg font-bold bg-white"
+        >
+          <option value="">All message types</option>
+          <option value="text">Text</option>
+          <option value="image">Images</option>
+          <option value="video">Videos</option>
+          <option value="file">Files</option>
+          <option value="voice">Voice</option>
+          <option value="gif">GIFs</option>
+          <option value="sticker">Stickers</option>
+        </select>
       </div>
       {query.length >= 2 && results.length === 0 && (
         <p className="text-sm font-bold text-gray-600 mt-2">No messages found</p>

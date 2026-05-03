@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth, useChat } from '../contexts';
-import { useNavigate } from 'react-router-dom';
-import { Menu, Settings, X, MessageSquare, Send, Loader, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon, Users, Radio } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Menu, Settings, X, MessageSquare, Send, Loader, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon, Users, Radio, UserPlus, Link, Pin, Shield, Ban, Trash2, LogOut, Eye, UserMinus } from 'lucide-react';
 import { apiService } from '../services';
 import { 
   Avatar, 
@@ -22,10 +22,11 @@ import {
   StickerPicker
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
-import type { User, Message, MessageMetadata, Channel } from '../types';
+import type { User, Message, MessageMetadata, Channel, Group, GroupMember, GroupSettings, PinnedMessage } from '../types';
 
 const ChatPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const {
     conversations,
@@ -35,6 +36,7 @@ const ChatPage: React.FC = () => {
     loadingConversations,
     loadingMessages,
     loadConversations,
+    loadMessages,
     replyingTo,
     error,
     setCurrentConversation,
@@ -113,6 +115,34 @@ const ChatPage: React.FC = () => {
   const [channelCategory, setChannelCategory] = useState('');
   const [channelIsPublic, setChannelIsPublic] = useState(true);
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [channelExploreQuery, setChannelExploreQuery] = useState('');
+  const [showGroupInfo, setShowGroupInfo] = useState(false);
+  const [activeGroup, setActiveGroup] = useState<Group | null>(null);
+  const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
+  const [bannedMembers, setBannedMembers] = useState<GroupMember[]>([]);
+  const [pinnedMessages, setPinnedMessages] = useState<PinnedMessage[]>([]);
+  const [generatedInvite, setGeneratedInvite] = useState('');
+  const [editingGroupName, setEditingGroupName] = useState('');
+  const [editingGroupDescription, setEditingGroupDescription] = useState('');
+  const [groupSettings, setGroupSettings] = useState<GroupSettings | null>(null);
+  const [showMentionSuggestions, setShowMentionSuggestions] = useState(false);
+  const [mentionSuggestions, setMentionSuggestions] = useState<GroupMember[]>([]);
+  const [readReceiptMessage, setReadReceiptMessage] = useState<Message | null>(null);
+  const [trackedViewIds, setTrackedViewIds] = useState<Set<string>>(new Set());
+
+  const currentConversation = conversations.find((c) => c.id === currentConversationId);
+  const canSendInCurrentConversation = currentConversation?.type !== 'Channel' || currentConversation.currentUserRole === 'Owner' || currentConversation.currentUserRole === 'Admin';
+  const typingUsersInCurrentConv = currentConversationId
+    ? typingUsers.get(currentConversationId) || []
+    : [];
+
+  useEffect(() => {
+    const state = location.state as { conversationId?: string } | null;
+    if (state?.conversationId) {
+      setCurrentConversation(state.conversationId);
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state, setCurrentConversation]);
 
   // Auto scroll to bottom when new messages arrive
   useEffect(() => {
@@ -123,6 +153,17 @@ const ChatPage: React.FC = () => {
   useEffect(() => {
     setHasMoreMessages(true);
   }, [currentConversationId]);
+
+  useEffect(() => {
+    if (currentConversation?.type !== 'Channel' || !currentConversation.groupId) return;
+
+    messages
+      .filter(message => message.id && !message.id.startsWith('temp_') && message.senderId !== user?.id && !trackedViewIds.has(message.id))
+      .forEach(message => {
+        apiService.trackChannelPostView(currentConversation.groupId!, message.id).catch(() => undefined);
+        setTrackedViewIds(prev => new Set(prev).add(message.id));
+      });
+  }, [currentConversation?.type, currentConversation?.groupId, messages, trackedViewIds, user?.id]);
 
   // Infinite scroll handler
   const handleScroll = useCallback(async () => {
@@ -248,7 +289,7 @@ const ChatPage: React.FC = () => {
   };
 
   const handleExploreChannels = async () => {
-    const result = await apiService.exploreChannels();
+    const result = await apiService.exploreChannels(channelExploreQuery.trim() || undefined);
     setChannels(result);
     setShowExploreChannels(true);
   };
@@ -257,6 +298,167 @@ const ChatPage: React.FC = () => {
     await apiService.subscribeChannel(channel.id);
     await loadConversations();
     setChannels(prev => prev.map(item => item.id === channel.id ? { ...item, isSubscribed: true, subscriberCount: item.subscriberCount + 1 } : item));
+  };
+
+  const openGroupInfo = async () => {
+    if (!currentConversation?.groupId || currentConversation.type === 'OneToOne') return;
+
+    const group = await apiService.getGroup(currentConversation.groupId);
+    const [members, pins] = await Promise.all([
+      apiService.getGroupMembers(group.id, 0, 100),
+      apiService.getPinnedMessages(group.id).catch(() => [] as PinnedMessage[])
+    ]);
+    setActiveGroup(group);
+    setGroupMembers(members);
+    setPinnedMessages(pins);
+    setEditingGroupName(group.name);
+    setEditingGroupDescription(group.description || '');
+    setGroupSettings(group.settings || {
+      whoCanSendMessage: 'AllMembers',
+      whoCanAddMember: 'OnlyAdmins',
+      whoCanEditInfo: 'OnlyAdmins',
+      requireApprovalToJoin: false
+    });
+    if (group.currentUserRole === 'Owner' || group.currentUserRole === 'Admin') {
+      setBannedMembers(await apiService.getBannedGroupMembers(group.id).catch(() => []));
+    }
+    setShowGroupInfo(true);
+  };
+
+  const refreshActiveGroup = async () => {
+    if (!activeGroup) return;
+    const [group, members, pins] = await Promise.all([
+      apiService.getGroup(activeGroup.id),
+      apiService.getGroupMembers(activeGroup.id, 0, 100),
+      apiService.getPinnedMessages(activeGroup.id).catch(() => [] as PinnedMessage[])
+    ]);
+    setActiveGroup(group);
+    setGroupMembers(members);
+    setPinnedMessages(pins);
+    await loadConversations();
+    if (currentConversationId) await loadMessages(currentConversationId);
+  };
+
+  const canManageActiveGroup = activeGroup?.currentUserRole === 'Owner' || activeGroup?.currentUserRole === 'Admin';
+
+  const saveGroupInfo = async () => {
+    if (!activeGroup) return;
+    const updated = await apiService.updateGroup(activeGroup.id, {
+      name: editingGroupName.trim(),
+      description: editingGroupDescription.trim()
+    });
+    setActiveGroup(updated);
+    await loadConversations();
+    setToastMessage('Group information updated');
+    setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  const saveGroupSettings = async () => {
+    if (!activeGroup || !groupSettings) return;
+    await apiService.updateGroupSettings(activeGroup.id, groupSettings);
+    await refreshActiveGroup();
+    setToastMessage('Group settings updated');
+    setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  const createGroupInvite = async () => {
+    if (!activeGroup) return;
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const invite = await apiService.createInviteLink(activeGroup.id, expiresAt, 100);
+    setGeneratedInvite(`${window.location.origin}/join/${invite.token}`);
+  };
+
+  const addSelectedMembersToActiveGroup = async () => {
+    if (!activeGroup || selectedGroupMembers.length === 0) return;
+    await apiService.addGroupMembers(activeGroup.id, selectedGroupMembers.map(member => member.id));
+    setSelectedGroupMembers([]);
+    setMemberSearchQuery('');
+    setMemberSearchResults([]);
+    await refreshActiveGroup();
+  };
+
+  const updateMemberRole = async (member: GroupMember, role: 'Admin' | 'Member') => {
+    if (!activeGroup) return;
+    await apiService.updateGroupMemberRole(activeGroup.id, member.userId, role);
+    await refreshActiveGroup();
+  };
+
+  const muteMember = async (member: GroupMember, hours: number) => {
+    if (!activeGroup) return;
+    const mutedUntil = hours === 0 ? undefined : new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+    await apiService.muteGroupMember(activeGroup.id, member.userId, mutedUntil);
+    await refreshActiveGroup();
+  };
+
+  const removeMember = async (member: GroupMember) => {
+    if (!activeGroup) return;
+    await apiService.removeGroupMember(activeGroup.id, member.userId);
+    await refreshActiveGroup();
+  };
+
+  const banMember = async (member: GroupMember) => {
+    if (!activeGroup) return;
+    await apiService.banGroupMember(activeGroup.id, member.userId);
+    await refreshActiveGroup();
+  };
+
+  const leaveCurrentGroup = async () => {
+    if (!activeGroup || !user) return;
+    await apiService.removeGroupMember(activeGroup.id, user.id);
+    setShowGroupInfo(false);
+    setCurrentConversation(null);
+    await loadConversations();
+  };
+
+  const deleteActiveGroup = async () => {
+    if (!activeGroup || !window.confirm('Dissolve this group permanently?')) return;
+    await apiService.deleteGroup(activeGroup.id);
+    setShowGroupInfo(false);
+    setCurrentConversation(null);
+    await loadConversations();
+  };
+
+  const pinMessage = async (message: Message) => {
+    if (!currentConversation?.groupId) return;
+    await apiService.pinMessage(currentConversation.groupId, message.id);
+    setToastMessage('Message pinned');
+    setTimeout(() => setToastMessage(null), 2000);
+  };
+
+  const handleInputChange = async (value: string) => {
+    setMessageInput(value);
+    handleTyping();
+
+    if (!currentConversation?.groupId || !value.includes('@')) {
+      setShowMentionSuggestions(false);
+      return;
+    }
+
+    const lastAt = value.lastIndexOf('@');
+    const term = value.slice(lastAt + 1).toLowerCase();
+    if (term.includes(' ')) {
+      setShowMentionSuggestions(false);
+      return;
+    }
+
+    const members = groupMembers.length > 0 ? groupMembers : await apiService.getGroupMembers(currentConversation.groupId, 0, 100);
+    setGroupMembers(members);
+    setMentionSuggestions(members.filter(member => member.userId !== user?.id && member.displayName.toLowerCase().includes(term)).slice(0, 6));
+    setShowMentionSuggestions(true);
+  };
+
+  const insertMention = (member: GroupMember | 'all') => {
+    const lastAt = messageInput.lastIndexOf('@');
+    const mentionText = member === 'all' ? '@all' : `@${member.displayName}`;
+    setMessageInput(`${messageInput.slice(0, lastAt)}${mentionText} `);
+    setShowMentionSuggestions(false);
+  };
+
+  const openReadReceipts = async (message: Message) => {
+    if (currentConversation?.groupId && groupMembers.length === 0) {
+      setGroupMembers(await apiService.getGroupMembers(currentConversation.groupId, 0, 100));
+    }
+    setReadReceiptMessage(message);
   };
 
   const handleSendMessage = async (e?: React.FormEvent) => {
@@ -413,7 +615,7 @@ const ChatPage: React.FC = () => {
       return highlightText(content, currentSearchQuery);
     }
 
-    if (message.mentions?.includes(user?.id || '') || content.toLowerCase().includes('@all')) {
+    if (content.includes('@')) {
       const parts = content.split(/(@all|@[^\s]+)/gi);
       return parts.map((part, index) => part.startsWith('@')
         ? <mark key={index} className="bg-blue-200 text-blue-900 font-black rounded px-1">{part}</mark>
@@ -475,12 +677,6 @@ const ChatPage: React.FC = () => {
     await sendMediaMessage(currentConversationId, 'sticker', stickerUrl);
     setShowStickerPicker(false);
   };
-
-  const currentConversation = conversations.find((c) => c.id === currentConversationId);
-  const canSendInCurrentConversation = currentConversation?.type !== 'Channel' || currentConversation.currentUserRole === 'Owner' || currentConversation.currentUserRole === 'Admin';
-  const typingUsersInCurrentConv = currentConversationId
-    ? typingUsers.get(currentConversationId) || []
-    : [];
 
   return (
     <div className="min-h-screen flex relative">
@@ -694,7 +890,13 @@ const ChatPage: React.FC = () => {
                   <Menu size={20} strokeWidth={2.5} />
                 </button>
                 <div 
-                  onClick={() => currentConversation.otherUser && navigate(`/profile/${currentConversation.otherUser.id}`)}
+                  onClick={() => {
+                    if (currentConversation.type === 'Group' || currentConversation.type === 'Channel') {
+                      openGroupInfo();
+                    } else if (currentConversation.otherUser) {
+                      navigate(`/profile/${currentConversation.otherUser.id}`);
+                    }
+                  }}
                   className="flex items-center gap-2 sm:gap-3 cursor-pointer hover:bg-[#FCD34D] transition-colors rounded-lg p-1.5 sm:p-2 -m-1.5 sm:-m-2 flex-1 min-w-0"
                 >
                   <Avatar user={conversationUser(currentConversation)} size="md" fallbackColor={currentConversation.type === 'Channel' ? '#BFDBFE' : currentConversation.type === 'Group' ? '#BBF7D0' : '#FCA5A5'} />
@@ -722,6 +924,7 @@ const ChatPage: React.FC = () => {
               <MessageSearch
                 conversationId={currentConversationId}
                 messages={messages}
+                groupId={currentConversation.groupId}
                 onSearchResults={handleMessageSearchResults}
                 onJumpToMessage={handleJumpToMessage}
                 onClose={() => {
@@ -760,6 +963,16 @@ const ChatPage: React.FC = () => {
                             <div key={message.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
                               <div className="message-bubble-deleted max-w-md italic text-gray-500">
                                 This message was deleted
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        if (message.isSystemMessage) {
+                          return (
+                            <div key={message.id} id={`message-${message.id}`} className="flex justify-center my-3">
+                              <div className="rounded-full border-2 border-black bg-gray-100 px-4 py-1 text-xs font-black text-gray-700 shadow-brutal-sm">
+                                {message.content}
                               </div>
                             </div>
                           );
@@ -806,10 +1019,6 @@ const ChatPage: React.FC = () => {
                                   <p className="text-xs font-black mb-1 text-blue-700">
                                     {getMessageSender(message)?.displayName || 'Member'}
                                   </p>
-                                )}
-
-                                {message.isSystemMessage && (
-                                  <p className="text-center text-xs font-bold opacity-75 italic">{message.content}</p>
                                 )}
 
                                 {message.isForwarded && (
@@ -919,6 +1128,18 @@ const ChatPage: React.FC = () => {
                                       )}
                                     </span>
                                   )}
+                                  {(currentConversation.type === 'Group' || currentConversation.type === 'Channel') && (isOwn || currentConversation.currentUserRole === 'Owner' || currentConversation.currentUserRole === 'Admin') && (
+                                    <button
+                                      type="button"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        openReadReceipts(message);
+                                      }}
+                                      className="text-xs font-black text-gray-600 hover:text-black flex items-center gap-1"
+                                    >
+                                      <Eye size={12} /> {message.viewedBy?.length || 0}
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                               
@@ -1000,7 +1221,7 @@ const ChatPage: React.FC = () => {
                   onCancel={() => setShowVoiceRecorder(false)}
                 />
               ) : (
-                <form onSubmit={handleSendMessage} className="flex gap-2 items-end">
+                <form onSubmit={handleSendMessage} className="relative flex gap-2 items-end">
                   {/* Media Picker Button */}
                   <div className="relative">
                     <button
@@ -1114,8 +1335,7 @@ const ChatPage: React.FC = () => {
                   <textarea
                     value={messageInput}
                     onChange={(e) => {
-                      setMessageInput(e.target.value);
-                      handleTyping();
+                      handleInputChange(e.target.value);
                     }}
                     onKeyDown={handleKeyDown}
                     disabled={!canSendInCurrentConversation}
@@ -1132,6 +1352,20 @@ const ChatPage: React.FC = () => {
                       target.style.height = Math.min(target.scrollHeight, 200) + 'px';
                     }}
                   />
+                  {showMentionSuggestions && (
+                    <div className="absolute bottom-20 left-4 right-4 sm:left-72 sm:right-24 z-50 brutal-card bg-white max-h-60 overflow-y-auto">
+                      <button type="button" onClick={() => insertMention('all')} className="w-full text-left p-2 font-black hover:bg-blue-50 border-b-2 border-black">
+                        @all · mention everyone
+                      </button>
+                      {mentionSuggestions.map(member => (
+                        <button key={member.userId} type="button" onClick={() => insertMention(member)} className="w-full text-left p-2 hover:bg-yellow-50 flex items-center gap-2">
+                          <Avatar user={{ id: member.userId, displayName: member.displayName, avatarUrl: member.avatarUrl, phoneNumber: '', createdAt: member.joinedAt }} size="sm" />
+                          <span className="font-bold">{member.displayName}</span>
+                          <span className="text-xs font-bold text-gray-500">{member.role}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <button
                     type="submit"
                     disabled={!messageInput.trim() || !canSendInCurrentConversation}
@@ -1197,6 +1431,8 @@ const ChatPage: React.FC = () => {
               navigator.clipboard.writeText(contextMenu.message.content);
             }
           }}
+          canPin={Boolean(currentConversation?.groupId && (currentConversation.currentUserRole === 'Owner' || currentConversation.currentUserRole === 'Admin'))}
+          onPin={() => pinMessage(contextMenu.message)}
         />
       )}
 
@@ -1391,6 +1627,10 @@ const ChatPage: React.FC = () => {
               <h3 className="font-black text-xl flex items-center gap-2"><Radio size={22} /> Explore channels</h3>
               <button onClick={() => setShowExploreChannels(false)}><X size={24} /></button>
             </div>
+            <div className="flex gap-2 mb-3">
+              <input value={channelExploreQuery} onChange={(event) => setChannelExploreQuery(event.target.value)} placeholder="Search public channels..." className="brutal-input flex-1" />
+              <button onClick={handleExploreChannels} className="brutal-btn-primary px-4">Search</button>
+            </div>
             <div className="space-y-2 overflow-y-auto">
               {channels.length === 0 ? (
                 <p className="font-bold text-gray-500 text-center py-8">No public channels found</p>
@@ -1410,6 +1650,170 @@ const ChatPage: React.FC = () => {
                   </button>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Group / Channel Management Modal */}
+      {showGroupInfo && activeGroup && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="brutal-card bg-white w-full max-w-4xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-3 mb-4 border-b-4 border-black pb-3">
+              <div className="min-w-0">
+                <h3 className="font-black text-2xl flex items-center gap-2">
+                  {activeGroup.type === 'Channel' ? <Radio size={24} /> : <Users size={24} />}
+                  {activeGroup.type === 'Channel' ? 'Channel settings' : 'Group settings'}
+                </h3>
+                <p className="text-sm font-bold text-gray-600">{activeGroup.memberCount} {activeGroup.type === 'Channel' ? 'subscribers' : 'members'} · {activeGroup.currentUserRole}</p>
+              </div>
+              <button onClick={() => setShowGroupInfo(false)} className="brutal-btn-white p-2"><X size={24} /></button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <section className="brutal-card-secondary p-4 space-y-3">
+                <h4 className="font-black flex items-center gap-2"><Pencil size={18} /> Information</h4>
+                <input value={editingGroupName} onChange={(event) => setEditingGroupName(event.target.value)} disabled={!canManageActiveGroup} className="brutal-input w-full" />
+                <textarea value={editingGroupDescription} onChange={(event) => setEditingGroupDescription(event.target.value)} disabled={!canManageActiveGroup} className="brutal-input w-full resize-none" rows={3} placeholder="Description" />
+                {canManageActiveGroup && <button onClick={saveGroupInfo} className="brutal-btn-primary w-full">Save information</button>}
+              </section>
+
+              <section className="brutal-card-secondary p-4 space-y-3">
+                <h4 className="font-black flex items-center gap-2"><Settings size={18} /> Advanced settings</h4>
+                {groupSettings && (
+                  <>
+                    <label className="block font-bold text-sm">Who can send messages</label>
+                    <select value={groupSettings.whoCanSendMessage} onChange={(event) => setGroupSettings({ ...groupSettings, whoCanSendMessage: event.target.value as GroupSettings['whoCanSendMessage'] })} disabled={activeGroup.currentUserRole !== 'Owner'} className="brutal-input w-full bg-white">
+                      <option value="AllMembers">All members</option>
+                      <option value="OnlyAdmins">Only admins</option>
+                    </select>
+                    <label className="block font-bold text-sm">Who can add members</label>
+                    <select value={groupSettings.whoCanAddMember} onChange={(event) => setGroupSettings({ ...groupSettings, whoCanAddMember: event.target.value as GroupSettings['whoCanAddMember'] })} disabled={activeGroup.currentUserRole !== 'Owner'} className="brutal-input w-full bg-white">
+                      <option value="AllMembers">All members</option>
+                      <option value="OnlyAdmins">Only admins</option>
+                    </select>
+                    <label className="block font-bold text-sm">Who can edit info</label>
+                    <select value={groupSettings.whoCanEditInfo} onChange={(event) => setGroupSettings({ ...groupSettings, whoCanEditInfo: event.target.value as GroupSettings['whoCanEditInfo'] })} disabled={activeGroup.currentUserRole !== 'Owner'} className="brutal-input w-full bg-white">
+                      <option value="AllMembers">All members</option>
+                      <option value="OnlyAdmins">Only admins</option>
+                    </select>
+                    <label className="flex items-center gap-2 font-bold">
+                      <input type="checkbox" checked={groupSettings.requireApprovalToJoin} onChange={(event) => setGroupSettings({ ...groupSettings, requireApprovalToJoin: event.target.checked })} disabled={activeGroup.currentUserRole !== 'Owner'} />
+                      Require approval to join by invite link
+                    </label>
+                    {activeGroup.currentUserRole === 'Owner' && <button onClick={saveGroupSettings} className="brutal-btn-primary w-full">Save settings</button>}
+                  </>
+                )}
+              </section>
+
+              {canManageActiveGroup && activeGroup.type === 'Group' && (
+                <section className="brutal-card-secondary p-4 space-y-3">
+                  <h4 className="font-black flex items-center gap-2"><UserPlus size={18} /> Add members</h4>
+                  <input value={memberSearchQuery} onChange={(event) => handleMemberSearch(event.target.value)} placeholder="Search users..." className="brutal-input w-full" />
+                  <div className="flex flex-wrap gap-2">
+                    {selectedGroupMembers.map(member => <button key={member.id} onClick={() => setSelectedGroupMembers(prev => prev.filter(item => item.id !== member.id))} className="brutal-badge-warning">{member.displayName} ×</button>)}
+                  </div>
+                  <div className="max-h-36 overflow-y-auto space-y-1">
+                    {memberSearchResults.map(result => (
+                      <button key={result.id} onClick={() => setSelectedGroupMembers(prev => [...prev, result])} className="w-full conversation-item text-left">
+                        <div className="flex items-center gap-2"><Avatar user={result} size="sm" /><span className="font-bold">{result.displayName}</span></div>
+                      </button>
+                    ))}
+                  </div>
+                  <button onClick={addSelectedMembersToActiveGroup} disabled={selectedGroupMembers.length === 0} className="brutal-btn-primary w-full disabled:opacity-50">Add selected members</button>
+                </section>
+              )}
+
+              {canManageActiveGroup && activeGroup.type === 'Group' && (
+                <section className="brutal-card-secondary p-4 space-y-3">
+                  <h4 className="font-black flex items-center gap-2"><Link size={18} /> Invite link</h4>
+                  <button onClick={createGroupInvite} className="brutal-btn-primary w-full">Create 7-day invite link</button>
+                  {generatedInvite && (
+                    <div className="border-2 border-black rounded-lg p-2 bg-white">
+                      <p className="text-xs font-bold text-gray-500">Share link</p>
+                      <button onClick={() => navigator.clipboard.writeText(generatedInvite)} className="break-all text-left text-sm font-bold text-blue-700">{generatedInvite}</button>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              <section className="brutal-card-secondary p-4 space-y-3 lg:col-span-2">
+                <h4 className="font-black flex items-center gap-2"><Users size={18} /> Members</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto">
+                  {groupMembers.map(member => (
+                    <div key={member.userId} className="border-2 border-black rounded-xl p-3 bg-white">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Avatar user={{ id: member.userId, displayName: member.displayName, avatarUrl: member.avatarUrl, phoneNumber: '', createdAt: member.joinedAt }} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-black truncate">{member.displayName}</p>
+                          <p className="text-xs font-bold text-gray-600">{member.role}{member.mutedUntil ? ' · muted' : ''}</p>
+                        </div>
+                      </div>
+                      {canManageActiveGroup && member.role !== 'Owner' && member.userId !== user?.id && (
+                        <div className="flex flex-wrap gap-1">
+                          {activeGroup.currentUserRole === 'Owner' && <button onClick={() => updateMemberRole(member, member.role === 'Admin' ? 'Member' : 'Admin')} className="brutal-btn-white text-xs px-2 py-1"><Shield size={12} /> {member.role === 'Admin' ? 'Demote' : 'Admin'}</button>}
+                          <button onClick={() => muteMember(member, 24)} className="brutal-btn-white text-xs px-2 py-1">Mute 24h</button>
+                          <button onClick={() => removeMember(member)} className="brutal-btn-white text-xs px-2 py-1"><UserMinus size={12} /> Remove</button>
+                          <button onClick={() => banMember(member)} className="brutal-btn-danger text-xs px-2 py-1"><Ban size={12} /> Ban</button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {canManageActiveGroup && bannedMembers.length > 0 && (
+                <section className="brutal-card-secondary p-4 space-y-3 lg:col-span-2">
+                  <h4 className="font-black flex items-center gap-2"><Ban size={18} /> Banned members</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {bannedMembers.map(member => <button key={member.userId} onClick={async () => { await apiService.unbanGroupMember(activeGroup.id, member.userId); await refreshActiveGroup(); }} className="brutal-badge-warning">Unban {member.displayName}</button>)}
+                  </div>
+                </section>
+              )}
+
+              <section className="brutal-card-secondary p-4 space-y-3 lg:col-span-2">
+                <h4 className="font-black flex items-center gap-2"><Pin size={18} /> Pinned messages</h4>
+                {pinnedMessages.length === 0 ? <p className="font-bold text-gray-500">No pinned messages yet</p> : (
+                  <div className="flex flex-wrap gap-2">
+                    {pinnedMessages.map(pin => <button key={pin.id} onClick={() => { setShowGroupInfo(false); handleJumpToMessage(pin.messageId); }} className="brutal-badge-warning">Pinned {new Date(pin.pinnedAt).toLocaleDateString()}</button>)}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2 border-t-4 border-black pt-4">
+              {activeGroup.type === 'Channel' && activeGroup.ownerId !== user?.id && <button onClick={async () => { await apiService.unsubscribeChannel(activeGroup.id); setShowGroupInfo(false); await loadConversations(); }} className="brutal-btn-white flex items-center gap-2"><LogOut size={16} /> Unsubscribe</button>}
+              {activeGroup.type === 'Group' && activeGroup.ownerId !== user?.id && <button onClick={leaveCurrentGroup} className="brutal-btn-white flex items-center gap-2"><LogOut size={16} /> Leave group</button>}
+              {activeGroup.ownerId === user?.id && <button onClick={deleteActiveGroup} className="brutal-btn-danger flex items-center gap-2"><Trash2 size={16} /> Dissolve group</button>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Read Receipts Modal */}
+      {readReceiptMessage && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="brutal-card bg-white w-full max-w-md max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4 border-b-4 border-black pb-3">
+              <h3 className="font-black flex items-center gap-2"><Eye size={20} /> Read receipts</h3>
+              <button onClick={() => setReadReceiptMessage(null)}><X size={24} /></button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <p className="font-black mb-2">Seen by</p>
+                {(readReceiptMessage.viewedBy || []).length === 0 ? <p className="font-bold text-gray-500">No viewers yet</p> : (readReceiptMessage.viewedBy || []).map(viewerId => {
+                  const member = groupMembers.find(item => item.userId === viewerId);
+                  return <p key={viewerId} className="font-bold border-2 border-black rounded-lg p-2 mb-1">{member?.displayName || viewerId}</p>;
+                })}
+              </div>
+              {groupMembers.length > 0 && (
+                <div>
+                  <p className="font-black mb-2">Not seen yet</p>
+                  {groupMembers.filter(member => member.userId !== readReceiptMessage.senderId && !(readReceiptMessage.viewedBy || []).includes(member.userId)).map(member => (
+                    <p key={member.userId} className="font-bold text-gray-600 border-2 border-gray-300 rounded-lg p-2 mb-1">{member.displayName}</p>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

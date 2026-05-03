@@ -104,14 +104,14 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
     if (!acc[reaction.emoji]) {
       acc[reaction.emoji] = [];
     }
-    acc[reaction.emoji].push(reaction.userId);
+    acc[reaction.emoji].push(reaction);
     return acc;
-  }, {} as Record<string, string[]>);
+  }, {} as Record<string, MessageReaction[]>);
 
   return (
     <div className="flex flex-wrap gap-1 mt-1">
-      {Object.entries(grouped).map(([emoji, userIds]) => {
-        const hasReacted = userIds.includes(currentUserId);
+      {Object.entries(grouped).map(([emoji, emojiReactions]) => {
+        const hasReacted = emojiReactions.some(reaction => reaction.userId === currentUserId);
         return (
           <div key={emoji} className="relative">
             <button
@@ -132,19 +132,19 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
               title="Click to view reactions, double-click to toggle yours"
             >
               <span>{emoji}</span>
-              {userIds.length > 1 && <span className="text-gray-600">{userIds.length}</span>}
+              {emojiReactions.length > 1 && <span className="text-gray-600">{emojiReactions.length}</span>}
             </button>
 
             {openEmoji === emoji && (
               <div className="absolute left-0 bottom-full mb-1 z-40 w-56 rounded-xl border-2 border-black bg-white p-2 shadow-brutal-sm">
                 <div className="mb-1 flex items-center justify-between border-b border-gray-200 pb-1">
                   <span className="font-bold">{emoji}</span>
-                  <span className="text-xs font-bold text-gray-500">{userIds.length} reaction{userIds.length > 1 ? 's' : ''}</span>
+                  <span className="text-xs font-bold text-gray-500">{emojiReactions.length} reaction{emojiReactions.length > 1 ? 's' : ''}</span>
                 </div>
                 <div className="max-h-40 overflow-y-auto space-y-1">
-                  {userIds.map((userId) => (
-                    <div key={userId} className="truncate text-xs font-medium text-gray-700">
-                      {userId === currentUserId ? 'You' : userId}
+                  {emojiReactions.map((reaction) => (
+                    <div key={`${reaction.userId}-${reaction.createdAt}`} className="truncate text-xs font-medium text-gray-700">
+                      {reaction.userId === currentUserId ? 'You' : reaction.userDisplayName || 'Unknown user'}
                     </div>
                   ))}
                 </div>

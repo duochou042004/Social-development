@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, ChatProvider, useAuth } from './contexts';
-import { LoginPage, RegisterPage, ChatPage, ProfilePage, SettingsPage } from './pages';
+import { LoginPage, RegisterPage, ChatPage, ProfilePage, SettingsPage, InviteJoinPage } from './pages';
 
 // Protected Route wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -101,6 +101,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/join/:token"
+              element={
+                <ProtectedRoute>
+                  <InviteJoinPage />
                 </ProtectedRoute>
               }
             />

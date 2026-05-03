@@ -215,6 +215,9 @@ public class ChannelService : IChannelService
         var isSubscribed = await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == channelId && uc.UserId == currentUserId);
         if (!isSubscribed) return false;
 
+        var isAdmin = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin"));
+        if (isAdmin) return false;
+
         return await _messageService.TrackViewAsync(postId, currentUserId);
     }
 

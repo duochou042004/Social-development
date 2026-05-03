@@ -88,7 +88,8 @@ public class GroupService : IGroupService
         var createdGroup = await _dbContext.Groups.FirstAsync(g => g.Id == groupId);
         _logger.LogInformation("Group {GroupId} created by user {UserId} with {MemberCount} members", groupId, currentUserId, participantIds.Count);
 
-        await CreateSystemMessageAsync(createdGroup, currentUserId, "create", "Group created");
+        var creatorName = await GetUserDisplayNameAsync(currentUserId);
+        await CreateSystemMessageAsync(createdGroup, currentUserId, "create", $"{creatorName} created the group");
 
         return await GetGroupAsync(groupId, currentUserId);
     }
@@ -135,7 +136,8 @@ public class GroupService : IGroupService
         group.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync();
 
-        await CreateSystemMessageAsync(group, currentUserId, "update", "Group information was updated");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        await CreateSystemMessageAsync(group, currentUserId, "update", $"{actorName} updated group information");
 
         return await GetGroupAsync(groupId, currentUserId);
     }
@@ -238,7 +240,9 @@ public class GroupService : IGroupService
         }
 
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, "add_member", "New members were added to the group");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        var addedNames = await GetUserDisplayNamesAsync(newMemberIds);
+        await CreateSystemMessageAsync(group, currentUserId, "add_member", $"{actorName} added {string.Join(", ", addedNames)} to the group");
         return true;
     }
 
@@ -272,6 +276,13 @@ public class GroupService : IGroupService
             return false;
         }
 
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        var targetName = await GetUserDisplayNameAsync(userId);
+        if (isSelfLeave)
+        {
+            await CreateSystemMessageAsync(group, currentUserId, "leave", $"{actorName} left the group");
+        }
+
         _dbContext.UserGroups.Remove(targetMember);
 
         var userConversation = await _dbContext.UserConversations
@@ -282,7 +293,10 @@ public class GroupService : IGroupService
         }
 
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, isSelfLeave ? "leave" : "remove_member", isSelfLeave ? "A member left the group" : "A member was removed from the group");
+        if (!isSelfLeave)
+        {
+            await CreateSystemMessageAsync(group, currentUserId, "remove_member", $"{actorName} removed {targetName} from the group");
+        }
         return true;
     }
 
@@ -310,7 +324,9 @@ public class GroupService : IGroupService
 
         targetMember.Role = request.Role;
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, "role", "A member role was updated");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        var targetName = await GetUserDisplayNameAsync(userId);
+        await CreateSystemMessageAsync(group, currentUserId, "role", $"{actorName} changed {targetName}'s role to {request.Role}");
         return true;
     }
 
@@ -337,7 +353,9 @@ public class GroupService : IGroupService
         group.OwnerId = request.NewOwnerId;
         group.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, "transfer_owner", "Group ownership was transferred");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        var newOwnerName = await GetUserDisplayNameAsync(request.NewOwnerId);
+        await CreateSystemMessageAsync(group, currentUserId, "transfer_owner", $"{actorName} transferred ownership to {newOwnerName}");
         return true;
     }
 
@@ -359,7 +377,8 @@ public class GroupService : IGroupService
         group.Settings.RequireApprovalToJoin = request.RequireApprovalToJoin;
         group.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, "settings", "Group settings were updated");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        await CreateSystemMessageAsync(group, currentUserId, "settings", $"{actorName} updated group settings");
 
         return new GroupSettingsDto
         {
@@ -387,7 +406,9 @@ public class GroupService : IGroupService
 
         targetMember.MutedUntil = request.MutedUntil ?? DateTime.MaxValue;
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, "mute", "A member was muted");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        var targetName = await GetUserDisplayNameAsync(userId);
+        await CreateSystemMessageAsync(group, currentUserId, "mute", $"{actorName} muted {targetName}");
         return true;
     }
 
@@ -417,7 +438,9 @@ public class GroupService : IGroupService
         }
 
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, "ban", "A member was banned");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        var targetName = await GetUserDisplayNameAsync(userId);
+        await CreateSystemMessageAsync(group, currentUserId, "ban", $"{actorName} banned {targetName}");
         return true;
     }
 
@@ -550,7 +573,8 @@ public class GroupService : IGroupService
         });
         link.UsedCount++;
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(link.Group, currentUserId, "join", "A member joined the group");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        await CreateSystemMessageAsync(link.Group, currentUserId, "join", $"{actorName} joined the group");
         return await GetGroupAsync(link.GroupId, currentUserId);
     }
 
@@ -588,7 +612,8 @@ public class GroupService : IGroupService
         _dbContext.PinnedMessages.Add(pin);
         await _messageService.SetMessagePinnedAsync(request.MessageId, true);
         await _dbContext.SaveChangesAsync();
-        await CreateSystemMessageAsync(group, currentUserId, "pin", "A message was pinned");
+        var actorName = await GetUserDisplayNameAsync(currentUserId);
+        await CreateSystemMessageAsync(group, currentUserId, "pin", $"{actorName} pinned a message");
         return MapPinnedMessage(pin);
     }
 
@@ -681,6 +706,24 @@ public class GroupService : IGroupService
         {
             _logger.LogWarning(ex, "Failed to create system message for group {GroupId}", group.Id);
         }
+    }
+
+    private async Task<string> GetUserDisplayNameAsync(Guid userId)
+    {
+        return await _dbContext.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.DisplayName)
+            .FirstOrDefaultAsync() ?? "A member";
+    }
+
+    private async Task<List<string>> GetUserDisplayNamesAsync(List<Guid> userIds)
+    {
+        var names = await _dbContext.Users
+            .Where(u => userIds.Contains(u.Id))
+            .Select(u => u.DisplayName)
+            .ToListAsync();
+
+        return names.Count == 0 ? new List<string> { "members" } : names;
     }
 
     private static string? GetInviteError(GroupInviteLink link, Guid? currentUserId)

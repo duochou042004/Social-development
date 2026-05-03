@@ -15,6 +15,9 @@ import type {
   StickerPack,
   Group,
   GroupMember,
+  GroupSettings,
+  GroupInviteLink,
+  PinnedMessage,
   CreateGroupRequest,
   Channel,
   CreateChannelRequest,
@@ -45,6 +48,17 @@ interface GiphyResponse {
 
 interface ApiMessageResponse {
   message: string;
+}
+
+export interface InvitePreview {
+  groupId: string;
+  name: string;
+  description?: string;
+  avatarUrl?: string;
+  type: string;
+  memberCount: number;
+  canJoin: boolean;
+  error?: string;
 }
 
 class ApiService {
@@ -187,6 +201,15 @@ class ApiService {
     return response.data;
   }
 
+  async updateGroup(id: string, data: { name?: string; description?: string; avatarUrl?: string }): Promise<Group> {
+    const response = await this.api.put(`/groups/${id}`, data);
+    return response.data;
+  }
+
+  async deleteGroup(id: string): Promise<void> {
+    await this.api.delete(`/groups/${id}`);
+  }
+
   async getGroupMembers(id: string, skip = 0, limit = 50): Promise<GroupMember[]> {
     const response = await this.api.get(`/groups/${id}/members?skip=${skip}&limit=${limit}`);
     return response.data;
@@ -206,6 +229,11 @@ class ApiService {
     await this.api.delete(`/groups/${id}/members/${userId}`);
   }
 
+  async updateGroupSettings(id: string, settings: GroupSettings): Promise<GroupSettings> {
+    const response = await this.api.put(`/groups/${id}/settings`, settings);
+    return response.data;
+  }
+
   async muteGroupMember(id: string, userId: string, mutedUntil?: string): Promise<ApiMessageResponse> {
     const response = await this.api.post(`/groups/${id}/members/${userId}/mute`, { mutedUntil });
     return response.data;
@@ -216,8 +244,37 @@ class ApiService {
     return response.data;
   }
 
-  async createInviteLink(id: string, expiresAt?: string, maxUses?: number): Promise<{ token: string }> {
+  async unbanGroupMember(id: string, userId: string): Promise<ApiMessageResponse> {
+    const response = await this.api.post(`/groups/${id}/members/${userId}/unban`, {});
+    return response.data;
+  }
+
+  async getBannedGroupMembers(id: string): Promise<GroupMember[]> {
+    const response = await this.api.get(`/groups/${id}/banned-members`);
+    return response.data;
+  }
+
+  async createInviteLink(id: string, expiresAt?: string, maxUses?: number): Promise<GroupInviteLink> {
     const response = await this.api.post(`/groups/${id}/invite-links`, { expiresAt, maxUses });
+    return response.data;
+  }
+
+  async revokeInviteLink(groupId: string, linkId: string): Promise<void> {
+    await this.api.delete(`/groups/${groupId}/invite-links/${linkId}`);
+  }
+
+  async getInvitePreview(token: string): Promise<InvitePreview> {
+    const response = await this.api.get(`/invite/${token}`);
+    return response.data;
+  }
+
+  async joinInvite(token: string): Promise<Group> {
+    const response = await this.api.post(`/invite/${token}/join`, {});
+    return response.data;
+  }
+
+  async getPinnedMessages(groupId: string): Promise<PinnedMessage[]> {
+    const response = await this.api.get(`/groups/${groupId}/pins`);
     return response.data;
   }
 
@@ -253,6 +310,10 @@ class ApiService {
   async createChannelPost(id: string, data: { content?: string; type?: string; mediaUrl?: string; thumbnailUrl?: string }): Promise<Message> {
     const response = await this.api.post(`/channels/${id}/posts`, data);
     return response.data;
+  }
+
+  async trackChannelPostView(channelId: string, postId: string): Promise<void> {
+    await this.api.post(`/channels/${channelId}/posts/${postId}/view`);
   }
 
   // Message endpoints

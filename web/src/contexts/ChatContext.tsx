@@ -508,6 +508,70 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       );
     });
 
+    signalRService.onConversationAdded((payload) => {
+      const maybeGroup = payload as { id?: string; conversationId?: string };
+      if (maybeGroup.id) {
+        signalRService.joinGroup(maybeGroup.id);
+      }
+      loadConversations();
+    });
+
+    signalRService.onGroupUpdated(() => {
+      loadConversations();
+      if (currentConversationId) {
+        loadMessages(currentConversationId);
+      }
+    });
+
+    signalRService.onMemberChanged(() => {
+      loadConversations();
+      if (currentConversationId) {
+        loadMessages(currentConversationId);
+      }
+    });
+
+    signalRService.onPinnedMessageChanged(() => {
+      if (currentConversationId) {
+        loadMessages(currentConversationId);
+      }
+    });
+
+    signalRService.onGroupDeleted((payload) => {
+      const groupId = String(payload);
+      setConversations(prev => prev.filter(conv => conv.groupId !== groupId));
+      if (conversations.find(conv => conv.id === currentConversationId && conv.groupId === groupId)) {
+        setCurrentConversationId(null);
+        setMessages([]);
+      }
+    });
+
+    const handleRealtimeGroupMessage = (conversationId: string, message: Message) => {
+      if (currentConversationId === conversationId) {
+        setMessages(prev => prev.some(existing => existing.id === message.id) ? prev : [...prev, message]);
+        if (message.senderId !== user?.id) {
+          signalRService.markMessageRead(message.id, conversationId);
+        }
+      }
+      setConversations(prev => prev.map(conv => conv.id === conversationId
+        ? { ...conv, lastMessage: message, unreadCount: currentConversationId === conversationId ? 0 : (conv.unreadCount || 0) + 1 }
+        : conv
+      ));
+    };
+
+    signalRService.onGroupMessageSent(handleRealtimeGroupMessage);
+    signalRService.onChannelPostPublished(handleRealtimeGroupMessage);
+
+    signalRService.onPostViewed((payload) => {
+      setMessages(prev => prev.map(message => message.id === payload.postId
+        ? { ...message, viewCount: (message.viewCount || 0) + 1, viewedBy: [...new Set([...(message.viewedBy || []), payload.userId])] }
+        : message
+      ));
+    });
+
+    signalRService.onGroupNotification(() => {
+      loadConversations();
+    });
+
     return () => {
       signalRService.offReceiveMessage();
       signalRService.offMessageSent();
@@ -517,8 +581,9 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       signalRService.offMessageEdited();
       signalRService.offMessageDeleted();
       signalRService.offReactionUpdated();
+      signalRService.offPhase3Events();
     };
-  }, [isAuthenticated, currentConversationId, messages, user?.id]);
+  }, [isAuthenticated, currentConversationId, messages, user?.id, conversations]);
 
   const loadConversations = async () => {
     setLoadingConversations(true);
@@ -526,6 +591,9 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       const data = await apiService.getConversations();
       setConversations(data);
+      data
+        .filter(conv => conv.groupId && (conv.type === 'Group' || conv.type === 'Channel'))
+        .forEach(conv => signalRService.joinGroup(conv.groupId!));
     } catch (error) {
       console.error('Failed to load conversations:', error);
       setError('Failed to load conversations. Please try again.');
