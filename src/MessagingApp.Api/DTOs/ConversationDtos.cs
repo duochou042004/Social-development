@@ -1,0 +1,29 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace MessagingApp.Api.DTOs;
+
+public class CreateConversationRequest
+{
+    [Required]
+    public Guid ParticipantUserId { get; set; }
+}
+
+public class ConversationDto
+{
+    public Guid Id { get; set; }
+    public string Type { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public List<UserDto> Participants { get; set; } = new();
+    public MessageDto? LastMessage { get; set; }
+    public int UnreadCount { get; set; }
+}
+
+public class ConversationListDto
+{
+    public Guid Id { get; set; }
+    public string Type { get; set; } = string.Empty;
+    public UserDto? OtherUser { get; set; } // For 1-1 conversations
+    public MessageDto? LastMessage { get; set; }
+    public int UnreadCount { get; set; }
+    public DateTime CreatedAt { get; set; }
+}

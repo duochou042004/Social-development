@@ -1,0 +1,107 @@
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
+
+namespace MessagingApp.Api.Models;
+
+public class Message
+{
+    [BsonId]
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string Id { get; set; } = string.Empty;
+
+    [BsonElement("tempId")]
+    public string? TempId { get; set; }
+
+    [BsonElement("conversationId")]
+    [BsonRepresentation(BsonType.String)]
+    public Guid ConversationId { get; set; }
+
+    [BsonElement("senderId")]
+    [BsonRepresentation(BsonType.String)]
+    public Guid SenderId { get; set; }
+
+    [BsonElement("content")]
+    public string? Content { get; set; }
+
+    [BsonElement("type")]
+    public string Type { get; set; } = "text"; // text, image, video, voice, sticker, gif, file
+
+    [BsonElement("mediaUrl")]
+    public string? MediaUrl { get; set; }
+
+    [BsonElement("thumbnailUrl")]
+    public string? ThumbnailUrl { get; set; }
+
+    [BsonElement("metadata")]
+    public MessageMetadata? Metadata { get; set; }
+
+    [BsonElement("replyTo")]
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string? ReplyToMessageId { get; set; }
+
+    [BsonElement("reactions")]
+    [BsonIgnoreIfNull]
+    public List<MessageReaction>? Reactions { get; set; } = new();
+
+    [BsonElement("status")]
+    public string Status { get; set; } = "sent"; // sent, delivered, read
+
+    [BsonElement("isEdited")]
+    public bool IsEdited { get; set; } = false;
+
+    [BsonElement("editedAt")]
+    public DateTime? EditedAt { get; set; }
+
+    [BsonElement("isForwarded")]
+    public bool IsForwarded { get; set; } = false;
+
+    [BsonElement("deletedForUsers")]
+    [BsonIgnoreIfNull]
+    public List<Guid>? DeletedForUsers { get; set; } = new();
+
+    [BsonElement("isDeletedForEveryone")]
+    public bool IsDeletedForEveryone { get; set; } = false;
+
+    [BsonElement("createdAt")]
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    [BsonElement("readAt")]
+    public DateTime? ReadAt { get; set; }
+}
+
+public class MessageMetadata
+{
+    [BsonElement("duration")]
+    public int? Duration { get; set; } // For video/voice in seconds
+
+    [BsonElement("size")]
+    public long? Size { get; set; } // File size in bytes
+
+    [BsonElement("width")]
+    public int? Width { get; set; } // For image/video
+
+    [BsonElement("height")]
+    public int? Height { get; set; } // For image/video
+
+    [BsonElement("waveform")]
+    public List<int>? Waveform { get; set; } // For voice messages
+
+    [BsonElement("fileName")]
+    public string? FileName { get; set; } // For file
+
+    [BsonElement("mimeType")]
+    public string? MimeType { get; set; }
+}
+
+public class MessageReaction
+{
+    [BsonElement("userId")]
+    [BsonRepresentation(BsonType.String)]
+    public Guid UserId { get; set; }
+
+    [BsonElement("emoji")]
+    public string Emoji { get; set; } = string.Empty;
+
+    [BsonElement("createdAt")]
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

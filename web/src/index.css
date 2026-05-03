@@ -1,0 +1,178 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#F5E6D3];
+    margin: 0;
+    font-family: 'Inter', 'Poppins', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer components {
+  /* Neubrutalism Card */
+  .brutal-card {
+    @apply rounded-2xl bg-white border-[3px] border-black p-6;
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+    transition: all 0.2s ease;
+  }
+
+  .brutal-card:hover {
+    box-shadow: 8px 8px 0px 0px rgba(0, 0, 0, 1);
+    transform: translate(-2px, -2px);
+  }
+
+  .brutal-card-primary {
+    @apply rounded-2xl bg-[#A78BFA] border-[3px] border-black p-6;
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  .brutal-card-secondary {
+    @apply rounded-2xl bg-[#FDE68A] border-[3px] border-black p-6;
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  .brutal-card-accent {
+    @apply rounded-2xl bg-[#FCA5A5] border-[3px] border-black p-6;
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  /* Neubrutalism Button */
+  .brutal-btn {
+    @apply rounded-xl px-6 py-3 font-bold border-[3px] border-black transition-all duration-200;
+    box-shadow: 4px 4px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  .brutal-btn:hover {
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+    transform: translate(-2px, -2px);
+  }
+
+  .brutal-btn:active {
+    box-shadow: 2px 2px 0px 0px rgba(0, 0, 0, 1);
+    transform: translate(2px, 2px);
+  }
+
+  .brutal-btn-primary {
+    @apply brutal-btn bg-[#A78BFA] text-black hover:bg-[#9F7AEA];
+  }
+
+  .brutal-btn-secondary {
+    @apply brutal-btn bg-[#FDE68A] text-black hover:bg-[#FCD34D];
+  }
+
+  .brutal-btn-danger {
+    @apply brutal-btn bg-[#FCA5A5] text-black hover:bg-[#F87171];
+  }
+
+  .brutal-btn-white {
+    @apply brutal-btn bg-white text-black hover:bg-gray-50;
+  }
+
+  /* Neubrutalism Input */
+  .brutal-input {
+    @apply rounded-xl px-4 py-2.5 sm:px-6 sm:py-3 bg-white border-[3px] border-black outline-none transition-all duration-200 font-medium;
+    box-shadow: 4px 4px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  .brutal-input:focus {
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+    transform: translate(-2px, -2px);
+  }
+
+  .brutal-input::placeholder {
+    @apply text-gray-400;
+  }
+
+  /* Neubrutalism Badge */
+  .brutal-badge {
+    @apply inline-block rounded-lg px-3 py-1 border-2 border-black font-bold text-sm;
+    box-shadow: 2px 2px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  .brutal-badge-success {
+    @apply brutal-badge bg-[#86EFAC] text-black;
+  }
+
+  .brutal-badge-warning {
+    @apply brutal-badge bg-[#FDE68A] text-black;
+  }
+
+  .brutal-badge-danger {
+    @apply brutal-badge bg-[#FCA5A5] text-black;
+  }
+
+  /* Message Bubble Neubrutalism */
+  .message-bubble-sent {
+    @apply rounded-2xl px-3 py-2 sm:px-4 sm:py-3 bg-[#A78BFA] text-black border-2 border-black font-medium text-sm sm:text-base;
+    box-shadow: 3px 3px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  .message-bubble-received {
+    @apply rounded-2xl px-3 py-2 sm:px-4 sm:py-3 bg-white text-black border-2 border-black font-medium text-sm sm:text-base;
+    box-shadow: 3px 3px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  /* Conversation Item */
+  .conversation-item {
+    @apply rounded-xl p-3 sm:p-4 bg-white border-[3px] border-black mb-2.5 sm:mb-3 cursor-pointer transition-all duration-200;
+    box-shadow: 4px 4px 0px 0px rgba(0, 0, 0, 1);
+  }
+
+  .conversation-item:hover {
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+    transform: translate(-2px, -2px);
+  }
+
+  .conversation-item.active {
+    @apply bg-[#FDE68A];
+  }
+}
+
+@layer utilities {
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -20px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.3s ease-out;
+  }
+
+  @keyframes flash {
+    0%, 100% {
+      background-color: transparent;
+    }
+    50% {
+      background-color: rgba(252, 211, 77, 0.5);
+    }
+  }
+
+  .flash-highlight {
+    animation: flash 0.5s ease-in-out 4;
+  }
+
+  .search-highlight {
+    position: relative;
+  }
+
+  .search-highlight::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    background: rgba(34, 197, 94, 0.2);
+    border-radius: 20px;
+    border: 2px dashed #22C55E;
+    pointer-events: none;
+  }
+}
+

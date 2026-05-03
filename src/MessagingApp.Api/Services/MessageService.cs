@@ -1,0 +1,433 @@
+using MongoDB.Driver;
+using Microsoft.EntityFrameworkCore;
+using MessagingApp.Api.Data;
+using MessagingApp.Api.Models;
+using MessagingApp.Api.DTOs;
+
+namespace MessagingApp.Api.Services;
+
+public interface IMessageService
+{
+    Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request);
+    Task<List<MessageDto>> GetConversationMessagesAsync(Guid conversationId, Guid userId, int skip = 0, int limit = 50);
+    Task<bool> UpdateMessageStatusAsync(string messageId, string status);
+    Task<MessageDto?> GetLastMessageAsync(Guid conversationId);
+    Task<List<MessageDto>> GetUnreadMessagesAsync(Guid conversationId, Guid userId);
+    Task<List<MessageDto>> GetPendingMessagesForUserAsync(Guid userId);
+    Task<MessageDto?> GetMessageByIdAsync(string messageId);
+    Task<MessageDto?> EditMessageAsync(string messageId, Guid userId, string newContent);
+    Task<bool> DeleteMessageAsync(string messageId, Guid userId, bool deleteForEveryone);
+    Task<MessageDto?> AddReactionAsync(string messageId, Guid userId, string emoji);
+    Task<MessageDto?> RemoveReactionAsync(string messageId, Guid userId, string emoji);
+    Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50);
+}
+
+public class MessageService : IMessageService
+{
+    private readonly MongoDbContext _mongoContext;
+    private readonly MessagingDbContext _dbContext;
+    private readonly ILogger<MessageService> _logger;
+
+    public MessageService(MongoDbContext mongoContext, MessagingDbContext dbContext, ILogger<MessageService> logger)
+    {
+        _mongoContext = mongoContext;
+        _dbContext = dbContext;
+        _logger = logger;
+    }
+
+    public async Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request)
+    {
+        var message = new Message
+        {
+            TempId = request.TempId,
+            ConversationId = request.ConversationId,
+            SenderId = senderId,
+            Content = request.Content,
+            Type = request.Type,
+            MediaUrl = request.MediaUrl,
+            ThumbnailUrl = request.ThumbnailUrl,
+            ReplyToMessageId = request.ReplyToMessageId,
+            IsForwarded = request.IsForwarded,
+            Status = "sent",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        if (request.Metadata != null)
+        {
+            message.Metadata = new MessageMetadata
+            {
+                Duration = request.Metadata.Duration,
+                Size = request.Metadata.Size,
+                Width = request.Metadata.Width,
+                Height = request.Metadata.Height,
+                Waveform = request.Metadata.Waveform,
+                FileName = request.Metadata.FileName,
+                MimeType = request.Metadata.MimeType
+            };
+        }
+
+        await _mongoContext.Messages.InsertOneAsync(message);
+
+        _logger.LogInformation("Message created: {MessageId} in conversation {ConversationId}, type: {Type}", 
+            message.Id, message.ConversationId, message.Type);
+
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<List<MessageDto>> GetConversationMessagesAsync(Guid conversationId, Guid userId, int skip = 0, int limit = 50)
+    {
+        // Filter out messages deleted for the current user
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
+            Builders<Message>.Filter.Not(
+                Builders<Message>.Filter.AnyEq(m => m.DeletedForUsers, userId)
+            )
+        );
+        var sort = Builders<Message>.Sort.Descending(m => m.CreatedAt);
+
+        var messages = await _mongoContext.Messages
+            .Find(filter)
+            .Sort(sort)
+            .Skip(skip)
+            .Limit(limit)
+            .ToListAsync();
+
+        // Reverse to get chronological order
+        messages.Reverse();
+
+        var dtos = new List<MessageDto>();
+        foreach (var m in messages)
+        {
+            dtos.Add(await MapToMessageDtoAsync(m));
+        }
+
+        return dtos;
+    }
+
+    public async Task<bool> UpdateMessageStatusAsync(string messageId, string status)
+    {
+        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var update = Builders<Message>.Update.Set(m => m.Status, status);
+
+        if (status == "read")
+        {
+            update = update.Set(m => m.ReadAt, DateTime.UtcNow);
+        }
+
+        var result = await _mongoContext.Messages.UpdateOneAsync(filter, update);
+
+        _logger.LogInformation("Message status updated: {MessageId} to {Status}", messageId, status);
+
+        return result.ModifiedCount > 0;
+    }
+
+    public async Task<MessageDto?> GetLastMessageAsync(Guid conversationId)
+    {
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
+            Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false)
+        );
+        var sort = Builders<Message>.Sort.Descending(m => m.CreatedAt);
+
+        var message = await _mongoContext.Messages
+            .Find(filter)
+            .Sort(sort)
+            .Limit(1)
+            .FirstOrDefaultAsync();
+
+        if (message == null)
+        {
+            return null;
+        }
+
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<List<MessageDto>> GetUnreadMessagesAsync(Guid conversationId, Guid userId)
+    {
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
+            Builders<Message>.Filter.Ne(m => m.SenderId, userId),
+            Builders<Message>.Filter.Ne(m => m.Status, "read")
+        );
+
+        var messages = await _mongoContext.Messages.Find(filter).ToListAsync();
+
+        var dtos = new List<MessageDto>();
+        foreach (var m in messages)
+        {
+            dtos.Add(await MapToMessageDtoAsync(m));
+        }
+
+        return dtos;
+    }
+
+    public async Task<List<MessageDto>> GetPendingMessagesForUserAsync(Guid userId)
+    {
+        var conversationIds = await _dbContext.UserConversations
+            .Where(uc => uc.UserId == userId)
+            .Select(uc => uc.ConversationId)
+            .ToListAsync();
+
+        if (conversationIds.Count == 0)
+        {
+            return new List<MessageDto>();
+        }
+
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.In(m => m.ConversationId, conversationIds),
+            Builders<Message>.Filter.Ne(m => m.SenderId, userId),
+            Builders<Message>.Filter.Eq(m => m.Status, "sent"),
+            Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false),
+            Builders<Message>.Filter.Not(
+                Builders<Message>.Filter.AnyEq(m => m.DeletedForUsers, userId)
+            )
+        );
+
+        var messages = await _mongoContext.Messages.Find(filter).ToListAsync();
+
+        _logger.LogInformation("Found {Count} pending messages for user {UserId}", 
+            messages.Count, userId);
+
+        var dtos = new List<MessageDto>();
+        foreach (var m in messages)
+        {
+            dtos.Add(await MapToMessageDtoAsync(m));
+        }
+
+        return dtos;
+    }
+
+    public async Task<MessageDto?> GetMessageByIdAsync(string messageId)
+    {
+        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
+
+        if (message == null) return null;
+
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<MessageDto?> EditMessageAsync(string messageId, Guid userId, string newContent)
+    {
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.Id, messageId),
+            Builders<Message>.Filter.Eq(m => m.SenderId, userId),
+            Builders<Message>.Filter.Eq(m => m.Type, "text") // Only text messages can be edited
+        );
+
+        var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
+
+        if (message == null) return null;
+
+        // Check if within 15 minutes
+        if (DateTime.UtcNow - message.CreatedAt > TimeSpan.FromMinutes(15))
+        {
+            _logger.LogWarning("Cannot edit message {MessageId} - past 15 minute window", messageId);
+            return null;
+        }
+
+        var update = Builders<Message>.Update
+            .Set(m => m.Content, newContent)
+            .Set(m => m.IsEdited, true)
+            .Set(m => m.EditedAt, DateTime.UtcNow);
+
+        await _mongoContext.Messages.UpdateOneAsync(filter, update);
+
+        message.Content = newContent;
+        message.IsEdited = true;
+        message.EditedAt = DateTime.UtcNow;
+
+        _logger.LogInformation("Message edited: {MessageId}", messageId);
+
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<bool> DeleteMessageAsync(string messageId, Guid userId, bool deleteForEveryone)
+    {
+        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
+
+        if (message == null) return false;
+
+        if (deleteForEveryone)
+        {
+            // Only sender can delete for everyone, and only within 1 hour
+            if (message.SenderId != userId) return false;
+            if (DateTime.UtcNow - message.CreatedAt > TimeSpan.FromHours(1)) return false;
+
+            var update = Builders<Message>.Update
+                .Set(m => m.IsDeletedForEveryone, true)
+                .Set(m => m.Content, null)
+                .Set(m => m.MediaUrl, null);
+
+            await _mongoContext.Messages.UpdateOneAsync(filter, update);
+            _logger.LogInformation("Message {MessageId} deleted for everyone", messageId);
+        }
+        else
+        {
+            // Delete for current user only
+            var update = Builders<Message>.Update.AddToSet(m => m.DeletedForUsers, userId);
+            await _mongoContext.Messages.UpdateOneAsync(filter, update);
+            _logger.LogInformation("Message {MessageId} deleted for user {UserId}", messageId, userId);
+        }
+
+        return true;
+    }
+
+    public async Task<MessageDto?> AddReactionAsync(string messageId, Guid userId, string emoji)
+    {
+        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
+
+        if (message == null) return null;
+
+        // Initialize Reactions if null (old messages)
+        message.Reactions ??= new List<MessageReaction>();
+
+        // Remove existing reaction from this user for this emoji (toggle behavior)
+        var existingReaction = message.Reactions.FirstOrDefault(r => r.UserId == userId && r.Emoji == emoji);
+        if (existingReaction != null)
+        {
+            message.Reactions.Remove(existingReaction);
+        }
+        else
+        {
+            // Limit 10 reactions per user per message
+            var userReactionCount = message.Reactions.Count(r => r.UserId == userId);
+            if (userReactionCount >= 10)
+            {
+                return await MapToMessageDtoAsync(message);
+            }
+
+            message.Reactions.Add(new MessageReaction
+            {
+                UserId = userId,
+                Emoji = emoji,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        var update = Builders<Message>.Update.Set(m => m.Reactions, message.Reactions);
+        await _mongoContext.Messages.UpdateOneAsync(filter, update);
+
+        _logger.LogInformation("Reaction {Emoji} added to message {MessageId} by user {UserId}", 
+            emoji, messageId, userId);
+
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<MessageDto?> RemoveReactionAsync(string messageId, Guid userId, string emoji)
+    {
+        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
+
+        if (message == null) return null;
+
+        // Initialize Reactions if null (old messages)
+        message.Reactions ??= new List<MessageReaction>();
+
+        message.Reactions.RemoveAll(r => r.UserId == userId && r.Emoji == emoji);
+
+        var update = Builders<Message>.Update.Set(m => m.Reactions, message.Reactions);
+        await _mongoContext.Messages.UpdateOneAsync(filter, update);
+
+        _logger.LogInformation("Reaction {Emoji} removed from message {MessageId} by user {UserId}", 
+            emoji, messageId, userId);
+
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50)
+    {
+        // Simple text search using regex
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
+            Builders<Message>.Filter.Regex(m => m.Content, new MongoDB.Bson.BsonRegularExpression(query, "i")),
+            Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false)
+        );
+        var sort = Builders<Message>.Sort.Descending(m => m.CreatedAt);
+
+        var messages = await _mongoContext.Messages
+            .Find(filter)
+            .Sort(sort)
+            .Limit(limit)
+            .ToListAsync();
+
+        var dtos = new List<MessageDto>();
+        foreach (var m in messages)
+        {
+            dtos.Add(await MapToMessageDtoAsync(m));
+        }
+
+        return dtos;
+    }
+
+    private async Task<MessageDto> MapToMessageDtoAsync(Message m)
+    {
+        var dto = new MessageDto
+        {
+            Id = m.Id,
+            TempId = m.TempId,
+            ConversationId = m.ConversationId,
+            SenderId = m.SenderId,
+            Content = m.IsDeletedForEveryone ? "This message was deleted" : m.Content,
+            Type = m.Type,
+            MediaUrl = m.IsDeletedForEveryone ? null : m.MediaUrl,
+            ThumbnailUrl = m.IsDeletedForEveryone ? null : m.ThumbnailUrl,
+            ReplyToMessageId = m.ReplyToMessageId,
+            Status = m.Status,
+            IsEdited = m.IsEdited,
+            EditedAt = m.EditedAt,
+            IsForwarded = m.IsForwarded,
+            IsDeletedForEveryone = m.IsDeletedForEveryone,
+            CreatedAt = m.CreatedAt,
+            ReadAt = m.ReadAt,
+            Reactions = (m.Reactions ?? new List<MessageReaction>()).Select(r => new MessageReactionDto
+            {
+                UserId = r.UserId,
+                Emoji = r.Emoji,
+                CreatedAt = r.CreatedAt
+            }).ToList()
+        };
+
+        if (m.Metadata != null)
+        {
+            dto.Metadata = new MessageMetadataDto
+            {
+                Duration = m.Metadata.Duration,
+                Size = m.Metadata.Size,
+                Width = m.Metadata.Width,
+                Height = m.Metadata.Height,
+                Waveform = m.Metadata.Waveform,
+                FileName = m.Metadata.FileName,
+                MimeType = m.Metadata.MimeType
+            };
+        }
+
+        // Get reply-to message if exists
+        if (!string.IsNullOrEmpty(m.ReplyToMessageId))
+        {
+            var replyTo = await _mongoContext.Messages
+                .Find(Builders<Message>.Filter.Eq(x => x.Id, m.ReplyToMessageId))
+                .FirstOrDefaultAsync();
+
+            if (replyTo != null)
+            {
+                dto.ReplyToMessage = new MessageDto
+                {
+                    Id = replyTo.Id,
+                    ConversationId = replyTo.ConversationId,
+                    SenderId = replyTo.SenderId,
+                    Content = replyTo.IsDeletedForEveryone ? "This message was deleted" : replyTo.Content,
+                    Type = replyTo.Type,
+                    MediaUrl = replyTo.MediaUrl,
+                    ThumbnailUrl = replyTo.ThumbnailUrl,
+                    CreatedAt = replyTo.CreatedAt
+                };
+            }
+        }
+
+        return dto;
+    }
+}

@@ -1,0 +1,303 @@
+import axios, { type AxiosInstance, type AxiosError } from 'axios';
+import type {
+  AuthResponse,
+  LoginRequest,
+  RegisterRequest,
+  SendOtpRequest,
+  User,
+  UpdateProfileRequest,
+  Conversation,
+  ConversationListItem,
+  CreateConversationRequest,
+  Message,
+  MediaUploadResult,
+  Sticker,
+  StickerPack,
+} from '../types';
+
+const API_BASE_URL = 'http://localhost:5071/api';
+
+interface GiphyGif {
+  id: string;
+  title: string;
+  images: {
+    fixed_height: {
+      url: string;
+      width: string;
+      height: string;
+    };
+    downsized: {
+      url: string;
+      width: string;
+      height: string;
+    };
+  };
+}
+
+interface GiphyResponse {
+  data: GiphyGif[];
+}
+
+interface ApiMessageResponse {
+  message: string;
+}
+
+class ApiService {
+  private api: AxiosInstance;
+
+  constructor() {
+    this.api = axios.create({
+      baseURL: API_BASE_URL,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    // Add request interceptor to include auth token
+    this.api.interceptors.request.use(
+      (config) => {
+        const token = localStorage.getItem('accessToken');
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+      },
+      (error) => Promise.reject(error)
+    );
+
+    // Add response interceptor for error handling
+    this.api.interceptors.response.use(
+      (response) => response,
+      async (error: AxiosError) => {
+        if (error.response?.status === 401) {
+          // Token expired, try to refresh
+          const refreshToken = localStorage.getItem('refreshToken');
+          if (refreshToken) {
+            try {
+              const response = await this.refreshToken(refreshToken);
+              localStorage.setItem('accessToken', response.accessToken);
+              localStorage.setItem('refreshToken', response.refreshToken);
+              // Retry original request
+              if (error.config) {
+                error.config.headers.Authorization = `Bearer ${response.accessToken}`;
+                return axios.request(error.config);
+              }
+            } catch {
+              // Refresh failed, logout user
+              localStorage.clear();
+              window.location.href = '/login';
+            }
+          } else {
+            // No refresh token, logout user
+            localStorage.clear();
+            window.location.href = '/login';
+          }
+        }
+        return Promise.reject(error);
+      }
+    );
+  }
+
+  // Auth endpoints
+  async sendOtp(data: SendOtpRequest): Promise<{ message: string; otp: string }> {
+    const response = await this.api.post('/auth/send-otp', data);
+    return response.data;
+  }
+
+  async register(data: RegisterRequest): Promise<AuthResponse> {
+    const response = await this.api.post('/auth/register', data);
+    return response.data;
+  }
+
+  async login(data: LoginRequest): Promise<AuthResponse> {
+    const response = await this.api.post('/auth/login', data);
+    return response.data;
+  }
+
+  async refreshToken(refreshToken: string): Promise<AuthResponse> {
+    const response = await this.api.post('/auth/refresh-token', { refreshToken });
+    return response.data;
+  }
+
+  async logout(refreshToken: string): Promise<void> {
+    await this.api.post('/auth/logout', { refreshToken });
+  }
+
+  // User endpoints
+  async getCurrentUser(): Promise<User> {
+    const response = await this.api.get('/users/me');
+    return response.data;
+  }
+
+  async updateProfile(data: UpdateProfileRequest): Promise<User> {
+    const response = await this.api.put('/users/me', data);
+    return response.data;
+  }
+
+  async searchUsers(query: string): Promise<User[]> {
+    const response = await this.api.get(`/users/search?q=${encodeURIComponent(query)}`);
+    return response.data;
+  }
+
+  async getUserById(id: string): Promise<User> {
+    const response = await this.api.get(`/users/${id}`);
+    return response.data;
+  }
+
+  async uploadAvatar(file: File): Promise<{ avatarUrl: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await this.api.post('/users/avatar', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  }
+
+  // Conversation endpoints
+  async getConversations(): Promise<ConversationListItem[]> {
+    const response = await this.api.get('/conversations');
+    return response.data;
+  }
+
+  async getConversation(id: string): Promise<Conversation> {
+    const response = await this.api.get(`/conversations/${id}`);
+    return response.data;
+  }
+
+  async createConversation(data: CreateConversationRequest): Promise<Conversation> {
+    const response = await this.api.post('/conversations', data);
+    return response.data;
+  }
+
+  // Message endpoints
+  async getMessages(conversationId: string, skip = 0, limit = 50): Promise<Message[]> {
+    const response = await this.api.get(`/messages/${conversationId}?skip=${skip}&limit=${limit}`);
+    return response.data;
+  }
+
+  async searchMessages(conversationId: string, query: string, limit = 50): Promise<Message[]> {
+    const response = await this.api.get(`/messages/${conversationId}/search?q=${encodeURIComponent(query)}&limit=${limit}`);
+    return response.data;
+  }
+
+  async editMessage(messageId: string, content: string): Promise<Message> {
+    const response = await this.api.put(`/messages/${messageId}`, { content });
+    return response.data;
+  }
+
+  async deleteMessage(messageId: string, deleteForEveryone = false): Promise<void> {
+    await this.api.delete(`/messages/${messageId}?deleteForEveryone=${deleteForEveryone}`);
+  }
+
+  async addReaction(messageId: string, emoji: string): Promise<Message> {
+    const response = await this.api.post(`/messages/${messageId}/react`, { emoji });
+    return response.data;
+  }
+
+  async removeReaction(messageId: string, emoji: string): Promise<Message> {
+    const response = await this.api.delete(`/messages/${messageId}/react?emoji=${encodeURIComponent(emoji)}`);
+    return response.data;
+  }
+
+  async forwardMessage(messageId: string, conversationIds: string[], comment?: string): Promise<Message[]> {
+    const response = await this.api.post(`/messages/${messageId}/forward`, { conversationIds, comment });
+    return response.data;
+  }
+
+  // Media endpoints
+  async uploadImage(file: File): Promise<MediaUploadResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await this.api.post('/media/upload-image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
+  async uploadImages(files: File[]): Promise<MediaUploadResult[]> {
+    const formData = new FormData();
+    files.forEach(file => formData.append('files', file));
+    const response = await this.api.post('/media/upload-images', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
+  async uploadVideo(file: File): Promise<MediaUploadResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await this.api.post('/media/upload-video', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
+  async uploadAudio(file: File): Promise<MediaUploadResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await this.api.post('/media/upload-audio', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
+  async uploadFile(file: File): Promise<MediaUploadResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await this.api.post('/media/upload-file', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
+  // GIF endpoints
+  async searchGifs(query: string, limit = 20, offset = 0): Promise<GiphyResponse> {
+    const response = await this.api.get(`/gifs/search?q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}`);
+    return response.data;
+  }
+
+  async getTrendingGifs(limit = 20, offset = 0): Promise<GiphyResponse> {
+    const response = await this.api.get(`/gifs/trending?limit=${limit}&offset=${offset}`);
+    return response.data;
+  }
+
+  // Sticker endpoints
+  async getAllStickerPacks(): Promise<StickerPack[]> {
+    const response = await this.api.get('/stickers/packs');
+    return response.data;
+  }
+
+  async getStickerPackById(id: string): Promise<StickerPack> {
+    const response = await this.api.get(`/stickers/packs/${id}`);
+    return response.data;
+  }
+
+  async getStickersByPackId(packId: string): Promise<Sticker[]> {
+    const response = await this.api.get(`/stickers/packs/${packId}/stickers`);
+    return response.data;
+  }
+
+  async getMyPacks(): Promise<StickerPack[]> {
+    const response = await this.api.get('/stickers/my-packs');
+    return response.data;
+  }
+
+  async addStickerPack(stickerPackId: string): Promise<ApiMessageResponse> {
+    const response = await this.api.post('/stickers/my-packs/add', { stickerPackId });
+    return response.data;
+  }
+
+  async removeStickerPack(packId: string): Promise<ApiMessageResponse> {
+    const response = await this.api.delete(`/stickers/my-packs/${packId}`);
+    return response.data;
+  }
+
+  async reorderStickerPacks(orderedPackIds: string[]): Promise<ApiMessageResponse> {
+    const response = await this.api.put('/stickers/my-packs/reorder', { orderedPackIds });
+    return response.data;
+  }
+}
+
+export const apiService = new ApiService();

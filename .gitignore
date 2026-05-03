@@ -1,0 +1,83 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+*.userprefs
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa]rm/
+[Aa]rm64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+
+# Visual Studio cache/options
+.vs/
+.vscode/
+
+# Node modules
+node_modules/
+web/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# React Native
+.expo/
+.expo-shared/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+src/MessagingApp.Api/appsettings.Development.json
+
+# Database data
+*.mdf
+*.ldf
+*.ndf
+
+# Docker volumes
+**/data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDEs
+*.swp
+*.swo
+*~
+.idea/
+
+# User uploaded files
+src/MessagingApp.Api/wwwroot/avatars/*
+src/MessagingApp.Api/wwwroot/media/audio/*
+src/MessagingApp.Api/wwwroot/media/files/*
+src/MessagingApp.Api/wwwroot/media/images/*
+src/MessagingApp.Api/wwwroot/media/thumbnails/*
+src/MessagingApp.Api/wwwroot/media/videos/*
+!src/MessagingApp.Api/wwwroot/avatars/.gitkeep
+!src/MessagingApp.Api/wwwroot/media/audio/.gitkeep
+!src/MessagingApp.Api/wwwroot/media/files/.gitkeep
+!src/MessagingApp.Api/wwwroot/media/images/.gitkeep
+!src/MessagingApp.Api/wwwroot/media/thumbnails/.gitkeep
+!src/MessagingApp.Api/wwwroot/media/videos/.gitkeep
+# Local backups
+*.backup

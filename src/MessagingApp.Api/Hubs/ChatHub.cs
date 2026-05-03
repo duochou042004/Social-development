@@ -1,0 +1,628 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+using System.Security.Claims;
+using System.Collections.Concurrent;
+using MessagingApp.Api.Services;
+using MessagingApp.Api.DTOs;
+
+namespace MessagingApp.Api.Hubs;
+
+[Authorize]
+public class ChatHub : Hub
+{
+    private readonly IMessageService _messageService;
+    private readonly IConversationService _conversationService;
+    private readonly IUserService _userService;
+    private readonly ILogger<ChatHub> _logger;
+    private static readonly ConcurrentDictionary<Guid, string> _userConnections = new();
+
+    public ChatHub(
+        IMessageService messageService,
+        IConversationService conversationService,
+        IUserService userService,
+        ILogger<ChatHub> logger)
+    {
+        _messageService = messageService;
+        _conversationService = conversationService;
+        _userService = userService;
+        _logger = logger;
+    }
+
+    public override async Task OnConnectedAsync()
+    {
+        var userId = GetUserId();
+        if (userId.HasValue)
+        {
+            var oldConnectionId = _userConnections.TryGetValue(userId.Value, out var existing) ? existing : "none";
+            _userConnections[userId.Value] = Context.ConnectionId;
+            await _userService.UpdateLastSeenAsync(userId.Value);
+            _logger.LogInformation("User {UserId} connected with NEW connectionId {NewConnectionId} (replaced old: {OldConnectionId})", 
+                userId.Value, Context.ConnectionId, oldConnectionId);
+
+            // Deliver pending messages (messages with status='sent' that were waiting for this user)
+            var pendingMessages = await _messageService.GetPendingMessagesForUserAsync(userId.Value);
+            
+            if (pendingMessages.Count > 0)
+            {
+                _logger.LogInformation("Delivering {Count} pending messages to user {UserId}", 
+                    pendingMessages.Count, userId.Value);
+
+                foreach (var message in pendingMessages)
+                {
+                    // Update status to delivered
+                    await _messageService.UpdateMessageStatusAsync(message.Id, "delivered");
+                    message.Status = "delivered";
+
+                    // Send to the now-online recipient
+                    await Clients.Caller.SendAsync("ReceiveMessage", message);
+
+                    // Increment unread count
+                    await _conversationService.IncrementUnreadCountAsync(message.ConversationId, userId.Value);
+
+                    // Notify sender that message was delivered
+                    if (_userConnections.TryGetValue(message.SenderId, out var senderConnectionId))
+                    {
+                        await Clients.Client(senderConnectionId).SendAsync("MessageStatusUpdated", new
+                        {
+                            MessageId = message.Id,
+                            Status = "delivered",
+                            ReadAt = (DateTime?)null
+                        });
+                        
+                        _logger.LogInformation("Notified sender {SenderId} that message {MessageId} was delivered",
+                            message.SenderId, message.Id);
+                    }
+                }
+            }
+        }
+
+        await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        var userId = GetUserId();
+        if (userId.HasValue)
+        {
+            _userConnections.TryRemove(userId.Value, out _);
+            await _userService.UpdateLastSeenAsync(userId.Value);
+            _logger.LogInformation("User {UserId} disconnected", userId.Value);
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    public async Task NotifyLogout()
+    {
+        var userId = GetUserId();
+        if (userId.HasValue)
+        {
+            var removed = _userConnections.TryRemove(userId.Value, out var removedConnectionId);
+            await _userService.UpdateLastSeenAsync(userId.Value);
+            _logger.LogWarning("⚠️ NotifyLogout called by User {UserId} with connectionId {CurrentConnectionId}. Removed from dict: {Removed}, RemovedConnectionId: {RemovedConnectionId}", 
+                userId.Value, Context.ConnectionId, removed, removedConnectionId ?? "null");
+        }
+    }
+
+    public async Task SendMessage(SendMessageRequest request)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue)
+        {
+            _logger.LogWarning("SendMessage called by unauthorized user");
+            return;
+        }
+
+        try
+        {
+            // Create message
+            var message = await _messageService.CreateMessageAsync(userId.Value, request);
+
+            // Get conversation to find recipients
+            var conversation = await _conversationService.GetConversationByIdAsync(
+                request.ConversationId, userId.Value);
+
+            if (conversation == null)
+            {
+                _logger.LogWarning("Conversation not found: {ConversationId}", request.ConversationId);
+                return;
+            }
+
+            // Confirm to sender FIRST with initial status='sent'
+            await Clients.Caller.SendAsync("MessageSent", message);
+
+            // Then send to all participants and update status
+            bool messageDelivered = false;
+            foreach (var participant in conversation.Participants)
+            {
+                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                {
+                    try
+                    {
+                        message.Status = "delivered";
+                        await Clients.Client(connectionId).SendAsync("ReceiveMessage", message);
+                        
+                        messageDelivered = true;
+                        
+                        await _messageService.UpdateMessageStatusAsync(message.Id, "delivered");
+                        await _conversationService.IncrementUnreadCountAsync(request.ConversationId, participant.Id);
+                        
+                        await Clients.Caller.SendAsync("MessageStatusUpdated", new
+                        {
+                            MessageId = message.Id,
+                            Status = "delivered",
+                            ReadAt = (DateTime?)null
+                        });
+                        
+                        _logger.LogInformation("Message {MessageId} delivered to recipient {ParticipantId}",
+                            message.Id, participant.Id);
+                    }
+                    catch (Exception sendEx)
+                    {
+                        _logger.LogWarning(sendEx, "Failed to deliver message {MessageId} to participant {ParticipantId} via connectionId {ConnectionId} - removing stale connection",
+                            message.Id, participant.Id, connectionId);
+                        
+                        _userConnections.TryRemove(participant.Id, out _);
+                    }
+                }
+            }
+            
+            if (!messageDelivered)
+            {
+                _logger.LogInformation("Message {MessageId} NOT delivered - recipient offline", message.Id);
+            }
+
+            _logger.LogInformation("Message sent: {MessageId} in conversation {ConversationId}", 
+                message.Id, request.ConversationId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending message");
+            await Clients.Caller.SendAsync("MessageError", "Failed to send message");
+        }
+    }
+
+    // Phase 2: Send media message
+    public async Task SendMediaMessage(Guid conversationId, string mediaUrl, string type, string? thumbnailUrl, MessageMetadataDto? metadata, string? replyToMessageId, string? tempId)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        try
+        {
+            var request = new SendMessageRequest
+            {
+                ConversationId = conversationId,
+                Type = type,
+                MediaUrl = mediaUrl,
+                ThumbnailUrl = thumbnailUrl,
+                Metadata = metadata,
+                ReplyToMessageId = replyToMessageId,
+                TempId = tempId
+            };
+
+            await SendMessage(request);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending media message");
+            await Clients.Caller.SendAsync("MessageError", "Failed to send media message");
+        }
+    }
+
+    // Phase 2: Edit message
+    public async Task EditMessage(string messageId, string newContent)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        try
+        {
+            var message = await _messageService.EditMessageAsync(messageId, userId.Value, newContent);
+            
+            if (message == null)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Cannot edit message");
+                return;
+            }
+
+            var conversation = await _conversationService.GetConversationByIdAsync(message.ConversationId, userId.Value);
+            if (conversation == null) return;
+
+            // Notify all participants about the edit
+            foreach (var participant in conversation.Participants)
+            {
+                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                {
+                    await Clients.Client(connectionId).SendAsync("MessageEdited", message);
+                }
+            }
+
+            _logger.LogInformation("Message {MessageId} edited by user {UserId}", messageId, userId.Value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error editing message");
+            await Clients.Caller.SendAsync("MessageError", "Failed to edit message");
+        }
+    }
+
+    // Phase 2: Delete message
+    public async Task DeleteMessage(string messageId, bool deleteForEveryone)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        try
+        {
+            var message = await _messageService.GetMessageByIdAsync(messageId);
+            if (message == null) return;
+
+            var result = await _messageService.DeleteMessageAsync(messageId, userId.Value, deleteForEveryone);
+            
+            if (!result)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Cannot delete message");
+                return;
+            }
+
+            if (deleteForEveryone)
+            {
+                var conversation = await _conversationService.GetConversationByIdAsync(message.ConversationId, userId.Value);
+                if (conversation == null) return;
+
+                // Notify all participants about the deletion
+                foreach (var participant in conversation.Participants)
+                {
+                    if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                    {
+                        await Clients.Client(connectionId).SendAsync("MessageDeleted", new
+                        {
+                            MessageId = messageId,
+                            ConversationId = message.ConversationId,
+                            DeletedForEveryone = true
+                        });
+                    }
+                }
+            }
+            else
+            {
+                // Only notify the user who deleted
+                await Clients.Caller.SendAsync("MessageDeleted", new
+                {
+                    MessageId = messageId,
+                    ConversationId = message.ConversationId,
+                    DeletedForEveryone = false
+                });
+            }
+
+            _logger.LogInformation("Message {MessageId} deleted by user {UserId}, forEveryone: {ForEveryone}", 
+                messageId, userId.Value, deleteForEveryone);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting message");
+            await Clients.Caller.SendAsync("MessageError", "Failed to delete message");
+        }
+    }
+
+    // Phase 2: Add reaction
+    public async Task AddReaction(string messageId, string emoji)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        try
+        {
+            var message = await _messageService.AddReactionAsync(messageId, userId.Value, emoji);
+            
+            if (message == null)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Cannot add reaction");
+                return;
+            }
+
+            var conversation = await _conversationService.GetConversationByIdAsync(message.ConversationId, userId.Value);
+            if (conversation == null) return;
+
+            // Notify all participants about the reaction
+            foreach (var participant in conversation.Participants)
+            {
+                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                {
+                    await Clients.Client(connectionId).SendAsync("ReactionUpdated", new
+                    {
+                        MessageId = messageId,
+                        ConversationId = message.ConversationId,
+                        Reactions = message.Reactions
+                    });
+                }
+            }
+
+            _logger.LogInformation("Reaction {Emoji} added to message {MessageId} by user {UserId}", 
+                emoji, messageId, userId.Value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error adding reaction");
+            await Clients.Caller.SendAsync("MessageError", "Failed to add reaction");
+        }
+    }
+
+    // Phase 2: Remove reaction
+    public async Task RemoveReaction(string messageId, string emoji)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        try
+        {
+            var message = await _messageService.RemoveReactionAsync(messageId, userId.Value, emoji);
+            
+            if (message == null)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Cannot remove reaction");
+                return;
+            }
+
+            var conversation = await _conversationService.GetConversationByIdAsync(message.ConversationId, userId.Value);
+            if (conversation == null) return;
+
+            // Notify all participants about the reaction removal
+            foreach (var participant in conversation.Participants)
+            {
+                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                {
+                    await Clients.Client(connectionId).SendAsync("ReactionUpdated", new
+                    {
+                        MessageId = messageId,
+                        ConversationId = message.ConversationId,
+                        Reactions = message.Reactions
+                    });
+                }
+            }
+
+            _logger.LogInformation("Reaction {Emoji} removed from message {MessageId} by user {UserId}", 
+                emoji, messageId, userId.Value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing reaction");
+            await Clients.Caller.SendAsync("MessageError", "Failed to remove reaction");
+        }
+    }
+
+    // Phase 2: Forward message
+    public async Task ForwardMessage(string messageId, string toConversationId)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return;
+
+        try
+        {
+            var originalMessage = await _messageService.GetMessageByIdAsync(messageId);
+            if (originalMessage == null)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Message not found");
+                return;
+            }
+
+            if (!Guid.TryParse(toConversationId, out var targetConversationId))
+            {
+                await Clients.Caller.SendAsync("MessageError", "Invalid conversation ID");
+                return;
+            }
+
+            var targetConversation = await _conversationService.GetConversationByIdAsync(targetConversationId, userId.Value);
+            if (targetConversation == null)
+            {
+                await Clients.Caller.SendAsync("MessageError", "Conversation not found");
+                return;
+            }
+
+            var request = new SendMessageRequest
+            {
+                ConversationId = targetConversationId,
+                Content = originalMessage.Content,
+                Type = originalMessage.Type,
+                MediaUrl = originalMessage.MediaUrl,
+                ThumbnailUrl = originalMessage.ThumbnailUrl,
+                IsForwarded = true,
+                Metadata = originalMessage.Metadata != null ? new MessageMetadataDto
+                {
+                    Duration = originalMessage.Metadata.Duration,
+                    Size = originalMessage.Metadata.Size,
+                    Width = originalMessage.Metadata.Width,
+                    Height = originalMessage.Metadata.Height,
+                    Waveform = originalMessage.Metadata.Waveform,
+                    FileName = originalMessage.Metadata.FileName,
+                    MimeType = originalMessage.Metadata.MimeType
+                } : null
+            };
+
+            await SendMessage(request);
+
+            _logger.LogInformation("Message {MessageId} forwarded to conversation {ToConversationId} by user {UserId}",
+                messageId, toConversationId, userId.Value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error forwarding message");
+            await Clients.Caller.SendAsync("MessageError", "Failed to forward message");
+        }
+    }
+
+    public async Task TypingIndicator(Guid conversationId, bool isTyping)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue)
+        {
+            return;
+        }
+
+        try
+        {
+            var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
+            if (conversation == null)
+            {
+                return;
+            }
+
+            foreach (var participant in conversation.Participants)
+            {
+                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                {
+                    await Clients.Client(connectionId).SendAsync("UserTyping", new
+                    {
+                        ConversationId = conversationId,
+                        UserId = userId.Value,
+                        IsTyping = isTyping
+                    });
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending typing indicator");
+        }
+    }
+
+    public async Task MarkConversationAsRead(Guid conversationId)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue)
+        {
+            return;
+        }
+
+        try
+        {
+            var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
+            if (conversation == null)
+            {
+                return;
+            }
+
+            var unreadMessages = await _messageService.GetUnreadMessagesAsync(conversationId, userId.Value);
+            
+            if (unreadMessages.Count == 0)
+            {
+                _logger.LogInformation("No unread messages in conversation {ConversationId} for user {UserId}",
+                    conversationId, userId.Value);
+                return;
+            }
+
+            _logger.LogInformation("Marking {Count} messages as read in conversation {ConversationId}",
+                unreadMessages.Count, conversationId);
+
+            foreach (var message in unreadMessages)
+            {
+                if (message.Status == "sent")
+                {
+                    await _messageService.UpdateMessageStatusAsync(message.Id, "delivered");
+                    
+                    foreach (var participant in conversation.Participants)
+                    {
+                        if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var senderConnectionId))
+                        {
+                            await Clients.Client(senderConnectionId).SendAsync("MessageStatusUpdated", new
+                            {
+                                MessageId = message.Id,
+                                Status = "delivered"
+                            });
+                        }
+                    }
+                }
+                
+                await _messageService.UpdateMessageStatusAsync(message.Id, "read");
+            }
+
+            await _conversationService.ResetUnreadCountAsync(conversationId, userId.Value);
+
+            foreach (var participant in conversation.Participants)
+            {
+                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                {
+                    await Clients.Client(connectionId).SendAsync("ConversationMarkedAsRead", new
+                    {
+                        ConversationId = conversationId,
+                        MessageIds = unreadMessages.Select(m => m.Id).ToList(),
+                        Status = "read",
+                        ReadAt = DateTime.UtcNow
+                    });
+                    
+                    _logger.LogInformation("Sent ConversationMarkedAsRead to participant {ParticipantId}, messageIds: {MessageIds}",
+                        participant.Id, string.Join(", ", unreadMessages.Select(m => m.Id)));
+                }
+            }
+
+            _logger.LogInformation("Conversation {ConversationId} marked as read by user {UserId}",
+                conversationId, userId.Value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error marking conversation as read");
+        }
+    }
+
+    public async Task MessageRead(string messageId, Guid conversationId)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue)
+        {
+            return;
+        }
+
+        try
+        {
+            _logger.LogInformation("Marking message {MessageId} as read by user {UserId}", 
+                messageId, userId.Value);
+
+            await _messageService.UpdateMessageStatusAsync(messageId, "read");
+
+            var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
+            if (conversation == null)
+            {
+                return;
+            }
+
+            var readAt = DateTime.UtcNow;
+            foreach (var participant in conversation.Participants)
+            {
+                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                {
+                    await Clients.Client(connectionId).SendAsync("MessageStatusUpdated", new
+                    {
+                        MessageId = messageId,
+                        Status = "read",
+                        ReadAt = readAt
+                    });
+                    
+                    _logger.LogInformation("Sent read status for message {MessageId} to participant {ParticipantId}",
+                        messageId, participant.Id);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating message read status");
+        }
+    }
+
+    private Guid? GetUserId()
+    {
+        var userIdClaim = Context.User?.FindFirst(ClaimTypes.NameIdentifier);
+        if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var userId))
+        {
+            return userId;
+        }
+
+        return null;
+    }
+
+    public static string? GetConnectionId(Guid userId)
+    {
+        _userConnections.TryGetValue(userId, out var connectionId);
+        return connectionId;
+    }
+}

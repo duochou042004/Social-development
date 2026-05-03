@@ -1,0 +1,262 @@
+import * as signalR from '@microsoft/signalr';
+import type { Message, SendMessageRequest, TypingIndicator, MessageMetadata, MessageReaction } from '../types';
+
+const HUB_URL = 'http://localhost:5071/hubs/chat';
+
+class SignalRService {
+  private connection: signalR.HubConnection | null = null;
+  private reconnectAttempts = 0;
+  private maxReconnectAttempts = 5;
+  private isIntentionalDisconnect = false;
+
+  async connect(accessToken: string): Promise<void> {
+    if (this.connection) {
+      console.log('Disconnecting existing SignalR connection before reconnecting...');
+      await this.disconnect();
+    }
+
+    this.isIntentionalDisconnect = false;
+
+    this.connection = new signalR.HubConnectionBuilder()
+      .withUrl(HUB_URL, {
+        accessTokenFactory: () => accessToken,
+      })
+      .configureLogging(signalR.LogLevel.Information)
+      .build();
+
+    this.connection.onreconnecting((error) => {
+      console.log('SignalR reconnecting...', error);
+      this.reconnectAttempts++;
+    });
+
+    this.connection.onreconnected((connectionId) => {
+      console.log('SignalR reconnected:', connectionId);
+      this.reconnectAttempts = 0;
+    });
+
+    this.connection.onclose((error) => {
+      console.log('SignalR connection closed:', error);
+      
+      if (!this.isIntentionalDisconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
+        console.log('🔄 Attempting to reconnect...');
+        setTimeout(() => this.connect(accessToken), 5000);
+      } else if (this.isIntentionalDisconnect) {
+        console.log('🚫 Skipping reconnect - this was an intentional disconnect (logout)');
+      }
+    });
+
+    try {
+      await this.connection.start();
+      console.log('SignalR Connected');
+    } catch (error) {
+      console.error('SignalR Connection Error:', error);
+      throw error;
+    }
+  }
+
+  async disconnect(): Promise<void> {
+    if (this.connection) {
+      try {
+        this.isIntentionalDisconnect = true;
+        
+        if (this.connection.state === signalR.HubConnectionState.Connected) {
+          try {
+            await this.connection.invoke('NotifyLogout');
+            console.log('✅ Notified backend of logout successfully');
+            await new Promise(resolve => setTimeout(resolve, 100));
+          } catch (invokeError) {
+            console.warn('⚠️ Failed to notify backend of logout:', invokeError);
+          }
+        }
+        
+        // Remove all event handlers
+        this.connection.off('ReceiveMessage');
+        this.connection.off('MessageSent');
+        this.connection.off('UserTyping');
+        this.connection.off('MessageStatusUpdated');
+        this.connection.off('ConversationMarkedAsRead');
+        this.connection.off('MessageError');
+        this.connection.off('MessageEdited');
+        this.connection.off('MessageDeleted');
+        this.connection.off('ReactionUpdated');
+        
+        await this.connection.stop();
+        console.log('SignalR Disconnected');
+      } catch (error) {
+        console.error('Error disconnecting SignalR:', error);
+      } finally {
+        this.connection = null;
+        this.reconnectAttempts = 0;
+      }
+    }
+  }
+
+  // Send message
+  async sendMessage(request: SendMessageRequest): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('SendMessage', request);
+  }
+
+  // Send media message (Phase 2)
+  async sendMediaMessage(
+    conversationId: string,
+    mediaUrl: string,
+    type: string,
+    thumbnailUrl?: string,
+    metadata?: MessageMetadata,
+    replyToMessageId?: string,
+    tempId?: string
+  ): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('SendMediaMessage', conversationId, mediaUrl, type, thumbnailUrl, metadata, replyToMessageId, tempId);
+  }
+
+  // Edit message (Phase 2)
+  async editMessage(messageId: string, newContent: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('EditMessage', messageId, newContent);
+  }
+
+  // Delete message (Phase 2)
+  async deleteMessage(messageId: string, deleteForEveryone: boolean): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('DeleteMessage', messageId, deleteForEveryone);
+  }
+
+  // Add reaction (Phase 2)
+  async addReaction(messageId: string, emoji: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('AddReaction', messageId, emoji);
+  }
+
+  // Remove reaction (Phase 2)
+  async removeReaction(messageId: string, emoji: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('RemoveReaction', messageId, emoji);
+  }
+
+  // Forward message (Phase 2)
+  async forwardMessage(messageId: string, toConversationId: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      throw new Error('SignalR not connected');
+    }
+    await this.connection.invoke('ForwardMessage', messageId, toConversationId);
+  }
+
+  // Send typing indicator
+  async sendTypingIndicator(conversationId: string, isTyping: boolean): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      return;
+    }
+    await this.connection.invoke('TypingIndicator', conversationId, isTyping);
+  }
+
+  // Mark message as read
+  async markMessageRead(messageId: string, conversationId: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      return;
+    }
+    await this.connection.invoke('MessageRead', messageId, conversationId);
+  }
+
+  // Mark entire conversation as read
+  async markConversationAsRead(conversationId: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+      return;
+    }
+    await this.connection.invoke('MarkConversationAsRead', conversationId);
+  }
+
+  // Event handlers
+  onReceiveMessage(callback: (message: Message) => void): void {
+    this.connection?.on('ReceiveMessage', callback);
+  }
+
+  onMessageSent(callback: (message: Message) => void): void {
+    this.connection?.on('MessageSent', callback);
+  }
+
+  onUserTyping(callback: (data: TypingIndicator) => void): void {
+    this.connection?.on('UserTyping', callback);
+  }
+
+  onMessageStatusUpdated(callback: (data: { messageId: string; status: string; readAt?: string }) => void): void {
+    this.connection?.on('MessageStatusUpdated', callback);
+  }
+
+  onConversationMarkedAsRead(callback: (data: { conversationId: string; messageIds: string[]; status: string; readAt: string }) => void): void {
+    this.connection?.on('ConversationMarkedAsRead', callback);
+  }
+
+  onMessageError(callback: (error: string) => void): void {
+    this.connection?.on('MessageError', callback);
+  }
+
+  // Phase 2 event handlers
+  onMessageEdited(callback: (message: Message) => void): void {
+    this.connection?.on('MessageEdited', callback);
+  }
+
+  onMessageDeleted(callback: (data: { messageId: string; conversationId: string; deletedForEveryone: boolean }) => void): void {
+    this.connection?.on('MessageDeleted', callback);
+  }
+
+  onReactionUpdated(callback: (data: { messageId: string; conversationId: string; reactions: MessageReaction[] }) => void): void {
+    this.connection?.on('ReactionUpdated', callback);
+  }
+
+  // Remove event handlers
+  offReceiveMessage(): void {
+    this.connection?.off('ReceiveMessage');
+  }
+
+  offMessageSent(): void {
+    this.connection?.off('MessageSent');
+  }
+
+  offUserTyping(): void {
+    this.connection?.off('UserTyping');
+  }
+
+  offMessageStatusUpdated(): void {
+    this.connection?.off('MessageStatusUpdated');
+  }
+
+  offConversationMarkedAsRead(): void {
+    this.connection?.off('ConversationMarkedAsRead');
+  }
+
+  offMessageError(): void {
+    this.connection?.off('MessageError');
+  }
+
+  offMessageEdited(): void {
+    this.connection?.off('MessageEdited');
+  }
+
+  offMessageDeleted(): void {
+    this.connection?.off('MessageDeleted');
+  }
+
+  offReactionUpdated(): void {
+    this.connection?.off('ReactionUpdated');
+  }
+
+  getConnectionState(): signalR.HubConnectionState | null {
+    return this.connection?.state ?? null;
+  }
+}
+
+export const signalRService = new SignalRService();

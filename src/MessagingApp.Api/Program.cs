@@ -1,0 +1,184 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using AspNetCoreRateLimit;
+using MessagingApp.Api.Data;
+using MessagingApp.Api.Services;
+using MessagingApp.Api.Hubs;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
+
+// Configure MongoDB GUID serialization globally
+BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Configure SQL Server
+builder.Services.AddDbContext<MessagingDbContext>(options =>
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("SqlServerConnection"),
+        sqlOptions => sqlOptions.EnableRetryOnFailure(
+            maxRetryCount: 5,
+            maxRetryDelay: TimeSpan.FromSeconds(10),
+            errorNumbersToAdd: null)));
+
+// Configure MongoDB
+builder.Services.Configure<MongoDbSettings>(options =>
+{
+    options.ConnectionString = builder.Configuration.GetConnectionString("MongoDbConnection")!;
+    options.DatabaseName = builder.Configuration["MongoDbSettings:DatabaseName"]!;
+    options.MessagesCollectionName = builder.Configuration["MongoDbSettings:MessagesCollectionName"]!;
+});
+
+builder.Services.AddSingleton<MongoDbContext>(sp =>
+{
+    var settings = Microsoft.Extensions.Options.Options.Create(new MongoDbSettings
+    {
+        DatabaseName = builder.Configuration["MongoDbSettings:DatabaseName"]!,
+        MessagesCollectionName = builder.Configuration["MongoDbSettings:MessagesCollectionName"]!
+    });
+    var connectionString = builder.Configuration.GetConnectionString("MongoDbConnection")!;
+    return new MongoDbContext(settings, connectionString);
+});
+
+// Configure JWT
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
+var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>();
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings!.Secret)),
+        ValidateIssuer = true,
+        ValidIssuer = jwtSettings.Issuer,
+        ValidateAudience = true,
+        ValidAudience = jwtSettings.Audience,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.Zero
+    };
+
+    // Configure JWT for SignalR
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/chat"))
+            {
+                context.Token = accessToken;
+            }
+
+            return Task.CompletedTask;
+        }
+    };
+});
+
+builder.Services.AddAuthorization();
+
+// Register Services
+builder.Services.AddScoped<IJwtService, JwtService>();
+builder.Services.AddSingleton<IOtpService, OtpService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IMessageService, MessageService>();
+builder.Services.AddScoped<IConversationService, ConversationService>();
+builder.Services.AddScoped<IMediaService, MediaService>();
+builder.Services.AddScoped<IStickerService, StickerService>();
+
+// Add HttpClient for external API calls (Giphy)
+builder.Services.AddHttpClient();
+
+// Add SignalR
+builder.Services.AddSignalR();
+
+// Configure Rate Limiting
+builder.Services.AddMemoryCache();
+builder.Services.Configure<IpRateLimitOptions>(builder.Configuration.GetSection("IpRateLimiting"));
+builder.Services.Configure<IpRateLimitPolicies>(builder.Configuration.GetSection("IpRateLimitPolicies"));
+builder.Services.AddInMemoryRateLimiting();
+builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>();
+
+// Add CORS
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+// Serve static files with CORS headers
+app.UseCors();
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+        ctx.Context.Response.Headers.Append("Access-Control-Allow-Methods", "GET");
+        ctx.Context.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type");
+    }
+});
+
+// Create media directories
+var mediaPath = Path.Combine(app.Environment.WebRootPath, "media");
+var mediaDirs = new[] { "images", "thumbnails", "videos", "audio", "files" };
+foreach (var dir in mediaDirs)
+{
+    var path = Path.Combine(mediaPath, dir);
+    if (!Directory.Exists(path))
+        Directory.CreateDirectory(path);
+}
+
+// Rate Limiting
+app.UseIpRateLimiting();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat");
+
+// Initialize MongoDB indexes
+using (var scope = app.Services.CreateScope())
+{
+    var mongoContext = scope.ServiceProvider.GetRequiredService<MongoDbContext>();
+    await mongoContext.CreateIndexesAsync();
+    
+    // Seed default sticker packs
+    var dbContext = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
+    await dbContext.Database.MigrateAsync();
+    await MessagingApp.Api.Migrations.StickerSeeder.SeedDefaultStickersAsync(dbContext);
+}
+
+app.Run();

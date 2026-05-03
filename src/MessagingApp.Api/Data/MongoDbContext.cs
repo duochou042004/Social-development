@@ -1,0 +1,38 @@
+using MongoDB.Driver;
+using MessagingApp.Api.Models;
+using Microsoft.Extensions.Options;
+
+namespace MessagingApp.Api.Data;
+
+public class MongoDbContext
+{
+    private readonly IMongoDatabase _database;
+    private readonly MongoDbSettings _settings;
+
+    public MongoDbContext(IOptions<MongoDbSettings> settings, string connectionString)
+    {
+        _settings = settings.Value;
+        var client = new MongoClient(connectionString);
+        _database = client.GetDatabase(_settings.DatabaseName);
+    }
+
+    public IMongoCollection<Message> Messages =>
+        _database.GetCollection<Message>(_settings.MessagesCollectionName);
+
+    public async Task CreateIndexesAsync()
+    {
+        var indexKeys = Builders<Message>.IndexKeys
+            .Ascending(m => m.ConversationId)
+            .Descending(m => m.CreatedAt);
+
+        var indexModel = new CreateIndexModel<Message>(indexKeys);
+        await Messages.Indexes.CreateOneAsync(indexModel);
+
+        // Additional indexes
+        var senderIndexKeys = Builders<Message>.IndexKeys.Ascending(m => m.SenderId);
+        await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(senderIndexKeys));
+
+        var statusIndexKeys = Builders<Message>.IndexKeys.Ascending(m => m.Status);
+        await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(statusIndexKeys));
+    }
+}
