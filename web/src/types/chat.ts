@@ -10,6 +10,8 @@ export interface MessageMetadata {
 
 export interface MessageReaction {
   userId: string;
+  userDisplayName?: string;
+  userAvatarUrl?: string;
   emoji: string;
   createdAt: string;
 }
@@ -127,6 +129,25 @@ export interface GroupSettings {
   whoCanAddMember: 'AllMembers' | 'OnlyAdmins';
   whoCanEditInfo: 'AllMembers' | 'OnlyAdmins';
   requireApprovalToJoin: boolean;
+}
+
+export interface GroupInviteLink {
+  id: string;
+  groupId: string;
+  token: string;
+  expiresAt?: string;
+  maxUses?: number;
+  usedCount: number;
+  isRevoked: boolean;
+  createdAt: string;
+}
+
+export interface PinnedMessage {
+  id: string;
+  groupId: string;
+  messageId: string;
+  pinnedById: string;
+  pinnedAt: string;
 }
 
 export interface Group {

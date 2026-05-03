@@ -79,6 +79,18 @@ class SignalRService {
         this.connection.off('MessageEdited');
         this.connection.off('MessageDeleted');
         this.connection.off('ReactionUpdated');
+        this.connection.off('ConversationAdded');
+        this.connection.off('GroupUpdated');
+        this.connection.off('GroupDeleted');
+        this.connection.off('GroupRemoved');
+        this.connection.off('MemberAdded');
+        this.connection.off('MemberRemoved');
+        this.connection.off('MessagePinned');
+        this.connection.off('MessageUnpinned');
+        this.connection.off('ChannelUpdated');
+        this.connection.off('ChannelPostPublished');
+        this.connection.off('PostViewed');
+        this.connection.off('GroupNotification');
         
         await this.connection.stop();
         console.log('SignalR Disconnected');
@@ -186,6 +198,16 @@ class SignalRService {
     await this.connection.invoke('MarkConversationAsRead', conversationId);
   }
 
+  async joinGroup(groupId: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) return;
+    await this.connection.invoke('JoinGroup', groupId);
+  }
+
+  async leaveGroup(groupId: string): Promise<void> {
+    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) return;
+    await this.connection.invoke('LeaveGroup', groupId);
+  }
+
   // Event handlers
   onReceiveMessage(callback: (message: Message) => void): void {
     this.connection?.on('ReceiveMessage', callback);
@@ -224,6 +246,47 @@ class SignalRService {
     this.connection?.on('ReactionUpdated', callback);
   }
 
+  onConversationAdded(callback: (payload: unknown) => void): void {
+    this.connection?.on('ConversationAdded', callback);
+  }
+
+  onGroupUpdated(callback: (payload: unknown) => void): void {
+    this.connection?.on('GroupUpdated', callback);
+    this.connection?.on('GroupSettingsUpdated', callback);
+    this.connection?.on('ChannelUpdated', callback);
+  }
+
+  onGroupDeleted(callback: (payload: unknown) => void): void {
+    this.connection?.on('GroupDeleted', callback);
+    this.connection?.on('GroupRemoved', callback);
+  }
+
+  onMemberChanged(callback: (payload: unknown) => void): void {
+    this.connection?.on('MemberAdded', callback);
+    this.connection?.on('MemberRemoved', callback);
+  }
+
+  onPinnedMessageChanged(callback: (payload: unknown) => void): void {
+    this.connection?.on('MessagePinned', callback);
+    this.connection?.on('MessageUnpinned', callback);
+  }
+
+  onGroupMessageSent(callback: (conversationId: string, message: Message) => void): void {
+    this.connection?.on('GroupMessageSent', callback);
+  }
+
+  onChannelPostPublished(callback: (conversationId: string, message: Message) => void): void {
+    this.connection?.on('ChannelPostPublished', callback);
+  }
+
+  onPostViewed(callback: (payload: { postId: string; userId: string }) => void): void {
+    this.connection?.on('PostViewed', callback);
+  }
+
+  onGroupNotification(callback: (payload: unknown) => void): void {
+    this.connection?.on('GroupNotification', callback);
+  }
+
   // Remove event handlers
   offReceiveMessage(): void {
     this.connection?.off('ReceiveMessage');
@@ -259,6 +322,23 @@ class SignalRService {
 
   offReactionUpdated(): void {
     this.connection?.off('ReactionUpdated');
+  }
+
+  offPhase3Events(): void {
+    this.connection?.off('ConversationAdded');
+    this.connection?.off('GroupUpdated');
+    this.connection?.off('GroupSettingsUpdated');
+    this.connection?.off('GroupDeleted');
+    this.connection?.off('GroupRemoved');
+    this.connection?.off('MemberAdded');
+    this.connection?.off('MemberRemoved');
+    this.connection?.off('MessagePinned');
+    this.connection?.off('MessageUnpinned');
+    this.connection?.off('ChannelUpdated');
+    this.connection?.off('GroupMessageSent');
+    this.connection?.off('ChannelPostPublished');
+    this.connection?.off('PostViewed');
+    this.connection?.off('GroupNotification');
   }
 
   getConnectionState(): signalR.HubConnectionState | null {

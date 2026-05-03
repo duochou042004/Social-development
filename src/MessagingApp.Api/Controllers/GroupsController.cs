@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
 using MessagingApp.Api.DTOs;
+using MessagingApp.Api.Hubs;
 using MessagingApp.Api.Services;
 
 namespace MessagingApp.Api.Controllers;
@@ -12,11 +14,13 @@ namespace MessagingApp.Api.Controllers;
 public class GroupsController : ControllerBase
 {
     private readonly IGroupService _groupService;
+    private readonly IHubContext<ChatHub> _hubContext;
     private readonly ILogger<GroupsController> _logger;
 
-    public GroupsController(IGroupService groupService, ILogger<GroupsController> logger)
+    public GroupsController(IGroupService groupService, IHubContext<ChatHub> hubContext, ILogger<GroupsController> logger)
     {
         _groupService = groupService;
+        _hubContext = hubContext;
         _logger = logger;
     }
 
@@ -33,6 +37,8 @@ public class GroupsController : ControllerBase
             {
                 return BadRequest(new { message = "Failed to create group" });
             }
+
+            await NotifyConversationAddedAsync(group);
 
             return CreatedAtAction(nameof(GetGroup), new { id = group.Id }, group);
         }
@@ -80,6 +86,8 @@ public class GroupsController : ControllerBase
                 return Forbid();
             }
 
+            await NotifyGroupAsync(group, "GroupUpdated", group);
+
             return Ok(group);
         }
         catch (Exception ex)
@@ -97,10 +105,16 @@ public class GroupsController : ControllerBase
             var userId = GetUserId();
             if (userId == null) return Unauthorized();
 
+            var groupBeforeDelete = await _groupService.GetGroupAsync(id, userId.Value);
             var deleted = await _groupService.DeleteGroupAsync(id, userId.Value);
             if (!deleted)
             {
                 return Forbid();
+            }
+
+            if (groupBeforeDelete != null)
+            {
+                await NotifyGroupAsync(groupBeforeDelete, "GroupDeleted", id);
             }
 
             return NoContent();
@@ -144,6 +158,13 @@ public class GroupsController : ControllerBase
                 return Forbid();
             }
 
+            var group = await _groupService.GetGroupAsync(id, userId.Value);
+            if (group != null)
+            {
+                await NotifyConversationAddedAsync(group);
+                await NotifyGroupAsync(group, "MemberAdded", new { GroupId = id, UserIds = request.UserIds });
+            }
+
             return Ok(new { message = "Members added successfully" });
         }
         catch (Exception ex)
@@ -167,6 +188,9 @@ public class GroupsController : ControllerBase
                 return Forbid();
             }
 
+            await NotifyUserAsync(userId, "GroupRemoved", id);
+            await NotifyGroupIdAsync(id, currentUserId.Value, "MemberRemoved", new { GroupId = id, UserId = userId });
+
             return NoContent();
         }
         catch (Exception ex)
@@ -185,10 +209,9 @@ public class GroupsController : ControllerBase
             if (currentUserId == null) return Unauthorized();
 
             var updated = await _groupService.UpdateMemberRoleAsync(id, currentUserId.Value, userId, request);
-            if (!updated)
-            {
-                return Forbid();
-            }
+            if (!updated) return Forbid();
+
+            await NotifyGroupIdAsync(id, currentUserId.Value, "GroupUpdated", new { Id = id });
 
             return Ok(new { message = "Member role updated successfully" });
         }
@@ -206,6 +229,10 @@ public class GroupsController : ControllerBase
         if (currentUserId == null) return Unauthorized();
 
         var updated = await _groupService.TransferOwnershipAsync(id, currentUserId.Value, request);
+        if (updated)
+        {
+            await NotifyGroupIdAsync(id, currentUserId.Value, "GroupUpdated", new { Id = id });
+        }
         return updated ? Ok(new { message = "Ownership transferred successfully" }) : Forbid();
     }
 
@@ -216,6 +243,10 @@ public class GroupsController : ControllerBase
         if (currentUserId == null) return Unauthorized();
 
         var settings = await _groupService.UpdateSettingsAsync(id, currentUserId.Value, request);
+        if (settings != null)
+        {
+            await NotifyGroupIdAsync(id, currentUserId.Value, "GroupSettingsUpdated", new { GroupId = id, Settings = settings });
+        }
         return settings == null ? Forbid() : Ok(settings);
     }
 
@@ -226,6 +257,11 @@ public class GroupsController : ControllerBase
         if (currentUserId == null) return Unauthorized();
 
         var muted = await _groupService.MuteMemberAsync(id, currentUserId.Value, userId, request);
+        if (muted)
+        {
+            await NotifyUserAsync(userId, "GroupNotification", new { GroupId = id, Type = "Muted", request.Reason, request.MutedUntil });
+            await NotifyGroupIdAsync(id, currentUserId.Value, "GroupUpdated", new { Id = id });
+        }
         return muted ? Ok(new { message = "Member muted successfully" }) : Forbid();
     }
 
@@ -236,6 +272,12 @@ public class GroupsController : ControllerBase
         if (currentUserId == null) return Unauthorized();
 
         var banned = await _groupService.BanMemberAsync(id, currentUserId.Value, userId, request);
+        if (banned)
+        {
+            await NotifyUserAsync(userId, "GroupNotification", new { GroupId = id, Type = "Banned", request.Reason });
+            await NotifyUserAsync(userId, "GroupRemoved", id);
+            await NotifyGroupIdAsync(id, currentUserId.Value, "MemberRemoved", new { GroupId = id, UserId = userId });
+        }
         return banned ? Ok(new { message = "Member banned successfully" }) : Forbid();
     }
 
@@ -246,6 +288,10 @@ public class GroupsController : ControllerBase
         if (currentUserId == null) return Unauthorized();
 
         var unbanned = await _groupService.UnbanMemberAsync(id, currentUserId.Value, userId);
+        if (unbanned)
+        {
+            await NotifyGroupIdAsync(id, currentUserId.Value, "GroupUpdated", new { Id = id });
+        }
         return unbanned ? Ok(new { message = "Member unbanned successfully" }) : Forbid();
     }
 
@@ -296,6 +342,10 @@ public class GroupsController : ControllerBase
         if (currentUserId == null) return Unauthorized();
 
         var pin = await _groupService.PinMessageAsync(id, currentUserId.Value, request);
+        if (pin != null)
+        {
+            await NotifyGroupIdAsync(id, currentUserId.Value, "MessagePinned", pin);
+        }
         return pin == null ? Forbid() : Ok(pin);
     }
 
@@ -306,7 +356,43 @@ public class GroupsController : ControllerBase
         if (currentUserId == null) return Unauthorized();
 
         var unpinned = await _groupService.UnpinMessageAsync(id, currentUserId.Value, messageId);
+        if (unpinned)
+        {
+            await NotifyGroupIdAsync(id, currentUserId.Value, "MessageUnpinned", new { GroupId = id, MessageId = messageId });
+        }
         return unpinned ? NoContent() : Forbid();
+    }
+
+    private async Task NotifyConversationAddedAsync(GroupDto group)
+    {
+        await NotifyGroupAsync(group, "ConversationAdded", group);
+    }
+
+    private async Task NotifyGroupAsync(GroupDto group, string eventName, object payload)
+    {
+        await _hubContext.Clients.Group($"conversation:{group.ConversationId}").SendAsync(eventName, payload);
+        foreach (var member in group.Members)
+        {
+            await NotifyUserAsync(member.UserId, eventName, payload);
+        }
+    }
+
+    private async Task NotifyGroupIdAsync(Guid groupId, Guid currentUserId, string eventName, object payload)
+    {
+        var group = await _groupService.GetGroupAsync(groupId, currentUserId);
+        if (group != null)
+        {
+            await NotifyGroupAsync(group, eventName, payload);
+        }
+    }
+
+    private async Task NotifyUserAsync(Guid userId, string eventName, object payload)
+    {
+        var connectionId = ChatHub.GetConnectionId(userId);
+        if (!string.IsNullOrWhiteSpace(connectionId))
+        {
+            await _hubContext.Clients.Client(connectionId).SendAsync(eventName, payload);
+        }
     }
 
     private Guid? GetUserId()

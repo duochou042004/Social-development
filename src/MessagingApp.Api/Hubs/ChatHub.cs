@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Collections.Concurrent;
+using MessagingApp.Api.Data;
 using MessagingApp.Api.Services;
 using MessagingApp.Api.DTOs;
 
@@ -14,6 +16,7 @@ public class ChatHub : Hub
     private readonly IConversationService _conversationService;
     private readonly IUserService _userService;
     private readonly IGroupService _groupService;
+    private readonly MessagingDbContext _dbContext;
     private readonly ILogger<ChatHub> _logger;
     private static readonly ConcurrentDictionary<Guid, string> _userConnections = new();
 
@@ -22,12 +25,14 @@ public class ChatHub : Hub
         IConversationService conversationService,
         IUserService userService,
         IGroupService groupService,
+        MessagingDbContext dbContext,
         ILogger<ChatHub> logger)
     {
         _messageService = messageService;
         _conversationService = conversationService;
         _userService = userService;
         _groupService = groupService;
+        _dbContext = dbContext;
         _logger = logger;
     }
 
@@ -41,6 +46,17 @@ public class ChatHub : Hub
             await _userService.UpdateLastSeenAsync(userId.Value);
             _logger.LogInformation("User {UserId} connected with NEW connectionId {NewConnectionId} (replaced old: {OldConnectionId})", 
                 userId.Value, Context.ConnectionId, oldConnectionId);
+
+            var conversationIds = await _dbContext.UserConversations
+                .AsNoTracking()
+                .Where(uc => uc.UserId == userId.Value)
+                .Select(uc => uc.ConversationId)
+                .ToListAsync();
+
+            foreach (var conversationId in conversationIds)
+            {
+                await Groups.AddToGroupAsync(Context.ConnectionId, GetSignalRGroupName(conversationId));
+            }
 
             // Deliver pending messages (messages with status='sent' that were waiting for this user)
             var pendingMessages = await _messageService.GetPendingMessagesForUserAsync(userId.Value);

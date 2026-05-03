@@ -39,6 +39,8 @@ public class MessageMetadataDto
 public class MessageReactionDto
 {
     public Guid UserId { get; set; }
+    public string? UserDisplayName { get; set; }
+    public string? UserAvatarUrl { get; set; }
     public string Emoji { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
 }

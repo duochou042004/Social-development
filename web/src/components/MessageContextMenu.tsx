@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Reply, Copy, Forward, Pencil, Trash2, Smile } from 'lucide-react';
+import { Reply, Copy, Forward, Pencil, Trash2, Smile, Pin } from 'lucide-react';
 import EmojiPicker, { Theme, type EmojiClickData } from 'emoji-picker-react';
 import type { Message } from '../types';
 
@@ -14,6 +14,8 @@ interface MessageContextMenuProps {
   onForward: () => void;
   onReact: (emoji: string) => void;
   onCopy: () => void;
+  onPin?: () => void;
+  canPin?: boolean;
 }
 
 const QUICK_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🙏'];
@@ -29,6 +31,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onForward,
   onReact,
   onCopy,
+  onPin,
+  canPin = false,
 }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showFullReactionPicker, setShowFullReactionPicker] = useState(false);
@@ -129,6 +133,17 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               onClose();
             }}
           />
+
+          {canPin && onPin && (
+            <MenuItem
+              icon={<Pin size={16} />}
+              label={message.isPinned ? 'Pinned' : 'Pin message'}
+              onClick={() => {
+                onPin();
+                onClose();
+              }}
+            />
+          )}
 
           {canEdit && (
             <MenuItem

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
 using MessagingApp.Api.DTOs;
+using MessagingApp.Api.Hubs;
 using MessagingApp.Api.Services;
 
 namespace MessagingApp.Api.Controllers;
@@ -12,10 +14,12 @@ namespace MessagingApp.Api.Controllers;
 public class ChannelsController : ControllerBase
 {
     private readonly IChannelService _channelService;
+    private readonly IHubContext<ChatHub> _hubContext;
 
-    public ChannelsController(IChannelService channelService)
+    public ChannelsController(IChannelService channelService, IHubContext<ChatHub> hubContext)
     {
         _channelService = channelService;
+        _hubContext = hubContext;
     }
 
     [HttpPost]
@@ -25,6 +29,10 @@ public class ChannelsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         var channel = await _channelService.CreateChannelAsync(userId.Value, request);
+        if (channel != null)
+        {
+            await NotifyUserAsync(userId.Value, "ConversationAdded", channel);
+        }
         return channel == null ? BadRequest(new { message = "Cannot create channel. Channel name may already exist." }) : CreatedAtAction(nameof(GetChannel), new { id = channel.Id }, channel);
     }
 
@@ -65,6 +73,15 @@ public class ChannelsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         var subscribed = await _channelService.SubscribeAsync(id, userId.Value);
+        if (subscribed)
+        {
+            var channel = await _channelService.GetChannelAsync(id, userId.Value);
+            if (channel != null)
+            {
+                await NotifyUserAsync(userId.Value, "ConversationAdded", channel);
+                await _hubContext.Clients.Group($"conversation:{channel.ConversationId}").SendAsync("ChannelUpdated", channel);
+            }
+        }
         return subscribed ? Ok(new { message = "Subscribed successfully" }) : BadRequest(new { message = "Cannot subscribe" });
     }
 
@@ -75,6 +92,10 @@ public class ChannelsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         var unsubscribed = await _channelService.UnsubscribeAsync(id, userId.Value);
+        if (unsubscribed)
+        {
+            await NotifyUserAsync(userId.Value, "GroupRemoved", id);
+        }
         return unsubscribed ? NoContent() : BadRequest(new { message = "Cannot unsubscribe" });
     }
 
@@ -85,6 +106,10 @@ public class ChannelsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         var post = await _channelService.CreatePostAsync(id, userId.Value, request);
+        if (post != null)
+        {
+            await _hubContext.Clients.Group($"conversation:{post.ConversationId}").SendAsync("ChannelPostPublished", post.ConversationId, post);
+        }
         return post == null ? Forbid() : Ok(post);
     }
 
@@ -95,7 +120,24 @@ public class ChannelsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         var tracked = await _channelService.TrackViewAsync(id, postId, userId.Value);
+        if (tracked)
+        {
+            var channel = await _channelService.GetChannelAsync(id, userId.Value);
+            if (channel != null)
+            {
+                await _hubContext.Clients.Group($"conversation:{channel.ConversationId}").SendAsync("PostViewed", new { ChannelId = id, PostId = postId, UserId = userId.Value });
+            }
+        }
         return tracked ? Ok(new { message = "View tracked" }) : BadRequest(new { message = "Cannot track view" });
+    }
+
+    private async Task NotifyUserAsync(Guid userId, string eventName, object payload)
+    {
+        var connectionId = ChatHub.GetConnectionId(userId);
+        if (!string.IsNullOrWhiteSpace(connectionId))
+        {
+            await _hubContext.Clients.Client(connectionId).SendAsync(eventName, payload);
+        }
     }
 
     private Guid? GetUserId()
