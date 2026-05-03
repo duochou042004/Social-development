@@ -1,6 +1,9 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Processing;
 using SixLabors.ImageSharp.Formats.Jpeg;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 
 namespace MessagingApp.Api.Services;
 
@@ -73,6 +76,25 @@ public class MediaService : IMediaService
                 Directory.CreateDirectory(path);
             }
         }
+
+        EnsureVideoPlaceholderExists();
+    }
+
+    private void EnsureVideoPlaceholderExists()
+    {
+        var placeholderPath = Path.Combine(_mediaRoot, "thumbnails", "video_placeholder.svg");
+        if (File.Exists(placeholderPath)) return;
+
+        const string svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+              <rect width="640" height="360" rx="28" fill="#111827"/>
+              <circle cx="320" cy="180" r="64" fill="#FDE68A"/>
+              <path d="M300 142 L300 218 L362 180 Z" fill="#111827"/>
+              <text x="320" y="300" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#F9FAFB">Video</text>
+            </svg>
+            """;
+
+        File.WriteAllText(placeholderPath, svg);
     }
 
     public async Task<MediaUploadResult> UploadImageAsync(IFormFile file, Guid userId)
@@ -158,9 +180,8 @@ public class MediaService : IMediaService
                 await file.CopyToAsync(stream);
             }
 
-            // TODO: Generate thumbnail from video using FFmpeg
-            // For now, use a placeholder
-            var thumbUrl = $"{_baseUrl}/media/thumbnails/video_placeholder.jpg";
+            var duration = await TryReadMediaDurationAsync(videoPath);
+            var thumbUrl = $"{_baseUrl}/media/thumbnails/video_placeholder.svg";
 
             _logger.LogInformation("Video uploaded: {FileName} by user {UserId}", fileName, userId);
 
@@ -172,8 +193,7 @@ public class MediaService : IMediaService
                 FileName = file.FileName,
                 Size = file.Length,
                 MimeType = file.ContentType,
-                // TODO: Extract duration using FFmpeg
-                Duration = 0
+                Duration = duration
             };
         }
         catch (Exception ex)
@@ -207,9 +227,7 @@ public class MediaService : IMediaService
                 await file.CopyToAsync(stream);
             }
 
-            // TODO: Generate waveform data
-            // For now, generate fake waveform
-            var waveform = GenerateFakeWaveform();
+            var duration = await TryReadMediaDurationAsync(audioPath);
 
             _logger.LogInformation("Audio uploaded: {FileName} by user {UserId}", fileName, userId);
 
@@ -220,8 +238,7 @@ public class MediaService : IMediaService
                 FileName = file.FileName,
                 Size = file.Length,
                 MimeType = file.ContentType,
-                // TODO: Extract duration using FFmpeg
-                Duration = 0
+                Duration = duration
             };
         }
         catch (Exception ex)
@@ -306,5 +323,41 @@ public class MediaService : IMediaService
     {
         var random = new Random();
         return Enumerable.Range(0, 50).Select(_ => random.Next(10, 100)).ToList();
+    }
+
+    private async Task<int> TryReadMediaDurationAsync(string filePath)
+    {
+        try
+        {
+            using var process = new Process();
+            process.StartInfo = new ProcessStartInfo
+            {
+                FileName = "ffprobe",
+                Arguments = $"-v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 \"{filePath}\"",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            process.Start();
+            var output = await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+
+            if (process.ExitCode == 0 && double.TryParse(output.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
+            {
+                return Math.Max(0, (int)Math.Round(seconds));
+            }
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or Win32Exception or InvalidOperationException)
+        {
+            _logger.LogDebug("ffprobe is unavailable; media duration will be omitted for {FilePath}", filePath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read media duration for {FilePath}", filePath);
+        }
+
+        return 0;
     }
 }

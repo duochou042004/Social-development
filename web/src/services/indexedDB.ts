@@ -10,6 +10,7 @@ export interface PendingMessage {
   conversationId: string;
   type: 'text' | 'media';
   content?: string;
+  mediaType?: string;
   mediaUrl?: string;
   thumbnailUrl?: string;
   metadata?: MessageMetadata;

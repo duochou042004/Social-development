@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Reply, Copy, Forward, Pencil, Trash2, Smile } from 'lucide-react';
+import EmojiPicker, { Theme, type EmojiClickData } from 'emoji-picker-react';
 import type { Message } from '../types';
 
 interface MessageContextMenuProps {
@@ -30,6 +31,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onCopy,
 }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showFullReactionPicker, setShowFullReactionPicker] = useState(false);
 
   // Check if within edit window (15 minutes)
   const canEdit = isOwnMessage && 
@@ -73,13 +75,29 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             </button>
           ))}
           <button
-            onClick={() => onReact('')}
+            onClick={() => setShowFullReactionPicker(true)}
             className="p-1 hover:bg-gray-100 rounded-lg transition-colors text-gray-500"
             title="More reactions"
           >
             <Smile size={18} />
           </button>
         </div>
+
+        {showFullReactionPicker && (
+          <div className="mb-2 border-b-2 border-gray-200 pb-2">
+            <EmojiPicker
+              onEmojiClick={(emojiData: EmojiClickData) => {
+                onReact(emojiData.emoji);
+                onClose();
+              }}
+              theme={Theme.LIGHT}
+              width={320}
+              height={360}
+              searchPlaceholder="Search emoji..."
+              previewConfig={{ showPreview: false }}
+            />
+          </div>
+        )}
 
         {/* Menu Items */}
         <div className="space-y-1">

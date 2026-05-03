@@ -34,5 +34,14 @@ public class MongoDbContext
 
         var statusIndexKeys = Builders<Message>.IndexKeys.Ascending(m => m.Status);
         await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(statusIndexKeys));
+
+        var textIndexKeys = Builders<Message>.IndexKeys.Text(m => m.Content);
+        await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(textIndexKeys, new CreateIndexOptions { Name = "content_text" }));
+
+        var typeIndexKeys = Builders<Message>.IndexKeys
+            .Ascending(m => m.ConversationId)
+            .Ascending(m => m.Type)
+            .Descending(m => m.CreatedAt);
+        await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(typeIndexKeys));
     }
 }

@@ -340,10 +340,12 @@ public class MessageService : IMessageService
 
     public async Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50)
     {
-        // Simple text search using regex
+        var safeLimit = Math.Clamp(limit, 1, 100);
+
+        // Regex is retained as a safe fallback for local/dev MongoDB setups where text index may not be ready yet.
         var filter = Builders<Message>.Filter.And(
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
-            Builders<Message>.Filter.Regex(m => m.Content, new MongoDB.Bson.BsonRegularExpression(query, "i")),
+            Builders<Message>.Filter.Regex(m => m.Content, new MongoDB.Bson.BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(query), "i")),
             Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false)
         );
         var sort = Builders<Message>.Sort.Descending(m => m.CreatedAt);
@@ -351,7 +353,7 @@ public class MessageService : IMessageService
         var messages = await _mongoContext.Messages
             .Find(filter)
             .Sort(sort)
-            .Limit(limit)
+            .Limit(safeLimit)
             .ToListAsync();
 
         var dtos = new List<MessageDto>();

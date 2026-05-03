@@ -8,6 +8,8 @@ interface VoiceRecorderProps {
   onCancel: () => void;
 }
 
+const MAX_RECORDING_SECONDS = 5 * 60;
+
 export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onRecordingComplete, onCancel }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -18,6 +20,8 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onRecordingComplet
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const durationRef = useRef(0);
+  const isCancellingRef = useRef(false);
   const analyzerRef = useRef<AnalyserNode | null>(null);
   const animationRef = useRef<number | null>(null);
 
@@ -54,6 +58,12 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onRecordingComplet
 
       mediaRecorder.onstop = async () => {
         stream.getTracks().forEach(track => track.stop());
+
+        if (isCancellingRef.current) {
+          isCancellingRef.current = false;
+          audioChunksRef.current = [];
+          return;
+        }
         
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         await uploadAudio(audioBlob);
@@ -62,10 +72,19 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onRecordingComplet
       mediaRecorder.start(100);
       setIsRecording(true);
       setDuration(0);
+      durationRef.current = 0;
+      isCancellingRef.current = false;
 
       // Start timer
       timerRef.current = window.setInterval(() => {
-        setDuration(d => d + 1);
+        setDuration((current) => {
+          const next = current + 1;
+          durationRef.current = next;
+          if (next >= MAX_RECORDING_SECONDS) {
+            stopRecording();
+          }
+          return next;
+        });
       }, 1000);
 
       // Start waveform visualization
@@ -122,7 +141,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onRecordingComplet
 
       if (result.success && result.mediaUrl) {
         onRecordingComplete(result.mediaUrl, {
-          duration: duration,
+          duration: durationRef.current,
           size: result.size,
           mimeType: result.mimeType,
           waveform: waveformData.map(v => Math.round(v * 100)),
@@ -147,6 +166,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onRecordingComplet
     if (timerRef.current) clearInterval(timerRef.current);
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
     if (mediaRecorderRef.current && isRecording) {
+      isCancellingRef.current = true;
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       mediaRecorderRef.current.stop();
     }
@@ -184,7 +204,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onRecordingComplet
             <span className="text-sm text-gray-600">Uploading...</span>
           </div>
         ) : (
-          <span className="text-sm text-gray-600">Press and hold to record</span>
+          <span className="text-sm text-gray-600">Press and hold to record, max 5 minutes</span>
         )}
       </div>
 
