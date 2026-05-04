@@ -30,6 +30,7 @@ interface ChatContextType {
   replyToMessage: (message: Message) => void;
   cancelReply: () => void;
   forwardMessage: (messageId: string, toConversationIds: string[], comment?: string) => Promise<void>;
+  pinnedChangeSignal: number;
   clearError: () => void;
 }
 
@@ -45,6 +46,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pinnedChangeSignal, setPinnedChangeSignal] = useState(0);
 
   // Load conversations when authenticated
   useEffect(() => {
@@ -546,6 +548,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
 
     signalRService.onPinnedMessageChanged(() => {
+      setPinnedChangeSignal((n) => n + 1);
       if (currentConversationId) {
         loadMessages(currentConversationId);
       }
@@ -1073,6 +1076,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         replyToMessage,
         cancelReply,
         forwardMessage,
+        pinnedChangeSignal,
         clearError,
       }}
     >
