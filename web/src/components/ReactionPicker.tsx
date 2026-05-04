@@ -88,12 +88,14 @@ interface ReactionsDisplayProps {
   reactions: MessageReaction[];
   currentUserId: string;
   onReactionClick: (emoji: string) => void;
+  isOwn?: boolean;
 }
 
 export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
   reactions,
   currentUserId,
   onReactionClick,
+  isOwn = false,
 }) => {
   const [openEmoji, setOpenEmoji] = useState<string | null>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
@@ -154,7 +156,7 @@ export const ReactionsDisplay: React.FC<ReactionsDisplayProps> = ({
               <div
                 ref={detailsRef}
                 onClick={(event) => event.stopPropagation()}
-                className="absolute left-0 bottom-full mb-2 z-40 w-64 rounded-xl border-2 border-black bg-white p-3 shadow-brutal-sm"
+                className={`absolute bottom-full mb-2 z-40 w-64 max-w-[calc(100vw-2rem)] rounded-xl border-2 border-black bg-white p-3 shadow-brutal-sm ${isOwn ? 'right-0' : 'left-0'}`}
               >
                 <div className="mb-1 flex items-center justify-between border-b border-gray-200 pb-1">
                   <span className="font-bold">{emoji} reacted by</span>

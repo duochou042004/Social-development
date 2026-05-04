@@ -398,9 +398,27 @@ public class GroupsController : ControllerBase
     private async Task NotifyGroupAsync(GroupDto group, string eventName, object payload)
     {
         await _hubContext.Clients.Group($"conversation:{group.ConversationId}").SendAsync(eventName, payload);
-        foreach (var member in group.Members)
+
+        // group.Members is paginated (Take(20) inside MapToDto) so we MUST fetch the
+        // full active member list to ensure no member is silently skipped during
+        // realtime fan-out (e.g. when a group is created with > 20 members or when
+        // members beyond the first page need to receive ConversationAdded).
+        var notifiedUserIds = new HashSet<Guid>();
+        const int pageSize = 100;
+        var skip = 0;
+        while (true)
         {
-            await NotifyUserAsync(member.UserId, eventName, payload);
+            var page = await _groupService.GetMembersAsync(group.Id, group.OwnerId, skip, pageSize);
+            if (page.Count == 0) break;
+            foreach (var member in page)
+            {
+                if (notifiedUserIds.Add(member.UserId))
+                {
+                    await NotifyUserAsync(member.UserId, eventName, payload);
+                }
+            }
+            if (page.Count < pageSize) break;
+            skip += pageSize;
         }
     }
 

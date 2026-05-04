@@ -195,6 +195,48 @@ public class ChatHub : Hub
                 _logger.LogInformation("Message {MessageId} NOT delivered - recipient offline", message.Id);
             }
 
+            // Realtime mention fan-out: notify each mentioned user with a dedicated event
+            // so the client can surface a toast / browser notification distinct from a
+            // normal message receive.
+            if (message.Mentions != null && message.Mentions.Count > 0)
+            {
+                var senderName = conversation.Participants
+                    .FirstOrDefault(p => p.Id == userId.Value)?.DisplayName
+                    ?? message.SenderDisplayName
+                    ?? "Someone";
+
+                foreach (var mentionedId in message.Mentions.Distinct())
+                {
+                    if (mentionedId == userId.Value)
+                    {
+                        continue;
+                    }
+
+                    if (_userConnections.TryGetValue(mentionedId, out var mentionConnId))
+                    {
+                        try
+                        {
+                            await Clients.Client(mentionConnId).SendAsync("MentionReceived", new
+                            {
+                                MessageId = message.Id,
+                                ConversationId = request.ConversationId,
+                                ConversationType = conversation.Type,
+                                FromUserId = userId.Value,
+                                FromDisplayName = senderName,
+                                Preview = string.IsNullOrEmpty(message.Content)
+                                    ? "[media]"
+                                    : (message.Content.Length > 140 ? message.Content[..140] + "…" : message.Content),
+                                SentAt = message.CreatedAt
+                            });
+                        }
+                        catch (Exception mentionEx)
+                        {
+                            _logger.LogWarning(mentionEx, "Failed to send MentionReceived to user {UserId}", mentionedId);
+                        }
+                    }
+                }
+            }
+
             _logger.LogInformation("Message sent: {MessageId} in conversation {ConversationId}", 
                 message.Id, request.ConversationId);
         }
@@ -711,6 +753,23 @@ public class ChatHub : Hub
 
             await _conversationService.ResetUnreadCountAsync(conversationId, userId.Value);
 
+            // Resolve viewer display name once for the broadcast.
+            var viewerName = conversation.Participants.FirstOrDefault(p => p.Id == userId.Value)?.DisplayName
+                             ?? string.Empty;
+            var viewedAt = DateTime.UtcNow;
+
+            // Realtime viewer fan-out: tell EVERYONE in the conversation (including the
+            // sender and the reader) so eye-icon counters and viewer lists update without
+            // a full reload. Sent to the SignalR group so all open tabs receive it.
+            await Clients.Group(GetSignalRGroupName(conversationId)).SendAsync("MessageViewersUpdated", new
+            {
+                ConversationId = conversationId,
+                ViewerId = userId.Value,
+                ViewerDisplayName = viewerName,
+                ViewedAt = viewedAt,
+                MessageIds = unreadMessages.Select(m => m.Id).ToList()
+            });
+
             foreach (var participant in conversation.Participants)
             {
                 if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
@@ -720,7 +779,7 @@ public class ChatHub : Hub
                         ConversationId = conversationId,
                         MessageIds = unreadMessages.Select(m => m.Id).ToList(),
                         Status = "read",
-                        ReadAt = DateTime.UtcNow
+                        ReadAt = viewedAt
                     });
                     
                     _logger.LogInformation("Sent ConversationMarkedAsRead to participant {ParticipantId}, messageIds: {MessageIds}",
@@ -759,6 +818,20 @@ public class ChatHub : Hub
             }
 
             var readAt = DateTime.UtcNow;
+
+            // Realtime viewer broadcast: every participant (including sender) needs to
+            // see the eye-icon counter update without reloading.
+            var viewerName = conversation.Participants.FirstOrDefault(p => p.Id == userId.Value)?.DisplayName
+                             ?? string.Empty;
+            await Clients.Group(GetSignalRGroupName(conversationId)).SendAsync("MessageViewersUpdated", new
+            {
+                ConversationId = conversationId,
+                ViewerId = userId.Value,
+                ViewerDisplayName = viewerName,
+                ViewedAt = readAt,
+                MessageIds = new[] { messageId }
+            });
+
             foreach (var participant in conversation.Participants)
             {
                 if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
