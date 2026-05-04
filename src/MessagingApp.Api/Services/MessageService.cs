@@ -344,8 +344,14 @@ public class MessageService : IMessageService
             .Select(u => new { u.ShowReadReceipts })
             .FirstOrDefaultAsync();
 
-        var update = Builders<Message>.Update
-            .AddToSet(m => m.ViewedBy, userId);
+        var isFirstView = message.SenderId != userId && (message.ViewedBy == null || !message.ViewedBy.Contains(userId));
+
+        var update = Builders<Message>.Update.AddToSet(m => m.ViewedBy, userId);
+
+        if (isFirstView)
+        {
+            update = update.Inc(m => m.ViewCount, 1);
+        }
 
         if (message.SenderId != userId && reader?.ShowReadReceipts != false)
         {

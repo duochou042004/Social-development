@@ -90,6 +90,8 @@ class SignalRService {
         this.connection.off('ChannelUpdated');
         this.connection.off('ChannelPostPublished');
         this.connection.off('PostViewed');
+        this.connection.off('MessageViewersUpdated');
+        this.connection.off('MentionReceived');
         this.connection.off('GroupNotification');
         
         await this.connection.stop();
@@ -281,6 +283,22 @@ class SignalRService {
 
   onPostViewed(callback: (payload: { postId: string; userId: string }) => void): void {
     this.connection?.on('PostViewed', callback);
+  }
+
+  onMessageViewersUpdated(callback: (payload: { conversationId: string; viewerId: string; viewerDisplayName: string; viewedAt: string; messageIds: string[] }) => void): void {
+    this.connection?.on('MessageViewersUpdated', callback);
+  }
+
+  offMessageViewersUpdated(): void {
+    this.connection?.off('MessageViewersUpdated');
+  }
+
+  onMentionReceived(callback: (payload: { messageId: string; conversationId: string; conversationType: string; fromUserId: string; fromDisplayName: string; preview: string; sentAt: string }) => void): void {
+    this.connection?.on('MentionReceived', callback);
+  }
+
+  offMentionReceived(): void {
+    this.connection?.off('MentionReceived');
   }
 
   onGroupNotification(callback: (payload: unknown) => void): void {

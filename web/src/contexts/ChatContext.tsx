@@ -587,6 +587,36 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       ));
     });
 
+    signalRService.onMessageViewersUpdated((payload) => {
+      const idSet = new Set(payload.messageIds);
+      setMessages(prev => prev.map(message => {
+        if (!idSet.has(message.id)) return message;
+        const viewedBy = message.viewedBy || [];
+        if (viewedBy.includes(payload.viewerId)) return message;
+        return {
+          ...message,
+          viewedBy: [...viewedBy, payload.viewerId],
+          viewCount: (message.viewCount ?? viewedBy.length) + 1,
+        };
+      }));
+    });
+
+    signalRService.onMentionReceived((payload) => {
+      // Notify even when conversation is not currently open so user can react quickly.
+      const isCurrent = currentConversationId === payload.conversationId;
+      browserNotifications.show(`@${payload.fromDisplayName}`, payload.preview, {
+        tag: `mention:${payload.messageId}`,
+        onClick: () => setCurrentConversationId(payload.conversationId),
+      });
+      if (!isCurrent) {
+        // Bump unread for the conversation so badge shows even before user opens it.
+        setConversations(prev => prev.map(conv => conv.id === payload.conversationId
+          ? { ...conv, unreadCount: (conv.unreadCount || 0) + 1 }
+          : conv
+        ));
+      }
+    });
+
     signalRService.onGroupNotification(() => {
       loadConversations();
     });
@@ -600,6 +630,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       signalRService.offMessageEdited();
       signalRService.offMessageDeleted();
       signalRService.offReactionUpdated();
+      signalRService.offMessageViewersUpdated();
+      signalRService.offMentionReceived();
       signalRService.offPhase3Events();
     };
   }, [isAuthenticated, currentConversationId, user?.id]);

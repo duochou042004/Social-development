@@ -1356,6 +1356,7 @@ const ChatPage: React.FC = () => {
                                   reactions={message.reactions}
                                   currentUserId={user?.id || ''}
                                   onReactionClick={(emoji) => handleReaction(message.id, emoji)}
+                                  isOwn={isOwn}
                                 />
                               )}
                             </div>
