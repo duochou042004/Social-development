@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth, useChat } from '../contexts';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Settings, X, MessageSquare, Send, Loader, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon, Users, Radio, UserPlus, Link, Pin, Shield, Ban, Trash2, LogOut, Eye, UserMinus } from 'lucide-react';
+import { Menu, Settings, X, MessageSquare, Send, Loader, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon, Users, Radio, UserPlus, Link, Pin, Shield, Ban, Trash2, LogOut, Eye, UserMinus, ChevronDown } from 'lucide-react';
 import { apiService } from '../services';
 import { 
   Avatar, 
@@ -68,6 +68,9 @@ const ChatPage: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [pendingNewCount, setPendingNewCount] = useState(0);
+  const lastSeenMessageIdRef = useRef<string | null>(null);
 
   // Initialize sidebar state based on screen size
   useEffect(() => {
@@ -145,9 +148,42 @@ const ChatPage: React.FC = () => {
     }
   }, [location.state, setCurrentConversation]);
 
-  // Auto scroll to bottom when new messages arrive
+  // Auto scroll only when user is near the bottom; otherwise show "new messages" pill
   useEffect(() => {
+    const container = messagesContainerRef.current;
+    const last = messages[messages.length - 1];
+    if (!last) return;
+
+    if (isAtBottom || last.senderId === user?.id) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      lastSeenMessageIdRef.current = last.id;
+      setPendingNewCount(0);
+      return;
+    }
+
+    if (container) {
+      // Count messages newer than what user last saw
+      const lastSeenIdx = lastSeenMessageIdRef.current
+        ? messages.findIndex(m => m.id === lastSeenMessageIdRef.current)
+        : -1;
+      const newCount = lastSeenIdx >= 0 ? messages.length - 1 - lastSeenIdx : messages.length;
+      if (newCount > 0) setPendingNewCount(newCount);
+    }
+  }, [messages, isAtBottom, user?.id]);
+
+  // Reset bottom tracking when switching conversations
+  useEffect(() => {
+    setIsAtBottom(true);
+    setPendingNewCount(0);
+    lastSeenMessageIdRef.current = null;
+  }, [currentConversationId]);
+
+  const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    setPendingNewCount(0);
+    if (messages.length > 0) {
+      lastSeenMessageIdRef.current = messages[messages.length - 1].id;
+    }
   }, [messages]);
 
   // Reset hasMoreMessages when conversation changes
@@ -155,23 +191,64 @@ const ChatPage: React.FC = () => {
     setHasMoreMessages(true);
   }, [currentConversationId]);
 
+  // Track channel post views only when the message bubble is actually visible
   useEffect(() => {
     if (currentConversation?.type !== 'Channel' || !currentConversation.groupId) return;
+    const container = messagesContainerRef.current;
+    if (!container) return;
 
-    messages
-      .filter(message => message.id && !message.id.startsWith('temp_') && message.senderId !== user?.id && !trackedViewIds.has(message.id))
-      .forEach(message => {
-        apiService.trackChannelPostView(currentConversation.groupId!, message.id).catch(() => undefined);
-        setTrackedViewIds(prev => new Set(prev).add(message.id));
+    const groupId = currentConversation.groupId;
+    const candidates = messages.filter(
+      m => m.id && !m.id.startsWith('temp_') && m.senderId !== user?.id && !trackedViewIds.has(m.id)
+    );
+    if (candidates.length === 0) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      const newlySeen: string[] = [];
+      entries.forEach(entry => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+          const elId = entry.target.id; // format: message-<id>
+          const id = elId.startsWith('message-') ? elId.slice('message-'.length) : null;
+          if (id && !trackedViewIds.has(id)) {
+            apiService.trackChannelPostView(groupId, id).catch(() => undefined);
+            newlySeen.push(id);
+          }
+        }
       });
+      if (newlySeen.length > 0) {
+        setTrackedViewIds(prev => {
+          const next = new Set(prev);
+          newlySeen.forEach(id => next.add(id));
+          return next;
+        });
+      }
+    }, { root: container, threshold: 0.5 });
+
+    candidates.forEach(m => {
+      const el = document.getElementById(`message-${m.id}`);
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
   }, [currentConversation?.type, currentConversation?.groupId, messages, trackedViewIds, user?.id]);
 
-  // Infinite scroll handler
+  // Infinite scroll handler + bottom tracker
   const handleScroll = useCallback(async () => {
     const container = messagesContainerRef.current;
-    if (!container || !currentConversationId || loadingMoreMessages || !hasMoreMessages) return;
+    if (!container) return;
 
-    // Check if scrolled to top (with 50px threshold)
+    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+    const nearBottom = distanceFromBottom < 80;
+    setIsAtBottom(nearBottom);
+    if (nearBottom) {
+      setPendingNewCount(0);
+      if (messages.length > 0) {
+        lastSeenMessageIdRef.current = messages[messages.length - 1].id;
+      }
+    }
+
+    if (!currentConversationId || loadingMoreMessages || !hasMoreMessages) return;
+
     if (container.scrollTop < 50) {
       setLoadingMoreMessages(true);
       const previousScrollHeight = container.scrollHeight;
@@ -180,7 +257,6 @@ const ChatPage: React.FC = () => {
       const hasMore = await loadMoreMessages(currentConversationId);
       setHasMoreMessages(hasMore);
 
-      // Maintain scroll position
       setTimeout(() => {
         if (container) {
           const newScrollHeight = container.scrollHeight;
@@ -189,7 +265,7 @@ const ChatPage: React.FC = () => {
         setLoadingMoreMessages(false);
       }, 100);
     }
-  }, [currentConversationId, loadingMoreMessages, hasMoreMessages, loadMoreMessages]);
+  }, [currentConversationId, loadingMoreMessages, hasMoreMessages, loadMoreMessages, messages]);
 
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
@@ -887,7 +963,7 @@ const ChatPage: React.FC = () => {
       </div>
 
       {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col w-full h-screen">
+      <div className="flex-1 flex flex-col w-full h-screen relative">
         {currentConversationId && currentConversation ? (
           <>
             {/* Chat Header - Sticky at top */}
@@ -1008,10 +1084,30 @@ const ChatPage: React.FC = () => {
                   {groupMessagesByDate(messages).map((group, groupIndex) => (
                     <React.Fragment key={`group-${groupIndex}`}>
                       <DateSeparator date={group.date} />
-                      {group.messages.map((message: Message) => {
+                      {group.messages.map((message: Message, msgIndex: number) => {
                         const isOwn = message.senderId === user?.id;
                         const isDeletedForMe = message.deletedForUsers?.includes(user?.id || '');
                         const isDeletedForAll = message.isDeletedForEveryone;
+
+                        // Album grouping: collapse consecutive same-album image messages
+                        const albumId = message.metadata?.albumId;
+                        let albumImages: Message[] | undefined;
+                        if (albumId && message.type === 'image') {
+                          const prev = group.messages[msgIndex - 1];
+                          if (prev?.metadata?.albumId === albumId && prev.senderId === message.senderId) {
+                            return null;
+                          }
+                          const collected: Message[] = [message];
+                          for (let k = msgIndex + 1; k < group.messages.length; k++) {
+                            const next = group.messages[k];
+                            if (next.metadata?.albumId === albumId && next.senderId === message.senderId && next.type === 'image') {
+                              collected.push(next);
+                            } else {
+                              break;
+                            }
+                          }
+                          if (collected.length > 1) albumImages = collected;
+                        }
 
                         if (isDeletedForMe || isDeletedForAll) {
                           return (
@@ -1155,6 +1251,7 @@ const ChatPage: React.FC = () => {
                                     <MediaMessageBubble 
                                       message={message} 
                                       isOwn={isOwn}
+                                      albumImages={albumImages}
                                       onImageClick={(msg) => setViewingImage(msg)}
                                     />
                                   </div>
@@ -1243,6 +1340,23 @@ const ChatPage: React.FC = () => {
 
               <div ref={messagesEndRef} />
             </div>
+
+            {/* Scroll-to-bottom pill */}
+            {(!isAtBottom || pendingNewCount > 0) && (
+              <button
+                type="button"
+                onClick={scrollToBottom}
+                className="absolute bottom-28 right-6 z-20 flex items-center gap-2 bg-black text-white border-2 border-black rounded-full px-4 py-2 shadow-[4px_4px_0_0_#000] hover:translate-y-[1px] hover:shadow-[3px_3px_0_0_#000] font-bold"
+                aria-label="Scroll to latest messages"
+              >
+                <ChevronDown size={18} strokeWidth={3} />
+                {pendingNewCount > 0 && (
+                  <span className="bg-yellow-300 text-black rounded-full px-2 py-0.5 text-xs font-black">
+                    {pendingNewCount} new
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Message Input - Sticky at bottom */}
             <div className="border-t-4 border-black bg-white p-3 sm:p-4 flex-shrink-0">

@@ -6,6 +6,9 @@ export interface MessageMetadata {
   waveform?: number[];
   fileName?: string;
   mimeType?: string;
+  albumId?: string;
+  albumIndex?: number;
+  albumTotal?: number;
 }
 
 export interface MessageReaction {

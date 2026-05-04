@@ -123,6 +123,15 @@ public class MessageMetadata
 
     [BsonElement("mimeType")]
     public string? MimeType { get; set; }
+
+    [BsonElement("albumId")]
+    public string? AlbumId { get; set; }
+
+    [BsonElement("albumIndex")]
+    public int? AlbumIndex { get; set; }
+
+    [BsonElement("albumTotal")]
+    public int? AlbumTotal { get; set; }
 }
 
 public class MessageReaction
