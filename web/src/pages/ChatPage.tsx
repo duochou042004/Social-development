@@ -53,6 +53,7 @@ const ChatPage: React.FC = () => {
     replyToMessage,
     cancelReply,
     forwardMessage,
+    pinnedChangeSignal,
     clearError,
   } = useChat();
 
@@ -152,6 +153,32 @@ const ChatPage: React.FC = () => {
       window.history.replaceState({}, document.title);
     }
   }, [location.state, setCurrentConversation]);
+
+  // Keep pinned-banner data in sync with the current group/channel.
+  // Refetch when the user switches conversation, when pinnedChangeSignal
+  // bumps from a SignalR MessagePinned/Unpinned broadcast, and clear it
+  // for non-group conversations.
+  useEffect(() => {
+    const groupId = currentConversation?.groupId;
+    const isGroupOrChannel =
+      currentConversation?.type === 'Group' || currentConversation?.type === 'Channel';
+    if (!groupId || !isGroupOrChannel) {
+      setPinnedMessages([]);
+      return;
+    }
+    let cancelled = false;
+    apiService
+      .getPinnedMessages(groupId)
+      .then((pins) => {
+        if (!cancelled) setPinnedMessages(pins);
+      })
+      .catch(() => {
+        if (!cancelled) setPinnedMessages([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentConversation?.groupId, currentConversation?.type, pinnedChangeSignal]);
 
   // Auto scroll only when user is near the bottom; otherwise show "new messages" pill
   useEffect(() => {
@@ -262,13 +289,22 @@ const ChatPage: React.FC = () => {
       const hasMore = await loadMoreMessages(currentConversationId);
       setHasMoreMessages(hasMore);
 
-      setTimeout(() => {
-        if (container) {
-          const newScrollHeight = container.scrollHeight;
-          container.scrollTop = previousScrollTop + (newScrollHeight - previousScrollHeight);
-        }
-        setLoadingMoreMessages(false);
-      }, 100);
+      // Defensive double anchor: compensate immediately after DOM commits, then
+      // again after a short delay so any image with a known aspect-ratio that
+      // still shifts (e.g. metadata missing → fell back to 4/3 placeholder)
+      // doesn't yank the user back down.
+      const compensate = () => {
+        if (!container) return;
+        const newScrollHeight = container.scrollHeight;
+        container.scrollTop = previousScrollTop + (newScrollHeight - previousScrollHeight);
+      };
+      requestAnimationFrame(() => {
+        compensate();
+        setTimeout(() => {
+          compensate();
+          setLoadingMoreMessages(false);
+        }, 200);
+      });
     }
   }, [currentConversationId, loadingMoreMessages, hasMoreMessages, loadMoreMessages, messages]);
 
@@ -538,6 +574,12 @@ const ChatPage: React.FC = () => {
     await apiService.pinMessage(currentConversation.groupId, message.id);
     setToastMessage('Message pinned');
     setTimeout(() => setToastMessage(null), 2000);
+    try {
+      const pins = await apiService.getPinnedMessages(currentConversation.groupId);
+      setPinnedMessages(pins);
+    } catch {
+      // SignalR broadcast will recover state
+    }
   };
 
   const handleInputChange = async (value: string) => {
@@ -1117,6 +1159,7 @@ const ChatPage: React.FC = () => {
             <div 
               ref={messagesContainerRef}
               onScroll={handleScroll}
+              style={{ overflowAnchor: 'auto' }}
               className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4"
             >
               {loadingMoreMessages && (

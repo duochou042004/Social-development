@@ -53,23 +53,45 @@ export const MediaMessageBubble: React.FC<MediaMessageBubbleProps> = ({
   const renderImage = () => {
     if (imageError) {
       return (
-        <div className="w-full h-[200px] bg-gray-200 rounded-xl flex items-center justify-center">
+        <div className="w-[260px] aspect-[4/3] bg-gray-200 rounded-xl flex items-center justify-center">
           <span className="text-gray-500">Failed to load image</span>
         </div>
       );
     }
+
+    // Reserve space using known intrinsic dimensions so scrollHeight is correct
+    // BEFORE the bitmap loads. Without this, async <img> decode causes a
+    // layout shift that yanks the scroll position when the user is paging up
+    // through history that contains photos.
+    const w = message.metadata?.width;
+    const h = message.metadata?.height;
+    const ratio = w && h ? `${w} / ${h}` : '4 / 3';
+    const containerStyle: React.CSSProperties = {
+      aspectRatio: ratio,
+      width: 'min(300px, 70vw)',
+      maxHeight: '300px',
+    };
 
     return (
       <div className="relative group cursor-pointer" onClick={(e) => {
         e.stopPropagation();
         onImageClick?.(message);
       }}>
-        <img
-          src={message.thumbnailUrl || message.mediaUrl}
-          alt="Image message"
-          className="max-w-[300px] max-h-[300px] rounded-xl border-2 border-black object-cover"
-          onError={() => setImageError(true)}
-        />
+        <div
+          style={containerStyle}
+          className="overflow-hidden rounded-xl border-2 border-black bg-gray-100"
+        >
+          <img
+            src={message.thumbnailUrl || message.mediaUrl}
+            alt="Image message"
+            width={w || undefined}
+            height={h || undefined}
+            decoding="async"
+            loading="lazy"
+            className="block w-full h-full object-cover"
+            onError={() => setImageError(true)}
+          />
+        </div>
         {message.thumbnailUrl && message.thumbnailUrl !== message.mediaUrl && (
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 rounded-xl">
             <span className="text-white text-sm">Click to view full size</span>
@@ -178,13 +200,27 @@ export const MediaMessageBubble: React.FC<MediaMessageBubbleProps> = ({
     />
   );
 
-  const renderGif = () => (
-    <img
-      src={message.mediaUrl}
-      alt="GIF"
-      className="max-w-[250px] max-h-[250px] rounded-xl border-2 border-black"
-    />
-  );
+  const renderGif = () => {
+    const w = message.metadata?.width;
+    const h = message.metadata?.height;
+    const ratio = w && h ? `${w} / ${h}` : '1 / 1';
+    return (
+      <div
+        style={{ aspectRatio: ratio, width: 'min(250px, 60vw)', maxHeight: '250px' }}
+        className="overflow-hidden rounded-xl border-2 border-black bg-gray-100"
+      >
+        <img
+          src={message.mediaUrl}
+          alt="GIF"
+          width={w || undefined}
+          height={h || undefined}
+          decoding="async"
+          loading="lazy"
+          className="block w-full h-full object-cover"
+        />
+      </div>
+    );
+  };
 
   const renderAlbum = (items: Message[]) => {
     const visible = items.slice(0, 4);
