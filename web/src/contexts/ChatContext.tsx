@@ -18,6 +18,7 @@ interface ChatContextType {
   loadMoreMessages: (conversationId: string) => Promise<boolean>;
   sendMessage: (conversationId: string, content: string, replyToMessageId?: string, mentions?: string[]) => Promise<void>;
   sendMediaMessage: (conversationId: string, type: string, mediaUrl: string, thumbnailUrl?: string, metadata?: MessageMetadata) => Promise<void>;
+  sendImageFiles: (conversationId: string, files: File[]) => Promise<void>;
   editMessage: (messageId: string, newContent: string) => Promise<void>;
   deleteMessage: (messageId: string, deleteForEveryone: boolean) => Promise<void>;
   addReaction: (messageId: string, emoji: string) => Promise<void>;
@@ -820,6 +821,98 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const sendImageFiles = async (conversationId: string, files: File[]) => {
+    if (files.length === 0) return;
+    const albumId = files.length > 1
+      ? (typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `album-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`)
+      : undefined;
+
+    const replyId = replyingTo?.id;
+    const replyMsg = replyingTo || undefined;
+    setReplyingTo(null);
+
+    // Build per-file optimistic placeholders with local blob URLs first.
+    type Pending = { tempId: string; file: File; previewUrl: string; index: number };
+    const pendings: Pending[] = files.map((file, idx) => ({
+      tempId: `temp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 9)}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      index: idx,
+    }));
+
+    const optimisticMessages: Message[] = pendings.map(p => ({
+      id: p.tempId,
+      tempId: p.tempId,
+      conversationId,
+      senderId: user?.id || '',
+      type: 'image' as Message['type'],
+      mediaUrl: p.previewUrl,
+      thumbnailUrl: p.previewUrl,
+      metadata: albumId ? { albumId, albumIndex: p.index, albumTotal: files.length } : undefined,
+      status: 'sending' as const,
+      createdAt: new Date(Date.now() + p.index).toISOString(),
+      reactions: [],
+      isEdited: false,
+      isForwarded: false,
+      isDeletedForEveryone: false,
+      replyToMessageId: p.index === 0 ? replyId : undefined,
+      replyToMessage: p.index === 0 ? replyMsg : undefined,
+    }));
+
+    setMessages(prev => [...prev, ...optimisticMessages]);
+
+    // Upload + dispatch sequentially per file so order matches album indices.
+    for (const p of pendings) {
+      try {
+        const result = await apiService.uploadImage(p.file);
+        if (!result.success || !result.mediaUrl) {
+          setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, status: 'pending' as const } : m));
+          URL.revokeObjectURL(p.previewUrl);
+          continue;
+        }
+        const realMediaUrl = result.mediaUrl;
+        const realThumbUrl = result.thumbnailUrl;
+        // Swap blob URL for the uploaded URL so the bubble stops relying on the local blob.
+        setMessages(prev => prev.map(m => m.tempId === p.tempId ? {
+          ...m,
+          mediaUrl: realMediaUrl,
+          thumbnailUrl: realThumbUrl,
+        } : m));
+        URL.revokeObjectURL(p.previewUrl);
+
+        const metadata: MessageMetadata = {
+          width: result.width,
+          height: result.height,
+          size: result.size,
+          mimeType: result.mimeType,
+          ...(albumId ? { albumId, albumIndex: p.index, albumTotal: files.length } : {}),
+        };
+
+        if (!navigator.onLine) {
+          await offlineQueueService.queueMediaMessage(conversationId, 'image', realMediaUrl, realThumbUrl, metadata);
+          setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, status: 'pending' as const } : m));
+          continue;
+        }
+
+        await signalRService.sendMediaMessage(
+          conversationId,
+          realMediaUrl,
+          'image',
+          realThumbUrl,
+          metadata,
+          p.index === 0 ? replyId : undefined,
+          p.tempId
+        );
+      } catch (err) {
+        console.error('Optimistic image upload failed:', err);
+        setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, status: 'pending' as const } : m));
+        URL.revokeObjectURL(p.previewUrl);
+      }
+    }
+  };
+
   const editMessage = async (messageId: string, newContent: string) => {
     try {
       await signalRService.editMessage(messageId, newContent);
@@ -932,6 +1025,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         loadMoreMessages,
         sendMessage,
         sendMediaMessage,
+        sendImageFiles,
         editMessage,
         deleteMessage,
         addReaction,
