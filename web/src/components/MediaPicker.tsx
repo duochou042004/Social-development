@@ -5,10 +5,11 @@ import { apiService } from '../services';
 
 interface MediaPickerProps {
   onMediaSelected: (type: string, mediaUrl: string, thumbnailUrl?: string, metadata?: MessageMetadata) => void;
+  onImageFilesSelected?: (files: File[]) => void;
   onClose: () => void;
 }
 
-export const MediaPicker: React.FC<MediaPickerProps> = ({ onMediaSelected, onClose }) => {
+export const MediaPicker: React.FC<MediaPickerProps> = ({ onMediaSelected, onImageFilesSelected, onClose }) => {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
@@ -19,6 +20,13 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ onMediaSelected, onClo
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+
+    // Optimistic flow: hand File objects up to ChatContext so previews render immediately.
+    if (onImageFilesSelected) {
+      onImageFilesSelected(Array.from(files));
+      onClose();
+      return;
+    }
 
     setUploading(true);
     setError(null);

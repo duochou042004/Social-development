@@ -42,6 +42,7 @@ const ChatPage: React.FC = () => {
     setCurrentConversation,
     sendMessage,
     sendMediaMessage,
+    sendImageFiles,
     sendTypingIndicator,
     createConversation,
     loadMoreMessages,
@@ -1468,6 +1469,12 @@ const ChatPage: React.FC = () => {
                     {showMediaPicker && (
                       <MediaPicker
                         onMediaSelected={handleMediaSelected}
+                        onImageFilesSelected={(files) => {
+                          if (currentConversationId) {
+                            sendImageFiles(currentConversationId, files);
+                          }
+                          setShowMediaPicker(false);
+                        }}
                         onClose={() => setShowMediaPicker(false)}
                       />
                     )}

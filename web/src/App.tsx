@@ -1,7 +1,21 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, ChatProvider, useAuth } from './contexts';
-import { LoginPage, RegisterPage, ChatPage, ProfilePage, SettingsPage, InviteJoinPage } from './pages';
+
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ChatPage = lazy(() => import('./pages/ChatPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const InviteJoinPage = lazy(() => import('./pages/InviteJoinPage'));
+
+const RouteFallback: React.FC = () => (
+  <div className="min-h-screen flex items-center justify-center">
+    <div className="brutal-card p-8">
+      <p className="text-2xl font-black">Loading...</p>
+    </div>
+  </div>
+);
 
 // Protected Route wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -51,7 +65,8 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <ChatProviderWrapper>
-          <Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
             <Route
               path="/"
               element={<Navigate to="/chat" replace />}
@@ -113,6 +128,7 @@ function App() {
               }
             />
           </Routes>
+          </Suspense>
         </ChatProviderWrapper>
       </AuthProvider>
     </BrowserRouter>
