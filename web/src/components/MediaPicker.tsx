@@ -38,18 +38,24 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ onMediaSelected, onClo
           setError(result.error || 'Failed to upload image');
         }
       } else {
-        // Multi-image upload
+        // Multi-image upload: tag with shared albumId so client can render as gallery
+        const albumId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : `album-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
         const results = await apiService.uploadImages(Array.from(files));
-        for (const result of results) {
-          if (result.success && result.mediaUrl) {
-            onMediaSelected('image', result.mediaUrl, result.thumbnailUrl, {
-              width: result.width,
-              height: result.height,
-              size: result.size,
-              mimeType: result.mimeType,
-            });
-          }
-        }
+        const successful = results.filter(r => r.success && r.mediaUrl);
+        const total = successful.length;
+        successful.forEach((result, idx) => {
+          onMediaSelected('image', result.mediaUrl!, result.thumbnailUrl, {
+            width: result.width,
+            height: result.height,
+            size: result.size,
+            mimeType: result.mimeType,
+            albumId,
+            albumIndex: idx,
+            albumTotal: total,
+          });
+        });
         onClose();
       }
     } catch {

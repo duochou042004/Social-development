@@ -76,7 +76,7 @@ public class ConversationService : IConversationService
                 DisplayName = uc.User.DisplayName,
                 AvatarUrl = uc.User.AvatarUrl,
                 CreatedAt = uc.User.CreatedAt,
-                LastSeenAt = uc.User.LastSeenAt
+                LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
             }).ToList(),
             LastMessage = lastMessage,
             UnreadCount = userConversation.UnreadCount,
@@ -121,7 +121,9 @@ public class ConversationService : IConversationService
                     DisplayName = otherUser.DisplayName,
                     AvatarUrl = otherUser.AvatarUrl,
                     CreatedAt = otherUser.CreatedAt,
-                    LastSeenAt = otherUser.LastSeenAt
+                    LastSeenAt = otherUser.ShowLastSeen ? otherUser.LastSeenAt : null,
+                    ShowReadReceipts = otherUser.ShowReadReceipts,
+                    ShowLastSeen = otherUser.ShowLastSeen
                 } : null,
                 LastMessage = lastMessage,
                 UnreadCount = uc.UnreadCount,
@@ -134,7 +136,10 @@ public class ConversationService : IConversationService
             });
         }
 
-        return result;
+        // Sort by latest activity (last message timestamp, falling back to conversation creation)
+        return result
+            .OrderByDescending(r => r.LastMessage?.CreatedAt ?? r.CreatedAt)
+            .ToList();
     }
 
     public async Task<ConversationDto?> GetOrCreateOneToOneConversationAsync(Guid user1Id, Guid user2Id)
@@ -167,7 +172,7 @@ public class ConversationService : IConversationService
                     DisplayName = uc.User.DisplayName,
                     AvatarUrl = uc.User.AvatarUrl,
                     CreatedAt = uc.User.CreatedAt,
-                    LastSeenAt = uc.User.LastSeenAt
+                    LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
                 }).ToList(),
                 LastMessage = lastMessage,
                 UnreadCount = userConv.UnreadCount
@@ -223,7 +228,7 @@ public class ConversationService : IConversationService
                 DisplayName = uc.User.DisplayName,
                 AvatarUrl = uc.User.AvatarUrl,
                 CreatedAt = uc.User.CreatedAt,
-                LastSeenAt = uc.User.LastSeenAt
+                LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
             }).ToList(),
             LastMessage = null,
             UnreadCount = 0

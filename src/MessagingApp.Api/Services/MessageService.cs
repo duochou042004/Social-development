@@ -86,7 +86,10 @@ public class MessageService : IMessageService
                 Height = request.Metadata.Height,
                 Waveform = request.Metadata.Waveform,
                 FileName = request.Metadata.FileName,
-                MimeType = request.Metadata.MimeType
+                MimeType = request.Metadata.MimeType,
+                AlbumId = request.Metadata.AlbumId,
+                AlbumIndex = request.Metadata.AlbumIndex,
+                AlbumTotal = request.Metadata.AlbumTotal
             };
         }
 
@@ -143,7 +146,10 @@ public class MessageService : IMessageService
                 Height = request.Metadata.Height,
                 Waveform = request.Metadata.Waveform,
                 FileName = request.Metadata.FileName,
-                MimeType = request.Metadata.MimeType
+                MimeType = request.Metadata.MimeType,
+                AlbumId = request.Metadata.AlbumId,
+                AlbumIndex = request.Metadata.AlbumIndex,
+                AlbumTotal = request.Metadata.AlbumTotal
             };
         }
 
@@ -719,7 +725,10 @@ public class MessageService : IMessageService
                 Height = m.Metadata.Height,
                 Waveform = m.Metadata.Waveform,
                 FileName = m.Metadata.FileName,
-                MimeType = m.Metadata.MimeType
+                MimeType = m.Metadata.MimeType,
+                AlbumId = m.Metadata.AlbumId,
+                AlbumIndex = m.Metadata.AlbumIndex,
+                AlbumTotal = m.Metadata.AlbumTotal
             };
         }
 

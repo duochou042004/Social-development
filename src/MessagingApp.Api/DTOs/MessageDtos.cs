@@ -34,6 +34,9 @@ public class MessageMetadataDto
     public List<int>? Waveform { get; set; }
     public string? FileName { get; set; }
     public string? MimeType { get; set; }
+    public string? AlbumId { get; set; }
+    public int? AlbumIndex { get; set; }
+    public int? AlbumTotal { get; set; }
 }
 
 public class MessageReactionDto

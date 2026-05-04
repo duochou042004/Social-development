@@ -6,6 +6,9 @@ export interface MessageMetadata {
   waveform?: number[];
   fileName?: string;
   mimeType?: string;
+  albumId?: string;
+  albumIndex?: number;
+  albumTotal?: number;
 }
 
 export interface MessageReaction {
@@ -162,6 +165,7 @@ export interface Group {
   createdAt: string;
   memberCount: number;
   currentUserRole: 'Owner' | 'Admin' | 'Member';
+  notificationLevel?: 'All' | 'MentionOnly' | 'None';
   settings?: GroupSettings;
   members: GroupMember[];
 }

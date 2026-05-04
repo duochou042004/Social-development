@@ -8,12 +8,14 @@ interface MediaMessageBubbleProps {
   message: Message;
   isOwn: boolean;
   onImageClick?: (message: Message) => void;
+  albumImages?: Message[];
 }
 
 export const MediaMessageBubble: React.FC<MediaMessageBubbleProps> = ({ 
   message, 
   isOwn,
-  onImageClick 
+  onImageClick,
+  albumImages,
 }) => {
   const [imageError, setImageError] = useState(false);
 
@@ -184,9 +186,43 @@ export const MediaMessageBubble: React.FC<MediaMessageBubbleProps> = ({
     />
   );
 
+  const renderAlbum = (items: Message[]) => {
+    const visible = items.slice(0, 4);
+    const remaining = items.length - visible.length;
+    const cols = items.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+    return (
+      <div className={`grid ${cols} gap-1 max-w-[320px]`}>
+        {visible.map((m, idx) => {
+          const isLast = idx === visible.length - 1 && remaining > 0;
+          return (
+            <button
+              key={m.id || m.tempId || idx}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onImageClick?.(m); }}
+              className="relative aspect-square overflow-hidden rounded-md border-2 border-black bg-gray-100"
+            >
+              <img
+                src={m.thumbnailUrl || m.mediaUrl}
+                alt={`Album item ${idx + 1}`}
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+              {isLast && (
+                <div className="absolute inset-0 bg-black/55 flex items-center justify-center text-white text-xl font-black">
+                  +{remaining}
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   // Render based on message type
   switch (message.type) {
     case 'image':
+      if (albumImages && albumImages.length > 1) return renderAlbum(albumImages);
       return renderImage();
     case 'video':
       return renderVideo();
