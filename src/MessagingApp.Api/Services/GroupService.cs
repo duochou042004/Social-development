@@ -781,6 +781,7 @@ public class GroupService : IGroupService
             CreatedAt = group.CreatedAt,
             MemberCount = activeMembers.Count,
             CurrentUserRole = currentMember.Role,
+            NotificationLevel = currentMember.NotificationLevel,
             Settings = group.Settings == null ? null : new GroupSettingsDto
             {
                 WhoCanSendMessage = group.Settings.WhoCanSendMessage,

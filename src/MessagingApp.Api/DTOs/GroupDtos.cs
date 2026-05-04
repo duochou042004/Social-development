@@ -184,6 +184,7 @@ public class GroupDto
     public DateTime CreatedAt { get; set; }
     public int MemberCount { get; set; }
     public string CurrentUserRole { get; set; } = string.Empty;
+    public string? NotificationLevel { get; set; }
     public GroupSettingsDto? Settings { get; set; }
     public List<GroupMemberDto> Members { get; set; } = new();
 }

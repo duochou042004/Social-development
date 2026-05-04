@@ -941,7 +941,17 @@ const ChatPage: React.FC = () => {
                     {conv.lastMessage && (
                       <p className="text-xs sm:text-sm text-gray-600 font-medium truncate">
                         {conv.lastMessage.senderId === user?.id ? 'You: ' : ''}
-                        {conv.lastMessage.content}
+                        {conv.lastMessage.isDeletedForEveryone
+                          ? <span className="italic">Tin nhắn đã thu hồi</span>
+                          : conv.lastMessage.content
+                            ? conv.lastMessage.content
+                            : conv.lastMessage.type === 'image' ? '[Hình ảnh]'
+                            : conv.lastMessage.type === 'video' ? '[Video]'
+                            : conv.lastMessage.type === 'voice' ? '[Tin nhắn thoại]'
+                            : conv.lastMessage.type === 'sticker' ? '[Sticker]'
+                            : conv.lastMessage.type === 'gif' ? '[GIF]'
+                            : conv.lastMessage.type === 'file' ? `[Tệp] ${conv.lastMessage.metadata?.fileName || ''}`
+                            : ''}
                       </p>
                     )}
                   </div>
@@ -1863,6 +1873,28 @@ const ChatPage: React.FC = () => {
                 <input value={editingGroupName} onChange={(event) => setEditingGroupName(event.target.value)} disabled={!canManageActiveGroup} className="brutal-input w-full" />
                 <textarea value={editingGroupDescription} onChange={(event) => setEditingGroupDescription(event.target.value)} disabled={!canManageActiveGroup} className="brutal-input w-full resize-none" rows={3} placeholder="Description" />
                 {canManageActiveGroup && <button onClick={saveGroupInfo} className="brutal-btn-primary w-full">Save information</button>}
+              </section>
+
+              <section className="brutal-card-secondary p-4 space-y-3">
+                <h4 className="font-black flex items-center gap-2"><Settings size={18} /> Notifications for this {activeGroup.type === 'Channel' ? 'channel' : 'group'}</h4>
+                <select
+                  value={activeGroup.notificationLevel || 'All'}
+                  onChange={async (event) => {
+                    const level = event.target.value as 'All' | 'MentionOnly' | 'None';
+                    try {
+                      await apiService.setGroupNotificationLevel(activeGroup.id, level);
+                      setActiveGroup({ ...activeGroup, notificationLevel: level });
+                    } catch (e) {
+                      console.error('Failed to update notification level:', e);
+                    }
+                  }}
+                  className="brutal-input w-full bg-white"
+                >
+                  <option value="All">All messages</option>
+                  <option value="MentionOnly">Only when mentioned</option>
+                  <option value="None">Muted</option>
+                </select>
+                <p className="text-xs text-gray-600">Controls push notifications you receive from this {activeGroup.type === 'Channel' ? 'channel' : 'group'}.</p>
               </section>
 
               <section className="brutal-card-secondary p-4 space-y-3">

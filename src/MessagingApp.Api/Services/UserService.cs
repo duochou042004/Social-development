@@ -70,7 +70,7 @@ public class UserService : IUserService
             DisplayName = user.DisplayName,
             AvatarUrl = user.AvatarUrl,
             CreatedAt = user.CreatedAt,
-            LastSeenAt = user.LastSeenAt,
+            LastSeenAt = user.ShowLastSeen ? user.LastSeenAt : null,
             ShowReadReceipts = user.ShowReadReceipts,
             ShowLastSeen = user.ShowLastSeen
         };
@@ -90,7 +90,7 @@ public class UserService : IUserService
             DisplayName = u.DisplayName,
             AvatarUrl = u.AvatarUrl,
             CreatedAt = u.CreatedAt,
-            LastSeenAt = u.LastSeenAt,
+            LastSeenAt = u.ShowLastSeen ? u.LastSeenAt : null,
             ShowReadReceipts = u.ShowReadReceipts,
             ShowLastSeen = u.ShowLastSeen
         }).ToList();

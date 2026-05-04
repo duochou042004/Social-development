@@ -165,6 +165,7 @@ export interface Group {
   createdAt: string;
   memberCount: number;
   currentUserRole: 'Owner' | 'Admin' | 'Member';
+  notificationLevel?: 'All' | 'MentionOnly' | 'None';
   settings?: GroupSettings;
   members: GroupMember[];
 }
