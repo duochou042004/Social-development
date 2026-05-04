@@ -1343,7 +1343,16 @@ const ChatPage: React.FC = () => {
                 <div className="flex justify-start">
                   <div className="brutal-badge-warning flex items-center gap-2">
                     <Loader size={16} strokeWidth={2.5} className="animate-spin" />
-                    typing...
+                    {(() => {
+                      if (currentConversation?.type === 'OneToOne') return 'typing...';
+                      const names = typingUsersInCurrentConv
+                        .map(uid => groupMembers.find(m => m.userId === uid)?.displayName)
+                        .filter((n): n is string => Boolean(n));
+                      if (names.length === 0) return 'typing...';
+                      if (names.length === 1) return `${names[0]} is typing...`;
+                      if (names.length === 2) return `${names[0]} and ${names[1]} are typing...`;
+                      return `${names[0]}, ${names[1]} and ${names.length - 2} more are typing...`;
+                    })()}
                   </div>
                 </div>
               )}
