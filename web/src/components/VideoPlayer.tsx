@@ -18,7 +18,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [showVolume, setShowVolume] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const controlsTimeoutRef = useRef<number | null>(null);
 
@@ -71,6 +75,16 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setIsMuted(video.muted);
   };
 
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const v = parseFloat(e.target.value);
+    video.volume = v;
+    setVolume(v);
+    if (v === 0) { video.muted = true; setIsMuted(true); }
+    else if (video.muted) { video.muted = false; setIsMuted(false); }
+  };
+
   const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const video = videoRef.current;
     if (!video || !duration) return;
@@ -94,15 +108,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   };
 
   const handleFullscreen = () => {
+    const container = containerRef.current;
     const video = videoRef.current;
     if (!video) return;
 
     if (onFullscreen) {
       onFullscreen();
+      return;
+    }
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.();
+    } else if (container?.requestFullscreen) {
+      container.requestFullscreen();
     } else if (video.requestFullscreen) {
       video.requestFullscreen();
     }
   };
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -114,7 +142,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   return (
     <div 
-      className="relative rounded-xl overflow-hidden border-2 border-black bg-black max-w-[300px]"
+      ref={containerRef}
+      className={`relative rounded-xl overflow-hidden border-2 border-black bg-black ${isFullscreen ? 'w-full h-full max-w-none' : 'max-w-[300px]'}`}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => isPlaying && setShowControls(false)}
     >
@@ -122,7 +151,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         ref={videoRef}
         src={videoUrl}
         poster={thumbnailUrl}
-        className="w-full max-h-[200px] object-contain"
+        className={isFullscreen ? 'w-full h-full object-contain' : 'w-full max-h-[200px] object-contain'}
         playsInline
         preload="metadata"
         onClick={togglePlay}
@@ -173,12 +202,30 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             >
               {isPlaying ? <Pause size={18} /> : <Play size={18} />}
             </button>
-            <button
-              onClick={toggleMute}
-              className="text-white hover:text-yellow-300 transition-colors"
+            <div
+              className="relative flex items-center"
+              onMouseEnter={() => setShowVolume(true)}
+              onMouseLeave={() => setShowVolume(false)}
             >
-              {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </button>
+              <button
+                onClick={toggleMute}
+                className="text-white hover:text-yellow-300 transition-colors"
+              >
+                {isMuted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              </button>
+              {showVolume && (
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={isMuted ? 0 : volume}
+                  onChange={handleVolumeChange}
+                  className="ml-2 w-20 accent-yellow-300"
+                  aria-label="Volume"
+                />
+              )}
+            </div>
             <span className="text-white text-xs font-mono">
               {formatTime(currentTime)} / {formatTime(duration)}
             </span>

@@ -165,7 +165,7 @@ public class GroupService : IGroupService
     public async Task<List<GroupMemberDto>> GetMembersAsync(Guid groupId, Guid currentUserId, int skip = 0, int limit = 50)
     {
         var canAccess = await _dbContext.UserGroups
-            .AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned);
+            .AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
 
         if (!canAccess)
         {
@@ -175,7 +175,7 @@ public class GroupService : IGroupService
         var safeLimit = Math.Clamp(limit, 1, 100);
         return await _dbContext.UserGroups
             .Include(ug => ug.User)
-            .Where(ug => ug.GroupId == groupId && !ug.IsBanned)
+            .Where(ug => ug.GroupId == groupId && !ug.IsBanned && ug.IsApproved)
             .OrderBy(ug => ug.Role == "Owner" ? 0 : ug.Role == "Admin" ? 1 : 2)
             .ThenBy(ug => ug.User.DisplayName)
             .Skip(Math.Max(0, skip))
@@ -495,6 +495,68 @@ public class GroupService : IGroupService
             .ToListAsync();
     }
 
+    public async Task<List<GroupMemberDto>> GetPendingMembersAsync(Guid groupId, Guid currentUserId)
+    {
+        var canManage = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin") && !ug.IsBanned);
+        if (!canManage) return new List<GroupMemberDto>();
+
+        return await _dbContext.UserGroups
+            .Include(ug => ug.User)
+            .Where(ug => ug.GroupId == groupId && !ug.IsBanned && !ug.IsApproved)
+            .OrderBy(ug => ug.JoinedAt)
+            .Select(ug => new GroupMemberDto
+            {
+                UserId = ug.UserId,
+                DisplayName = ug.User.DisplayName,
+                AvatarUrl = ug.User.AvatarUrl,
+                Role = ug.Role,
+                JoinedAt = ug.JoinedAt,
+                MutedUntil = ug.MutedUntil,
+                IsBanned = ug.IsBanned
+            })
+            .ToListAsync();
+    }
+
+    public async Task<bool> ApprovePendingMemberAsync(Guid groupId, Guid currentUserId, Guid userId)
+    {
+        var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+        if (group == null) return false;
+        var actor = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
+        if (actor == null || !ElevatedRoles.Contains(actor.Role)) return false;
+        var pending = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsApproved);
+        if (pending == null) return false;
+
+        pending.IsApproved = true;
+        var alreadyInConv = await _dbContext.UserConversations.AnyAsync(uc => uc.ConversationId == group.ConversationId && uc.UserId == userId);
+        if (!alreadyInConv)
+        {
+            _dbContext.UserConversations.Add(new UserConversation
+            {
+                ConversationId = group.ConversationId,
+                UserId = userId,
+                JoinedAt = DateTime.UtcNow
+            });
+        }
+        await _dbContext.SaveChangesAsync();
+        var actorName = await GetUserDisplayNameAsync(userId);
+        await CreateSystemMessageAsync(group, userId, "join", $"{actorName} joined the group");
+        return true;
+    }
+
+    public async Task<bool> RejectPendingMemberAsync(Guid groupId, Guid currentUserId, Guid userId)
+    {
+        var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
+        if (group == null) return false;
+        var actor = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
+        if (actor == null || !ElevatedRoles.Contains(actor.Role)) return false;
+        var pending = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsApproved);
+        if (pending == null) return false;
+
+        _dbContext.UserGroups.Remove(pending);
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<GroupInviteLinkDto?> CreateInviteLinkAsync(Guid groupId, Guid currentUserId, CreateGroupInviteLinkRequest request)
     {
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
@@ -558,23 +620,38 @@ public class GroupService : IGroupService
             return await GetGroupAsync(link.GroupId, currentUserId);
         }
 
-        _dbContext.UserGroups.Add(new UserGroup
+        var requireApproval = link.Group.Settings?.RequireApprovalToJoin == true;
+        var membership = new UserGroup
         {
             GroupId = link.GroupId,
             UserId = currentUserId,
             Role = "Member",
-            JoinedAt = DateTime.UtcNow
-        });
-        _dbContext.UserConversations.Add(new UserConversation
+            JoinedAt = DateTime.UtcNow,
+            IsApproved = !requireApproval
+        };
+        _dbContext.UserGroups.Add(membership);
+
+        if (!requireApproval)
         {
-            ConversationId = link.Group.ConversationId,
-            UserId = currentUserId,
-            JoinedAt = DateTime.UtcNow
-        });
+            _dbContext.UserConversations.Add(new UserConversation
+            {
+                ConversationId = link.Group.ConversationId,
+                UserId = currentUserId,
+                JoinedAt = DateTime.UtcNow
+            });
+        }
+
         link.UsedCount++;
         await _dbContext.SaveChangesAsync();
         var actorName = await GetUserDisplayNameAsync(currentUserId);
-        await CreateSystemMessageAsync(link.Group, currentUserId, "join", $"{actorName} joined the group");
+        if (!requireApproval)
+        {
+            await CreateSystemMessageAsync(link.Group, currentUserId, "join", $"{actorName} joined the group");
+        }
+        else
+        {
+            _logger.LogInformation("User {UserId} requested to join group {GroupId} (pending approval)", currentUserId, link.GroupId);
+        }
         return await GetGroupAsync(link.GroupId, currentUserId);
     }
 
@@ -766,7 +843,8 @@ public class GroupService : IGroupService
     private static GroupDto MapToDto(Group group, Guid currentUserId)
     {
         var currentMember = group.UserGroups.First(ug => ug.UserId == currentUserId);
-        var activeMembers = group.UserGroups.Where(ug => !ug.IsBanned).ToList();
+        var activeMembers = group.UserGroups.Where(ug => !ug.IsBanned && ug.IsApproved).ToList();
+        var pendingCount = group.UserGroups.Count(ug => !ug.IsBanned && !ug.IsApproved);
 
         return new GroupDto
         {
@@ -803,7 +881,8 @@ public class GroupService : IGroupService
                     MutedUntil = ug.MutedUntil,
                     IsBanned = ug.IsBanned
                 })
-                .ToList()
+                .ToList(),
+            PendingMemberCount = pendingCount
         };
     }
 
