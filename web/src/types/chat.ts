@@ -168,6 +168,7 @@ export interface Group {
   notificationLevel?: 'All' | 'MentionOnly' | 'None';
   settings?: GroupSettings;
   members: GroupMember[];
+  pendingMemberCount?: number;
 }
 
 export interface CreateGroupRequest {

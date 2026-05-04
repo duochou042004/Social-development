@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { ConversationListItem, Message, TypingIndicator, MessageMetadata } from '../types';
-import { apiService, signalRService, offlineQueueService, indexedDBService } from '../services';
+import { apiService, signalRService, offlineQueueService, indexedDBService, browserNotifications } from '../services';
 import { useAuth } from './AuthContext';
 
 interface ChatContextType {
@@ -51,8 +51,11 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Initialize IndexedDB
       indexedDBService.init().catch(console.error);
       loadConversations();
+      // Best-effort browser notification permission + token registration.
+      browserNotifications.requestAndRegister().catch(() => undefined);
     } else {
       console.log('User logged out - clearing chat state');
+      browserNotifications.unregister().catch(() => undefined);
       setConversations([]);
       setCurrentConversationId(null);
       setMessages([]);
@@ -192,7 +195,18 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       setConversations((prev) => {
         const existing = prev.find(c => c.id === message.conversationId);
-        
+
+        if (message.senderId !== user?.id) {
+          const senderName = message.senderDisplayName || existing?.groupName || existing?.otherUser?.displayName || 'New message';
+          const preview = message.type === 'text'
+            ? (message.content || '')
+            : `[${message.type}]`;
+          browserNotifications.show(senderName, preview.slice(0, 140), {
+            tag: message.conversationId,
+            onClick: () => setCurrentConversationId(message.conversationId)
+          });
+        }
+
         if (existing) {
           const updated = prev.map(conv => {
             if (conv.id === message.conversationId) {

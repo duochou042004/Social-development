@@ -123,7 +123,11 @@ const ChatPage: React.FC = () => {
   const [showGroupInfo, setShowGroupInfo] = useState(false);
   const [activeGroup, setActiveGroup] = useState<Group | null>(null);
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
+  const [hasMoreGroupMembers, setHasMoreGroupMembers] = useState(false);
+  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
+  const MEMBER_PAGE_SIZE = 50;
   const [bannedMembers, setBannedMembers] = useState<GroupMember[]>([]);
+  const [pendingMembers, setPendingMembers] = useState<GroupMember[]>([]);
   const [pinnedMessages, setPinnedMessages] = useState<PinnedMessage[]>([]);
   const [generatedInvite, setGeneratedInvite] = useState('');
   const [editingGroupName, setEditingGroupName] = useState('');
@@ -382,11 +386,12 @@ const ChatPage: React.FC = () => {
 
     const group = await apiService.getGroup(currentConversation.groupId);
     const [members, pins] = await Promise.all([
-      apiService.getGroupMembers(group.id, 0, 100),
+      apiService.getGroupMembers(group.id, 0, MEMBER_PAGE_SIZE),
       apiService.getPinnedMessages(group.id).catch(() => [] as PinnedMessage[])
     ]);
     setActiveGroup(group);
     setGroupMembers(members);
+    setHasMoreGroupMembers(members.length === MEMBER_PAGE_SIZE);
     setPinnedMessages(pins);
     setEditingGroupName(group.name);
     setEditingGroupDescription(group.description || '');
@@ -397,21 +402,53 @@ const ChatPage: React.FC = () => {
       requireApprovalToJoin: false
     });
     if (group.currentUserRole === 'Owner' || group.currentUserRole === 'Admin') {
-      setBannedMembers(await apiService.getBannedGroupMembers(group.id).catch(() => []));
+      const [banned, pending] = await Promise.all([
+        apiService.getBannedGroupMembers(group.id).catch(() => [] as GroupMember[]),
+        apiService.getPendingGroupMembers(group.id).catch(() => [] as GroupMember[])
+      ]);
+      setBannedMembers(banned);
+      setPendingMembers(pending);
+    } else {
+      setBannedMembers([]);
+      setPendingMembers([]);
     }
     setShowGroupInfo(true);
+  };
+
+  const loadMoreGroupMembers = async () => {
+    if (!activeGroup || loadingMoreMembers) return;
+    setLoadingMoreMembers(true);
+    try {
+      const more = await apiService.getGroupMembers(activeGroup.id, groupMembers.length, MEMBER_PAGE_SIZE);
+      setGroupMembers(prev => {
+        const seen = new Set(prev.map(m => m.userId));
+        return [...prev, ...more.filter(m => !seen.has(m.userId))];
+      });
+      setHasMoreGroupMembers(more.length === MEMBER_PAGE_SIZE);
+    } finally {
+      setLoadingMoreMembers(false);
+    }
   };
 
   const refreshActiveGroup = async () => {
     if (!activeGroup) return;
     const [group, members, pins] = await Promise.all([
       apiService.getGroup(activeGroup.id),
-      apiService.getGroupMembers(activeGroup.id, 0, 100),
+      apiService.getGroupMembers(activeGroup.id, 0, MEMBER_PAGE_SIZE),
       apiService.getPinnedMessages(activeGroup.id).catch(() => [] as PinnedMessage[])
     ]);
     setActiveGroup(group);
     setGroupMembers(members);
+    setHasMoreGroupMembers(members.length === MEMBER_PAGE_SIZE);
     setPinnedMessages(pins);
+    if (group.currentUserRole === 'Owner' || group.currentUserRole === 'Admin') {
+      const [banned, pending] = await Promise.all([
+        apiService.getBannedGroupMembers(group.id).catch(() => [] as GroupMember[]),
+        apiService.getPendingGroupMembers(group.id).catch(() => [] as GroupMember[])
+      ]);
+      setBannedMembers(banned);
+      setPendingMembers(pending);
+    }
     await loadConversations();
     if (currentConversationId) await loadMessages(currentConversationId);
   };
@@ -1988,7 +2025,37 @@ const ChatPage: React.FC = () => {
                     </div>
                   ))}
                 </div>
+                {hasMoreGroupMembers && (
+                  <button
+                    type="button"
+                    onClick={loadMoreGroupMembers}
+                    disabled={loadingMoreMembers}
+                    className="brutal-btn-white w-full disabled:opacity-50"
+                  >
+                    {loadingMoreMembers ? 'Loading...' : `Load more members (${activeGroup.memberCount - groupMembers.length} remaining)`}
+                  </button>
+                )}
               </section>
+
+              {canManageActiveGroup && pendingMembers.length > 0 && (
+                <section className="brutal-card-secondary p-4 space-y-3 lg:col-span-2">
+                  <h4 className="font-black flex items-center gap-2"><Users size={18} /> Pending join requests ({pendingMembers.length})</h4>
+                  <div className="space-y-2">
+                    {pendingMembers.map(member => (
+                      <div key={member.userId} className="flex items-center justify-between gap-2 brutal-card p-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {member.avatarUrl ? <img src={member.avatarUrl} alt="" className="w-8 h-8 rounded-full border-2 border-black" /> : <div className="w-8 h-8 rounded-full border-2 border-black bg-yellow-300 flex items-center justify-center font-black">{member.displayName.charAt(0).toUpperCase()}</div>}
+                          <span className="font-bold truncate">{member.displayName}</span>
+                        </div>
+                        <div className="flex gap-2 shrink-0">
+                          <button onClick={async () => { await apiService.approvePendingGroupMember(activeGroup.id, member.userId); await refreshActiveGroup(); }} className="brutal-btn-primary text-sm">Approve</button>
+                          <button onClick={async () => { await apiService.rejectPendingGroupMember(activeGroup.id, member.userId); await refreshActiveGroup(); }} className="brutal-btn-white text-sm">Reject</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               {canManageActiveGroup && bannedMembers.length > 0 && (
                 <section className="brutal-card-secondary p-4 space-y-3 lg:col-span-2">

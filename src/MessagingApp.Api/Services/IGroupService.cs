@@ -26,4 +26,7 @@ public interface IGroupService
     Task<bool> UnpinMessageAsync(Guid groupId, Guid currentUserId, string messageId);
     Task<bool> SetNotificationLevelAsync(Guid groupId, Guid currentUserId, string level);
     Task<List<PinnedMessageDto>> GetPinnedMessagesAsync(Guid groupId, Guid currentUserId);
+    Task<List<GroupMemberDto>> GetPendingMembersAsync(Guid groupId, Guid currentUserId);
+    Task<bool> ApprovePendingMemberAsync(Guid groupId, Guid currentUserId, Guid userId);
+    Task<bool> RejectPendingMemberAsync(Guid groupId, Guid currentUserId, Guid userId);
 }

@@ -31,6 +31,14 @@ public class UserGroup
     public string NotificationLevel { get; set; } = "All";
 
     public bool IsBanned { get; set; }
+
+    /// <summary>
+    /// Pending approval flag. False means the user requested to join (via invite when
+    /// RequireApprovalToJoin is enabled) but admins have not approved yet. Pending
+    /// members do not participate in the conversation until approved.
+    /// </summary>
+    public bool IsApproved { get; set; } = true;
+
     public int UnreadCount { get; set; }
     public DateTime? LastReadAt { get; set; }
 

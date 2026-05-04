@@ -305,6 +305,33 @@ public class GroupsController : ControllerBase
         return Ok(members);
     }
 
+    [HttpGet("{id:guid}/pending-members")]
+    public async Task<ActionResult<List<GroupMemberDto>>> GetPendingMembers(Guid id)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+        var members = await _groupService.GetPendingMembersAsync(id, currentUserId.Value);
+        return Ok(members);
+    }
+
+    [HttpPost("{id:guid}/pending-members/{userId:guid}/approve")]
+    public async Task<IActionResult> ApprovePendingMember(Guid id, Guid userId)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+        var ok = await _groupService.ApprovePendingMemberAsync(id, currentUserId.Value, userId);
+        return ok ? Ok(new { message = "Member approved" }) : Forbid();
+    }
+
+    [HttpPost("{id:guid}/pending-members/{userId:guid}/reject")]
+    public async Task<IActionResult> RejectPendingMember(Guid id, Guid userId)
+    {
+        var currentUserId = GetUserId();
+        if (currentUserId == null) return Unauthorized();
+        var ok = await _groupService.RejectPendingMemberAsync(id, currentUserId.Value, userId);
+        return ok ? Ok(new { message = "Member rejected" }) : Forbid();
+    }
+
     [HttpPost("{id:guid}/invite-links")]
     public async Task<ActionResult<GroupInviteLinkDto>> CreateInviteLink(Guid id, [FromBody] CreateGroupInviteLinkRequest request)
     {

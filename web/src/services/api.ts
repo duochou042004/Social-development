@@ -271,6 +271,19 @@ class ApiService {
     return response.data;
   }
 
+  async getPendingGroupMembers(id: string): Promise<GroupMember[]> {
+    const response = await this.api.get(`/groups/${id}/pending-members`);
+    return response.data;
+  }
+
+  async approvePendingGroupMember(groupId: string, userId: string): Promise<void> {
+    await this.api.post(`/groups/${groupId}/pending-members/${userId}/approve`);
+  }
+
+  async rejectPendingGroupMember(groupId: string, userId: string): Promise<void> {
+    await this.api.post(`/groups/${groupId}/pending-members/${userId}/reject`);
+  }
+
   async createInviteLink(id: string, expiresAt?: string, maxUses?: number): Promise<GroupInviteLink> {
     const response = await this.api.post(`/groups/${id}/invite-links`, { expiresAt, maxUses });
     return response.data;

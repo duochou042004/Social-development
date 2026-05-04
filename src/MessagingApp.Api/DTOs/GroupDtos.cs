@@ -187,6 +187,7 @@ public class GroupDto
     public string? NotificationLevel { get; set; }
     public GroupSettingsDto? Settings { get; set; }
     public List<GroupMemberDto> Members { get; set; } = new();
+    public int PendingMemberCount { get; set; }
 }
 
 public class GroupMemberDto
