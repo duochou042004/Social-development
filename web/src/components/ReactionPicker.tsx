@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import EmojiPicker, { Theme } from 'emoji-picker-react';
-import type { EmojiClickData } from 'emoji-picker-react';
+import type { EmojiClickData, Theme } from 'emoji-picker-react';
 import { Smile } from 'lucide-react';
+import { LazyEmojiPicker } from './LazyEmojiPicker';
 import type { MessageReaction } from '../types';
 
 // Quick reactions - these are commonly used in messaging apps
@@ -48,9 +48,9 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({
       className="absolute bottom-full mb-2 left-0 z-50 bg-white border-3 border-black rounded-xl shadow-brutal-sm overflow-hidden"
     >
       {showEmojiPicker ? (
-        <EmojiPicker
+        <LazyEmojiPicker
           onEmojiClick={handleEmojiClick}
-          theme={Theme.LIGHT}
+          theme={'light' as Theme}
           width={320}
           height={400}
           searchPlaceholder="Search emoji..."

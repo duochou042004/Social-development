@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Reply, Copy, Forward, Pencil, Trash2, Smile, Pin } from 'lucide-react';
-import EmojiPicker, { Theme, type EmojiClickData } from 'emoji-picker-react';
+import type { EmojiClickData, Theme } from 'emoji-picker-react';
+import { LazyEmojiPicker } from './LazyEmojiPicker';
 import type { Message } from '../types';
 
 interface MessageContextMenuProps {
@@ -89,12 +90,12 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
 
         {showFullReactionPicker && (
           <div className="mb-2 border-b-2 border-gray-200 pb-2">
-            <EmojiPicker
+            <LazyEmojiPicker
               onEmojiClick={(emojiData: EmojiClickData) => {
                 onReact(emojiData.emoji);
                 onClose();
               }}
-              theme={Theme.LIGHT}
+              theme={'light' as Theme}
               width={320}
               height={360}
               searchPlaceholder="Search emoji..."
