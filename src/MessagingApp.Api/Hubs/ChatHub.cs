@@ -58,9 +58,12 @@ public class ChatHub : Hub
                 await Groups.AddToGroupAsync(Context.ConnectionId, GetSignalRGroupName(conversationId));
             }
 
-            // Deliver pending messages (messages with status='sent' that were waiting for this user)
+            // Re-deliver any messages this user has not yet been confirmed to
+            // receive (DeliveredTo is the source of truth — works for groups too,
+            // where the global Status field can no longer reliably distinguish
+            // per-recipient delivery).
             var pendingMessages = await _messageService.GetPendingMessagesForUserAsync(userId.Value);
-            
+
             if (pendingMessages.Count > 0)
             {
                 _logger.LogInformation("Delivering {Count} pending messages to user {UserId}", 
@@ -68,17 +71,20 @@ public class ChatHub : Hub
 
                 foreach (var message in pendingMessages)
                 {
-                    // Update status to delivered
+                    // For 1-1 the global Status flip to "delivered" still drives
+                    // the sender-side double-tick. For groups the value is shared
+                    // and we accept it ratchets to "delivered" once any recipient
+                    // is delivered — the per-user truth lives in DeliveredTo.
                     await _messageService.UpdateMessageStatusAsync(message.Id, "delivered");
+                    await _messageService.MarkDeliveredAsync(message.Id, userId.Value);
                     message.Status = "delivered";
 
-                    // Send to the now-online recipient
                     await Clients.Caller.SendAsync("ReceiveMessage", message);
 
-                    // Increment unread count
-                    await _conversationService.IncrementUnreadCountAsync(message.ConversationId, userId.Value);
+                    // UnreadCount was already incremented at send-time for every
+                    // non-sender participant, so we deliberately do NOT bump it
+                    // again here. Doing so would over-count after each reconnect.
 
-                    // Notify sender that message was delivered
                     if (_userConnections.TryGetValue(message.SenderId, out var senderConnectionId))
                     {
                         await Clients.Client(senderConnectionId).SendAsync("MessageStatusUpdated", new
@@ -87,7 +93,7 @@ public class ChatHub : Hub
                             Status = "delivered",
                             ReadAt = (DateTime?)null
                         });
-                        
+
                         _logger.LogInformation("Notified sender {SenderId} that message {MessageId} was delivered",
                             message.SenderId, message.Id);
                     }
@@ -154,29 +160,44 @@ public class ChatHub : Hub
             // Confirm to sender FIRST with initial status='sent'
             await Clients.Caller.SendAsync("MessageSent", message);
 
-            // Then send to all participants and update status
+            // Realtime fan-out + per-recipient bookkeeping. We MUST iterate every
+            // non-sender participant (even offline ones) so that:
+            //   - UnreadCount is bumped on the server side, ensuring conversation
+            //     badges are correct when the offline user reconnects;
+            //   - DeliveredTo[] is the source of truth for per-user delivery in
+            //     groups (the global Status field cannot represent this).
             bool messageDelivered = false;
             foreach (var participant in conversation.Participants)
             {
-                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (participant.Id == userId.Value)
+                {
+                    continue;
+                }
+
+                // Always bump unread for the recipient. If they're currently
+                // viewing the conversation in another tab, their MarkConversationAsRead
+                // / MessageRead handler will reset it.
+                await _conversationService.IncrementUnreadCountAsync(request.ConversationId, participant.Id);
+
+                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
                 {
                     try
                     {
                         message.Status = "delivered";
                         await Clients.Client(connectionId).SendAsync("ReceiveMessage", message);
-                        
+
                         messageDelivered = true;
-                        
+
                         await _messageService.UpdateMessageStatusAsync(message.Id, "delivered");
-                        await _conversationService.IncrementUnreadCountAsync(request.ConversationId, participant.Id);
-                        
+                        await _messageService.MarkDeliveredAsync(message.Id, participant.Id);
+
                         await Clients.Caller.SendAsync("MessageStatusUpdated", new
                         {
                             MessageId = message.Id,
                             Status = "delivered",
                             ReadAt = (DateTime?)null
                         });
-                        
+
                         _logger.LogInformation("Message {MessageId} delivered to recipient {ParticipantId}",
                             message.Id, participant.Id);
                     }
@@ -184,7 +205,7 @@ public class ChatHub : Hub
                     {
                         _logger.LogWarning(sendEx, "Failed to deliver message {MessageId} to participant {ParticipantId} via connectionId {ConnectionId} - removing stale connection",
                             message.Id, participant.Id, connectionId);
-                        
+
                         _userConnections.TryRemove(participant.Id, out _);
                     }
                 }

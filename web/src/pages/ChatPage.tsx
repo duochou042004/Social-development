@@ -1317,7 +1317,7 @@ const ChatPage: React.FC = () => {
                                     {formatMessageTime(message.createdAt)}
                                     {message.isEdited && <span className="ml-1">(edited)</span>}
                                   </p>
-                                  {isOwn && (
+                                  {isOwn && currentConversation.type === 'OneToOne' && (
                                     <span className="text-xs font-bold flex items-center" title={
                                       message.status === 'pending' ? 'Pending' :
                                       message.status === 'sending' ? 'Đang gửi' :
@@ -1330,10 +1330,10 @@ const ChatPage: React.FC = () => {
                                       {message.status === 'sent' && <Check size={12} className="text-gray-400" />}
                                       {message.status === 'delivered' && <CheckCheck size={12} className="text-gray-600" />}
                                       {message.status === 'read' && <CheckCheck size={12} className="text-blue-500" />}
-                                      {currentConversation.type === 'Channel' && typeof message.viewCount === 'number' && (
-                                        <span className="ml-1 text-gray-600">{message.viewCount} views</span>
-                                      )}
                                     </span>
+                                  )}
+                                  {isOwn && currentConversation.type === 'Channel' && typeof message.viewCount === 'number' && (
+                                    <span className="text-xs font-bold text-gray-600">{message.viewCount} views</span>
                                   )}
                                   {(currentConversation.type === 'Group' || currentConversation.type === 'Channel') && (isOwn || currentConversation.currentUserRole === 'Owner' || currentConversation.currentUserRole === 'Admin') && (
                                     <button

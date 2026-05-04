@@ -17,6 +17,7 @@ public interface IMessageService
     Task<List<MessageDto>> GetConversationMessagesAsync(Guid conversationId, Guid userId, int skip = 0, int limit = 50);
     Task<bool> UpdateMessageStatusAsync(string messageId, string status);
     Task<bool> MarkMessageReadAsync(string messageId, Guid userId);
+    Task<bool> MarkDeliveredAsync(string messageId, Guid userId);
     Task<bool> SetMessagePinnedAsync(string messageId, bool isPinned);
     Task<bool> TrackViewAsync(string messageId, Guid userId);
     Task<MessageDto?> GetLastMessageAsync(Guid conversationId);
@@ -373,6 +374,28 @@ public class MessageService : IMessageService
         return result.ModifiedCount > 0;
     }
 
+    public async Task<bool> MarkDeliveredAsync(string messageId, Guid userId)
+    {
+        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
+        if (message == null || message.SenderId == userId)
+        {
+            return false;
+        }
+
+        if (message.DeliveredTo?.Contains(userId) == true)
+        {
+            return false;
+        }
+
+        // Track per-user delivery so OnConnectedAsync can reliably detect which
+        // messages this user has not yet received (e.g. group messages where the
+        // global Status was already flipped to "delivered" by another recipient).
+        var update = Builders<Message>.Update.AddToSet(m => m.DeliveredTo, userId);
+        var result = await _mongoContext.Messages.UpdateOneAsync(filter, update);
+        return result.ModifiedCount > 0;
+    }
+
     public async Task<bool> TrackViewAsync(string messageId, Guid userId)
     {
         var message = await _mongoContext.Messages.Find(Builders<Message>.Filter.Eq(m => m.Id, messageId)).FirstOrDefaultAsync();
@@ -447,17 +470,38 @@ public class MessageService : IMessageService
             return new List<MessageDto>();
         }
 
+        // Treat a message as "pending delivery" for this user when:
+        //   - it belongs to one of their conversations,
+        //   - they did not author it,
+        //   - they are not yet recorded in DeliveredTo,
+        //   - they have not already viewed it (covers messages that were marked
+        //     read on another device/session in case DeliveredTo was missed),
+        //   - the message is not deleted-for-everyone or deleted for this user.
+        // This works correctly for groups too, where the global Status field is
+        // shared across all recipients (so a "delivered" status to one member
+        // would otherwise hide the message from a still-offline member).
+        var floor = DateTime.UtcNow.AddDays(-30);
         var filter = Builders<Message>.Filter.And(
             Builders<Message>.Filter.In(m => m.ConversationId, conversationIds),
             Builders<Message>.Filter.Ne(m => m.SenderId, userId),
-            Builders<Message>.Filter.Eq(m => m.Status, "sent"),
+            Builders<Message>.Filter.Gte(m => m.CreatedAt, floor),
             Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false),
             Builders<Message>.Filter.Not(
                 Builders<Message>.Filter.AnyEq(m => m.DeletedForUsers, userId)
+            ),
+            Builders<Message>.Filter.Not(
+                Builders<Message>.Filter.AnyEq(m => m.DeliveredTo, userId)
+            ),
+            Builders<Message>.Filter.Not(
+                Builders<Message>.Filter.AnyEq(m => m.ViewedBy, userId)
             )
         );
 
-        var messages = await _mongoContext.Messages.Find(filter).ToListAsync();
+        var messages = await _mongoContext.Messages
+            .Find(filter)
+            .SortBy(m => m.CreatedAt)
+            .Limit(500)
+            .ToListAsync();
 
         _logger.LogInformation("Found {Count} pending messages for user {UserId}", 
             messages.Count, userId);

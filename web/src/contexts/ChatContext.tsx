@@ -694,20 +694,24 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       await loadMessages(id);
       
       const conv = conversations.find(c => c.id === id);
+      // Always notify the server we opened this conversation. The hub will
+      // no-op if there are zero unread messages, but this guards against
+      // stale local unreadCount (e.g. after re-login) and ensures the sender
+      // gets ✓✓ blue / viewer fan-out without requiring a page reload.
+      signalRService.markConversationAsRead(id);
+
       if (conv && conv.unreadCount > 0) {
-        setConversations(prev => 
+        setConversations(prev =>
           prev.map(c => c.id === id ? { ...c, unreadCount: 0 } : c)
         );
-        
-        setMessages(prev => 
-          prev.map(msg => 
+
+        setMessages(prev =>
+          prev.map(msg =>
             msg.senderId !== user?.id && msg.status !== 'read'
               ? { ...msg, status: 'read' as const }
               : msg
           )
         );
-        
-        signalRService.markConversationAsRead(id);
       }
     } else {
       setMessages([]);

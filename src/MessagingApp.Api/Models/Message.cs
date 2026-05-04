@@ -51,6 +51,10 @@ public class Message
     [BsonElement("status")]
     public string Status { get; set; } = "sent"; // sent, delivered, read
 
+    [BsonElement("deliveredTo")]
+    [BsonIgnoreIfNull]
+    public List<Guid>? DeliveredTo { get; set; } = new();
+
     [BsonElement("isEdited")]
     public bool IsEdited { get; set; } = false;
 
