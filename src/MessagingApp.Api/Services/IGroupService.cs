@@ -24,5 +24,6 @@ public interface IGroupService
     Task<bool> RevokeInviteLinkAsync(Guid groupId, Guid currentUserId, Guid linkId);
     Task<PinnedMessageDto?> PinMessageAsync(Guid groupId, Guid currentUserId, PinMessageRequest request);
     Task<bool> UnpinMessageAsync(Guid groupId, Guid currentUserId, string messageId);
+    Task<bool> SetNotificationLevelAsync(Guid groupId, Guid currentUserId, string level);
     Task<List<PinnedMessageDto>> GetPinnedMessagesAsync(Guid groupId, Guid currentUserId);
 }

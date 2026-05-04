@@ -120,14 +120,47 @@ public class ChannelService : IChannelService
             channels = channels.Where(c => c.Category == category);
         }
 
-        var result = await channels
-            .OrderByDescending(c => c.SubscriberCount)
-            .ThenBy(c => c.Group.Name)
-            .Skip(Math.Max(0, skip))
-            .Take(safeLimit)
+        // Personalized recommendation: gather categories the user is already
+        // subscribed to so we can boost similar channels and exclude duplicates.
+        var subscribedChannelIds = await _dbContext.UserChannels
+            .Where(uc => uc.UserId == currentUserId)
+            .Select(uc => uc.ChannelId)
             .ToListAsync();
 
-        return result.Select(c => MapToDto(c, currentUserId)).ToList();
+        var preferredCategories = await _dbContext.Channels
+            .Where(c => subscribedChannelIds.Contains(c.Id) && c.Category != null)
+            .Select(c => c.Category!)
+            .Distinct()
+            .ToListAsync();
+
+        // Exclude channels the user already follows from explore results
+        if (subscribedChannelIds.Count > 0)
+        {
+            channels = channels.Where(c => !subscribedChannelIds.Contains(c.Id));
+        }
+
+        var fetched = await channels
+            .OrderByDescending(c => c.SubscriberCount)
+            .ThenBy(c => c.Group.Name)
+            .Take(safeLimit * 2 + 50)
+            .ToListAsync();
+
+        // Re-rank in memory: boost channels matching the user's preferred categories.
+        var ranked = fetched
+            .Select(c => new
+            {
+                Channel = c,
+                Score = (c.Category != null && preferredCategories.Contains(c.Category) ? 1_000_000 : 0)
+                    + c.SubscriberCount,
+            })
+            .OrderByDescending(x => x.Score)
+            .ThenBy(x => x.Channel.Group.Name)
+            .Skip(Math.Max(0, skip))
+            .Take(safeLimit)
+            .Select(x => x.Channel)
+            .ToList();
+
+        return ranked.Select(c => MapToDto(c, currentUserId)).ToList();
     }
 
     public async Task<bool> SubscribeAsync(Guid channelId, Guid currentUserId)
@@ -180,11 +213,6 @@ public class ChannelService : IChannelService
 
     public async Task<MessageDto?> CreatePostAsync(Guid channelId, Guid currentUserId, ChannelPostRequest request)
     {
-        if (request.ScheduledAt.HasValue && request.ScheduledAt.Value > DateTime.UtcNow)
-        {
-            return null;
-        }
-
         var channel = await _dbContext.Channels
             .Include(c => c.Group)
             .FirstOrDefaultAsync(c => c.Id == channelId && !c.Group.IsDeleted);
@@ -193,7 +221,7 @@ public class ChannelService : IChannelService
         var canPost = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && !ug.IsBanned && (ug.Role == "Owner" || ug.Role == "Admin"));
         if (!canPost) return null;
 
-        var message = await _messageService.CreateMessageAsync(currentUserId, new SendMessageRequest
+        var sendRequest = new SendMessageRequest
         {
             ConversationId = channel.Group.ConversationId,
             GroupId = channelId,
@@ -202,7 +230,16 @@ public class ChannelService : IChannelService
             MediaUrl = request.MediaUrl,
             ThumbnailUrl = request.ThumbnailUrl,
             Metadata = request.Metadata
-        });
+        };
+
+        // Scheduled post: store with IsScheduled=true; the background scheduler
+        // will publish + broadcast when due. Don't bump channel counters yet.
+        if (request.ScheduledAt.HasValue && request.ScheduledAt.Value > DateTime.UtcNow.AddSeconds(5))
+        {
+            return await _messageService.CreateScheduledMessageAsync(currentUserId, sendRequest, request.ScheduledAt.Value);
+        }
+
+        var message = await _messageService.CreateMessageAsync(currentUserId, sendRequest);
 
         channel.PostCount++;
         channel.LastPostAt = DateTime.UtcNow;

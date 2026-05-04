@@ -69,6 +69,8 @@ public class UserDto
     public string? AvatarUrl { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? LastSeenAt { get; set; }
+    public bool ShowReadReceipts { get; set; } = true;
+    public bool ShowLastSeen { get; set; } = true;
 }
 
 public class UpdateProfileRequest
@@ -76,4 +78,10 @@ public class UpdateProfileRequest
     [Required]
     [StringLength(100, MinimumLength = 2)]
     public string DisplayName { get; set; } = string.Empty;
+}
+
+public class UpdatePrivacySettingsRequest
+{
+    public bool? ShowReadReceipts { get; set; }
+    public bool? ShowLastSeen { get; set; }
 }

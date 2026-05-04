@@ -153,6 +153,23 @@ class ApiService {
     return response.data;
   }
 
+  async updatePrivacy(data: { showReadReceipts?: boolean; showLastSeen?: boolean }): Promise<User> {
+    const response = await this.api.put('/users/me/privacy', data);
+    return response.data;
+  }
+
+  async setGroupNotificationLevel(groupId: string, level: 'All' | 'MentionOnly' | 'None'): Promise<void> {
+    await this.api.put(`/groups/${groupId}/notification-level`, { level });
+  }
+
+  async registerPushToken(token: string, platform: string = 'web', deviceName?: string): Promise<void> {
+    await this.api.post('/notifications/register-token', { token, platform, deviceName });
+  }
+
+  async unregisterPushToken(token: string): Promise<void> {
+    await this.api.delete(`/notifications/unregister-token?token=${encodeURIComponent(token)}`);
+  }
+
   async searchUsers(query: string): Promise<User[]> {
     const response = await this.api.get(`/users/search?q=${encodeURIComponent(query)}`);
     return response.data;

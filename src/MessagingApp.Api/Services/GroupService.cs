@@ -805,4 +805,18 @@ public class GroupService : IGroupService
                 .ToList()
         };
     }
+
+    public async Task<bool> SetNotificationLevelAsync(Guid groupId, Guid currentUserId, string level)
+    {
+        var allowed = new[] { "All", "MentionOnly", "None" };
+        if (!allowed.Contains(level)) return false;
+
+        var membership = await _dbContext.UserGroups
+            .FirstOrDefaultAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned);
+        if (membership == null) return false;
+
+        membership.NotificationLevel = level;
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
 }

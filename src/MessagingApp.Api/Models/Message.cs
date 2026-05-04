@@ -90,6 +90,13 @@ public class Message
     [BsonElement("createdAt")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    [BsonElement("scheduledAt")]
+    [BsonIgnoreIfNull]
+    public DateTime? ScheduledAt { get; set; }
+
+    [BsonElement("isScheduled")]
+    public bool IsScheduled { get; set; } = false;
+
     [BsonElement("readAt")]
     public DateTime? ReadAt { get; set; }
 }

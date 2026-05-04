@@ -5,6 +5,8 @@ export interface User {
   avatarUrl?: string;
   createdAt: string;
   lastSeenAt?: string;
+  showReadReceipts?: boolean;
+  showLastSeen?: boolean;
 }
 
 export interface AuthResponse {

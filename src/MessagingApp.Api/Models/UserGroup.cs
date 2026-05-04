@@ -22,6 +22,14 @@ public class UserGroup
 
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
     public DateTime? MutedUntil { get; set; }
+
+    /// <summary>
+    /// Notification level for this group: "All" | "MentionOnly" | "None"
+    /// </summary>
+    [Required]
+    [StringLength(20)]
+    public string NotificationLevel { get; set; } = "All";
+
     public bool IsBanned { get; set; }
     public int UnreadCount { get; set; }
     public DateTime? LastReadAt { get; set; }

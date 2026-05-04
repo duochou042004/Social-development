@@ -70,6 +70,13 @@ public class MuteGroupMemberRequest
     public string? Reason { get; set; }
 }
 
+public class SetGroupNotificationLevelRequest
+{
+    [Required]
+    [StringLength(20)]
+    public string Level { get; set; } = "All"; // All | MentionOnly | None
+}
+
 public class CreateGroupInviteLinkRequest
 {
     public DateTime? ExpiresAt { get; set; }

@@ -23,6 +23,7 @@ public class MessagingDbContext : DbContext
     public DbSet<PinnedMessage> PinnedMessages { get; set; } = null!;
     public DbSet<Channel> Channels { get; set; } = null!;
     public DbSet<UserChannel> UserChannels { get; set; } = null!;
+    public DbSet<DeviceToken> DeviceTokens { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

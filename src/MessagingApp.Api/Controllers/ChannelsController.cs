@@ -106,7 +106,7 @@ public class ChannelsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         var post = await _channelService.CreatePostAsync(id, userId.Value, request);
-        if (post != null)
+        if (post != null && !post.IsScheduled)
         {
             await _hubContext.Clients.Group($"conversation:{post.ConversationId}").SendAsync("ChannelPostPublished", post.ConversationId, post);
         }
