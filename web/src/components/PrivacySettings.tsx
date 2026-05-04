@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Eye, EyeOff, Bell, BellOff, Shield } from 'lucide-react';
+import { apiService } from '../services';
 
 interface PrivacySettings {
   readReceipts: boolean;
@@ -24,11 +25,17 @@ export const PrivacySettings: React.FC<PrivacySettingsProps> = ({ onClose }) => 
   }, []);
 
   const loadSettings = async () => {
+    // Local fallback for typingIndicators (client-only)
     try {
       const savedSettings = localStorage.getItem('privacySettings');
-      if (savedSettings) {
-        setSettings(JSON.parse(savedSettings));
-      }
+      const local = savedSettings ? JSON.parse(savedSettings) : null;
+
+      const me = await apiService.getCurrentUser();
+      setSettings({
+        readReceipts: me.showReadReceipts ?? true,
+        lastSeen: me.showLastSeen ?? true,
+        typingIndicators: local?.typingIndicators ?? true,
+      });
     } catch (error) {
       console.error('Failed to load privacy settings:', error);
     }
@@ -37,13 +44,14 @@ export const PrivacySettings: React.FC<PrivacySettingsProps> = ({ onClose }) => 
   const saveSettings = async (newSettings: PrivacySettings) => {
     setLoading(true);
     try {
+      // typingIndicators is client-side only
       localStorage.setItem('privacySettings', JSON.stringify(newSettings));
       setSettings(newSettings);
-      
-      // TODO: Send to backend when API is ready
-      // await apiService.updatePrivacySettings(newSettings);
-      
-      console.log('Privacy settings saved:', newSettings);
+
+      await apiService.updatePrivacy({
+        showReadReceipts: newSettings.readReceipts,
+        showLastSeen: newSettings.lastSeen,
+      });
     } catch (error) {
       console.error('Failed to save privacy settings:', error);
     } finally {

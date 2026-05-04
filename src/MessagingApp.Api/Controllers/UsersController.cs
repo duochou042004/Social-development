@@ -154,4 +154,14 @@ public class UsersController : ControllerBase
 
         return null;
     }
+
+    [HttpPut("me/privacy")]
+    public async Task<IActionResult> UpdatePrivacy([FromBody] UpdatePrivacySettingsRequest request)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return Unauthorized();
+
+        var updated = await _userService.UpdatePrivacyAsync(userId.Value, request);
+        return updated == null ? NotFound() : Ok(updated);
+    }
 }

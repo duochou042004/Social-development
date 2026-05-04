@@ -74,6 +74,8 @@ public class MessageDto
     public List<Guid> ViewedBy { get; set; } = new();
     public bool IsDeletedForEveryone { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateTime? ScheduledAt { get; set; }
+    public bool IsScheduled { get; set; }
     public DateTime? ReadAt { get; set; }
 }
 

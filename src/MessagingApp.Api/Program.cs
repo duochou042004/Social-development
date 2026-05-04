@@ -102,6 +102,8 @@ builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
+builder.Services.AddSingleton<IPushNotificationService, ConsolePushNotificationService>();
+builder.Services.AddHostedService<ChannelPostSchedulerHostedService>();
 
 // Add HttpClient for external API calls (Giphy)
 builder.Services.AddHttpClient();

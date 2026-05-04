@@ -114,43 +114,55 @@ export const MediaMessageBubble: React.FC<MediaMessageBubbleProps> = ({
     };
 
     return (
-      <div className={`flex items-center gap-3 p-3 rounded-xl border-2 border-black ${
-        isOwn ? 'bg-black/10' : 'bg-white/50'
-      }`}>
-        <span className="flex-shrink-0">{getFileIcon(message.metadata?.mimeType)}</span>
-        <div className="flex-1 min-w-0">
-          <p className={`text-sm font-medium truncate ${isOwn ? 'text-white' : 'text-gray-900'}`}>
-            {fileName}
-          </p>
-          <p className={`text-xs ${isOwn ? 'text-white/70' : 'text-gray-500'}`}>
-            {formatFileSize(fileSize)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <a
-            href={message.mediaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className={`p-2 rounded-lg transition-colors ${
-              isOwn ? 'hover:bg-black/20' : 'hover:bg-white/70'
-            }`}
-            title="Preview"
-          >
-            <FileText size={18} className={isOwn ? 'text-white' : 'text-gray-600'} />
-          </a>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDownload(message.mediaUrl!, fileName);
-            }}
-            className={`p-2 rounded-lg transition-colors ${
-              isOwn ? 'hover:bg-black/20' : 'hover:bg-white/70'
-            }`}
-            title="Download"
-          >
-            <Download size={18} className={isOwn ? 'text-white' : 'text-gray-600'} />
-          </button>
+      <div className="space-y-2">
+        {message.metadata?.mimeType?.includes('pdf') && message.mediaUrl && (
+          <div className="rounded-xl overflow-hidden border-2 border-black bg-white" onClick={(e) => e.stopPropagation()}>
+            <iframe
+              src={`${message.mediaUrl}#toolbar=0&navpanes=0&view=FitH`}
+              title={fileName}
+              className="w-full h-64 sm:h-80"
+              loading="lazy"
+            />
+          </div>
+        )}
+        <div className={`flex items-center gap-3 p-3 rounded-xl border-2 border-black ${
+          isOwn ? 'bg-black/10' : 'bg-white/50'
+        }`}>
+          <span className="flex-shrink-0">{getFileIcon(message.metadata?.mimeType)}</span>
+          <div className="flex-1 min-w-0">
+            <p className={`text-sm font-medium truncate ${isOwn ? 'text-white' : 'text-gray-900'}`}>
+              {fileName}
+            </p>
+            <p className={`text-xs ${isOwn ? 'text-white/70' : 'text-gray-500'}`}>
+              {formatFileSize(fileSize)}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <a
+              href={message.mediaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className={`p-2 rounded-lg transition-colors ${
+                isOwn ? 'hover:bg-black/20' : 'hover:bg-white/70'
+              }`}
+              title="Preview"
+            >
+              <FileText size={18} className={isOwn ? 'text-white' : 'text-gray-600'} />
+            </a>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDownload(message.mediaUrl!, fileName);
+              }}
+              className={`p-2 rounded-lg transition-colors ${
+                isOwn ? 'hover:bg-black/20' : 'hover:bg-white/70'
+              }`}
+              title="Download"
+            >
+              <Download size={18} className={isOwn ? 'text-white' : 'text-gray-600'} />
+            </button>
+          </div>
         </div>
       </div>
     );

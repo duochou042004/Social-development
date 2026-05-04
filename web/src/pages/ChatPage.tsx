@@ -62,6 +62,7 @@ const ChatPage: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | undefined>(undefined);
+  const lastTypingSentRef = useRef<number>(0);
   const [loadingMoreMessages, setLoadingMoreMessages] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -503,13 +504,19 @@ const ChatPage: React.FC = () => {
   const handleTyping = () => {
     if (!currentConversationId) return;
 
-    sendTypingIndicator(currentConversationId, true);
+    // Throttle: only send "typing=true" once every 2 seconds, regardless of keystrokes
+    const now = Date.now();
+    if (now - lastTypingSentRef.current > 2000) {
+      lastTypingSentRef.current = now;
+      sendTypingIndicator(currentConversationId, true);
+    }
 
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
     }
 
     typingTimeoutRef.current = setTimeout(() => {
+      lastTypingSentRef.current = 0;
       sendTypingIndicator(currentConversationId, false);
     }, 3000);
   };
@@ -949,6 +956,39 @@ const ChatPage: React.FC = () => {
               />
             )}
 
+            {/* Pinned messages banner (groups/channels) */}
+            {(currentConversation.type === 'Group' || currentConversation.type === 'Channel') && pinnedMessages.length > 0 && (
+              <div className="border-b-2 border-black bg-yellow-50 px-3 sm:px-4 py-2 flex items-start gap-2 cursor-pointer hover:bg-yellow-100 transition-colors"
+                onClick={() => {
+                  const latest = pinnedMessages[0];
+                  if (latest) handleJumpToMessage(latest.messageId);
+                }}
+                title="Click to jump to pinned message"
+              >
+                <Pin size={16} className="text-yellow-700 flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-black text-yellow-800">
+                    {pinnedMessages.length === 1 ? 'Tin nhắn đã ghim' : `${pinnedMessages.length} tin nhắn đã ghim`}
+                  </p>
+                  {(() => {
+                    const latest = pinnedMessages[0];
+                    if (!latest) return null;
+                    const pinned = messages.find(m => m.id === latest.messageId);
+                    return (
+                      <p className="text-xs font-medium text-gray-700 truncate">
+                        {pinned?.content
+                          || (pinned?.type === 'image' ? 'Photo'
+                            : pinned?.type === 'video' ? 'Video'
+                            : pinned?.type === 'voice' ? 'Voice message'
+                            : pinned?.type === 'file' ? (pinned.metadata?.fileName || 'File')
+                            : 'Pinned message')}
+                      </p>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
             {/* Messages - Scrollable area */}
             <div 
               ref={messagesContainerRef}
@@ -970,13 +1010,15 @@ const ChatPage: React.FC = () => {
                       <DateSeparator date={group.date} />
                       {group.messages.map((message: Message) => {
                         const isOwn = message.senderId === user?.id;
-                        const isDeleted = message.deletedForUsers?.includes(user?.id || '');
-                        
-                        if (isDeleted) {
+                        const isDeletedForMe = message.deletedForUsers?.includes(user?.id || '');
+                        const isDeletedForAll = message.isDeletedForEveryone;
+
+                        if (isDeletedForMe || isDeletedForAll) {
                           return (
-                            <div key={message.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
-                              <div className="message-bubble-deleted max-w-md italic text-gray-500">
-                                This message was deleted
+                            <div key={message.id} id={`message-${message.id}`} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                              <div className="message-bubble-deleted max-w-md italic text-gray-500 flex items-center gap-2 px-3 py-2 rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50">
+                                <Trash2 size={14} />
+                                <span>{isDeletedForAll ? 'Tin nhắn đã bị thu hồi' : 'Bạn đã xóa tin nhắn này'}</span>
                               </div>
                             </div>
                           );
@@ -1061,7 +1103,13 @@ const ChatPage: React.FC = () => {
                                       <ReplyIcon size={14} className="mt-0.5 flex-shrink-0" />
                                       <div className="flex-1 min-w-0">
                                         <p className="font-bold text-xs">
-                                          {message.replyToMessage.senderId === user?.id ? 'You' : currentConversation.otherUser?.displayName}
+                                          {message.replyToMessage.senderId === user?.id
+                                            ? 'You'
+                                            : (currentConversation.type === 'Group' || currentConversation.type === 'Channel'
+                                                ? (groupMembers.find(m => m.userId === message.replyToMessage?.senderId)?.displayName
+                                                    || message.replyToMessage.senderDisplayName
+                                                    || 'Member')
+                                                : currentConversation.otherUser?.displayName)}
                                         </p>
                                         <div className="flex items-center gap-1 mt-0.5">
                                           {message.replyToMessage.type === 'image' && (
@@ -1451,13 +1499,24 @@ const ChatPage: React.FC = () => {
       )}
 
       {/* Image Viewer */}
-      {viewingImage && (
-        <ImageViewer
-          imageUrl={viewingImage.mediaUrl!}
-          fileName={viewingImage.metadata?.fileName || 'image'}
-          onClose={() => setViewingImage(null)}
-        />
-      )}
+      {viewingImage && (() => {
+        const imageMessages = messages.filter(m => m.type === 'image' && m.mediaUrl && !m.isDeletedForEveryone && !m.deletedForUsers?.includes(user?.id || ''));
+        const galleryImages = imageMessages.map(m => ({
+          url: m.mediaUrl!,
+          fileName: m.metadata?.fileName || 'image',
+          alt: m.content || 'image',
+        }));
+        const initialIndex = imageMessages.findIndex(m => m.id === viewingImage.id);
+        return (
+          <ImageViewer
+            imageUrl={viewingImage.mediaUrl!}
+            fileName={viewingImage.metadata?.fileName || 'image'}
+            images={galleryImages}
+            initialIndex={initialIndex >= 0 ? initialIndex : 0}
+            onClose={() => setViewingImage(null)}
+          />
+        );
+      })()}
 
       {/* GIF Picker Modal */}
       {showGifPicker && (

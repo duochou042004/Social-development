@@ -12,6 +12,7 @@ public interface IUserService
     Task<List<UserDto>> SearchUsersAsync(string query);
     Task UpdateLastSeenAsync(Guid userId);
     Task<string> UploadAvatarAsync(Guid userId, IFormFile file);
+    Task<UserDto?> UpdatePrivacyAsync(Guid userId, UpdatePrivacySettingsRequest request);
 }
 
 public class UserService : IUserService
@@ -41,7 +42,9 @@ public class UserService : IUserService
             DisplayName = user.DisplayName,
             AvatarUrl = user.AvatarUrl,
             CreatedAt = user.CreatedAt,
-            LastSeenAt = user.LastSeenAt
+            LastSeenAt = user.LastSeenAt,
+            ShowReadReceipts = user.ShowReadReceipts,
+            ShowLastSeen = user.ShowLastSeen
         };
     }
 
@@ -67,7 +70,9 @@ public class UserService : IUserService
             DisplayName = user.DisplayName,
             AvatarUrl = user.AvatarUrl,
             CreatedAt = user.CreatedAt,
-            LastSeenAt = user.LastSeenAt
+            LastSeenAt = user.LastSeenAt,
+            ShowReadReceipts = user.ShowReadReceipts,
+            ShowLastSeen = user.ShowLastSeen
         };
     }
 
@@ -85,7 +90,9 @@ public class UserService : IUserService
             DisplayName = u.DisplayName,
             AvatarUrl = u.AvatarUrl,
             CreatedAt = u.CreatedAt,
-            LastSeenAt = u.LastSeenAt
+            LastSeenAt = u.LastSeenAt,
+            ShowReadReceipts = u.ShowReadReceipts,
+            ShowLastSeen = u.ShowLastSeen
         }).ToList();
     }
 
@@ -140,5 +147,29 @@ public class UserService : IUserService
         _logger.LogInformation("Avatar uploaded for user {UserId}: {AvatarUrl}", userId, avatarUrl);
 
         return avatarUrl;
+    }
+
+    public async Task<UserDto?> UpdatePrivacyAsync(Guid userId, UpdatePrivacySettingsRequest request)
+    {
+        var user = await _dbContext.Users.FindAsync(userId);
+        if (user == null) return null;
+
+        if (request.ShowReadReceipts.HasValue) user.ShowReadReceipts = request.ShowReadReceipts.Value;
+        if (request.ShowLastSeen.HasValue) user.ShowLastSeen = request.ShowLastSeen.Value;
+
+        await _dbContext.SaveChangesAsync();
+        _logger.LogInformation("Privacy settings updated for user: {UserId}", userId);
+
+        return new UserDto
+        {
+            Id = user.Id,
+            PhoneNumber = user.PhoneNumber,
+            DisplayName = user.DisplayName,
+            AvatarUrl = user.AvatarUrl,
+            CreatedAt = user.CreatedAt,
+            LastSeenAt = user.LastSeenAt,
+            ShowReadReceipts = user.ShowReadReceipts,
+            ShowLastSeen = user.ShowLastSeen,
+        };
     }
 }

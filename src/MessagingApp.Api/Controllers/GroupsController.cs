@@ -395,6 +395,17 @@ public class GroupsController : ControllerBase
         }
     }
 
+    [HttpPut("{id:guid}/notification-level")]
+    public async Task<IActionResult> SetNotificationLevel(Guid id, [FromBody] SetGroupNotificationLevelRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var ok = await _groupService.SetNotificationLevelAsync(id, userId.Value, request.Level);
+        return ok ? Ok(new { success = true, level = request.Level })
+                  : BadRequest(new { message = "Invalid notification level or not a member" });
+    }
+
     private Guid? GetUserId()
     {
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);

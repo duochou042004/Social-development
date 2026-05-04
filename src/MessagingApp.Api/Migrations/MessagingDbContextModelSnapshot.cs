@@ -69,6 +69,42 @@ namespace MessagingApp.Api.Migrations
                     b.ToTable("Conversations");
                 });
 
+            modelBuilder.Entity("MessagingApp.Api.Models.DeviceToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DeviceTokens");
+                });
+
             modelBuilder.Entity("MessagingApp.Api.Models.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -368,6 +404,12 @@ namespace MessagingApp.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("ShowLastSeen")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowReadReceipts")
+                        .HasColumnType("bit");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PhoneNumber")
@@ -467,6 +509,11 @@ namespace MessagingApp.Api.Migrations
                     b.Property<DateTime?>("MutedUntil")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("NotificationLevel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -526,6 +573,17 @@ namespace MessagingApp.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("MessagingApp.Api.Models.DeviceToken", b =>
+                {
+                    b.HasOne("MessagingApp.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MessagingApp.Api.Models.Group", b =>

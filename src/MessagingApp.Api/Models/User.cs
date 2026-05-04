@@ -25,6 +25,10 @@ public class User
 
     public DateTime? LastSeenAt { get; set; }
 
+    // Privacy settings
+    public bool ShowReadReceipts { get; set; } = true;
+    public bool ShowLastSeen { get; set; } = true;
+
     // Navigation properties
     public ICollection<UserConversation> UserConversations { get; set; } = new List<UserConversation>();
 }

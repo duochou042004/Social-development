@@ -9,6 +9,9 @@ namespace MessagingApp.Api.Services;
 public interface IMessageService
 {
     Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request);
+    Task<MessageDto> CreateScheduledMessageAsync(Guid senderId, SendMessageRequest request, DateTime scheduledAt);
+    Task<List<MessageDto>> GetDueScheduledMessagesAsync(int batchSize = 50);
+    Task<bool> PublishScheduledMessageAsync(string messageId);
     Task<bool> CanSendMessageAsync(Guid senderId, Guid conversationId);
     Task<bool> CanAccessConversationAsync(Guid userId, Guid conversationId);
     Task<List<MessageDto>> GetConversationMessagesAsync(Guid conversationId, Guid userId, int skip = 0, int limit = 50);
@@ -31,12 +34,14 @@ public class MessageService : IMessageService
 {
     private readonly MongoDbContext _mongoContext;
     private readonly MessagingDbContext _dbContext;
+    private readonly IPushNotificationService _pushService;
     private readonly ILogger<MessageService> _logger;
 
-    public MessageService(MongoDbContext mongoContext, MessagingDbContext dbContext, ILogger<MessageService> logger)
+    public MessageService(MongoDbContext mongoContext, MessagingDbContext dbContext, IPushNotificationService pushService, ILogger<MessageService> logger)
     {
         _mongoContext = mongoContext;
         _dbContext = dbContext;
+        _pushService = pushService;
         _logger = logger;
     }
 
@@ -90,7 +95,93 @@ public class MessageService : IMessageService
         _logger.LogInformation("Message created: {MessageId} in conversation {ConversationId}, type: {Type}", 
             message.Id, message.ConversationId, message.Type);
 
+        await DispatchPushNotificationsAsync(message);
+
         return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<MessageDto> CreateScheduledMessageAsync(Guid senderId, SendMessageRequest request, DateTime scheduledAt)
+    {
+        if (!await CanSendMessageAsync(senderId, request.ConversationId))
+        {
+            throw new UnauthorizedAccessException("User cannot send messages to this conversation");
+        }
+
+        var groupId = request.GroupId ?? await _dbContext.Groups
+            .Where(g => g.ConversationId == request.ConversationId && !g.IsDeleted)
+            .Select(g => (Guid?)g.Id)
+            .FirstOrDefaultAsync();
+
+        var message = new Message
+        {
+            TempId = request.TempId,
+            ConversationId = request.ConversationId,
+            GroupId = groupId,
+            SenderId = senderId,
+            Content = request.Content,
+            Type = request.Type,
+            MediaUrl = request.MediaUrl,
+            ThumbnailUrl = request.ThumbnailUrl,
+            ReplyToMessageId = request.ReplyToMessageId,
+            IsForwarded = request.IsForwarded,
+            Mentions = request.Mentions.Distinct().ToList(),
+            IsSystemMessage = request.IsSystemMessage,
+            SystemMessageType = request.SystemMessageType,
+            Status = "scheduled",
+            CreatedAt = DateTime.UtcNow,
+            ScheduledAt = scheduledAt,
+            IsScheduled = true,
+        };
+
+        if (request.Metadata != null)
+        {
+            message.Metadata = new MessageMetadata
+            {
+                Duration = request.Metadata.Duration,
+                Size = request.Metadata.Size,
+                Width = request.Metadata.Width,
+                Height = request.Metadata.Height,
+                Waveform = request.Metadata.Waveform,
+                FileName = request.Metadata.FileName,
+                MimeType = request.Metadata.MimeType
+            };
+        }
+
+        await _mongoContext.Messages.InsertOneAsync(message);
+        _logger.LogInformation("Scheduled message {MessageId} at {ScheduledAt} for conversation {ConversationId}",
+            message.Id, scheduledAt, message.ConversationId);
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<List<MessageDto>> GetDueScheduledMessagesAsync(int batchSize = 50)
+    {
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, true),
+            Builders<Message>.Filter.Lte(m => m.ScheduledAt, DateTime.UtcNow));
+
+        var due = await _mongoContext.Messages.Find(filter)
+            .SortBy(m => m.ScheduledAt)
+            .Limit(batchSize)
+            .ToListAsync();
+
+        var dtos = new List<MessageDto>();
+        foreach (var m in due) dtos.Add(await MapToMessageDtoAsync(m));
+        return dtos;
+    }
+
+    public async Task<bool> PublishScheduledMessageAsync(string messageId)
+    {
+        var update = Builders<Message>.Update
+            .Set(m => m.IsScheduled, false)
+            .Set(m => m.Status, "sent")
+            .Set(m => m.CreatedAt, DateTime.UtcNow);
+
+        var result = await _mongoContext.Messages.UpdateOneAsync(
+            Builders<Message>.Filter.And(
+                Builders<Message>.Filter.Eq(m => m.Id, messageId),
+                Builders<Message>.Filter.Eq(m => m.IsScheduled, true)),
+            update);
+        return result.ModifiedCount > 0;
     }
 
     public async Task<bool> CanAccessConversationAsync(Guid userId, Guid conversationId)
@@ -239,13 +330,22 @@ public class MessageService : IMessageService
             return false;
         }
 
-        var update = Builders<Message>.Update
-            .AddToSet(m => m.ViewedBy, userId)
-            .Set(m => m.ReadAt, DateTime.UtcNow);
+        // Privacy: if reader has disabled read receipts, do not propagate read status
+        // back to the sender. We still record locally that the message was viewed
+        // (so unread counters work for the reader), but skip the global Status flip.
+        var reader = await _dbContext.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.ShowReadReceipts })
+            .FirstOrDefaultAsync();
 
-        if (message.SenderId != userId)
+        var update = Builders<Message>.Update
+            .AddToSet(m => m.ViewedBy, userId);
+
+        if (message.SenderId != userId && reader?.ShowReadReceipts != false)
         {
-            update = update.Set(m => m.Status, "read");
+            update = update
+                .Set(m => m.Status, "read")
+                .Set(m => m.ReadAt, DateTime.UtcNow);
         }
 
         var result = await _mongoContext.Messages.UpdateOneAsync(Builders<Message>.Filter.Eq(m => m.Id, messageId), update);
@@ -596,6 +696,8 @@ public class MessageService : IMessageService
             ViewedBy = m.ViewedBy ?? new List<Guid>(),
             IsDeletedForEveryone = m.IsDeletedForEveryone,
             CreatedAt = m.CreatedAt,
+            ScheduledAt = m.ScheduledAt,
+            IsScheduled = m.IsScheduled,
             ReadAt = m.ReadAt,
             Reactions = reactions.Select(r => new MessageReactionDto
             {
@@ -646,4 +748,109 @@ public class MessageService : IMessageService
 
         return dto;
     }
+
+    /// <summary>
+    /// Sends push notifications to recipients of a newly-created message,
+    /// honoring per-user notification level (All / MentionOnly / None) and
+    /// muted-until timestamps. Aggregation/debounce is handled inside the
+    /// push provider.
+    /// </summary>
+    private async Task DispatchPushNotificationsAsync(Message message)
+    {
+        try
+        {
+            if (message.IsScheduled || message.IsSystemMessage) return;
+
+            var conversation = await _dbContext.Conversations
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == message.ConversationId);
+            if (conversation == null) return;
+
+            var sender = await _dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Id == message.SenderId)
+                .Select(u => new { u.DisplayName, u.AvatarUrl })
+                .FirstOrDefaultAsync();
+            var senderName = sender?.DisplayName ?? "Someone";
+
+            var preview = BuildPreview(message);
+
+            List<Guid> recipients;
+            string title;
+
+            if (conversation.Type == "OneToOne")
+            {
+                recipients = await _dbContext.UserConversations
+                    .AsNoTracking()
+                    .Where(uc => uc.ConversationId == message.ConversationId && uc.UserId != message.SenderId)
+                    .Select(uc => uc.UserId)
+                    .ToListAsync();
+                title = senderName;
+            }
+            else if (conversation.Type is "Group" or "Channel")
+            {
+                var group = await _dbContext.Groups
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(g => g.ConversationId == message.ConversationId && !g.IsDeleted);
+                if (group == null) return;
+
+                title = $"{senderName} · {group.Name}";
+
+                var now = DateTime.UtcNow;
+                var memberSettings = await _dbContext.UserGroups
+                    .AsNoTracking()
+                    .Where(ug => ug.GroupId == group.Id && ug.UserId != message.SenderId && !ug.IsBanned)
+                    .Select(ug => new { ug.UserId, ug.NotificationLevel, ug.MutedUntil })
+                    .ToListAsync();
+
+                var mentions = message.Mentions ?? new List<Guid>();
+
+                recipients = memberSettings
+                    .Where(s => s.MutedUntil == null || s.MutedUntil < now)
+                    .Where(s => s.NotificationLevel switch
+                    {
+                        "None" => false,
+                        "MentionOnly" => mentions.Contains(s.UserId),
+                        _ => true,
+                    })
+                    .Select(s => s.UserId)
+                    .ToList();
+            }
+            else
+            {
+                return;
+            }
+
+            if (recipients.Count == 0) return;
+
+            await _pushService.SendToUsersAsync(recipients, new PushNotificationPayload
+            {
+                Title = title,
+                Body = preview,
+                ConversationId = message.ConversationId,
+                GroupId = message.GroupId,
+                MessageId = message.Id,
+                AvatarUrl = sender?.AvatarUrl,
+                Tag = $"conv:{message.ConversationId}",
+            });
+        }
+        catch (Exception ex)
+        {
+            // Push delivery is best-effort; never block message creation.
+            _logger.LogWarning(ex, "Push dispatch failed for message {MessageId}", message.Id);
+        }
+    }
+
+    private static string BuildPreview(Message message) => message.Type switch
+    {
+        "image" => "Sent a photo",
+        "video" => "Sent a video",
+        "voice" => "Sent a voice message",
+        "sticker" => "Sent a sticker",
+        "gif" => "Sent a GIF",
+        "file" => $"Sent a file{(string.IsNullOrEmpty(message.Metadata?.FileName) ? string.Empty : ": " + message.Metadata.FileName)}",
+        _ => string.IsNullOrWhiteSpace(message.Content)
+            ? "New message"
+            : (message.Content!.Length > 120 ? message.Content[..117] + "..." : message.Content),
+    };
 }
