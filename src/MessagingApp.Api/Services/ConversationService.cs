@@ -76,7 +76,7 @@ public class ConversationService : IConversationService
                 DisplayName = uc.User.DisplayName,
                 AvatarUrl = uc.User.AvatarUrl,
                 CreatedAt = uc.User.CreatedAt,
-                LastSeenAt = uc.User.LastSeenAt
+                LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
             }).ToList(),
             LastMessage = lastMessage,
             UnreadCount = userConversation.UnreadCount,
@@ -172,7 +172,7 @@ public class ConversationService : IConversationService
                     DisplayName = uc.User.DisplayName,
                     AvatarUrl = uc.User.AvatarUrl,
                     CreatedAt = uc.User.CreatedAt,
-                    LastSeenAt = uc.User.LastSeenAt
+                    LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
                 }).ToList(),
                 LastMessage = lastMessage,
                 UnreadCount = userConv.UnreadCount
@@ -228,7 +228,7 @@ public class ConversationService : IConversationService
                 DisplayName = uc.User.DisplayName,
                 AvatarUrl = uc.User.AvatarUrl,
                 CreatedAt = uc.User.CreatedAt,
-                LastSeenAt = uc.User.LastSeenAt
+                LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
             }).ToList(),
             LastMessage = null,
             UnreadCount = 0
