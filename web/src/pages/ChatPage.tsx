@@ -73,6 +73,16 @@ const ChatPage: React.FC = () => {
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [pendingNewCount, setPendingNewCount] = useState(0);
   const lastSeenMessageIdRef = useRef<string | null>(null);
+  // Tracks the id of the message at index 0 (oldest in current page) and the
+  // id at the bottom from the previous render so the auto-scroll effect can
+  // distinguish a true append (new message at the bottom) from a prepend
+  // (history page loaded at the top). Without this distinction every history
+  // load yanks the user back to the bottom whenever their own message happens
+  // to be the newest one.
+  const prevLastMessageIdRef = useRef<string | null>(null);
+  const prevFirstMessageIdRef = useRef<string | null>(null);
+  const prevMessagesLengthRef = useRef<number>(0);
+  const initialScrollDoneRef = useRef<string | null>(null);
 
   // Initialize sidebar state based on screen size
   useEffect(() => {
@@ -180,11 +190,47 @@ const ChatPage: React.FC = () => {
     };
   }, [currentConversation?.groupId, currentConversation?.type, pinnedChangeSignal]);
 
-  // Auto scroll only when user is near the bottom; otherwise show "new messages" pill
+  // Auto-scroll only on a true APPEND (new message at the bottom) when the
+  // user is near the bottom or just sent the message themselves. A PREPEND
+  // (older history page loaded) must NEVER scroll — handleScroll already
+  // compensates scrollTop for the new content height.
   useEffect(() => {
-    const container = messagesContainerRef.current;
     const last = messages[messages.length - 1];
+    const first = messages[0];
+    const prevLastId = prevLastMessageIdRef.current;
+    const prevFirstId = prevFirstMessageIdRef.current;
+    const prevLen = prevMessagesLengthRef.current;
+
+    // Update refs for next render BEFORE early returns so we always track state
+    prevLastMessageIdRef.current = last?.id ?? null;
+    prevFirstMessageIdRef.current = first?.id ?? null;
+    prevMessagesLengthRef.current = messages.length;
+
     if (!last) return;
+
+    // First render of this conversation: jump to the bottom instantly without
+    // animation, mark as initialised so subsequent renders take the diff path.
+    if (currentConversationId && initialScrollDoneRef.current !== currentConversationId) {
+      initialScrollDoneRef.current = currentConversationId;
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      lastSeenMessageIdRef.current = last.id;
+      setPendingNewCount(0);
+      return;
+    }
+
+    const isAppend = prevLastId !== null && prevLastId !== last.id;
+    const isPrepend =
+      prevLen > 0 && messages.length > prevLen && prevFirstId !== null && first?.id !== prevFirstId;
+
+    if (isPrepend) {
+      // Pure history load — scroll position is preserved by handleScroll.
+      return;
+    }
+
+    if (!isAppend) {
+      // No structural change at the bottom (edit/reaction/etc.) — do nothing.
+      return;
+    }
 
     if (isAtBottom || last.senderId === user?.id) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -193,21 +239,22 @@ const ChatPage: React.FC = () => {
       return;
     }
 
-    if (container) {
-      // Count messages newer than what user last saw
-      const lastSeenIdx = lastSeenMessageIdRef.current
-        ? messages.findIndex(m => m.id === lastSeenMessageIdRef.current)
-        : -1;
-      const newCount = lastSeenIdx >= 0 ? messages.length - 1 - lastSeenIdx : messages.length;
-      if (newCount > 0) setPendingNewCount(newCount);
-    }
-  }, [messages, isAtBottom, user?.id]);
+    // New message arrived but user is reading history — surface "N new" pill.
+    const lastSeenIdx = lastSeenMessageIdRef.current
+      ? messages.findIndex(m => m.id === lastSeenMessageIdRef.current)
+      : -1;
+    const newCount = lastSeenIdx >= 0 ? messages.length - 1 - lastSeenIdx : messages.length;
+    if (newCount > 0) setPendingNewCount(newCount);
+  }, [messages, isAtBottom, user?.id, currentConversationId]);
 
   // Reset bottom tracking when switching conversations
   useEffect(() => {
     setIsAtBottom(true);
     setPendingNewCount(0);
     lastSeenMessageIdRef.current = null;
+    prevLastMessageIdRef.current = null;
+    prevFirstMessageIdRef.current = null;
+    prevMessagesLengthRef.current = 0;
   }, [currentConversationId]);
 
   const scrollToBottom = useCallback(() => {
