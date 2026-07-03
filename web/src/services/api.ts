@@ -1,4 +1,5 @@
 import axios, { type AxiosInstance, type AxiosError } from 'axios';
+import { API_BASE_URL } from '../config';
 import type {
   AuthResponse,
   LoginRequest,
@@ -22,8 +23,6 @@ import type {
   Channel,
   CreateChannelRequest,
 } from '../types';
-
-const API_BASE_URL = 'http://localhost:5071/api';
 
 interface GiphyGif {
   id: string;

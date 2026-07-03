@@ -1,7 +1,6 @@
 import * as signalR from '@microsoft/signalr';
 import type { Message, SendMessageRequest, TypingIndicator, MessageMetadata, MessageReaction } from '../types';
-
-const HUB_URL = 'http://localhost:5071/hubs/chat';
+import { HUB_URL } from '../config';
 
 class SignalRService {
   private connection: signalR.HubConnection | null = null;
