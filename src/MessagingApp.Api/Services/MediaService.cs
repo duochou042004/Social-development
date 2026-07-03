@@ -253,8 +253,15 @@ public class MediaService : IMediaService
         try
         {
             var ext = Path.GetExtension(file.FileName);
-            
-            // Allow all file types but check size
+
+            // Only accept an explicit whitelist of document types. Arbitrary
+            // extensions (e.g. .html, .svg, .exe) are rejected so uploads cannot be
+            // served back as executable/inline content.
+            if (string.IsNullOrWhiteSpace(ext) || !_documentExtensions.Contains(ext))
+            {
+                return new MediaUploadResult { Success = false, Error = "File type not allowed" };
+            }
+
             if (file.Length > MaxFileSize)
             {
                 return new MediaUploadResult { Success = false, Error = "File too large (max 100MB)" };

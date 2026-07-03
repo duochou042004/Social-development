@@ -6,7 +6,7 @@ namespace MessagingApp.Tests;
 
 public class OtpServiceTests
 {
-    private static OtpService CreateService() => new(NullLogger<OtpService>.Instance);
+    private static OtpService CreateService() => new(new FakeDistributedCache(), NullLogger<OtpService>.Instance);
 
     [Fact]
     public async Task Generate_Then_Validate_Succeeds()

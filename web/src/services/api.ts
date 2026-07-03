@@ -66,6 +66,8 @@ class ApiService {
   constructor() {
     this.api = axios.create({
       baseURL: API_BASE_URL,
+      // Send the HttpOnly refresh-token cookie with auth requests.
+      withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -87,26 +89,18 @@ class ApiService {
     this.api.interceptors.response.use(
       (response) => response,
       async (error: AxiosError) => {
-        if (error.response?.status === 401) {
-          // Token expired, try to refresh
-          const refreshToken = localStorage.getItem('refreshToken');
-          if (refreshToken) {
-            try {
-              const response = await this.refreshToken(refreshToken);
-              localStorage.setItem('accessToken', response.accessToken);
-              localStorage.setItem('refreshToken', response.refreshToken);
-              // Retry original request
-              if (error.config) {
-                error.config.headers.Authorization = `Bearer ${response.accessToken}`;
-                return axios.request(error.config);
-              }
-            } catch {
-              // Refresh failed, logout user
-              localStorage.clear();
-              window.location.href = '/login';
-            }
-          } else {
-            // No refresh token, logout user
+        const original = error.config as (typeof error.config & { _retry?: boolean }) | undefined;
+        // Attempt a single silent refresh on 401. The refresh token lives in an
+        // HttpOnly cookie sent automatically, so nothing is read from JS storage.
+        if (error.response?.status === 401 && original && !original._retry) {
+          original._retry = true;
+          try {
+            const response = await this.refreshToken();
+            localStorage.setItem('accessToken', response.accessToken);
+            original.headers.Authorization = `Bearer ${response.accessToken}`;
+            return this.api.request(original);
+          } catch {
+            // Refresh failed, log the user out.
             localStorage.clear();
             window.location.href = '/login';
           }
@@ -132,13 +126,14 @@ class ApiService {
     return response.data;
   }
 
-  async refreshToken(refreshToken: string): Promise<AuthResponse> {
-    const response = await this.api.post('/auth/refresh-token', { refreshToken });
+  async refreshToken(): Promise<AuthResponse> {
+    // Refresh token is sent as an HttpOnly cookie; no body needed.
+    const response = await this.api.post('/auth/refresh-token');
     return response.data;
   }
 
-  async logout(refreshToken: string): Promise<void> {
-    await this.api.post('/auth/logout', { refreshToken });
+  async logout(): Promise<void> {
+    await this.api.post('/auth/logout');
   }
 
   // User endpoints

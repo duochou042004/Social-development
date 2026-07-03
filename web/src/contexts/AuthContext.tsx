@@ -42,8 +42,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const handleAuthResponse = async (response: AuthResponse) => {
+    // Only the short-lived access token is kept in JS; the refresh token is an
+    // HttpOnly cookie set by the server and never touched here.
     localStorage.setItem('accessToken', response.accessToken);
-    localStorage.setItem('refreshToken', response.refreshToken);
     setUser(response.user);
     // Connect to SignalR (non-blocking)
     signalRService.connect(response.accessToken).catch((err) => {
@@ -76,12 +77,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Disconnect SignalR FIRST (while token is still valid)
       await signalRService.disconnect();
       
-      // Then logout from API (invalidates token)
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (refreshToken) {
-        await apiService.logout(refreshToken);
-      }
-      
+      // Then logout from API (revokes the refresh token and clears its cookie)
+      await apiService.logout();
+
       localStorage.clear();
       setUser(null);
     } catch (error) {

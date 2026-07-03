@@ -1,8 +1,10 @@
 using MessagingApp.Api.Controllers;
 using MessagingApp.Api.DTOs;
 using MessagingApp.Api.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
@@ -10,11 +12,22 @@ namespace MessagingApp.Tests;
 
 public class AuthControllerTests
 {
-    private static AuthController CreateController(
-        Mock<IOtpService> otp, Mock<IEmailSender> email)
+    private static readonly IOptions<JwtSettings> JwtOptions = Options.Create(new JwtSettings
     {
-        var auth = new Mock<IAuthService>();
-        return new AuthController(auth.Object, otp.Object, email.Object, NullLogger<AuthController>.Instance);
+        Secret = "unit-test-secret-key-at-least-32-bytes-long!!",
+        RefreshTokenExpiryDays = 7
+    });
+
+    private static AuthController CreateController(
+        Mock<IOtpService> otp, Mock<IEmailSender> email, Mock<IAuthService>? auth = null)
+    {
+        auth ??= new Mock<IAuthService>();
+        var controller = new AuthController(
+            auth.Object, otp.Object, email.Object, JwtOptions, NullLogger<AuthController>.Instance)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        return controller;
     }
 
     [Fact]
@@ -52,6 +65,38 @@ public class AuthControllerTests
 
         otp.Verify(o => o.GenerateOtpAsync("user@example.com"), Times.Once);
         email.Verify(e => e.SendOtpEmailAsync("user@example.com", "111111"), Times.Once);
+    }
+
+    [Fact]
+    public async Task Register_SetsHttpOnlyRefreshCookie_AndOmitsTokenFromBody()
+    {
+        var auth = new Mock<IAuthService>();
+        auth.Setup(a => a.RegisterAsync(It.IsAny<RegisterRequest>())).ReturnsAsync(new AuthResponse
+        {
+            AccessToken = "access-token",
+            RefreshToken = "the-secret-refresh-token",
+            ExpiresAt = DateTime.UtcNow.AddMinutes(60),
+            User = new UserDto { Id = Guid.NewGuid(), Email = "user@example.com", DisplayName = "User" }
+        });
+
+        var controller = CreateController(new Mock<IOtpService>(), new Mock<IEmailSender>(), auth);
+
+        var result = await controller.Register(new RegisterRequest
+        {
+            Email = "user@example.com",
+            Otp = "123456",
+            DisplayName = "User"
+        });
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var body = Assert.IsType<AuthResponse>(ok.Value);
+        // Token must NOT be in the response body...
+        Assert.Equal(string.Empty, body.RefreshToken);
+        Assert.DoesNotContain("the-secret-refresh-token", System.Text.Json.JsonSerializer.Serialize(body));
+        // ...but must be set as an HttpOnly cookie.
+        var setCookie = controller.Response.Headers["Set-Cookie"].ToString();
+        Assert.Contains("refreshToken=the-secret-refresh-token", setCookie);
+        Assert.Contains("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public class AuthServiceTests
         });
 
         var jwt = new JwtService(jwtSettings, NullLogger<JwtService>.Instance);
-        var otp = new OtpService(NullLogger<OtpService>.Instance);
+        var otp = new OtpService(new FakeDistributedCache(), NullLogger<OtpService>.Instance);
         var auth = new AuthService(db, jwt, otp, NullLogger<AuthService>.Instance, jwtSettings);
         return (auth, otp);
     }

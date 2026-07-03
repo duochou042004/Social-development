@@ -56,6 +56,19 @@ builder.Services.AddSingleton<MongoDbContext>(sp =>
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>();
 
+// The value shipped in appsettings.json is a development-only convenience. In
+// Production the signing key MUST come from a secret store / environment
+// variable (JwtSettings__Secret); refuse to start otherwise so tokens can never
+// be forged with a public key.
+const string InsecureDevJwtSecret = "YourSuperSecretKeyForJwtTokenGeneration123456789";
+if (builder.Environment.IsProduction()
+    && (string.IsNullOrWhiteSpace(jwtSettings?.Secret) || jwtSettings!.Secret == InsecureDevJwtSecret))
+{
+    throw new InvalidOperationException(
+        "JwtSettings:Secret must be supplied via a secret store or the JwtSettings__Secret " +
+        "environment variable in Production. The built-in development secret is not permitted.");
+}
+
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -125,6 +138,21 @@ if (!string.IsNullOrWhiteSpace(redisConnectionString))
     });
 }
 
+// Distributed cache for OTP storage. Redis when configured so codes are shared
+// across API instances; falls back to an in-memory distributed cache otherwise.
+if (!string.IsNullOrWhiteSpace(redisConnectionString))
+{
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redisConnectionString;
+        options.InstanceName = "messaging-otp:";
+    });
+}
+else
+{
+    builder.Services.AddDistributedMemoryCache();
+}
+
 // Configure Rate Limiting
 builder.Services.AddMemoryCache();
 builder.Services.Configure<IpRateLimitOptions>(builder.Configuration.GetSection("IpRateLimiting"));
@@ -165,9 +193,20 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
-        ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
-        ctx.Context.Response.Headers.Append("Access-Control-Allow-Methods", "GET");
-        ctx.Context.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type");
+        var headers = ctx.Context.Response.Headers;
+        headers.Append("Access-Control-Allow-Origin", "*");
+        headers.Append("Access-Control-Allow-Methods", "GET");
+        headers.Append("Access-Control-Allow-Headers", "Content-Type");
+        // Prevent MIME sniffing of user-uploaded content.
+        headers["X-Content-Type-Options"] = "nosniff";
+
+        // Force uploaded documents to download instead of rendering inline, so a
+        // crafted file cannot execute in the API origin.
+        var path = ctx.Context.Request.Path.Value ?? string.Empty;
+        if (path.Contains("/media/files/", StringComparison.OrdinalIgnoreCase))
+        {
+            headers["Content-Disposition"] = "attachment";
+        }
     }
 });
 
