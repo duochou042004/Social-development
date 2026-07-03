@@ -118,7 +118,7 @@ class ApiService {
   }
 
   // Auth endpoints
-  async sendOtp(data: SendOtpRequest): Promise<{ message: string; otp: string }> {
+  async sendOtp(data: SendOtpRequest): Promise<{ message: string }> {
     const response = await this.api.post('/auth/send-otp', data);
     return response.data;
   }

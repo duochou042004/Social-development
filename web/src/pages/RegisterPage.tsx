@@ -7,11 +7,10 @@ import { apiService } from '../services';
 const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
-  const [step, setStep] = useState<'phone' | 'otp' | 'profile'>('phone');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [step, setStep] = useState<'email' | 'otp' | 'profile'>('email');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -21,8 +20,7 @@ const RegisterPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const response = await apiService.sendOtp({ phoneNumber });
-      setGeneratedOtp(response.otp);
+      await apiService.sendOtp({ email });
       setStep('otp');
     } catch {
       setError('Failed to send OTP. Please try again.');
@@ -50,7 +48,7 @@ const RegisterPage: React.FC = () => {
     setLoading(true);
 
     try {
-      await register({ phoneNumber, otp, displayName });
+      await register({ email, otp, displayName });
       navigate('/chat');
     } catch {
       setError('Registration failed. Please try again.');
@@ -69,8 +67,8 @@ const RegisterPage: React.FC = () => {
             Sign Up
           </h1>
           <p className="text-lg sm:text-xl font-bold text-gray-700">
-            {step === 'phone' && 'Create your account'}
-            {step === 'otp' && 'Verify your phone'}
+            {step === 'email' && 'Create your account'}
+            {step === 'otp' && 'Verify your email'}
             {step === 'profile' && 'Tell us about you'}
           </p>
         </div>
@@ -78,7 +76,7 @@ const RegisterPage: React.FC = () => {
         {/* Progress Indicator */}
         <div className="flex gap-2 mb-6">
           <div className={`h-2 flex-1 rounded-full border-2 border-black ${
-            step === 'phone' ? 'bg-[#A78BFA]' : step === 'otp' || step === 'profile' ? 'bg-[#86EFAC]' : 'bg-white'
+            step === 'email' ? 'bg-[#A78BFA]' : step === 'otp' || step === 'profile' ? 'bg-[#86EFAC]' : 'bg-white'
           }`} />
           <div className={`h-2 flex-1 rounded-full border-2 border-black ${
             step === 'otp' ? 'bg-[#A78BFA]' : step === 'profile' ? 'bg-[#86EFAC]' : 'bg-white'
@@ -90,22 +88,22 @@ const RegisterPage: React.FC = () => {
 
         {/* Card */}
         <div className="brutal-card">
-          {step === 'phone' && (
+          {step === 'email' && (
             <form onSubmit={handleSendOtp}>
               <div className="mb-6">
                 <label className="block text-sm font-bold mb-2 text-gray-800">
-                  Phone Number
+                  Email Address
                 </label>
                 <input
-                  type="tel"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="+84901234567"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
                   className="brutal-input w-full"
                   required
                 />
                 <p className="mt-2 text-xs font-bold text-gray-500">
-                  We'll send you a verification code
+                  We'll email you a verification code
                 </p>
               </div>
 
@@ -150,12 +148,9 @@ const RegisterPage: React.FC = () => {
                   maxLength={6}
                   required
                 />
-                
-                {generatedOtp && (
-                  <div className="mt-3 brutal-badge-success w-full text-center">
-                    Dev Mode: OTP is {generatedOtp}
-                  </div>
-                )}
+                <p className="mt-2 text-xs font-bold text-gray-500">
+                  We emailed a 6-digit code to {email}
+                </p>
               </div>
 
               {error && (
@@ -168,7 +163,7 @@ const RegisterPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setStep('phone');
+                    setStep('email');
                     setOtp('');
                     setError('');
                   }}

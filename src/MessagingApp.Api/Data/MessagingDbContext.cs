@@ -32,7 +32,16 @@ public class MessagingDbContext : DbContext
         // User configuration
         modelBuilder.Entity<User>(entity =>
         {
-            entity.HasIndex(u => u.PhoneNumber).IsUnique();
+            // Email is the auth identifier. Filtered unique index so legacy rows
+            // with a NULL email do not collide.
+            entity.HasIndex(u => u.Email)
+                .IsUnique()
+                .HasFilter("[Email] IS NOT NULL");
+            // Phone is now optional; only enforce uniqueness on non-empty values so
+            // the many email-registered users (empty phone) do not collide.
+            entity.HasIndex(u => u.PhoneNumber)
+                .IsUnique()
+                .HasFilter("[PhoneNumber] <> ''");
             entity.Property(u => u.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
         });
 

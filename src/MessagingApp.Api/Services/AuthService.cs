@@ -37,28 +37,31 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse?> RegisterAsync(RegisterRequest request)
     {
+        var email = NormalizeEmail(request.Email);
+
         // Validate OTP
-        var isOtpValid = await _otpService.ValidateOtpAsync(request.PhoneNumber, request.Otp);
+        var isOtpValid = await _otpService.ValidateOtpAsync(email, request.Otp);
         if (!isOtpValid)
         {
-            _logger.LogWarning("Registration failed: Invalid OTP for {PhoneNumber}", request.PhoneNumber);
+            _logger.LogWarning("Registration failed: Invalid OTP for {Email}", email);
             return null;
         }
 
         // Check if user already exists
         var existingUser = await _dbContext.Users
-            .FirstOrDefaultAsync(u => u.PhoneNumber == request.PhoneNumber);
+            .FirstOrDefaultAsync(u => u.Email == email);
 
         if (existingUser != null)
         {
-            _logger.LogWarning("Registration failed: User already exists with {PhoneNumber}", request.PhoneNumber);
+            _logger.LogWarning("Registration failed: User already exists with {Email}", email);
             return null;
         }
 
-        // Create new user
+        // Create new user. Phone is no longer collected at registration; email is the
+        // authentication identifier.
         var user = new User
         {
-            PhoneNumber = request.PhoneNumber,
+            Email = email,
             DisplayName = request.DisplayName,
             CreatedAt = DateTime.UtcNow
         };
@@ -74,21 +77,23 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request)
     {
+        var email = NormalizeEmail(request.Email);
+
         // Validate OTP
-        var isOtpValid = await _otpService.ValidateOtpAsync(request.PhoneNumber, request.Otp);
+        var isOtpValid = await _otpService.ValidateOtpAsync(email, request.Otp);
         if (!isOtpValid)
         {
-            _logger.LogWarning("Login failed: Invalid OTP for {PhoneNumber}", request.PhoneNumber);
+            _logger.LogWarning("Login failed: Invalid OTP for {Email}", email);
             return null;
         }
 
         // Find user
         var user = await _dbContext.Users
-            .FirstOrDefaultAsync(u => u.PhoneNumber == request.PhoneNumber);
+            .FirstOrDefaultAsync(u => u.Email == email);
 
         if (user == null)
         {
-            _logger.LogWarning("Login failed: User not found with {PhoneNumber}", request.PhoneNumber);
+            _logger.LogWarning("Login failed: User not found with {Email}", email);
             return null;
         }
 
@@ -163,6 +168,7 @@ public class AuthService : IAuthService
             User = new UserDto
             {
                 Id = user.Id,
+                Email = user.Email,
                 PhoneNumber = user.PhoneNumber,
                 DisplayName = user.DisplayName,
                 AvatarUrl = user.AvatarUrl,
@@ -171,4 +177,6 @@ public class AuthService : IAuthService
             }
         };
     }
+
+    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 }

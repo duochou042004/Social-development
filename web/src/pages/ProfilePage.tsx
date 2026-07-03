@@ -176,13 +176,13 @@ const ProfilePage: React.FC = () => {
               )}
             </div>
 
-            {/* Phone Number (Read-only) */}
+            {/* Email (Read-only) */}
             <div>
-              <label className="block font-bold text-lg mb-2">Phone Number</label>
+              <label className="block font-bold text-lg mb-2">Email</label>
               <div className="brutal-card-secondary p-4">
-                <span className="font-bold text-xl">{user.phoneNumber}</span>
+                <span className="font-bold text-xl">{user.email || user.phoneNumber || '-'}</span>
                 <p className="text-sm text-gray-600 font-medium mt-1">
-                  Phone number cannot be changed
+                  Email cannot be changed
                 </p>
               </div>
             </div>

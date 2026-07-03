@@ -10,15 +10,18 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly IOtpService _otpService;
+    private readonly IEmailSender _emailSender;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IAuthService authService,
         IOtpService otpService,
+        IEmailSender emailSender,
         ILogger<AuthController> logger)
     {
         _authService = authService;
         _otpService = otpService;
+        _emailSender = emailSender;
         _logger = logger;
     }
 
@@ -30,12 +33,20 @@ public class AuthController : ControllerBase
             return BadRequest(ModelState);
         }
 
+        var email = request.Email.Trim().ToLowerInvariant();
+
         try
         {
-            var otp = await _otpService.GenerateOtpAsync(request.PhoneNumber);
-            await _otpService.SendOtpAsync(request.PhoneNumber, otp);
+            var otp = await _otpService.GenerateOtpAsync(email);
+            var sent = await _emailSender.SendOtpEmailAsync(email, otp);
 
-            return Ok(new { message = "OTP sent successfully", otp = otp }); // Remove otp in production
+            if (!sent)
+            {
+                return StatusCode(502, new { message = "Failed to deliver OTP email. Please try again later." });
+            }
+
+            // The OTP is delivered only by email; it is never returned in the response.
+            return Ok(new { message = "OTP sent successfully" });
         }
         catch (Exception ex)
         {
@@ -52,7 +63,8 @@ public class AuthController : ControllerBase
             return BadRequest(ModelState);
         }
 
-        var isValid = await _otpService.ValidateOtpAsync(request.PhoneNumber, request.Otp);
+        var email = request.Email.Trim().ToLowerInvariant();
+        var isValid = await _otpService.ValidateOtpAsync(email, request.Otp);
 
         if (isValid)
         {

@@ -10,7 +10,15 @@ public class User
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     public Guid Id { get; set; }
 
-    [Required]
+    // Email is the authentication identifier (OTP is delivered here via Brevo).
+    // Nullable so pre-existing phone-registered rows migrate without a backfill;
+    // required at the DTO layer for all new registrations.
+    [EmailAddress]
+    [StringLength(256)]
+    public string? Email { get; set; }
+
+    // Retained as optional profile data. No longer the auth identifier, so new
+    // email-registered users leave it empty.
     [StringLength(20)]
     public string PhoneNumber { get; set; } = string.Empty;
 

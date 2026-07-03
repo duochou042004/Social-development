@@ -5,16 +5,17 @@ namespace MessagingApp.Api.DTOs;
 public class SendOtpRequest
 {
     [Required]
-    [Phone]
-    [StringLength(20)]
-    public string PhoneNumber { get; set; } = string.Empty;
+    [EmailAddress]
+    [StringLength(256)]
+    public string Email { get; set; } = string.Empty;
 }
 
 public class VerifyOtpRequest
 {
     [Required]
-    [Phone]
-    public string PhoneNumber { get; set; } = string.Empty;
+    [EmailAddress]
+    [StringLength(256)]
+    public string Email { get; set; } = string.Empty;
 
     [Required]
     [StringLength(6, MinimumLength = 6)]
@@ -24,8 +25,9 @@ public class VerifyOtpRequest
 public class RegisterRequest
 {
     [Required]
-    [Phone]
-    public string PhoneNumber { get; set; } = string.Empty;
+    [EmailAddress]
+    [StringLength(256)]
+    public string Email { get; set; } = string.Empty;
 
     [Required]
     [StringLength(6, MinimumLength = 6)]
@@ -39,8 +41,9 @@ public class RegisterRequest
 public class LoginRequest
 {
     [Required]
-    [Phone]
-    public string PhoneNumber { get; set; } = string.Empty;
+    [EmailAddress]
+    [StringLength(256)]
+    public string Email { get; set; } = string.Empty;
 
     [Required]
     [StringLength(6, MinimumLength = 6)]
@@ -64,6 +67,7 @@ public class AuthResponse
 public class UserDto
 {
     public Guid Id { get; set; }
+    public string? Email { get; set; }
     public string PhoneNumber { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string? AvatarUrl { get; set; }
