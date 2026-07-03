@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using MessagingApp.Api.Services;
 using MessagingApp.Api.DTOs;
 
@@ -8,20 +9,25 @@ namespace MessagingApp.Api.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
+    private const string RefreshTokenCookie = "refreshToken";
+
     private readonly IAuthService _authService;
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
+    private readonly JwtSettings _jwtSettings;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IAuthService authService,
         IOtpService otpService,
         IEmailSender emailSender,
+        IOptions<JwtSettings> jwtSettings,
         ILogger<AuthController> logger)
     {
         _authService = authService;
         _otpService = otpService;
         _emailSender = emailSender;
+        _jwtSettings = jwtSettings.Value;
         _logger = logger;
     }
 
@@ -91,7 +97,7 @@ public class AuthController : ControllerBase
                 return BadRequest(new { message = "Registration failed. Invalid OTP or user already exists." });
             }
 
-            return Ok(result);
+            return Ok(IssueRefreshCookie(result));
         }
         catch (Exception ex)
         {
@@ -117,7 +123,7 @@ public class AuthController : ControllerBase
                 return Unauthorized(new { message = "Login failed. Invalid OTP or user not found." });
             }
 
-            return Ok(result);
+            return Ok(IssueRefreshCookie(result));
         }
         catch (Exception ex)
         {
@@ -127,23 +133,27 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("refresh-token")]
-    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> RefreshToken()
     {
-        if (!ModelState.IsValid)
+        // The refresh token is transported only as an HttpOnly cookie, so it is
+        // never exposed to JavaScript (mitigates XSS token theft).
+        var refreshToken = Request.Cookies[RefreshTokenCookie];
+        if (string.IsNullOrEmpty(refreshToken))
         {
-            return BadRequest(ModelState);
+            return Unauthorized(new { message = "Missing refresh token" });
         }
 
         try
         {
-            var result = await _authService.RefreshTokenAsync(request.RefreshToken);
+            var result = await _authService.RefreshTokenAsync(refreshToken);
 
             if (result == null)
             {
+                ClearRefreshCookie();
                 return Unauthorized(new { message = "Invalid or expired refresh token" });
             }
 
-            return Ok(result);
+            return Ok(IssueRefreshCookie(result));
         }
         catch (Exception ex)
         {
@@ -153,11 +163,17 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> Logout()
     {
         try
         {
-            await _authService.RevokeRefreshTokenAsync(request.RefreshToken);
+            var refreshToken = Request.Cookies[RefreshTokenCookie];
+            if (!string.IsNullOrEmpty(refreshToken))
+            {
+                await _authService.RevokeRefreshTokenAsync(refreshToken);
+            }
+
+            ClearRefreshCookie();
             return Ok(new { message = "Logged out successfully" });
         }
         catch (Exception ex)
@@ -165,5 +181,40 @@ public class AuthController : ControllerBase
             _logger.LogError(ex, "Error during logout");
             return StatusCode(500, new { message = "Logout failed" });
         }
+    }
+
+    // Sets the refresh token as an HttpOnly cookie and removes it from the JSON
+    // body so the SPA only ever holds the short-lived access token.
+    private AuthResponse IssueRefreshCookie(AuthResponse response)
+    {
+        var secure = Request.IsHttps;
+        Response.Cookies.Append(RefreshTokenCookie, response.RefreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = secure,
+            // Cross-site cookies require SameSite=None + Secure; over plain HTTP
+            // (local dev) fall back to Lax, which is valid for same-site requests.
+            SameSite = secure ? SameSiteMode.None : SameSiteMode.Lax,
+            Expires = DateTimeOffset.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
+            Path = "/",
+            IsEssential = true
+        });
+
+        response.RefreshToken = string.Empty;
+        return response;
+    }
+
+    private void ClearRefreshCookie()
+    {
+        var secure = Request.IsHttps;
+        Response.Cookies.Append(RefreshTokenCookie, string.Empty, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = secure,
+            SameSite = secure ? SameSiteMode.None : SameSiteMode.Lax,
+            Expires = DateTimeOffset.UtcNow.AddDays(-1),
+            Path = "/",
+            IsEssential = true
+        });
     }
 }

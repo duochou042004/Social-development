@@ -104,7 +104,24 @@ npm install
 npm run dev
 ```
 
-The frontend runs through Vite and connects to the backend API at `http://localhost:5071/api`.
+The frontend runs through Vite and connects to the backend API at the origin in
+`VITE_SERVER_URL` (see `web/.env.example`), defaulting to `http://localhost:5071`.
+
+## Configuration and Secrets
+
+The committed `appsettings.json` holds development-only defaults so the stack runs
+locally with no extra setup. Real secrets must never be committed.
+
+- Local overrides go in `src/MessagingApp.Api/appsettings.Development.json` (gitignored).
+  Use `src/MessagingApp.Api/appsettings.Example.json` as a template.
+- In other environments, supply secrets as environment variables using the `__`
+  separator, e.g. `JwtSettings__Secret`, `ConnectionStrings__SqlServerConnection`,
+  `BrevoSettings__ApiKey`. See `.env.example`.
+- The API refuses to start in Production if `JwtSettings:Secret` is empty or still the
+  built-in development value, so tokens can never be signed with a public key.
+- `BrevoSettings:ApiKey` (used to email OTP codes) is read from configuration/environment
+  only. Without it, Development logs the code instead of sending it; Production fails the
+  send. The frontend server origin is configured via `VITE_SERVER_URL`.
 
 ## Verification Commands
 
