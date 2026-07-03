@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { apiService } from '../services';
 import { useAuth } from '../contexts';
+import { SERVER_URL } from '../config';
 
 const AvatarUpload: React.FC = () => {
   const { user, refreshUser } = useAuth();
@@ -60,7 +61,7 @@ const AvatarUpload: React.FC = () => {
     if (avatarUrl) {
       return (
         <img
-          src={avatarUrl.startsWith('http') ? avatarUrl : `http://localhost:5071${avatarUrl}`}
+          src={avatarUrl.startsWith('http') ? avatarUrl : `${SERVER_URL}${avatarUrl}`}
           alt="Avatar"
           className="w-full h-full object-cover"
         />

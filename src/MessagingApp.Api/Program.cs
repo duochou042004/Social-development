@@ -20,6 +20,10 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Consistent RFC 7807 error responses + global unhandled-exception handler
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<MessagingApp.Api.Middleware.GlobalExceptionHandler>();
+
 // Configure SQL Server
 builder.Services.AddDbContext<MessagingDbContext>(options =>
     options.UseSqlServer(
@@ -141,6 +145,9 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Global exception handling must sit at the front of the pipeline.
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())

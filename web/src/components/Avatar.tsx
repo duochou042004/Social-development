@@ -1,5 +1,6 @@
 import React from 'react';
 import type { User } from '../types';
+import { SERVER_URL } from '../config';
 
 interface AvatarProps {
   user?: User | null;
@@ -21,11 +22,9 @@ const Avatar: React.FC<AvatarProps> = ({
     xl: 'w-24 h-24 text-4xl'
   };
 
-  const baseUrl = 'http://localhost:5071';
-
   const getImageUrl = () => {
     if (!user?.avatarUrl) return null;
-    return user.avatarUrl.startsWith('http') ? user.avatarUrl : `${baseUrl}${user.avatarUrl}`;
+    return user.avatarUrl.startsWith('http') ? user.avatarUrl : `${SERVER_URL}${user.avatarUrl}`;
   };
 
   const imageUrl = getImageUrl();
