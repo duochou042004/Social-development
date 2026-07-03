@@ -19,6 +19,10 @@ public class MongoDbContext
     public IMongoCollection<Message> Messages =>
         _database.GetCollection<Message>(_settings.MessagesCollectionName);
 
+    // Lightweight connectivity probe used by the readiness health check.
+    public Task PingAsync(CancellationToken cancellationToken = default) =>
+        _database.RunCommandAsync((Command<MongoDB.Bson.BsonDocument>)"{ ping: 1 }", cancellationToken: cancellationToken);
+
     public async Task CreateIndexesAsync()
     {
         var indexKeys = Builders<Message>.IndexKeys
