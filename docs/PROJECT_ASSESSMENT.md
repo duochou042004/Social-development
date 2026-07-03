@@ -73,10 +73,23 @@ rewrite.
 - The frontend `sendOtp` even types the response as `{ message, otp }` and consumes it.
 
 **Impact:** Anyone who can call `send-otp` can immediately read the code and register or
-log in as any phone number. This is a complete authentication bypass. **Blocker.**
+log in as any account. This is a complete authentication bypass. **Blocker.**
 
-**Fix:** Never return or log the OTP. Deliver it only through the SMS provider. Remove the
-`otp` field from the response DTO and the frontend type.
+**Fix:** Never return or log the OTP. Deliver it only through a real out-of-band channel.
+Remove the `otp` field from the response DTO and the frontend type.
+
+**Delivery channel decision (Email OTP via Brevo).** SMS providers have no viable free
+tier for this personal project, so the P0 fix also migrates authentication from phone-SMS
+OTP to **email OTP delivered through the Brevo transactional email API**
+(https://www.brevo.com/). Concretely this P0 will:
+- Add an `Email` field as the authentication identifier for send-otp / register / login
+  (kept alongside the existing profile data; changes done via EF migration without
+  dropping existing tables).
+- Introduce an email delivery service that calls Brevo's transactional email API. The
+  Brevo API key is supplied by the project owner and read from configuration/environment
+  only (never hardcoded or committed) — a placeholder goes in `appsettings.json` plus an
+  example config file.
+- Keep the OTP itself entirely server-side (delivered by email, never returned or logged).
 
 ### 3.2 Hardcoded secrets committed to the repository
 - `appsettings.json` contains the JWT signing secret, SQL Server `sa` password, and
@@ -193,8 +206,9 @@ deliberately (adopt the standard, or amend the standard to match reality).
 - **No CI/CD.** `.github/` contains only `copilot-instructions.md`; there are no GitHub
   Actions workflows enforcing build, lint, type-check, or tests on PRs to `develop`.
 - **Stub integrations.** SMS sending is mocked (`OtpService.SendOtpAsync`) and push
-  notifications use `ConsolePushNotificationService` (`Program.cs:105`). Acceptable for
-  MVP; must be replaced (Twilio/SNS, FCM/APNs/Web Push) before real use.
+  notifications use `ConsolePushNotificationService` (`Program.cs:105`). The SMS OTP path
+  is being replaced by email OTP via Brevo (see 3.1); push notifications must still be
+  replaced (FCM/APNs/Web Push) before real use.
 - **No health checks / readiness endpoints** and no metrics/tracing for production
   monitoring (the instructions mention Sentry/Application Insights).
 - **HTTPS mismatch.** `UseHttpsRedirection()` is enabled while media URLs and the compose
@@ -218,7 +232,10 @@ deliberately (adopt the standard, or amend the standard to match reality).
 ## 8. Prioritized Action Plan
 
 ### P0 — Security blockers (before any shared/staging deployment)
-1. Remove OTP from API responses and logs (3.1).
+1. Remove OTP from API responses and logs, and migrate auth from phone-SMS OTP to
+   **email OTP delivered via the Brevo transactional email API** (3.1). This is the
+   first P0 item being implemented; SMS is deferred until there is budget for a paid
+   provider.
 2. Move all secrets out of source control; rotate them; add example config files (3.2).
 3. Replace the in-memory OTP store with Redis/`IDistributedCache` (3.3).
 4. Move refresh tokens to `HttpOnly` cookies; stop storing tokens in `localStorage` (3.4).
