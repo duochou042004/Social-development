@@ -7,10 +7,9 @@ import { apiService } from '../services';
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [step, setStep] = useState<'email' | 'otp'>('email');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -20,8 +19,7 @@ const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const response = await apiService.sendOtp({ phoneNumber });
-      setGeneratedOtp(response.otp); // In production, this would be sent via SMS
+      await apiService.sendOtp({ email });
       setStep('otp');
     } catch {
       setError('Failed to send OTP. Please try again.');
@@ -36,7 +34,7 @@ const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      await login({ phoneNumber, otp });
+      await login({ email, otp });
       navigate('/chat');
     } catch {
       setError('Invalid OTP or user not found.');
@@ -55,23 +53,23 @@ const LoginPage: React.FC = () => {
             ChatApp
           </h1>
           <p className="text-lg sm:text-xl font-bold text-gray-700">
-            {step === 'phone' ? 'Welcome back!' : 'Enter OTP'}
+            {step === 'email' ? 'Welcome back!' : 'Enter OTP'}
           </p>
         </div>
 
         {/* Card */}
         <div className="brutal-card">
-          {step === 'phone' ? (
+          {step === 'email' ? (
             <form onSubmit={handleSendOtp}>
               <div className="mb-6">
                 <label className="block text-sm font-bold mb-2 text-gray-800">
-                  Phone Number
+                  Email Address
                 </label>
                 <input
-                  type="tel"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="+84901234567"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
                   className="brutal-input w-full"
                   required
                 />
@@ -116,13 +114,9 @@ const LoginPage: React.FC = () => {
                   maxLength={6}
                   required
                 />
-                
-                {/* Show OTP in dev mode */}
-                {generatedOtp && (
-                  <div className="mt-3 brutal-badge-success w-full text-center">
-                    Dev Mode: OTP is {generatedOtp}
-                  </div>
-                )}
+                <p className="mt-2 text-xs font-bold text-gray-500">
+                  We emailed a 6-digit code to {email}
+                </p>
               </div>
 
               {error && (
@@ -135,7 +129,7 @@ const LoginPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setStep('phone');
+                    setStep('email');
                     setOtp('');
                     setError('');
                   }}

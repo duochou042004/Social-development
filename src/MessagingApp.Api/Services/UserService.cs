@@ -38,6 +38,7 @@ public class UserService : IUserService
         return new UserDto
         {
             Id = user.Id,
+            Email = user.Email,
             PhoneNumber = user.PhoneNumber,
             DisplayName = user.DisplayName,
             AvatarUrl = user.AvatarUrl,
@@ -66,6 +67,7 @@ public class UserService : IUserService
         return new UserDto
         {
             Id = user.Id,
+            Email = user.Email,
             PhoneNumber = user.PhoneNumber,
             DisplayName = user.DisplayName,
             AvatarUrl = user.AvatarUrl,
@@ -79,13 +81,14 @@ public class UserService : IUserService
     public async Task<List<UserDto>> SearchUsersAsync(string query)
     {
         var users = await _dbContext.Users
-            .Where(u => u.PhoneNumber.Contains(query) || u.DisplayName.Contains(query))
+            .Where(u => u.PhoneNumber.Contains(query) || u.DisplayName.Contains(query) || (u.Email != null && u.Email.Contains(query)))
             .Take(20)
             .ToListAsync();
 
         return users.Select(u => new UserDto
         {
             Id = u.Id,
+            Email = u.Email,
             PhoneNumber = u.PhoneNumber,
             DisplayName = u.DisplayName,
             AvatarUrl = u.AvatarUrl,
@@ -163,6 +166,7 @@ public class UserService : IUserService
         return new UserDto
         {
             Id = user.Id,
+            Email = user.Email,
             PhoneNumber = user.PhoneNumber,
             DisplayName = user.DisplayName,
             AvatarUrl = user.AvatarUrl,

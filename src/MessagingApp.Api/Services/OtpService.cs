@@ -1,16 +1,23 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+
 namespace MessagingApp.Api.Services;
 
 public interface IOtpService
 {
-    Task<string> GenerateOtpAsync(string phoneNumber);
-    Task<bool> ValidateOtpAsync(string phoneNumber, string otp);
-    Task<bool> SendOtpAsync(string phoneNumber, string otp);
+    // Identifier is the email address the OTP was issued for.
+    Task<string> GenerateOtpAsync(string identifier);
+    Task<bool> ValidateOtpAsync(string identifier, string otp);
 }
 
 public class OtpService : IOtpService
 {
     private readonly ILogger<OtpService> _logger;
-    private readonly Dictionary<string, (string Otp, DateTime ExpiresAt)> _otpStore = new();
+
+    // Registered as a singleton, so the store must be safe for concurrent access.
+    // In-memory is acceptable for a single instance; a distributed store (Redis)
+    // is still recommended before horizontal scaling (see PROJECT_ASSESSMENT P0 3.3).
+    private readonly ConcurrentDictionary<string, (string Otp, DateTime ExpiresAt)> _otpStore = new(StringComparer.OrdinalIgnoreCase);
     private const int OTP_EXPIRY_MINUTES = 5;
 
     public OtpService(ILogger<OtpService> logger)
@@ -18,57 +25,49 @@ public class OtpService : IOtpService
         _logger = logger;
     }
 
-    public Task<string> GenerateOtpAsync(string phoneNumber)
+    public Task<string> GenerateOtpAsync(string identifier)
     {
-        // Generate 6-digit OTP
-        var random = new Random();
-        var otp = random.Next(100000, 999999).ToString();
+        // Cryptographically secure 6-digit code (000000-999999).
+        var otp = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
 
-        // Store OTP with expiration
-        _otpStore[phoneNumber] = (otp, DateTime.UtcNow.AddMinutes(OTP_EXPIRY_MINUTES));
+        _otpStore[identifier] = (otp, DateTime.UtcNow.AddMinutes(OTP_EXPIRY_MINUTES));
 
-        _logger.LogInformation("Generated OTP for {PhoneNumber}: {Otp}", phoneNumber, otp);
+        // Never log the OTP value itself; delivery is handled by the email sender.
+        _logger.LogInformation("Generated OTP for {Identifier}", identifier);
 
         return Task.FromResult(otp);
     }
 
-    public Task<bool> ValidateOtpAsync(string phoneNumber, string otp)
+    public Task<bool> ValidateOtpAsync(string identifier, string otp)
     {
-        if (!_otpStore.ContainsKey(phoneNumber))
+        if (!_otpStore.TryGetValue(identifier, out var entry))
         {
-            _logger.LogWarning("No OTP found for {PhoneNumber}", phoneNumber);
+            _logger.LogWarning("No OTP found for {Identifier}", identifier);
             return Task.FromResult(false);
         }
 
-        var (storedOtp, expiresAt) = _otpStore[phoneNumber];
-
-        if (DateTime.UtcNow > expiresAt)
+        if (DateTime.UtcNow > entry.ExpiresAt)
         {
-            _logger.LogWarning("OTP expired for {PhoneNumber}", phoneNumber);
-            _otpStore.Remove(phoneNumber);
+            _logger.LogWarning("OTP expired for {Identifier}", identifier);
+            _otpStore.TryRemove(identifier, out _);
             return Task.FromResult(false);
         }
 
-        if (storedOtp != otp)
+        // Constant-time comparison to avoid leaking the code through timing.
+        var matches = CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(entry.Otp),
+            System.Text.Encoding.UTF8.GetBytes(otp));
+
+        if (!matches)
         {
-            _logger.LogWarning("Invalid OTP for {PhoneNumber}", phoneNumber);
+            _logger.LogWarning("Invalid OTP for {Identifier}", identifier);
             return Task.FromResult(false);
         }
 
-        // Remove OTP after successful validation
-        _otpStore.Remove(phoneNumber);
-        _logger.LogInformation("OTP validated successfully for {PhoneNumber}", phoneNumber);
+        // Single-use: remove after a successful validation.
+        _otpStore.TryRemove(identifier, out _);
+        _logger.LogInformation("OTP validated successfully for {Identifier}", identifier);
 
-        return Task.FromResult(true);
-    }
-
-    public Task<bool> SendOtpAsync(string phoneNumber, string otp)
-    {
-        // Mock SMS sending for MVP
-        // In production, integrate with SMS provider (Twilio, AWS SNS, etc.)
-        _logger.LogInformation("SMS: Sending OTP {Otp} to {PhoneNumber}", otp, phoneNumber);
-        
-        // Simulate successful send
         return Task.FromResult(true);
     }
 }

@@ -36,6 +36,7 @@ public class JwtService : IJwtService
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.DisplayName),
+            new Claim("Email", user.Email ?? string.Empty),
             new Claim("PhoneNumber", user.PhoneNumber),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };

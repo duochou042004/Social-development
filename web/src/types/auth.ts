@@ -1,5 +1,6 @@
 export interface User {
   id: string;
+  email?: string;
   phoneNumber: string;
   displayName: string;
   avatarUrl?: string;
@@ -17,18 +18,18 @@ export interface AuthResponse {
 }
 
 export interface LoginRequest {
-  phoneNumber: string;
+  email: string;
   otp: string;
 }
 
 export interface RegisterRequest {
-  phoneNumber: string;
+  email: string;
   otp: string;
   displayName: string;
 }
 
 export interface SendOtpRequest {
-  phoneNumber: string;
+  email: string;
 }
 
 export interface UpdateProfileRequest {
