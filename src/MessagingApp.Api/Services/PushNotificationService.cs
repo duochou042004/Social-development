@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using MessagingApp.Api.Data;
-using MessagingApp.Api.Hubs;
 using MessagingApp.Api.Models;
 
 namespace MessagingApp.Api.Services;
@@ -37,6 +36,7 @@ public interface IPushNotificationService
 public class EmailNotificationService : IPushNotificationService
 {
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IConnectionRegistry _connectionRegistry;
     private readonly ILogger<EmailNotificationService> _logger;
 
     private static readonly TimeSpan AggregationWindow = TimeSpan.FromSeconds(5);
@@ -51,9 +51,13 @@ public class EmailNotificationService : IPushNotificationService
 
     private readonly ConcurrentDictionary<(Guid UserId, Guid ConversationId), PendingBucket> _buckets = new();
 
-    public EmailNotificationService(IServiceScopeFactory scopeFactory, ILogger<EmailNotificationService> logger)
+    public EmailNotificationService(
+        IServiceScopeFactory scopeFactory,
+        IConnectionRegistry connectionRegistry,
+        ILogger<EmailNotificationService> logger)
     {
         _scopeFactory = scopeFactory;
+        _connectionRegistry = connectionRegistry;
         _logger = logger;
     }
 
@@ -144,7 +148,7 @@ public class EmailNotificationService : IPushNotificationService
     private async Task DispatchAsync(PendingBucket bucket)
     {
         // Online users already see the message in-app; don't email them.
-        if (ChatHub.IsUserOnline(bucket.UserId))
+        if (_connectionRegistry.IsOnline(bucket.UserId))
         {
             _logger.LogDebug("Skipping email notification for online user {UserId}", bucket.UserId);
             return;

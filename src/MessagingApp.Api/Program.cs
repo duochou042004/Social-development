@@ -150,6 +150,7 @@ builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
+builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
 builder.Services.AddSingleton<IPushNotificationService, EmailNotificationService>();
 builder.Services.AddHostedService<ChannelPostSchedulerHostedService>();
 

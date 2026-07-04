@@ -15,11 +15,13 @@ public class ChannelsController : ControllerBase
 {
     private readonly IChannelService _channelService;
     private readonly IHubContext<ChatHub> _hubContext;
+    private readonly IConnectionRegistry _connectionRegistry;
 
-    public ChannelsController(IChannelService channelService, IHubContext<ChatHub> hubContext)
+    public ChannelsController(IChannelService channelService, IHubContext<ChatHub> hubContext, IConnectionRegistry connectionRegistry)
     {
         _channelService = channelService;
         _hubContext = hubContext;
+        _connectionRegistry = connectionRegistry;
     }
 
     [HttpPost]
@@ -133,7 +135,7 @@ public class ChannelsController : ControllerBase
 
     private async Task NotifyUserAsync(Guid userId, string eventName, object payload)
     {
-        var connectionId = ChatHub.GetConnectionId(userId);
+        var connectionId = _connectionRegistry.TryGetConnection(userId, out var conn) ? conn : null;
         if (!string.IsNullOrWhiteSpace(connectionId))
         {
             await _hubContext.Clients.Client(connectionId).SendAsync(eventName, payload);
