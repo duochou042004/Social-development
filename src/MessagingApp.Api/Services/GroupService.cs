@@ -8,8 +8,6 @@ namespace MessagingApp.Api.Services;
 
 public class GroupService : IGroupService
 {
-    private static readonly HashSet<string> ElevatedRoles = new(StringComparer.OrdinalIgnoreCase) { "Owner", "Admin" };
-
     private readonly MessagingDbContext _dbContext;
     private readonly IMessageService _messageService;
     private readonly ILogger<GroupService> _logger;
@@ -113,7 +111,7 @@ public class GroupService : IGroupService
             .Include(g => g.UserGroups)
             .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
 
-        if (group == null || !CanManageGroupInfo(group, currentUserId))
+        if (group == null || !GroupPermissions.CanManageGroupInfo(group, currentUserId))
         {
             return null;
         }
@@ -199,7 +197,7 @@ public class GroupService : IGroupService
             .Include(g => g.UserGroups)
             .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
 
-        if (group == null || !CanAddMembers(group, currentUserId))
+        if (group == null || !GroupPermissions.CanAddMembers(group, currentUserId))
         {
             return false;
         }
@@ -271,7 +269,7 @@ public class GroupService : IGroupService
             return false;
         }
 
-        if (!isSelfLeave && !CanRemoveMember(currentMember.Role, targetMember.Role))
+        if (!isSelfLeave && !GroupPermissions.CanRemoveMember(currentMember.Role, targetMember.Role))
         {
             return false;
         }
@@ -399,7 +397,7 @@ public class GroupService : IGroupService
 
         var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
         var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
-        if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !CanRemoveMember(currentMember.Role, targetMember.Role))
+        if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !GroupPermissions.CanRemoveMember(currentMember.Role, targetMember.Role))
         {
             return false;
         }
@@ -422,7 +420,7 @@ public class GroupService : IGroupService
 
         var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
         var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId);
-        if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !CanRemoveMember(currentMember.Role, targetMember.Role))
+        if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !GroupPermissions.CanRemoveMember(currentMember.Role, targetMember.Role))
         {
             return false;
         }
@@ -450,7 +448,7 @@ public class GroupService : IGroupService
             .Include(g => g.UserGroups)
             .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
 
-        if (group == null || !ElevatedRoles.Contains(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId)?.Role ?? string.Empty))
+        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId)?.Role ?? string.Empty))
         {
             return false;
         }
@@ -522,7 +520,7 @@ public class GroupService : IGroupService
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
         if (group == null) return false;
         var actor = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
-        if (actor == null || !ElevatedRoles.Contains(actor.Role)) return false;
+        if (actor == null || !GroupPermissions.IsElevated(actor.Role)) return false;
         var pending = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsApproved);
         if (pending == null) return false;
 
@@ -548,7 +546,7 @@ public class GroupService : IGroupService
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
         if (group == null) return false;
         var actor = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
-        if (actor == null || !ElevatedRoles.Contains(actor.Role)) return false;
+        if (actor == null || !GroupPermissions.IsElevated(actor.Role)) return false;
         var pending = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsApproved);
         if (pending == null) return false;
 
@@ -560,7 +558,7 @@ public class GroupService : IGroupService
     public async Task<GroupInviteLinkDto?> CreateInviteLinkAsync(Guid groupId, Guid currentUserId, CreateGroupInviteLinkRequest request)
     {
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
-        if (group == null || !CanAddMembers(group, currentUserId)) return null;
+        if (group == null || !GroupPermissions.CanAddMembers(group, currentUserId)) return null;
 
         var link = new GroupInviteLink
         {
@@ -658,7 +656,7 @@ public class GroupService : IGroupService
     public async Task<bool> RevokeInviteLinkAsync(Guid groupId, Guid currentUserId, Guid linkId)
     {
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
-        if (group == null || !CanAddMembers(group, currentUserId)) return false;
+        if (group == null || !GroupPermissions.CanAddMembers(group, currentUserId)) return false;
 
         var link = await _dbContext.GroupInviteLinks.FirstOrDefaultAsync(l => l.Id == linkId && l.GroupId == groupId);
         if (link == null) return false;
@@ -671,7 +669,7 @@ public class GroupService : IGroupService
     public async Task<PinnedMessageDto?> PinMessageAsync(Guid groupId, Guid currentUserId, PinMessageRequest request)
     {
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
-        if (group == null || !ElevatedRoles.Contains(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
+        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
         {
             return null;
         }
@@ -697,7 +695,7 @@ public class GroupService : IGroupService
     public async Task<bool> UnpinMessageAsync(Guid groupId, Guid currentUserId, string messageId)
     {
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
-        if (group == null || !ElevatedRoles.Contains(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
+        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
         {
             return false;
         }
@@ -743,27 +741,6 @@ public class GroupService : IGroupService
         return group.UserGroups.Any(ug => ug.UserId == userId && !ug.IsBanned);
     }
 
-    private static bool CanManageGroupInfo(Group group, Guid userId)
-    {
-        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
-        if (member == null) return false;
-
-        return group.Settings?.WhoCanEditInfo == "AllMembers" || ElevatedRoles.Contains(member.Role);
-    }
-
-    private static bool CanAddMembers(Group group, Guid userId)
-    {
-        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
-        if (member == null) return false;
-
-        return group.Settings?.WhoCanAddMember == "AllMembers" || ElevatedRoles.Contains(member.Role);
-    }
-
-    private static bool CanRemoveMember(string currentRole, string targetRole)
-    {
-        if (currentRole == "Owner") return true;
-        return currentRole == "Admin" && targetRole == "Member";
-    }
 
     private async Task CreateSystemMessageAsync(Group group, Guid actorId, string type, string content)
     {
