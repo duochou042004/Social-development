@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { X, Package, Plus, Loader } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { apiService } from '../services';
-import type { StickerPack, Sticker } from '../types';
+import { useStickerUiStore } from '../stores/stickerUiStore';
+import type { Sticker } from '../types';
 
 interface StickerPickerProps {
   onSelect: (stickerUrl: string) => void;
@@ -9,47 +11,33 @@ interface StickerPickerProps {
 }
 
 const StickerPicker: React.FC<StickerPickerProps> = ({ onSelect, onClose }) => {
-  const [packs, setPacks] = useState<StickerPack[]>([]);
-  const [selectedPack, setSelectedPack] = useState<StickerPack | null>(null);
-  const [stickers, setStickers] = useState<Sticker[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadingStickers, setLoadingStickers] = useState(false);
+  // Server data via TanStack Query (cached), UI selection via local + Zustand state.
+  const { data: packs = [], isLoading: loading } = useQuery({
+    queryKey: ['stickerPacks'],
+    queryFn: () => apiService.getMyPacks(),
+  });
 
+  const { lastPackId, setLastPackId } = useStickerUiStore();
+  const [selectedPackId, setSelectedPackId] = useState<string | null>(null);
+
+  // Default to the last-viewed pack (persisted) or the first available pack.
   useEffect(() => {
-    loadMyPacks();
-  }, []);
+    if (selectedPackId || packs.length === 0) return;
+    const preferred = packs.find((p) => p.id === lastPackId) ?? packs[0];
+    setSelectedPackId(preferred.id);
+  }, [packs, lastPackId, selectedPackId]);
 
-  useEffect(() => {
-    if (selectedPack) {
-      loadStickers(selectedPack.id);
-    }
-  }, [selectedPack]);
+  const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
 
-  const loadMyPacks = async () => {
-    setLoading(true);
-    try {
-      const userPacks = await apiService.getMyPacks();
-      setPacks(userPacks);
-      if (userPacks.length > 0) {
-        setSelectedPack(userPacks[0]);
-      }
-    } catch (error) {
-      console.error('Failed to load sticker packs:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: stickers = [], isLoading: loadingStickers } = useQuery({
+    queryKey: ['stickers', selectedPackId],
+    queryFn: () => apiService.getStickersByPackId(selectedPackId!),
+    enabled: !!selectedPackId,
+  });
 
-  const loadStickers = async (packId: string) => {
-    setLoadingStickers(true);
-    try {
-      const packStickers = await apiService.getStickersByPackId(packId);
-      setStickers(packStickers);
-    } catch (error) {
-      console.error('Failed to load stickers:', error);
-    } finally {
-      setLoadingStickers(false);
-    }
+  const selectPack = (packId: string) => {
+    setSelectedPackId(packId);
+    setLastPackId(packId);
   };
 
   const handleStickerClick = (sticker: Sticker) => {
@@ -72,7 +60,7 @@ const StickerPicker: React.FC<StickerPickerProps> = ({ onSelect, onClose }) => {
             {packs.map((pack) => (
               <button
                 key={pack.id}
-                onClick={() => setSelectedPack(pack)}
+                onClick={() => selectPack(pack.id)}
                 className={`w-full p-3 border-b-2 border-gray-200 hover:bg-white transition-colors ${
                   selectedPack?.id === pack.id ? 'bg-white border-l-4 border-l-blue-500' : ''
                 }`}

@@ -1,6 +1,15 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, ChatProvider, useAuth } from './contexts';
+
+// Server-state cache. Chat data still flows through ChatContext/SignalR; this is
+// adopted incrementally for read-heavy queries (e.g. sticker packs).
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false },
+  },
+});
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -62,6 +71,7 @@ const ChatProviderWrapper: React.FC<{ children: React.ReactNode }> = ({ children
 
 function App() {
   return (
+    <QueryClientProvider client={queryClient}>
     <BrowserRouter>
       <AuthProvider>
         <ChatProviderWrapper>
@@ -132,6 +142,7 @@ function App() {
         </ChatProviderWrapper>
       </AuthProvider>
     </BrowserRouter>
+    </QueryClientProvider>
   );
 }
 
