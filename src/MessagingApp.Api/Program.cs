@@ -262,8 +262,11 @@ foreach (var dir in mediaDirs)
         Directory.CreateDirectory(path);
 }
 
-// Rate Limiting
-app.UseIpRateLimiting();
+// Rate Limiting (disabled under Testing so integration tests are deterministic).
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseIpRateLimiting();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -281,12 +284,14 @@ app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.Health
     Predicate = check => check.Tags.Contains("ready")
 });
 
-// Initialize MongoDB indexes
-using (var scope = app.Services.CreateScope())
+// Initialize MongoDB indexes and apply migrations. Skipped under the Testing
+// environment (integration tests run with an in-memory database and no Mongo).
+if (!app.Environment.IsEnvironment("Testing"))
 {
+    using var scope = app.Services.CreateScope();
     var mongoContext = scope.ServiceProvider.GetRequiredService<MongoDbContext>();
     await mongoContext.CreateIndexesAsync();
-    
+
     // Seed default sticker packs
     var dbContext = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
     await dbContext.Database.MigrateAsync();
@@ -294,3 +299,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+
+// Exposed for WebApplicationFactory-based integration tests.
+public partial class Program { }
