@@ -23,3 +23,5 @@ export { ScrollToBottomButton } from './ScrollToBottomButton';
 export { NoConversationSelected } from './NoConversationSelected';
 export { PinnedMessagesBanner } from './PinnedMessagesBanner';
 export { ForwardMessageModal } from './ForwardMessageModal';
+export { CreateChannelModal } from './CreateChannelModal';
+export { ExploreChannelsModal } from './ExploreChannelsModal';
