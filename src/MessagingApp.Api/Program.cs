@@ -3,8 +3,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using AspNetCoreRateLimit;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using Serilog;
 using Serilog.Events;
+using StackExchange.Redis;
 using MessagingApp.Api.Data;
 using MessagingApp.Api.Services;
 using MessagingApp.Api.HealthChecks;
@@ -31,6 +34,11 @@ builder.Host.UseSerilog((context, loggerConfig) => loggerConfig
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// FluentValidation: validators run during model binding and populate ModelState,
+// so [ApiController] still returns an automatic 400 ProblemDetails on bad input.
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+builder.Services.AddFluentValidationAutoValidation();
 
 // Consistent RFC 7807 error responses + global unhandled-exception handler
 builder.Services.AddProblemDetails();
@@ -168,6 +176,16 @@ if (!string.IsNullOrWhiteSpace(redisConnectionString))
         options.Configuration = redisConnectionString;
         options.InstanceName = "messaging-otp:";
     });
+
+    // Shared multiplexer for the Redis readiness check. AbortOnConnectFail=false so
+    // a momentarily unavailable Redis does not block API startup.
+    var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
+    redisOptions.AbortOnConnectFail = false;
+    builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(redisOptions));
+    builder.Services.AddHealthChecks()
+        .AddTypeActivatedCheck<RedisHealthCheck>("redis",
+            failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+            tags: new[] { "ready" });
 }
 else
 {

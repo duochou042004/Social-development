@@ -2,51 +2,29 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MessagingApp.Api.DTOs;
 
+// Validation for the auth request DTOs lives in Validators/AuthRequestValidators.cs
+// (FluentValidation), which is the single source of truth for these inputs.
 public class SendOtpRequest
 {
-    [Required]
-    [EmailAddress]
-    [StringLength(256)]
     public string Email { get; set; } = string.Empty;
 }
 
 public class VerifyOtpRequest
 {
-    [Required]
-    [EmailAddress]
-    [StringLength(256)]
     public string Email { get; set; } = string.Empty;
-
-    [Required]
-    [StringLength(6, MinimumLength = 6)]
     public string Otp { get; set; } = string.Empty;
 }
 
 public class RegisterRequest
 {
-    [Required]
-    [EmailAddress]
-    [StringLength(256)]
     public string Email { get; set; } = string.Empty;
-
-    [Required]
-    [StringLength(6, MinimumLength = 6)]
     public string Otp { get; set; } = string.Empty;
-
-    [Required]
-    [StringLength(100, MinimumLength = 2)]
     public string DisplayName { get; set; } = string.Empty;
 }
 
 public class LoginRequest
 {
-    [Required]
-    [EmailAddress]
-    [StringLength(256)]
     public string Email { get; set; } = string.Empty;
-
-    [Required]
-    [StringLength(6, MinimumLength = 6)]
     public string Otp { get; set; } = string.Empty;
 }
 
