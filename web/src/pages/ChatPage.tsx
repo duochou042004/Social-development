@@ -27,7 +27,8 @@ import {
   ForwardMessageModal,
   CreateChannelModal,
   ExploreChannelsModal,
-  CreateGroupModal
+  CreateGroupModal,
+  Toast
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
 import { useUiStore } from '../stores/uiStore';
@@ -1763,13 +1764,7 @@ const ChatPage: React.FC = () => {
       )}
 
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-[60] animate-fade-in">
-          <div className="brutal-card bg-green-500 text-white px-6 py-3 shadow-brutal">
-            <p className="font-bold">{toastMessage}</p>
-          </div>
-        </div>
-      )}
+      <Toast message={toastMessage} />
 
       {/* Forward Message Modal */}
       <ForwardMessageModal
