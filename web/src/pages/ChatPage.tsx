@@ -22,6 +22,7 @@ import {
   StickerPicker
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
+import { useUiStore } from '../stores/uiStore';
 import type { User, Message, MessageMetadata, Channel, Group, GroupMember, GroupSettings, PinnedMessage } from '../types';
 
 const ChatPage: React.FC = () => {
@@ -38,7 +39,6 @@ const ChatPage: React.FC = () => {
     loadConversations,
     loadMessages,
     replyingTo,
-    error,
     setCurrentConversation,
     sendMessage,
     sendMediaMessage,
@@ -54,8 +54,8 @@ const ChatPage: React.FC = () => {
     cancelReply,
     forwardMessage,
     pinnedChangeSignal,
-    clearError,
   } = useChat();
+  const { error, clearError } = useUiStore();
 
   const [messageInput, setMessageInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
