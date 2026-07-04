@@ -22,7 +22,8 @@ import {
   StickerPicker,
   TypingIndicator,
   ScrollToBottomButton,
-  NoConversationSelected
+  NoConversationSelected,
+  PinnedMessagesBanner
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
 import { useUiStore } from '../stores/uiStore';
@@ -1173,37 +1174,12 @@ const ChatPage: React.FC = () => {
             )}
 
             {/* Pinned messages banner (groups/channels) */}
-            {(currentConversation.type === 'Group' || currentConversation.type === 'Channel') && pinnedMessages.length > 0 && (
-              <div className="border-b-2 border-black bg-yellow-50 px-3 sm:px-4 py-2 flex items-start gap-2 cursor-pointer hover:bg-yellow-100 transition-colors"
-                onClick={() => {
-                  const latest = pinnedMessages[0];
-                  if (latest) handleJumpToMessage(latest.messageId);
-                }}
-                title="Click to jump to pinned message"
-              >
-                <Pin size={16} className="text-yellow-700 flex-shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-black text-yellow-800">
-                    {pinnedMessages.length === 1 ? 'Tin nhắn đã ghim' : `${pinnedMessages.length} tin nhắn đã ghim`}
-                  </p>
-                  {(() => {
-                    const latest = pinnedMessages[0];
-                    if (!latest) return null;
-                    const pinned = messages.find(m => m.id === latest.messageId);
-                    return (
-                      <p className="text-xs font-medium text-gray-700 truncate">
-                        {pinned?.content
-                          || (pinned?.type === 'image' ? 'Photo'
-                            : pinned?.type === 'video' ? 'Video'
-                            : pinned?.type === 'voice' ? 'Voice message'
-                            : pinned?.type === 'file' ? (pinned.metadata?.fileName || 'File')
-                            : 'Pinned message')}
-                      </p>
-                    );
-                  })()}
-                </div>
-              </div>
-            )}
+            <PinnedMessagesBanner
+              conversationType={currentConversation.type}
+              pinnedMessages={pinnedMessages}
+              messages={messages}
+              onJumpToMessage={handleJumpToMessage}
+            />
 
             {/* Messages - Scrollable area */}
             <div 

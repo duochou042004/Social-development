@@ -21,3 +21,4 @@ export { default as StickerPicker } from './StickerPicker';
 export { TypingIndicator } from './TypingIndicator';
 export { ScrollToBottomButton } from './ScrollToBottomButton';
 export { NoConversationSelected } from './NoConversationSelected';
+export { PinnedMessagesBanner } from './PinnedMessagesBanner';
