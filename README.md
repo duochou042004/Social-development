@@ -301,4 +301,4 @@ docker compose up -d
 
 ## License
 
-This repository is currently private. Add a license file before distributing outside the project team.
+Released under the [MIT License](LICENSE).

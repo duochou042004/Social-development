@@ -20,6 +20,10 @@ public class ChatHub : Hub
     private readonly ILogger<ChatHub> _logger;
     private static readonly ConcurrentDictionary<Guid, string> _userConnections = new();
 
+    // Presence lookup used by the notifier to skip users who are currently connected
+    // (they already see messages in-app, so no email is needed).
+    public static bool IsUserOnline(Guid userId) => _userConnections.ContainsKey(userId);
+
     public ChatHub(
         IMessageService messageService,
         IConversationService conversationService,
