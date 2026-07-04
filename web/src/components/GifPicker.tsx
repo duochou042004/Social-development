@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Search, Loader, TrendingUp } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { apiService } from '../services';
 
 interface GiphyGif {
@@ -26,62 +27,26 @@ interface GifPickerProps {
 
 const GifPicker: React.FC<GifPickerProps> = ({ onSelect, onClose }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [gifs, setGifs] = useState<GiphyGif[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [showTrending, setShowTrending] = useState(true);
-  const searchTimeoutRef = useRef<number | undefined>(undefined);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
 
-  // Load trending GIFs on mount
+  // Debounce the search box (500ms); an empty query falls back to trending.
   useEffect(() => {
-    loadTrendingGifs();
-  }, []);
-
-  // Search GIFs when query changes
-  useEffect(() => {
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-
-    if (searchQuery.trim()) {
-      setShowTrending(false);
-      searchTimeoutRef.current = window.setTimeout(() => {
-        searchGifs(searchQuery);
-      }, 500); // Debounce 500ms
-    } else {
-      setShowTrending(true);
-      loadTrendingGifs();
-    }
-
-    return () => {
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
-    };
+    const trimmed = searchQuery.trim();
+    const timeout = window.setTimeout(() => setDebouncedQuery(trimmed), trimmed ? 500 : 0);
+    return () => clearTimeout(timeout);
   }, [searchQuery]);
 
-  const loadTrendingGifs = async () => {
-    setLoading(true);
-    try {
-      const response = await apiService.getTrendingGifs(30);
-      setGifs(response.data);
-    } catch (error) {
-      console.error('Failed to load trending GIFs:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const showTrending = debouncedQuery === '';
 
-  const searchGifs = async (query: string) => {
-    setLoading(true);
-    try {
-      const response = await apiService.searchGifs(query, 30);
-      setGifs(response.data);
-    } catch (error) {
-      console.error('Failed to search GIFs:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: gifs = [], isFetching: loading } = useQuery({
+    queryKey: ['gifs', debouncedQuery],
+    queryFn: async () => {
+      const response = showTrending
+        ? await apiService.getTrendingGifs(30)
+        : await apiService.searchGifs(debouncedQuery, 30);
+      return response.data as GiphyGif[];
+    },
+  });
 
   const handleGifClick = (gif: GiphyGif) => {
     onSelect(gif.images.downsized.url);
