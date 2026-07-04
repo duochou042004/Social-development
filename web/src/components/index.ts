@@ -30,3 +30,4 @@ export { Toast } from './Toast';
 export { ReadReceiptsModal } from './ReadReceiptsModal';
 export { GroupManagementModal } from './GroupManagementModal';
 export { ConversationSidebar } from './ConversationSidebar';
+export { MessageComposer } from './MessageComposer';
