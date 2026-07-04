@@ -3,8 +3,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using AspNetCoreRateLimit;
+using Serilog;
+using Serilog.Events;
 using MessagingApp.Api.Data;
 using MessagingApp.Api.Services;
+using MessagingApp.Api.HealthChecks;
 using MessagingApp.Api.Hubs;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
@@ -15,6 +18,15 @@ BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Structured logging via Serilog (console). Reads optional overrides from the
+// "Serilog" configuration section if present.
+builder.Host.UseSerilog((context, loggerConfig) => loggerConfig
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .ReadFrom.Configuration(context.Configuration)
+    .WriteTo.Console());
+
 // Add services to the container
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -23,6 +35,15 @@ builder.Services.AddSwaggerGen();
 // Consistent RFC 7807 error responses + global unhandled-exception handler
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<MessagingApp.Api.Middleware.GlobalExceptionHandler>();
+
+// Liveness/readiness health checks (readiness probes SQL Server and MongoDB).
+builder.Services.AddHealthChecks()
+    .AddTypeActivatedCheck<SqlServerHealthCheck>("sqlserver",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+        tags: new[] { "ready" })
+    .AddTypeActivatedCheck<MongoDbHealthCheck>("mongodb",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+        tags: new[] { "ready" });
 
 // Configure SQL Server
 builder.Services.AddDbContext<MessagingDbContext>(options =>
@@ -177,6 +198,9 @@ var app = builder.Build();
 // Global exception handling must sit at the front of the pipeline.
 app.UseExceptionHandler();
 
+// Structured HTTP request logging.
+app.UseSerilogRequestLogging();
+
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
@@ -228,6 +252,16 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
+
+// Liveness: process is up (no dependency checks). Readiness: dependencies reachable.
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = _ => false
+});
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
 
 // Initialize MongoDB indexes
 using (var scope = app.Services.CreateScope())
