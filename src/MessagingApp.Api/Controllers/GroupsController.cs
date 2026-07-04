@@ -15,12 +15,14 @@ public class GroupsController : ControllerBase
 {
     private readonly IGroupService _groupService;
     private readonly IHubContext<ChatHub> _hubContext;
+    private readonly IConnectionRegistry _connectionRegistry;
     private readonly ILogger<GroupsController> _logger;
 
-    public GroupsController(IGroupService groupService, IHubContext<ChatHub> hubContext, ILogger<GroupsController> logger)
+    public GroupsController(IGroupService groupService, IHubContext<ChatHub> hubContext, IConnectionRegistry connectionRegistry, ILogger<GroupsController> logger)
     {
         _groupService = groupService;
         _hubContext = hubContext;
+        _connectionRegistry = connectionRegistry;
         _logger = logger;
     }
 
@@ -433,7 +435,7 @@ public class GroupsController : ControllerBase
 
     private async Task NotifyUserAsync(Guid userId, string eventName, object payload)
     {
-        var connectionId = ChatHub.GetConnectionId(userId);
+        var connectionId = _connectionRegistry.TryGetConnection(userId, out var conn) ? conn : null;
         if (!string.IsNullOrWhiteSpace(connectionId))
         {
             await _hubContext.Clients.Client(connectionId).SendAsync(eventName, payload);

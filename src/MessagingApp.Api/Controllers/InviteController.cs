@@ -14,11 +14,13 @@ public class InviteController : ControllerBase
 {
     private readonly IGroupService _groupService;
     private readonly IHubContext<ChatHub> _hubContext;
+    private readonly IConnectionRegistry _connectionRegistry;
 
-    public InviteController(IGroupService groupService, IHubContext<ChatHub> hubContext)
+    public InviteController(IGroupService groupService, IHubContext<ChatHub> hubContext, IConnectionRegistry connectionRegistry)
     {
         _groupService = groupService;
         _hubContext = hubContext;
+        _connectionRegistry = connectionRegistry;
     }
 
     [HttpGet("{token}")]
@@ -49,7 +51,7 @@ public class InviteController : ControllerBase
         await _hubContext.Clients.Group($"conversation:{group.ConversationId}").SendAsync(eventName, payload);
         foreach (var member in group.Members)
         {
-            var connectionId = ChatHub.GetConnectionId(member.UserId);
+            var connectionId = _connectionRegistry.TryGetConnection(member.UserId, out var conn) ? conn : null;
             if (!string.IsNullOrWhiteSpace(connectionId))
             {
                 await _hubContext.Clients.Client(connectionId).SendAsync(eventName, payload);

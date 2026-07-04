@@ -17,12 +17,8 @@ public class ChatHub : Hub
     private readonly IUserService _userService;
     private readonly IGroupService _groupService;
     private readonly MessagingDbContext _dbContext;
+    private readonly IConnectionRegistry _connectionRegistry;
     private readonly ILogger<ChatHub> _logger;
-    private static readonly ConcurrentDictionary<Guid, string> _userConnections = new();
-
-    // Presence lookup used by the notifier to skip users who are currently connected
-    // (they already see messages in-app, so no email is needed).
-    public static bool IsUserOnline(Guid userId) => _userConnections.ContainsKey(userId);
 
     public ChatHub(
         IMessageService messageService,
@@ -30,6 +26,7 @@ public class ChatHub : Hub
         IUserService userService,
         IGroupService groupService,
         MessagingDbContext dbContext,
+        IConnectionRegistry connectionRegistry,
         ILogger<ChatHub> logger)
     {
         _messageService = messageService;
@@ -37,6 +34,7 @@ public class ChatHub : Hub
         _userService = userService;
         _groupService = groupService;
         _dbContext = dbContext;
+        _connectionRegistry = connectionRegistry;
         _logger = logger;
     }
 
@@ -45,8 +43,8 @@ public class ChatHub : Hub
         var userId = GetUserId();
         if (userId.HasValue)
         {
-            var oldConnectionId = _userConnections.TryGetValue(userId.Value, out var existing) ? existing : "none";
-            _userConnections[userId.Value] = Context.ConnectionId;
+            var oldConnectionId = _connectionRegistry.TryGetConnection(userId.Value, out var existing) ? existing : "none";
+            _connectionRegistry.SetConnection(userId.Value, Context.ConnectionId);
             await _userService.UpdateLastSeenAsync(userId.Value);
             _logger.LogInformation("User {UserId} connected with NEW connectionId {NewConnectionId} (replaced old: {OldConnectionId})", 
                 userId.Value, Context.ConnectionId, oldConnectionId);
@@ -89,7 +87,7 @@ public class ChatHub : Hub
                     // non-sender participant, so we deliberately do NOT bump it
                     // again here. Doing so would over-count after each reconnect.
 
-                    if (_userConnections.TryGetValue(message.SenderId, out var senderConnectionId))
+                    if (_connectionRegistry.TryGetConnection(message.SenderId, out var senderConnectionId))
                     {
                         await Clients.Client(senderConnectionId).SendAsync("MessageStatusUpdated", new
                         {
@@ -113,7 +111,7 @@ public class ChatHub : Hub
         var userId = GetUserId();
         if (userId.HasValue)
         {
-            _userConnections.TryRemove(userId.Value, out _);
+            _connectionRegistry.TryRemove(userId.Value, out _);
             await _userService.UpdateLastSeenAsync(userId.Value);
             _logger.LogInformation("User {UserId} disconnected", userId.Value);
         }
@@ -126,7 +124,7 @@ public class ChatHub : Hub
         var userId = GetUserId();
         if (userId.HasValue)
         {
-            var removed = _userConnections.TryRemove(userId.Value, out var removedConnectionId);
+            var removed = _connectionRegistry.TryRemove(userId.Value, out var removedConnectionId);
             await _userService.UpdateLastSeenAsync(userId.Value);
             _logger.LogWarning("⚠️ NotifyLogout called by User {UserId} with connectionId {CurrentConnectionId}. Removed from dict: {Removed}, RemovedConnectionId: {RemovedConnectionId}", 
                 userId.Value, Context.ConnectionId, removed, removedConnectionId ?? "null");
@@ -183,7 +181,7 @@ public class ChatHub : Hub
                 // / MessageRead handler will reset it.
                 await _conversationService.IncrementUnreadCountAsync(request.ConversationId, participant.Id);
 
-                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (_connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                 {
                     try
                     {
@@ -210,7 +208,7 @@ public class ChatHub : Hub
                         _logger.LogWarning(sendEx, "Failed to deliver message {MessageId} to participant {ParticipantId} via connectionId {ConnectionId} - removing stale connection",
                             message.Id, participant.Id, connectionId);
 
-                        _userConnections.TryRemove(participant.Id, out _);
+                        _connectionRegistry.TryRemove(participant.Id, out _);
                     }
                 }
             }
@@ -237,7 +235,7 @@ public class ChatHub : Hub
                         continue;
                     }
 
-                    if (_userConnections.TryGetValue(mentionedId, out var mentionConnId))
+                    if (_connectionRegistry.TryGetConnection(mentionedId, out var mentionConnId))
                     {
                         try
                         {
@@ -350,7 +348,7 @@ public class ChatHub : Hub
             // Notify all participants about the edit
             foreach (var participant in conversation.Participants)
             {
-                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (_connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                 {
                     await Clients.Client(connectionId).SendAsync("MessageEdited", message);
                 }
@@ -392,7 +390,7 @@ public class ChatHub : Hub
                 // Notify all participants about the deletion
                 foreach (var participant in conversation.Participants)
                 {
-                    if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                    if (_connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                     {
                         await Clients.Client(connectionId).SendAsync("MessageDeleted", new
                         {
@@ -446,7 +444,7 @@ public class ChatHub : Hub
             // Notify all participants about the reaction
             foreach (var participant in conversation.Participants)
             {
-                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (_connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                 {
                     await Clients.Client(connectionId).SendAsync("ReactionUpdated", new
                     {
@@ -489,7 +487,7 @@ public class ChatHub : Hub
             // Notify all participants about the reaction removal
             foreach (var participant in conversation.Participants)
             {
-                if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (_connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                 {
                     await Clients.Client(connectionId).SendAsync("ReactionUpdated", new
                     {
@@ -670,7 +668,7 @@ public class ChatHub : Hub
         {
             if (participant.Id == senderId) continue;
 
-            if (_userConnections.TryGetValue(participant.Id, out var connectionId))
+            if (_connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
             {
                 message.Status = "delivered";
                 await Clients.Client(connectionId).SendAsync("ReceiveMessage", message);
@@ -709,7 +707,7 @@ public class ChatHub : Hub
 
             foreach (var participant in conversation.Participants)
             {
-                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (participant.Id != userId.Value && _connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                 {
                     await Clients.Client(connectionId).SendAsync("UserTyping", new
                     {
@@ -762,7 +760,7 @@ public class ChatHub : Hub
                     
                     foreach (var participant in conversation.Participants)
                     {
-                        if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var senderConnectionId))
+                        if (participant.Id != userId.Value && _connectionRegistry.TryGetConnection(participant.Id, out var senderConnectionId))
                         {
                             await Clients.Client(senderConnectionId).SendAsync("MessageStatusUpdated", new
                             {
@@ -797,7 +795,7 @@ public class ChatHub : Hub
 
             foreach (var participant in conversation.Participants)
             {
-                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (participant.Id != userId.Value && _connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                 {
                     await Clients.Client(connectionId).SendAsync("ConversationMarkedAsRead", new
                     {
@@ -859,7 +857,7 @@ public class ChatHub : Hub
 
             foreach (var participant in conversation.Participants)
             {
-                if (participant.Id != userId.Value && _userConnections.TryGetValue(participant.Id, out var connectionId))
+                if (participant.Id != userId.Value && _connectionRegistry.TryGetConnection(participant.Id, out var connectionId))
                 {
                     await Clients.Client(connectionId).SendAsync("MessageStatusUpdated", new
                     {
@@ -888,12 +886,6 @@ public class ChatHub : Hub
         }
 
         return null;
-    }
-
-    public static string? GetConnectionId(Guid userId)
-    {
-        _userConnections.TryGetValue(userId, out var connectionId);
-        return connectionId;
     }
 
     private static string GetSignalRGroupName(Guid conversationId) => $"conversation:{conversationId}";
