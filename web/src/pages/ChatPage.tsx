@@ -26,7 +26,8 @@ import {
   PinnedMessagesBanner,
   ForwardMessageModal,
   CreateChannelModal,
-  ExploreChannelsModal
+  ExploreChannelsModal,
+  CreateGroupModal
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
 import { useUiStore } from '../stores/uiStore';
@@ -1788,51 +1789,24 @@ const ChatPage: React.FC = () => {
       />
 
       {/* Create Group Modal */}
-      {showCreateGroup && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="brutal-card bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-black text-xl flex items-center gap-2"><Users size={22} /> Create group</h3>
-              <button onClick={() => setShowCreateGroup(false)}><X size={24} /></button>
-            </div>
-            <div className="space-y-3">
-              <input value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name" className="brutal-input w-full" maxLength={120} />
-              <textarea value={groupDescription} onChange={(e) => setGroupDescription(e.target.value)} placeholder="Description (optional)" className="brutal-input w-full resize-none" rows={3} maxLength={1000} />
-              <div>
-                <p className="font-bold mb-2">Initial members</p>
-                <input value={memberSearchQuery} onChange={(e) => handleMemberSearch(e.target.value)} placeholder="Search users to add..." className="brutal-input w-full" />
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {selectedGroupMembers.map(member => (
-                    <button key={member.id} onClick={() => setSelectedGroupMembers(prev => prev.filter(item => item.id !== member.id))} className="brutal-badge-warning">
-                      {member.displayName} ×
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-2 space-y-2 max-h-48 overflow-y-auto">
-                  {memberSearchResults.map(result => (
-                    <button
-                      key={result.id}
-                      onClick={() => {
-                        setSelectedGroupMembers(prev => [...prev, result]);
-                        setMemberSearchResults(prev => prev.filter(item => item.id !== result.id));
-                      }}
-                      className="w-full conversation-item text-left"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Avatar user={result} size="sm" />
-                        <span className="font-bold">{result.displayName}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <button onClick={handleCreateGroup} disabled={!groupName.trim()} className="brutal-btn-primary w-full disabled:opacity-50">
-                Create group
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CreateGroupModal
+        open={showCreateGroup}
+        name={groupName}
+        onNameChange={setGroupName}
+        description={groupDescription}
+        onDescriptionChange={setGroupDescription}
+        memberSearchQuery={memberSearchQuery}
+        onMemberSearchChange={handleMemberSearch}
+        selectedMembers={selectedGroupMembers}
+        onRemoveMember={(id) => setSelectedGroupMembers(prev => prev.filter(item => item.id !== id))}
+        searchResults={memberSearchResults}
+        onAddMember={(user) => {
+          setSelectedGroupMembers(prev => [...prev, user]);
+          setMemberSearchResults(prev => prev.filter(item => item.id !== user.id));
+        }}
+        onClose={() => setShowCreateGroup(false)}
+        onSubmit={handleCreateGroup}
+      />
 
       {/* Create Channel Modal */}
       <CreateChannelModal
