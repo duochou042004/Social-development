@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth, useChat } from '../contexts';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Settings, X, MessageSquare, Send, Loader, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon, Users, Radio, UserPlus, Link, Pin, Shield, Ban, Trash2, LogOut, Eye, UserMinus, ChevronDown } from 'lucide-react';
+import { Menu, Settings, X, MessageSquare, Send, Image, Mic, Clock, Check, CheckCheck, Reply as ReplyIcon, Pencil, ImageIcon, Video, FileText, Music, Forward, Search as SearchIcon, Smile, Sticker as StickerIcon, Users, Radio, UserPlus, Link, Pin, Shield, Ban, Trash2, LogOut, Eye, UserMinus } from 'lucide-react';
 import { apiService } from '../services';
 import { 
   Avatar, 
@@ -19,7 +19,9 @@ import {
   SwipeableMessage,
   SwipeableConversation,
   GifPicker,
-  StickerPicker
+  StickerPicker,
+  TypingIndicator,
+  ScrollToBottomButton
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
 import { useUiStore } from '../stores/uiStore';
@@ -1468,43 +1470,21 @@ const ChatPage: React.FC = () => {
               )}
 
               {/* Typing Indicator */}
-              {typingUsersInCurrentConv.length > 0 && (
-                <div className="flex justify-start">
-                  <div className="brutal-badge-warning flex items-center gap-2">
-                    <Loader size={16} strokeWidth={2.5} className="animate-spin" />
-                    {(() => {
-                      if (currentConversation?.type === 'OneToOne') return 'typing...';
-                      const names = typingUsersInCurrentConv
-                        .map(uid => groupMembers.find(m => m.userId === uid)?.displayName)
-                        .filter((n): n is string => Boolean(n));
-                      if (names.length === 0) return 'typing...';
-                      if (names.length === 1) return `${names[0]} is typing...`;
-                      if (names.length === 2) return `${names[0]} and ${names[1]} are typing...`;
-                      return `${names[0]}, ${names[1]} and ${names.length - 2} more are typing...`;
-                    })()}
-                  </div>
-                </div>
-              )}
+              <TypingIndicator
+                typingUserIds={typingUsersInCurrentConv}
+                conversationType={currentConversation?.type}
+                groupMembers={groupMembers}
+              />
 
               <div ref={messagesEndRef} />
             </div>
 
             {/* Scroll-to-bottom pill */}
-            {(!isAtBottom || pendingNewCount > 0) && (
-              <button
-                type="button"
-                onClick={scrollToBottom}
-                className="absolute bottom-28 right-6 z-20 flex items-center gap-2 bg-black text-white border-2 border-black rounded-full px-4 py-2 shadow-[4px_4px_0_0_#000] hover:translate-y-[1px] hover:shadow-[3px_3px_0_0_#000] font-bold"
-                aria-label="Scroll to latest messages"
-              >
-                <ChevronDown size={18} strokeWidth={3} />
-                {pendingNewCount > 0 && (
-                  <span className="bg-yellow-300 text-black rounded-full px-2 py-0.5 text-xs font-black">
-                    {pendingNewCount} new
-                  </span>
-                )}
-              </button>
-            )}
+            <ScrollToBottomButton
+              visible={!isAtBottom || pendingNewCount > 0}
+              pendingNewCount={pendingNewCount}
+              onClick={scrollToBottom}
+            />
 
             {/* Message Input - Sticky at bottom */}
             <div className="border-t-4 border-black bg-white p-3 sm:p-4 flex-shrink-0">
