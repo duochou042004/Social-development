@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, type ReactNode }
 import type { ConversationListItem, Message, TypingIndicator, MessageMetadata } from '../types';
 import { apiService, signalRService, offlineQueueService, indexedDBService, browserNotifications } from '../services';
 import { useAuth } from './AuthContext';
+import { useOfflineSync } from '../hooks/useOfflineSync';
 
 interface ChatContextType {
   conversations: ConversationListItem[];
@@ -68,53 +69,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [isAuthenticated]);
 
   // Monitor online/offline status and sync pending messages
-  useEffect(() => {
-    if (!isAuthenticated) return;
-
-    const handleOnline = async () => {
-      console.log('🌐 Connection restored, syncing pending messages...');
-      await offlineQueueService.syncPendingMessages(
-        async (convId, content, replyId) => {
-          await signalRService.sendMessage({ conversationId: convId, content, type: 'text', replyToMessageId: replyId });
-        },
-        async (convId, type, mediaUrl, thumbnailUrl, metadata) => {
-          await signalRService.sendMediaMessage(convId, mediaUrl, type, thumbnailUrl, metadata);
-        }
-      );
-    };
-
-    const handleOffline = () => {
-      console.log('📵 Connection lost, messages will be queued');
-    };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    // Sync on mount if online
-    if (navigator.onLine) {
-      handleOnline();
-    }
-
-    // Periodic sync every 30 seconds
-    const syncInterval = setInterval(() => {
-      if (navigator.onLine && isAuthenticated) {
-        offlineQueueService.syncPendingMessages(
-          async (convId, content, replyId) => {
-            await signalRService.sendMessage({ conversationId: convId, content, type: 'text', replyToMessageId: replyId });
-          },
-          async (convId, type, mediaUrl, thumbnailUrl, metadata) => {
-            await signalRService.sendMediaMessage(convId, mediaUrl, type, thumbnailUrl, metadata);
-          }
-        );
-      }
-    }, 30000);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-      clearInterval(syncInterval);
-    };
-  }, [isAuthenticated]);
+  useOfflineSync(isAuthenticated);
 
   // Setup SignalR event handlers
   useEffect(() => {
