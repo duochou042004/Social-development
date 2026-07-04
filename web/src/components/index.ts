@@ -22,3 +22,4 @@ export { TypingIndicator } from './TypingIndicator';
 export { ScrollToBottomButton } from './ScrollToBottomButton';
 export { NoConversationSelected } from './NoConversationSelected';
 export { PinnedMessagesBanner } from './PinnedMessagesBanner';
+export { ForwardMessageModal } from './ForwardMessageModal';
