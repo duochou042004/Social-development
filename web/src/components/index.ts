@@ -25,3 +25,4 @@ export { PinnedMessagesBanner } from './PinnedMessagesBanner';
 export { ForwardMessageModal } from './ForwardMessageModal';
 export { CreateChannelModal } from './CreateChannelModal';
 export { ExploreChannelsModal } from './ExploreChannelsModal';
+export { CreateGroupModal } from './CreateGroupModal';
