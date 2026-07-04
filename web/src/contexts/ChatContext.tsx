@@ -3,6 +3,7 @@ import type { ConversationListItem, Message, TypingIndicator, MessageMetadata } 
 import { apiService, signalRService, offlineQueueService, indexedDBService, browserNotifications } from '../services';
 import { useAuth } from './AuthContext';
 import { useOfflineSync } from '../hooks/useOfflineSync';
+import { useUiStore } from '../stores/uiStore';
 
 interface ChatContextType {
   conversations: ConversationListItem[];
@@ -12,7 +13,6 @@ interface ChatContextType {
   loadingConversations: boolean;
   loadingMessages: boolean;
   replyingTo: Message | null;
-  error: string | null;
   setCurrentConversation: (id: string | null) => Promise<void>;
   loadConversations: () => Promise<void>;
   loadMessages: (conversationId: string, skip?: number) => Promise<void>;
@@ -32,7 +32,6 @@ interface ChatContextType {
   cancelReply: () => void;
   forwardMessage: (messageId: string, toConversationIds: string[], comment?: string) => Promise<void>;
   pinnedChangeSignal: number;
-  clearError: () => void;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -46,7 +45,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loadingConversations, setLoadingConversations] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Error/toast state lives in the UI store (Zustand), decoupled from chat data.
+  const setError = useUiStore((s) => s.setError);
   const [pinnedChangeSignal, setPinnedChangeSignal] = useState(0);
 
   // Load conversations when authenticated
@@ -65,6 +65,9 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setMessages([]);
       setTypingUsers(new Map());
       setReplyingTo(null);
+      // Error state is now global (Zustand), so clear it explicitly on logout
+      // (previously reset by the provider remount).
+      setError(null);
     }
   }, [isAuthenticated]);
 
@@ -1000,8 +1003,6 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const clearError = () => setError(null);
-
   return (
     <ChatContext.Provider
       value={{
@@ -1012,7 +1013,6 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         loadingConversations,
         loadingMessages,
         replyingTo,
-        error,
         setCurrentConversation,
         loadConversations,
         loadMessages,
@@ -1032,7 +1032,6 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         cancelReply,
         forwardMessage,
         pinnedChangeSignal,
-        clearError,
       }}
     >
       {children}
