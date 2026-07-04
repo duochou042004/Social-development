@@ -47,4 +47,24 @@ public class BrevoEmailSenderTests
 
         Assert.False(sent);
     }
+
+    [Fact]
+    public async Task Notification_NoApiKey_InDevelopment_UsesDevFallback()
+    {
+        var sender = CreateSender(apiKey: "", environmentName: Environments.Development);
+
+        var sent = await sender.SendNotificationEmailAsync("user@example.com", "New message", "Hi there");
+
+        Assert.True(sent);
+    }
+
+    [Fact]
+    public async Task Notification_NoApiKey_InProduction_Fails()
+    {
+        var sender = CreateSender(apiKey: "", environmentName: Environments.Production);
+
+        var sent = await sender.SendNotificationEmailAsync("user@example.com", "New message", "Hi there");
+
+        Assert.False(sent);
+    }
 }

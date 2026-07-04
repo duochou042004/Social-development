@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using MessagingApp.Api.Data;
+using MessagingApp.Api.Hubs;
 using MessagingApp.Api.Models;
 
 namespace MessagingApp.Api.Services;
@@ -28,16 +29,15 @@ public interface IPushNotificationService
 }
 
 /// <summary>
-/// Stub push provider. Logs notifications to console and keeps an in-memory
-/// per-user debounce window (5s) to aggregate group bursts into a single
-/// "X new messages in <Group>" notification — same UX strategy as
-/// Messenger/Telegram. Swap with FCM/APNS provider later by replacing
-/// <see cref="DispatchAsync"/>.
+/// Email-based notifier. Keeps an in-memory per-user debounce window (5s) to
+/// aggregate bursts into a single notification (same UX strategy as
+/// Messenger/Telegram), then emails the recipient via Brevo — but only when they
+/// are offline, since online users already see messages in-app.
 /// </summary>
-public class ConsolePushNotificationService : IPushNotificationService
+public class EmailNotificationService : IPushNotificationService
 {
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<ConsolePushNotificationService> _logger;
+    private readonly ILogger<EmailNotificationService> _logger;
 
     private static readonly TimeSpan AggregationWindow = TimeSpan.FromSeconds(5);
 
@@ -51,7 +51,7 @@ public class ConsolePushNotificationService : IPushNotificationService
 
     private readonly ConcurrentDictionary<(Guid UserId, Guid ConversationId), PendingBucket> _buckets = new();
 
-    public ConsolePushNotificationService(IServiceScopeFactory scopeFactory, ILogger<ConsolePushNotificationService> logger)
+    public EmailNotificationService(IServiceScopeFactory scopeFactory, ILogger<EmailNotificationService> logger)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
@@ -143,34 +143,33 @@ public class ConsolePushNotificationService : IPushNotificationService
 
     private async Task DispatchAsync(PendingBucket bucket)
     {
+        // Online users already see the message in-app; don't email them.
+        if (ChatHub.IsUserOnline(bucket.UserId))
+        {
+            _logger.LogDebug("Skipping email notification for online user {UserId}", bucket.UserId);
+            return;
+        }
+
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
 
-        var tokens = await db.DeviceTokens
-            .Where(t => t.UserId == bucket.UserId)
-            .Select(t => new { t.Token, t.Platform })
-            .ToListAsync();
+        var email = await db.Users
+            .Where(u => u.Id == bucket.UserId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync();
 
         var title = bucket.Last.Title;
         var body = bucket.Count > 1
             ? $"{bucket.Count} new messages: {bucket.Last.Body}"
             : bucket.Last.Body;
 
-        if (tokens.Count == 0)
+        if (string.IsNullOrWhiteSpace(email))
         {
-            _logger.LogInformation("[PUSH/no-token] user={UserId} title=\"{Title}\" body=\"{Body}\"",
-                bucket.UserId, title, body);
+            _logger.LogInformation("[NOTIFY/no-email] user={UserId} title=\"{Title}\"", bucket.UserId, title);
             return;
         }
 
-        foreach (var t in tokens)
-        {
-            // Real provider would POST to FCM/APNS here. Stub logs only.
-            _logger.LogInformation(
-                "[PUSH/{Platform}] user={UserId} token={TokenPrefix}... title=\"{Title}\" body=\"{Body}\" conv={ConvId}",
-                t.Platform, bucket.UserId,
-                t.Token.Length > 12 ? t.Token[..12] : t.Token,
-                title, body, bucket.ConversationId);
-        }
+        var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        await emailSender.SendNotificationEmailAsync(email, title, body);
     }
 }
