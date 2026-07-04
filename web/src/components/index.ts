@@ -31,3 +31,4 @@ export { ReadReceiptsModal } from './ReadReceiptsModal';
 export { GroupManagementModal } from './GroupManagementModal';
 export { ConversationSidebar } from './ConversationSidebar';
 export { MessageComposer } from './MessageComposer';
+export { MessageList } from './MessageList';
