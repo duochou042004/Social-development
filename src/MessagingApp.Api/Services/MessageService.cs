@@ -832,7 +832,7 @@ public class MessageService : IMessageService
                 .FirstOrDefaultAsync();
             var senderName = sender?.DisplayName ?? "Someone";
 
-            var preview = BuildPreview(message);
+            var preview = MessagePreview.Build(message);
 
             List<Guid> recipients;
             string title;
@@ -900,16 +900,4 @@ public class MessageService : IMessageService
         }
     }
 
-    private static string BuildPreview(Message message) => message.Type switch
-    {
-        "image" => "Sent a photo",
-        "video" => "Sent a video",
-        "voice" => "Sent a voice message",
-        "sticker" => "Sent a sticker",
-        "gif" => "Sent a GIF",
-        "file" => $"Sent a file{(string.IsNullOrEmpty(message.Metadata?.FileName) ? string.Empty : ": " + message.Metadata.FileName)}",
-        _ => string.IsNullOrWhiteSpace(message.Content)
-            ? "New message"
-            : (message.Content!.Length > 120 ? message.Content[..117] + "..." : message.Content),
-    };
 }
