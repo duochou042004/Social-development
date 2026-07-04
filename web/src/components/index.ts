@@ -27,3 +27,4 @@ export { CreateChannelModal } from './CreateChannelModal';
 export { ExploreChannelsModal } from './ExploreChannelsModal';
 export { CreateGroupModal } from './CreateGroupModal';
 export { Toast } from './Toast';
+export { ReadReceiptsModal } from './ReadReceiptsModal';
