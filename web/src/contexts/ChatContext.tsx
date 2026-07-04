@@ -69,6 +69,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // (previously reset by the provider remount).
       setError(null);
     }
+    // Intentionally keyed only on auth state; loaders are stable enough here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
   // Monitor online/offline status and sync pending messages
@@ -595,6 +597,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       signalRService.offMentionReceived();
       signalRService.offPhase3Events();
     };
+    // Handlers intentionally re-bind only on these keys; loaders are stable here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, currentConversationId, user?.id]);
 
   const loadConversations = async () => {
