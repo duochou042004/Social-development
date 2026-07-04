@@ -24,7 +24,9 @@ import {
   ScrollToBottomButton,
   NoConversationSelected,
   PinnedMessagesBanner,
-  ForwardMessageModal
+  ForwardMessageModal,
+  CreateChannelModal,
+  ExploreChannelsModal
 } from '../components';
 import { groupMessagesByDate, formatMessageTime } from '../utils';
 import { useUiStore } from '../stores/uiStore';
@@ -1833,64 +1835,30 @@ const ChatPage: React.FC = () => {
       )}
 
       {/* Create Channel Modal */}
-      {showCreateChannel && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="brutal-card bg-white w-full max-w-lg">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-black text-xl flex items-center gap-2"><Radio size={22} /> Create channel</h3>
-              <button onClick={() => setShowCreateChannel(false)}><X size={24} /></button>
-            </div>
-            <div className="space-y-3">
-              <input value={channelName} onChange={(e) => setChannelName(e.target.value)} placeholder="Channel name" className="brutal-input w-full" maxLength={120} />
-              <textarea value={channelDescription} onChange={(e) => setChannelDescription(e.target.value)} placeholder="Description (optional)" className="brutal-input w-full resize-none" rows={3} maxLength={1000} />
-              <input value={channelCategory} onChange={(e) => setChannelCategory(e.target.value)} placeholder="Category (optional)" className="brutal-input w-full" maxLength={80} />
-              <label className="flex items-center gap-2 font-bold">
-                <input type="checkbox" checked={channelIsPublic} onChange={(e) => setChannelIsPublic(e.target.checked)} />
-                Public discoverable channel
-              </label>
-              <button onClick={handleCreateChannel} disabled={!channelName.trim()} className="brutal-btn-primary w-full disabled:opacity-50">
-                Create channel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CreateChannelModal
+        open={showCreateChannel}
+        name={channelName}
+        onNameChange={setChannelName}
+        description={channelDescription}
+        onDescriptionChange={setChannelDescription}
+        category={channelCategory}
+        onCategoryChange={setChannelCategory}
+        isPublic={channelIsPublic}
+        onIsPublicChange={setChannelIsPublic}
+        onClose={() => setShowCreateChannel(false)}
+        onSubmit={handleCreateChannel}
+      />
 
       {/* Explore Channels Modal */}
-      {showExploreChannels && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="brutal-card bg-white w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-black text-xl flex items-center gap-2"><Radio size={22} /> Explore channels</h3>
-              <button onClick={() => setShowExploreChannels(false)}><X size={24} /></button>
-            </div>
-            <div className="flex gap-2 mb-3">
-              <input value={channelExploreQuery} onChange={(event) => setChannelExploreQuery(event.target.value)} placeholder="Search public channels..." className="brutal-input flex-1" />
-              <button onClick={handleExploreChannels} className="brutal-btn-primary px-4">Search</button>
-            </div>
-            <div className="space-y-2 overflow-y-auto">
-              {channels.length === 0 ? (
-                <p className="font-bold text-gray-500 text-center py-8">No public channels found</p>
-              ) : channels.map(channel => (
-                <div key={channel.id} className="border-2 border-black rounded-xl p-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-black truncate">{channel.name}</p>
-                    <p className="text-xs font-bold text-gray-600 truncate">{channel.subscriberCount} subscribers · {channel.category || 'General'}</p>
-                    {channel.description && <p className="text-xs text-gray-500 truncate">{channel.description}</p>}
-                  </div>
-                  <button
-                    onClick={() => handleSubscribeChannel(channel)}
-                    disabled={channel.isSubscribed}
-                    className="brutal-btn-primary text-xs px-3 py-2 disabled:opacity-50"
-                  >
-                    {channel.isSubscribed ? 'Subscribed' : 'Subscribe'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <ExploreChannelsModal
+        open={showExploreChannels}
+        query={channelExploreQuery}
+        onQueryChange={setChannelExploreQuery}
+        channels={channels}
+        onSearch={handleExploreChannels}
+        onSubscribe={handleSubscribeChannel}
+        onClose={() => setShowExploreChannels(false)}
+      />
 
       {/* Group / Channel Management Modal */}
       {showGroupInfo && activeGroup && (
