@@ -25,7 +25,10 @@ public class OtpService : IOtpService
         _logger = logger;
     }
 
-    private static string CacheKey(string identifier) => $"otp:{identifier.Trim().ToLowerInvariant()}";
+    // internal so non-production test-support code (TestingSupportController) can
+    // read the same cache entry using the exact same key normalization, keeping a
+    // single source of truth for the OTP key format. Behavior is unchanged.
+    internal static string CacheKey(string identifier) => $"otp:{identifier.Trim().ToLowerInvariant()}";
 
     public async Task<string> GenerateOtpAsync(string identifier)
     {
