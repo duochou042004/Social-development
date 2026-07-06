@@ -23,4 +23,12 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
+  {
+    // Playwright config + E2E specs run under Node, not the browser, so they need
+    // Node globals (e.g. `process`) instead of browser globals.
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 ])
