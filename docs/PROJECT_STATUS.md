@@ -1,0 +1,407 @@
+# Project Status — Single Source of Truth
+
+- Repository: `tduo1404pty1802/Social-development`
+- Primary integration branch: `develop` (all work merges here; `main` is release-only, currently behind)
+- Last updated: 2026-07-06
+- Purpose: This document is the authoritative handoff for future Claude sessions. A new session should be able to continue development using only this file plus the repository. Keep it updated as work lands.
+
+> If anything in this document conflicts with the code, the code wins — but then fix this document in the same PR.
+
+---
+
+## 0. TL;DR for a new session
+
+- Real-time messaging platform: **ASP.NET Core 8 API + SignalR** backend, **React 19 + TypeScript + Vite** frontend, **SQL Server + MongoDB + Redis**.
+- Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
+- The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
+- `develop` is green: **0-warning Release build, 76/76 backend tests, clean eslint + tsc, Vite build passes.**
+- **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
+- The biggest open item is a **Playwright E2E harness** (§14) — needed to safely verify authenticated frontend flows, which the current sandbox cannot runtime-test.
+
+---
+
+## 1. Current Project Architecture
+
+### 1.1 High-level
+
+```
+Social-development
+├── src/MessagingApp.Api        ASP.NET Core 8 Web API + SignalR hub
+│   ├── Controllers             REST endpoints (Auth, Users, Conversations, Messages,
+│   │                           Groups, Channels, Invite, Media, Gifs, Stickers, Notifications)
+│   ├── Hubs                    ChatHub (SignalR realtime gateway)
+│   ├── Services                Application services + interfaces
+│   ├── Validators              FluentValidation validators (auth DTOs)
+│   ├── Middleware              GlobalExceptionHandler (RFC 7807 ProblemDetails)
+│   ├── HealthChecks            SQL/Mongo/Redis readiness checks
+│   ├── Models                  SQL (EF Core) + MongoDB models
+│   ├── Data                    MessagingDbContext (EF/SQL), MongoDbContext, settings
+│   ├── Migrations              EF Core migrations + StickerSeeder
+│   └── Program.cs              Composition root / middleware pipeline
+├── web                         React 19 + TypeScript + Vite frontend
+│   ├── src/components          Presentational + shared UI components (35 files)
+│   ├── src/contexts            AuthContext, ChatContext (thin providers)
+│   ├── src/hooks               useSignalRChatEvents, useChatActions, useOfflineSync
+│   ├── src/stores              Zustand stores (uiStore, stickerUiStore)
+│   ├── src/services            api (axios), signalr, indexedDB, offlineQueue, browserNotifications
+│   ├── src/pages               Route-level pages (ChatPage, Login, Register, Profile, Settings, InviteJoin)
+│   ├── src/config.ts           VITE_SERVER_URL-driven runtime config (API/hub/media origins)
+│   └── src/types               Shared TS contracts
+├── tests/MessagingApp.Tests    xUnit unit + integration tests (targets net10.0)
+├── docs                        Assessment, this status doc, phase docs, GIF setup
+├── scripts                     mongo-init.js
+├── .github/workflows/ci.yml    GitHub Actions CI
+├── docker-compose.yml          Local SQL Server, MongoDB, Redis
+├── src/MessagingApp.Api/Dockerfile   Multi-stage API image
+├── web/Dockerfile              Multi-stage web image (Vite build -> nginx)
+├── LICENSE                     MIT
+└── MessagingApp.sln            Solution (API + test project)
+```
+
+### 1.2 Data stores & their roles
+
+- **SQL Server (EF Core)** — identities/users, conversations, group & channel metadata, memberships/roles, invite links, pinned messages, refresh tokens, sticker packs, device tokens. Migrations applied automatically at startup (skipped under the `Testing` environment).
+- **MongoDB (MongoDB.Driver 3.0)** — message documents (content, media metadata, replies, reactions, mentions, pinned status, system-message metadata, channel view counts, read-receipt user IDs). Indexes created at startup.
+- **Redis** — (a) SignalR backplane for horizontal fan-out, (b) OTP distributed cache (`IDistributedCache`), (c) readiness health check target. All optional: if `RedisConnection` is unset, SignalR runs single-instance and OTP uses an in-memory distributed cache.
+
+### 1.3 Runtime / target framework note (IMPORTANT)
+
+- The API targets **net8.0** with `<RollForward>Major</RollForward>`. On this machine only the **.NET 10 runtime/SDK** is installed, so the API actually runs on .NET 10 at runtime.
+- The **test project targets net10.0** and uses **`Microsoft.AspNetCore.Mvc.Testing` 10.0.0** so `TestHost` matches the loaded runtime. This avoids the `System.Text.Json` `UnflushedBytes` TestHost incompatibility that occurs when a net8 TestHost is paired with the net10 runtime. **Do not downgrade the test project to net8** unless a real .NET 8 runtime is guaranteed. See §16.
+
+---
+
+## 2. Completed Backend Work
+
+### 2.1 Authentication (email OTP via Brevo)
+
+- **Email is the account identifier.** `User.Email` (nullable, filtered-unique index); `PhoneNumber` kept as optional profile data with a filtered-unique index (`<> ''`). Migration: `AddEmailAuthentication`.
+- **OTP flow:** `POST /api/auth/send-otp` generates a crypto-random 6-digit code, stores it in `IDistributedCache` (Redis when configured, else in-memory) with a 5-minute TTL, and delivers it via **Brevo transactional email**. The OTP is **never returned in the response and never logged** (except a Development-only fallback that logs it when no Brevo key is configured, so local dev/tests work).
+- `OtpService`: crypto-random codes, constant-time compare (`CryptographicOperations.FixedTimeEquals`), single-use, case-insensitive identifier.
+- `IEmailSender` → `BrevoEmailSender`: `SendOtpEmailAsync` + `SendNotificationEmailAsync`; posts to `https://api.brevo.com/v3/smtp/email` with an `api-key` header; HTML-encoded bodies; Development logs instead of sending when no key.
+- **JWT + HttpOnly refresh cookie:** access token in the response body (short-lived), refresh token issued as an **HttpOnly cookie** (`Secure` + `SameSite=None` over HTTPS, `Lax` over local HTTP), removed from the body. `refresh-token` and `logout` read the cookie; refresh rotates it; logout clears it.
+- **Production JWT-secret guard:** the app refuses to start in Production if `JwtSettings:Secret` is empty or still the built-in development value.
+
+### 2.2 Security hardening (P0 complete)
+
+- OTP leak removed (see above).
+- Secrets: JWT secret / connection strings / Brevo key are read from configuration/environment; `appsettings.json` holds dev-only defaults and empty placeholders; `appsettings.Example.json` and `.env.example` document env overrides. `appsettings.Development.json` is gitignored.
+- Distributed OTP store (Redis) — see above.
+- Upload hardening: `MediaService.UploadFileAsync` enforces a document-extension whitelist (rejects `.exe`/`.html`/`.svg`, etc.); static responses send `X-Content-Type-Options: nosniff`; files under `/media/files/` are served with `Content-Disposition: attachment`.
+- IP rate limiting (`AspNetCoreRateLimit`) per-endpoint, stricter on OTP/login/register; `/health` and `/health/ready` are whitelisted; disabled entirely under the `Testing` environment.
+
+### 2.3 Production-readiness (P1 complete)
+
+- **Global exception handling:** `Middleware/GlobalExceptionHandler` (`IExceptionHandler`) + `AddProblemDetails()` → uniform **RFC 7807** responses with a `traceId`; exception detail only outside Production. Wired with `app.UseExceptionHandler()` at the front of the pipeline.
+- **Dockerfiles:** multi-stage API (`src/MessagingApp.Api/Dockerfile`, SDK build → aspnet runtime, listens on 8080) and web (`web/Dockerfile`, Vite build → nginx with SPA fallback `web/nginx.conf`; `VITE_SERVER_URL` build arg). `.dockerignore` at root and `web/.dockerignore`.
+
+### 2.4 Observability + validation (P2)
+
+- **Serilog** structured console logging + `UseSerilogRequestLogging()`; `Microsoft.AspNetCore` noise dropped to Warning.
+- **Health checks:** `GET /health` (liveness, no dependency checks) and `GET /health/ready` (readiness: SQL via `CanConnect`, Mongo via `PingAsync`, Redis via a shared `IConnectionMultiplexer` with `AbortOnConnectFail=false` so it never blocks startup).
+- **FluentValidation** for the auth DTOs (single source of truth; data-annotations removed from those DTOs). `AddFluentValidationAutoValidation()` populates ModelState so `[ApiController]` still returns automatic 400 ProblemDetails.
+
+### 2.5 Notifications
+
+- `EmailNotificationService` (implements `IPushNotificationService`): keeps a 5s burst-aggregation window, then emails the recipient via Brevo — **only when the recipient is offline** (checked via `IConnectionRegistry.IsOnline`). Online users see messages in-app; no email spam. The old SMS/device-token push path is gone.
+
+### 2.6 Backend decomposition (extracted, test-backed)
+
+- `IConnectionRegistry` / `ConnectionRegistry` — connection/presence registry extracted from `ChatHub` (singleton; used by the hub, the notifier, and the Channels/Groups/Invite controllers). Removed all static hub state.
+- `GroupPermissions` (static) — pure group role rules (`IsElevated`, `CanRemoveMember`, `CanManageGroupInfo`, `CanAddMembers`) extracted from `GroupService`. 17 unit tests.
+- `MessagePreview` (static) — pure notification/preview text builder extracted from `MessageService`. 8 unit tests.
+
+---
+
+## 3. Completed Frontend Work
+
+### 3.1 Auth flow
+
+- Email-based Login/Register pages (send-otp → OTP → login/register); dev "OTP is …" banner removed; `sendOtp` response no longer carries the OTP.
+- `AuthContext`: stores only the short-lived access token in `localStorage`; the refresh token is an HttpOnly cookie (never touched by JS). `axios` uses `withCredentials: true` and does a single silent cookie-based refresh on 401.
+- Profile page shows email (the account identifier).
+
+### 3.2 Configurable server origin
+
+- `web/src/config.ts` derives `API_BASE_URL`, `HUB_URL`, and `SERVER_URL` (media/avatars) from **`VITE_SERVER_URL`** (default `http://localhost:5071`). No hardcoded `localhost` remains in `api.ts`, `signalr.ts`, `Avatar.tsx`, `AvatarUpload.tsx`. Template: `web/.env.example`. `vite-env.d.ts` types the env var.
+
+### 3.3 ChatContext decomposition (1094 → 216 lines)
+
+`ChatContext` is now a thin provider that composes hooks/stores:
+- `useAuth()` — auth state.
+- `useUiStore` (Zustand) — error/toast state (`error`, `setError`, `clearError`).
+- `useOfflineSync(isAuthenticated)` — online/offline listeners + 30s periodic offline-queue flush.
+- `useChatActions({...})` — message-mutation actions (send/media/image/edit/delete/react/typing/markAsRead/create/search/reply/cancel/forward + setCurrentConversation + loaders). Returns the action set; the provider spreads it into the context value.
+- `useSignalRChatEvents({...})` — all realtime SignalR event handlers (receive/sent/typing/status/read/edit/delete/reaction/conversation/group/channel-post/mention/viewers). Bound after the loaders it depends on.
+
+### 3.4 ChatPage decomposition (2218 → 1291 lines)
+
+All four large view blocks extracted into presentational components (state stays owned by ChatPage). See §6 for the full list. ChatPage now holds the page container: state declarations, effects/handlers, and composition of the extracted components. It still contains ~33 `apiService.` calls (group/channel management data flows) — see §12.
+
+---
+
+## 4. CI/CD Pipeline
+
+File: `.github/workflows/ci.yml`. Triggers: push to `develop`/`feature/**`, PRs to `develop`/`main`.
+
+- **Backend job** (`ubuntu-latest`): `actions/setup-dotnet@v4` installing **both `8.0.x` and `10.0.x`** (8.0 targeting pack for the API, 10.0 SDK/runtime for the net10 test project) → `dotnet restore` → `dotnet build --configuration Release --no-restore` → `dotnet test tests/MessagingApp.Tests/... --configuration Release --no-build`.
+- **Frontend job** (`ubuntu-latest`, working-directory `web`): `actions/setup-node@v4` (node 20, npm cache) → `npm ci` → `npm run lint` → `npx tsc -b` → `npm run build` (real Vite production build).
+
+Notes:
+- CI passes on **warnings** (eslint exits 0 on warnings); build/test failures are the gate. The project keeps lint at 0 warnings (intentional `exhaustive-deps` effects have explicit `eslint-disable-next-line`).
+- Harmless annotations: "Node.js 20 is deprecated" (setup actions), and NuGet audit advisories are suppressed on the test-only project (`<NuGetAudit>false</NuGetAudit>`).
+- **Merge discipline:** every change goes through a PR; merge only after CI is green.
+
+---
+
+## 5. Test Strategy
+
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **76 tests total**, all green.
+
+### 5.1 Unit tests
+
+- `OtpServiceTests` — generate/validate, wrong code, single-use, unknown identifier, case-insensitivity.
+- `AuthServiceTests` — register/login via EF InMemory + a `FakeDistributedCache`; email normalization; duplicate/invalid-OTP/unknown-user paths.
+- `AuthControllerTests` — **regression: send-otp never leaks the OTP**; email normalization; 502 on email-delivery failure; register sets the HttpOnly refresh cookie and omits the token from the body.
+- `AuthValidatorTests` — FluentValidation rules for the auth DTOs.
+- `BrevoEmailSenderTests` — Development dev-fallback returns true; Production fails without a key; both for OTP and notification emails.
+- `GlobalExceptionHandlerTests` — 500 ProblemDetails + traceId; no message leak in Production; detail present in Development.
+- `GroupPermissionsTests` (17) — role hierarchy, edit/add settings, banned/non-member cases.
+- `MessagePreviewTests` (8) — media labels, file name, text fallback, 120-char truncation.
+- `ConnectionRegistryTests` — set/overwrite/remove/presence.
+- `MediaServiceTests` — upload extension whitelist (rejects `.exe`/`.html`/`.svg`/no-extension; accepts `.txt`/`.pdf`/`.zip`).
+
+### 5.2 Integration tests (`Integration/`)
+
+- `ApiWebApplicationFactory` — boots the real API pipeline in-memory (`WebApplicationFactory<Program>`) under the `Testing` environment (skips DB migrate / Mongo index init / rate limiting). Overrides `MessagingDbContext` → EF InMemory, `IDistributedCache` → in-memory, `IEmailSender` → `FakeEmailSender` (captures OTPs).
+- `AuthFlowIntegrationTests` — full auth flow over real HTTP (send-otp → register → call a JWT-protected endpoint → cookie-based refresh), 401 without token, 401 refresh without cookie, 400 ProblemDetails on invalid input, `/health` liveness.
+
+### 5.3 Manual smoke tests performed during development
+
+- Backend E2E against the real docker-compose stack: migration applies; register/login; HttpOnly cookie login→refresh→logout; upload rejection + headers; `/health` + `/health/ready` (incl. Redis-down → 503); a real `@microsoft/signalr` client connect/disconnect (exercises the hub + `ConnectionRegistry`).
+- Frontend **mount-render smoke**: build the web image, serve `dist` on port **5173** (a CORS-allowed origin) via `python3 -m http.server`, use the Claude Preview MCP to load the app and confirm the login page renders with `ChatProvider` + all hooks mounted and **zero console errors**. See §15 for why this only covers the unauthenticated/mount path.
+
+### 5.4 Not yet implemented
+
+- **Playwright E2E** (browser, authenticated flows). See §14.
+
+---
+
+## 6. Extracted Components / Hooks / Services
+
+### 6.1 Frontend components (`web/src/components`, 35 files)
+
+Extracted during modernization (presentational; state owned by parent unless noted):
+- `TypingIndicator`, `ScrollToBottomButton`, `NoConversationSelected`, `PinnedMessagesBanner`, `Toast`
+- `ForwardMessageModal`, `CreateChannelModal`, `ExploreChannelsModal`, `CreateGroupModal`, `ReadReceiptsModal`, `GroupManagementModal`
+- `ConversationSidebar` (left sidebar: header, user info, search, conversation/search-result list)
+- `MessageComposer` (reply/edit indicators, voice/media/gif/sticker buttons, textarea + mention suggestions, send)
+- `MessageList` (date separators, message bubbles with media/reactions/status/read-receipts, swipeable reply/delete, typing indicator)
+
+Pre-existing components (kept): `Avatar`, `AvatarUpload`, `DateSeparator`, `ErrorBoundary`, `ErrorToast`, `GifPicker` (TanStack Query), `ImageViewer`, `LazyEmojiPicker`, `LoadingSkeleton`, `MediaMessageBubble`, `MediaPicker`, `MessageContextMenu`, `MessageSearch`, `PrivacySettings`, `ReactionPicker`, `StickerPicker` (TanStack Query + Zustand), `SwipeableConversation`, `SwipeableMessage`, `VideoPlayer`, `VoicePlayer`, `VoiceRecorder`.
+
+All exported via `web/src/components/index.ts` (barrel).
+
+### 6.2 Frontend hooks (`web/src/hooks`)
+
+- `useSignalRChatEvents.ts` — realtime SignalR event binding (extracted from ChatContext).
+- `useChatActions.ts` — message-mutation actions (extracted from ChatContext).
+- `useOfflineSync.ts` — offline-queue sync effect.
+
+### 6.3 Frontend stores (`web/src/stores`, Zustand)
+
+- `uiStore.ts` — global error/toast (`error`, `setError`, `clearError`).
+- `stickerUiStore.ts` — persisted `lastPackId` for the sticker picker.
+
+### 6.4 Backend services extracted
+
+- `Services/ConnectionRegistry.cs` (`IConnectionRegistry`) — presence/connection registry.
+- `Services/GroupPermissions.cs` — pure group role rules.
+- `Services/MessagePreview.cs` — pure preview-text builder.
+- `Services/EmailSender.cs` (`IEmailSender` / `BrevoEmailSender`) + `Services/BrevoSettings.cs`.
+- `Middleware/GlobalExceptionHandler.cs`, `HealthChecks/*`, `Validators/AuthRequestValidators.cs`.
+
+---
+
+## 7. TanStack Query & Zustand Migration Status
+
+**Adopted incrementally; the realtime chat core is intentionally NOT on TanStack Query yet.**
+
+- `QueryClientProvider` is installed at the app root (`web/src/App.tsx`) with defaults: `staleTime: 60_000`, `retry: 1`, `refetchOnWindowFocus: false`.
+- **On TanStack Query:** `StickerPicker` (sticker packs + stickers) and `GifPicker` (trending + debounced search). These are read-only, self-contained.
+- **On Zustand:** app-level error/toast (`uiStore`), sticker last-pack UI (`stickerUiStore`).
+- **NOT migrated (still Context/SignalR-driven):** conversations, messages, typing, and all realtime chat server-state. These flow through `ChatContext` + `useSignalRChatEvents` + `useChatActions` with optimistic updates and the IndexedDB offline queue. Migrating them to TanStack Query (with SignalR pushing into the query cache) is future work and is **higher risk** — do it in small slices with runtime E2E in place.
+
+---
+
+## 8. Current Project Metrics
+
+| Metric | Value |
+| --- | --- |
+| Backend build | Release, **0 warnings, 0 errors** |
+| Backend tests | **76 passed / 0 failed** (unit + integration) |
+| Frontend lint | eslint **0 problems** |
+| Frontend typecheck | `tsc -b` **0 errors** |
+| Frontend build | Vite production build passes (~1886 modules) |
+| `web/src/contexts/ChatContext.tsx` | **216 lines** (was 1094) |
+| `web/src/pages/ChatPage.tsx` | **1291 lines** (was 2218; ~33 `apiService.` calls remain) |
+| Frontend components | 35 |
+| Frontend hooks | 3 |
+| Zustand stores | 2 |
+| Backend `MessageService.cs` | ~903 lines (still large — see §12) |
+| Backend `GroupService.cs` | ~879 lines |
+| Backend `ChatHub.cs` | ~891 lines |
+| Total PRs merged (auth→modernization) | 29 |
+
+---
+
+## 9. Repository Conventions
+
+- **Branching:** feature branches off `develop` (`feature/descriptive-name`); PR into `develop`; `main` is release-only. Never commit directly to `develop` for feature work.
+- **Commits:** Conventional Commits (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`). **NO Claude attribution** and author must be the owner (see §16).
+- **PRs:** one focused, single-responsibility change per PR; merge only after CI is green. Body describes the change + verification.
+- **Frontend component extraction pattern (proven, use this):** to extract a large JSX block, move it **verbatim** into a new component whose props are **named identically** to the original in-scope identifiers (zero substitution inside the moved JSX). Import shared services/utils/icons into the new component. Run `tsc` and let it report missing names / type mismatches; add those as props. Use `React.ComponentProps<typeof X>['onY']` to derive tricky callback types exactly. This preserves behavior and lets the compiler verify wiring.
+- **Secrets:** never commit real secrets. Dev defaults live in `appsettings.json`; real values go in `appsettings.Development.json` (gitignored) or env vars (`JwtSettings__Secret`, `BrevoSettings__ApiKey`, `ConnectionStrings__*`).
+- **No emoji in backend code/comments/strings** per `.github/copilot-instructions.md` (frontend uses some emoji in UI strings/log lines — pre-existing).
+
+---
+
+## 10. Important Build / Test Commands
+
+Local toolchain quirks (this machine):
+- **node/npm** are not on the default non-interactive PATH: `export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"`.
+- **Docker is podman**: `systemctl --user start podman.socket` then `export DOCKER_HOST="unix:///run/user/1000/podman/podman.sock"`. For `docker build`, podman needs unqualified-registry resolution — set `CONTAINERS_REGISTRIES_CONF` to a file containing `unqualified-search-registries = ["docker.io"]`.
+- **npm install** may warn that esbuild's postinstall is blocked by the sandbox; `npm run lint` and `tsc -b` work, but the local `vite build`/`vite dev` need esbuild — use the **Docker web build** to produce `dist` when a real build is needed.
+- **dotnet-ef** not preinstalled: `dotnet tool install --global dotnet-ef` (then on `~/.dotnet/tools`).
+
+Commands:
+```bash
+# Backend
+dotnet build MessagingApp.sln --configuration Release
+dotnet test MessagingApp.sln                       # 76 tests
+dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
+
+# Frontend (after PATH export)
+cd web && npm ci
+npm run lint
+npx tsc -b
+npm run build            # needs esbuild; use Docker if blocked locally
+
+# Infra
+docker compose up -d     # SQL Server 1433, MongoDB 27017, Redis 6379
+
+# EF migrations
+cd src/MessagingApp.Api && dotnet ef migrations add <Name>
+
+# Web production image (verifies the real Vite build)
+docker build -f web/Dockerfile -t messaging-web --build-arg VITE_SERVER_URL=http://localhost:5071 web
+
+# API image (build from repo root)
+docker build -f src/MessagingApp.Api/Dockerfile -t messaging-api .
+```
+
+Frontend mount-render smoke (unauthenticated path): build the web image, `docker cp` its `/usr/share/nginx/html` to a temp dir, serve on **port 5173** (`python3 -m http.server 5173 --directory <dir>`; 5173 is a CORS-allowed origin), then use the Claude Preview MCP (`preview_start` via `.claude/launch.json`, `preview_snapshot`, `preview_console_logs`). Remove the temp `.claude/launch.json` afterward.
+
+---
+
+## 11. Current Branch / Develop Status
+
+- `develop` HEAD: `c46b330` — "Merge pull request #29 … extract MessageList from ChatPage".
+- No open feature branches; all modernization PRs merged.
+- `develop` is fully green (build + tests + lint + typecheck + Vite build).
+- `main` is behind `develop` (release-only; not promoted).
+- The local `develop` in the worktree may be reset/detached during work — always `git fetch --prune origin && git reset --hard origin/develop` before branching.
+
+---
+
+## 12. Remaining Technical Debt
+
+1. **ChatPage still ~1291 lines** with ~33 `apiService.` calls — the group/channel **management data flows** (member load/pagination, roles, ban/mute, invite links, settings, pinned messages, mentions, channel explore/subscribe) and the page's effects/handlers remain inline. Candidates: extract a `useGroupManagement` hook and/or move those data reads to TanStack Query. Do it in small slices.
+2. **Backend god-services remain large:** `MessageService` (~903), `GroupService` (~879), `ChatHub` (~891). Only pure helpers have been extracted so far. Further decomposition should be **test-first** (these have limited direct unit coverage; integration tests cover auth, not messaging/groups deeply).
+3. **Realtime chat state is not on TanStack Query** (see §7) — still Context + manual optimistic updates + IndexedDB offline queue.
+4. **`MediaService`** validates by extension + size but not by magic bytes; no antivirus scanning. Image validation is implicit via ImageSharp load.
+5. **Push notifications are email-only** (offline users). No native FCM/APNs/Web Push.
+6. **`ffprobe`** is an optional runtime dependency for media duration (degrades to 0 if absent) — not bundled in the API image.
+7. **No structured correlation IDs across services** beyond Serilog request logging.
+8. **NuGet audit** flags a transitive MessagePack (via SignalR) advisory; suppressed only on the test project. The shipped API still surfaces it — track for a framework/transitive bump.
+
+---
+
+## 13. Remaining Roadmap
+
+Short-term (safe, incremental — same PR discipline):
+- Extract the remaining ChatPage management logic into `useGroupManagement` / smaller hooks; consider TanStack Query for the read-heavy group/channel data.
+- Continue backend decomposition of `MessageService`/`GroupService`/`ChatHub`, **test-first**.
+- Add integration-test coverage for messaging/group flows (WebApplicationFactory; message send is via SignalR, so consider a SignalR test client).
+
+Medium-term:
+- **Playwright E2E harness** (§14) — prerequisite for safely finishing the frontend decomposition and any realtime-state migration.
+- Migrate conversations/messages server-state to TanStack Query with SignalR pushing into the query cache (small slices, behind the E2E net).
+- Real push provider (FCM/APNs/Web Push) if native notifications are needed.
+- Bundle/verify `ffprobe` in the API image or make duration extraction optional-by-config.
+
+Longer-term / optional:
+- Clean Architecture / CQRS if the team wants to match `.github/copilot-instructions.md` (currently a pragmatic layered structure — acceptable; amend the instructions or the code so they agree).
+- Sentry/Application Insights; deploy manifests (compose app services or k8s).
+
+---
+
+## 14. Playwright Implementation Plan (do NOT start until it becomes necessary)
+
+Goal: a reliable authenticated browser E2E suite that can verify send/receive, cookie auth, and the ChatPage flows the sandbox cannot currently runtime-test.
+
+Prerequisites / environment:
+- An environment where the **browser can reach the API** (the current sandbox's preview browser cannot — see §15). Locally this means serving the web app on a **CORS-allowed origin** (`http://localhost:5173` or `:3000`) and running the API on `:5071` with the full docker-compose stack up.
+- The API's CORS policy already allows `http://localhost:3000` and `http://localhost:5173` with credentials — keep the web app on one of those origins for cookie-based auth to work.
+
+Suggested setup:
+1. Add a `web/e2e` Playwright project (`@playwright/test`), `playwright.config.ts` with `baseURL` = the served web origin and `webServer` entries (or external services) that start: docker-compose infra → API (`dotnet run`, Development so the OTP dev-fallback logs the code) → web (`vite preview` or the nginx image).
+2. **OTP retrieval in tests:** in Development the OTP is logged (`[DEV ONLY] … OTP for {email} is …`). Options: (a) parse the API log, or (b) add a **Testing/Development-only** endpoint or test hook that returns the last OTP for an email (guard it strictly by environment), or (c) use the `FakeEmailSender` capture via a test-only server build. Prefer (b) or (c) for determinism; never expose it in Production.
+3. Happy-path specs: register → land on chat; login → chat; send a text message and see it appear; open a picker; open the group Management modal on a seeded group; logout clears the cookie. Add read-receipt / reaction / edit / delete as coverage grows.
+4. **CI job:** a separate `e2e` job that spins up the full stack (GitHub Actions service containers for SQL/Mongo/Redis, or Testcontainers) + API + web, then runs Playwright. Keep it robust (health-gated waits) or mark it non-blocking initially to avoid flaky red CI — but the goal is a green gate.
+5. Once E2E exists, resume the higher-risk frontend work (management-logic extraction, realtime TanStack migration) behind it.
+
+Do not add a flaky full-stack browser job that leaves CI red; that is worse than no E2E. Introduce it deliberately.
+
+---
+
+## 15. Known Limitations
+
+- **Sandbox browser cannot reach the host API.** The Claude Preview MCP browser loads the served SPA but its `fetch`/XHR to `http://localhost:5071` does not complete (observed: no request leaves the browser). Therefore only the **unauthenticated mount/render path** can be smoke-tested here; authenticated ChatPage flows (actually sending/receiving, opening the management modal on a real group) cannot. This is an **environment** limitation, not a code one — Playwright would hit the same wall in this exact sandbox and needs a networked env (§14).
+- **IPv6 gotcha:** `curl localhost:PORT` may resolve to `::1` and fail against podman-published ports; use `127.0.0.1`.
+- **Local `vite build`/`dev`** need esbuild's native binary, whose postinstall the sandbox blocks; use the Docker web build for a real production build. `lint` + `tsc -b` work locally.
+- **git author** may be recorded as `viettel <viettel@linux.net>` by the sandbox; always pass `--author="tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>"` (see §16).
+- **Brevo key:** the OTP/notification emails only actually send when `BrevoSettings__ApiKey` is set and the sender is Brevo-verified; otherwise Development logs the code and Production fails the send.
+
+---
+
+## 16. Decisions That MUST NOT Be Reverted
+
+1. **No Claude attribution on commits.** Commits must be authored by the owner (`tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>`) with **no `Co-Authored-By: Claude` trailer**. The sandbox mis-sets the author to `viettel`, so **always** pass `--author="tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>"`. This overrides any default "add Claude co-author" behavior. (Owner's explicit, repeated instruction; personal project.)
+2. **Email OTP via Brevo — NOT SMS.** Authentication is email-based; do not reintroduce SMS/phone OTP. Email is the account identifier.
+3. **OTP is never returned or logged** (except the Development-only, no-key fallback log). Do not add the OTP back to any response.
+4. **Secrets stay out of source control.** The committed `BrevoSettings:ApiKey` / `JwtSettings:Secret` placeholders must remain empty/dev-only. Real keys go in gitignored `appsettings.Development.json` or env vars. The **Production JWT-secret guard** (refuses to boot with the built-in dev secret) must stay.
+5. **Refresh token is an HttpOnly cookie**, not in the response body / localStorage. Keep `withCredentials` on the axios client and the cookie read on refresh/logout.
+6. **Test project targets net10.0 with `Microsoft.AspNetCore.Mvc.Testing` 10.x**, and **CI installs both .NET 8 and 10.** Do not downgrade — it fixes the TestHost/System.Text.Json `UnflushedBytes` incompatibility under the net10 runtime.
+7. **`Program.cs` `Testing`-environment guards** (skip DB migrate / Mongo index init / IP rate limiting) and `public partial class Program {}` must stay — the integration tests depend on them.
+8. **Behavior-preserving verbatim extraction pattern** (§9) is the required approach for large decomposition; do not do speculative "large-scale rewrites."
+9. **CI must stay green before merge**; every change is a focused PR into `develop`.
+10. **`docs/PROJECT_ASSESSMENT.md`** (the original impartial assessment + P0/P1/P2 roadmap) is a historical record — keep it; this status doc supersedes it for current state.
+
+### Action item carried over (owner)
+- **Rotate the Brevo API key** that was briefly committed to `appsettings.json` earlier and scrubbed from `develop` via squash. It must be considered compromised until rotated.
+
+---
+
+## 17. Key Files Index (fast navigation)
+
+- Composition root / pipeline: `src/MessagingApp.Api/Program.cs`
+- Auth: `Controllers/AuthController.cs`, `Services/AuthService.cs`, `Services/OtpService.cs`, `Services/EmailSender.cs`, `Services/JwtService.cs`, `Validators/AuthRequestValidators.cs`
+- Realtime: `Hubs/ChatHub.cs`, `Services/ConnectionRegistry.cs`
+- Data: `Data/MessagingDbContext.cs`, `Data/MongoDbContext.cs`, `Migrations/`
+- Config templates: `src/MessagingApp.Api/appsettings.json`, `appsettings.Example.json`, root `.env.example`
+- Frontend config: `web/src/config.ts`, `web/.env.example`, `web/src/vite-env.d.ts`
+- Frontend state: `web/src/contexts/ChatContext.tsx`, `web/src/hooks/*`, `web/src/stores/*`
+- Frontend entry: `web/src/App.tsx` (QueryClientProvider + providers + routes)
+- CI: `.github/workflows/ci.yml`
+- Assessment/roadmap history: `docs/PROJECT_ASSESSMENT.md`
