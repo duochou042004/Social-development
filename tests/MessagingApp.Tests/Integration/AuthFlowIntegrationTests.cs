@@ -5,7 +5,8 @@ using Xunit;
 
 namespace MessagingApp.Tests.Integration;
 
-public class AuthFlowIntegrationTests : IClassFixture<ApiWebApplicationFactory>
+[Collection(IntegrationCollection.Name)]
+public class AuthFlowIntegrationTests
 {
     private readonly ApiWebApplicationFactory _factory;
 
