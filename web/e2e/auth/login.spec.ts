@@ -15,13 +15,13 @@ async function submitOtp(page: Page, otp: string): Promise<void> {
   await page.getByRole('button', { name: 'Login', exact: true }).click()
 }
 
-// The security-relevant invariant for a rejected login: no authenticated session
-// is created, so the protected chat route remains inaccessible. (The app does not
-// surface an inline error on a 401 login — its axios interceptor treats the 401
-// as an expired session and enters a silent-refresh path — so we assert the
-// observable, deterministic outcome rather than any error UI.)
-async function expectNotAuthenticated(page: Page): Promise<void> {
+// A rejected login must (1) surface the inline error to the user and (2) not
+// establish any session, so the protected chat route stays inaccessible.
+async function expectLoginRejected(page: Page): Promise<void> {
+  await expect(page.getByText('Invalid OTP or user not found.')).toBeVisible()
   await expect(page).toHaveURL(/\/login$/)
+
+  // No session was established: the protected route redirects back to login.
   await page.goto('/chat')
   await expect(page).toHaveURL(/\/login$/)
 }
@@ -43,7 +43,7 @@ test.describe('Login', () => {
     const realOtp = await fetchOtp(request, email)
     await submitOtp(page, wrongOtp(realOtp))
 
-    await expectNotAuthenticated(page)
+    await expectLoginRejected(page)
   })
 
   test('login is rejected for an unknown user', async ({ page, request }) => {
@@ -55,6 +55,6 @@ test.describe('Login', () => {
     const otp = await fetchOtp(request, email)
     await submitOtp(page, otp)
 
-    await expectNotAuthenticated(page)
+    await expectLoginRejected(page)
   })
 })
