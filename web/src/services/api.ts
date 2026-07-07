@@ -60,6 +60,14 @@ export interface InvitePreview {
   error?: string;
 }
 
+// True for the authentication endpoints (login/register/refresh-token/logout/
+// send-otp). A 401 from these is a definitive auth failure rather than an expired
+// access token, so it must not trigger the silent refresh flow — and excluding
+// /auth/refresh-token stops the interceptor from recursing into itself.
+function isAuthEndpoint(url?: string): boolean {
+  return !!url && url.startsWith('/auth/');
+}
+
 class ApiService {
   private api: AxiosInstance;
 
@@ -92,7 +100,18 @@ class ApiService {
         const original = error.config as (typeof error.config & { _retry?: boolean }) | undefined;
         // Attempt a single silent refresh on 401. The refresh token lives in an
         // HttpOnly cookie sent automatically, so nothing is read from JS storage.
-        if (error.response?.status === 401 && original && !original._retry) {
+        //
+        // Auth endpoints are excluded: a 401 from /auth/login or /auth/register is
+        // a rejected credential, not an expired session, so it must surface to the
+        // caller (e.g. the login form) instead of triggering a refresh. Crucially,
+        // excluding /auth/refresh-token prevents the interceptor from recursing
+        // into itself when the refresh call itself returns 401.
+        if (
+          error.response?.status === 401 &&
+          original &&
+          !original._retry &&
+          !isAuthEndpoint(original.url)
+        ) {
           original._retry = true;
           try {
             const response = await this.refreshToken();

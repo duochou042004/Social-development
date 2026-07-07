@@ -2,7 +2,7 @@
 
 - Repository: `tduo1404pty1802/Social-development`
 - Primary integration branch: `develop` (all work merges here; `main` is release-only, currently behind)
-- Last updated: 2026-07-06
+- Last updated: 2026-07-07
 - Purpose: This document is the authoritative handoff for future Claude sessions. A new session should be able to continue development using only this file plus the repository. Keep it updated as work lands.
 
 > If anything in this document conflicts with the code, the code wins — but then fix this document in the same PR.
@@ -14,9 +14,9 @@
 - Real-time messaging platform: **ASP.NET Core 8 API + SignalR** backend, **React 19 + TypeScript + Vite** frontend, **SQL Server + MongoDB + Redis**.
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
-- `develop` is green: **0-warning Release build, 76/76 backend tests, clean eslint + tsc, Vite build passes.**
+- `develop` is green: **0-warning Release build, 90/90 backend tests, clean eslint + tsc, Vite build passes, 12/12 Playwright auth E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
-- The biggest open item is a **Playwright E2E harness** (§14) — needed to safely verify authenticated frontend flows, which the current sandbox cannot runtime-test.
+- A **Playwright E2E harness is now in place** (§14): a full-stack CI `e2e` job runs the authenticated browser flows (register/login/logout/session/cookie/access-control). It already caught and drove the fix of a real auth bug (see §3.5). Remaining E2E work is messaging/groups (§13).
 
 ---
 
@@ -138,6 +138,15 @@ Social-development
 
 All four large view blocks extracted into presentational components (state stays owned by ChatPage). See §6 for the full list. ChatPage now holds the page container: state declarations, effects/handlers, and composition of the extracted components. It still contains ~33 `apiService.` calls (group/channel management data flows) — see §12.
 
+### 3.5 Auth interceptor recursion fix (PR #4)
+
+Found by the PR #3 Playwright suite — the first real production bug the E2E harness surfaced.
+
+- **Bug:** a failed login left the UI stuck on "Verifying…" and never showed the existing "Invalid OTP or user not found." error.
+- **Root cause:** the axios response interceptor in `web/src/services/api.ts` performed a silent token refresh on **any** 401. A rejected login returns 401, which triggered `refreshToken()` on the **same** axios instance; that call hit `/auth/refresh-token`, which also returns 401 and re-entered the interceptor. Because each refresh call carried a fresh config with `_retry` unset, the `!_retry` guard never stopped it → unbounded recursion, so the login promise never settled.
+- **Fix (least-risky, single condition):** an `isAuthEndpoint(url)` guard (`url.startsWith('/auth/')`) added to the refresh condition. 401s from auth endpoints (login/register/refresh-token/logout/send-otp) now reject straight to the caller instead of refreshing. This simultaneously (a) lets login/register errors surface and (b) makes `/auth/refresh-token` unable to recurse into itself. **Behavior for non-auth endpoints is unchanged** — an expired access token on a protected endpoint still triggers exactly one silent refresh + retry (session restoration preserved).
+- **Verification:** the negative-login E2E tests now assert the visible "Invalid OTP or user not found." error **and** that no session is established; success/session/logout flows unchanged. 12/12 E2E green, stable across repeated parallel and single-worker runs.
+
 ---
 
 ## 4. CI/CD Pipeline
@@ -147,16 +156,18 @@ File: `.github/workflows/ci.yml`. Triggers: push to `develop`/`feature/**`, PRs 
 - **Backend job** (`ubuntu-latest`): `actions/setup-dotnet@v4` installing **both `8.0.x` and `10.0.x`** (8.0 targeting pack for the API, 10.0 SDK/runtime for the net10 test project) → `dotnet restore` → `dotnet build --configuration Release --no-restore` → `dotnet test tests/MessagingApp.Tests/... --configuration Release --no-build`.
 - **Frontend job** (`ubuntu-latest`, working-directory `web`): `actions/setup-node@v4` (node 20, npm cache) → `npm ci` → `npm run lint` → `npx tsc -b` → `npm run build` (real Vite production build).
 
+There is also an **`e2e` job** (PR #34): SQL/Mongo/Redis service containers → build web → API (`dotnet run`, Development, loopback IP whitelisted) → `vite preview` on `:5173` → `npx playwright test`. Health-gated (no arbitrary sleeps); Playwright report + logs uploaded as artifacts on failure. Actions are on the Node 24 majors (`checkout@v7`, `setup-node@v6`, `setup-dotnet@v5`).
+
 Notes:
 - CI passes on **warnings** (eslint exits 0 on warnings); build/test failures are the gate. The project keeps lint at 0 warnings (intentional `exhaustive-deps` effects have explicit `eslint-disable-next-line`).
-- Harmless annotations: "Node.js 20 is deprecated" (setup actions), and NuGet audit advisories are suppressed on the test-only project (`<NuGetAudit>false</NuGetAudit>`).
+- The "Node.js 20 is deprecated" runner annotation was **cleared in PR #33** by bumping the action majors. NuGet audit advisories are suppressed on the test-only project (`<NuGetAudit>false</NuGetAudit>`).
 - **Merge discipline:** every change goes through a PR; merge only after CI is green.
 
 ---
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **76 tests total**, all green.
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **90 tests total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
 
@@ -181,9 +192,11 @@ Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **76 tests total*
 - Backend E2E against the real docker-compose stack: migration applies; register/login; HttpOnly cookie login→refresh→logout; upload rejection + headers; `/health` + `/health/ready` (incl. Redis-down → 503); a real `@microsoft/signalr` client connect/disconnect (exercises the hub + `ConnectionRegistry`).
 - Frontend **mount-render smoke**: build the web image, serve `dist` on port **5173** (a CORS-allowed origin) via `python3 -m http.server`, use the Claude Preview MCP to load the app and confirm the login page renders with `ChatProvider` + all hooks mounted and **zero console errors**. See §15 for why this only covers the unauthenticated/mount path.
 
-### 5.4 Not yet implemented
+### 5.4 Playwright E2E (implemented — authentication)
 
-- **Playwright E2E** (browser, authenticated flows). See §14.
+- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 12 tests covering the authentication journey: register (valid + invalid OTP), login (valid + invalid OTP + unknown user, asserting the inline error), session persistence across reload, HttpOnly refresh-cookie set/cleared, logout blocks protected routes, and anonymous access-control redirects. Plus a self-contained harness smoke test.
+- Run by a CI `e2e` job (SQL/Mongo/Redis service containers + API in Development + `vite preview` + Playwright). See §14 for the full wiring and §16 for the invariants that keep it deterministic.
+- **Not yet covered:** messaging/realtime, groups, uploads (see §13). Expired-OTP is intentionally not E2E-tested (5-min TTL; covered by backend unit/integration tests).
 
 ---
 
@@ -239,7 +252,8 @@ All exported via `web/src/components/index.ts` (barrel).
 | Metric | Value |
 | --- | --- |
 | Backend build | Release, **0 warnings, 0 errors** |
-| Backend tests | **76 passed / 0 failed** (unit + integration) |
+| Backend tests | **90 passed / 0 failed** (unit + integration) |
+| Playwright E2E (auth) | **12 passed / 0 failed** (chromium; CI `e2e` job) |
 | Frontend lint | eslint **0 problems** |
 | Frontend typecheck | `tsc -b` **0 errors** |
 | Frontend build | Vite production build passes (~1886 modules) |
@@ -251,7 +265,7 @@ All exported via `web/src/components/index.ts` (barrel).
 | Backend `MessageService.cs` | ~903 lines (still large — see §12) |
 | Backend `GroupService.cs` | ~879 lines |
 | Backend `ChatHub.cs` | ~891 lines |
-| Total PRs merged (auth→modernization) | 29 |
+| Total PRs merged | 34 (auth→modernization 29, docs #30, E2E #31–#34) |
 
 ---
 
@@ -306,9 +320,9 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 
 ## 11. Current Branch / Develop Status
 
-- `develop` HEAD: `c46b330` — "Merge pull request #29 … extract MessageList from ChatPage".
-- No open feature branches; all modernization PRs merged.
-- `develop` is fully green (build + tests + lint + typecheck + Vite build).
+- `develop` HEAD: latest merge is **PR #4** (auth interceptor fix); recent E2E line is PRs #31 (test-support OTP endpoint) → #32 (Playwright scaffold) → #33 (Actions Node 24 bump) → #34 (auth E2E suite + CI `e2e` job) → #4 (this PR).
+- No open feature branches; all listed PRs merged.
+- `develop` is fully green (build + tests + lint + typecheck + Vite build + Playwright auth E2E).
 - `main` is behind `develop` (release-only; not promoted).
 - The local `develop` in the worktree may be reset/detached during work — always `git fetch --prune origin && git reset --hard origin/develop` before branching.
 
@@ -329,24 +343,27 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 
 ## 13. Remaining Roadmap
 
-Short-term (safe, incremental — same PR discipline):
-- Extract the remaining ChatPage management logic into `useGroupManagement` / smaller hooks; consider TanStack Query for the read-heavy group/channel data.
+E2E roadmap (current focus, same PR discipline):
+- **PR #4 — Authentication robustness & interceptor fix** ✅ *(done)* — fixed the axios refresh recursion found by the auth E2E suite; negative-login tests now assert the visible error. See §3.5.
+- **PR #5 — Messaging / Realtime E2E** — send/receive a text message over SignalR (two browser contexts), reusing the full-stack `e2e` harness; needs a conversation seed helper (MongoDB is already in the job).
+- **PR #6 — Group management E2E** — open the group Management modal on a seeded group, membership/role flows; needs a group/membership seed helper.
+- **PR #7 — Full E2E hardening & CI promotion** — broaden coverage (reactions/edits/read-receipts), stabilize, and promote the `e2e` job to a required gate; trim flakiness and CI wall-clock.
+
+Parallel/after E2E (unchanged from before):
+- Extract remaining ChatPage management logic into `useGroupManagement` / smaller hooks; consider TanStack Query for read-heavy group/channel data — now safe behind the E2E net.
 - Continue backend decomposition of `MessageService`/`GroupService`/`ChatHub`, **test-first**.
-- Add integration-test coverage for messaging/group flows (WebApplicationFactory; message send is via SignalR, so consider a SignalR test client).
-
-Medium-term:
-- **Playwright E2E harness** (§14) — prerequisite for safely finishing the frontend decomposition and any realtime-state migration.
 - Migrate conversations/messages server-state to TanStack Query with SignalR pushing into the query cache (small slices, behind the E2E net).
-- Real push provider (FCM/APNs/Web Push) if native notifications are needed.
-- Bundle/verify `ffprobe` in the API image or make duration extraction optional-by-config.
-
-Longer-term / optional:
-- Clean Architecture / CQRS if the team wants to match `.github/copilot-instructions.md` (currently a pragmatic layered structure — acceptable; amend the instructions or the code so they agree).
-- Sentry/Application Insights; deploy manifests (compose app services or k8s).
+- Real push provider (FCM/APNs/Web Push); bundle/verify `ffprobe`; Clean Architecture/CQRS alignment; Sentry/App Insights + deploy manifests.
 
 ---
 
-## 14. Playwright Implementation Plan (do NOT start until it becomes necessary)
+## 14. Playwright Implementation Plan (auth done; messaging/groups pending)
+
+> **Status:** the authentication slice is **implemented and merged** (PRs #31–#34 + #4). The plan below is retained as the reference for the remaining slices (§13 PRs #5–#7). Two findings from the real implementation update the original assumptions:
+> - **§15's "browser cannot reach the API" was specific to the Claude Preview MCP browser.** Playwright's own chromium reaches the API once `localhost` is pinned to IPv4 via `--host-resolver-rules=MAP localhost 127.0.0.1` (published ports are IPv4-only); the `Origin` header stays `localhost`, so CORS and the same-site refresh cookie work.
+> - **Rate limiting** is neutralized for E2E by whitelisting the loopback IP via the `IpRateLimiting__IpWhitelist__*` env vars **at run time only** — the committed production limits are unchanged.
+>
+> As built: OTP retrieval uses the env-guarded `GET /api/testing/last-otp` (option (b) below); services are orchestrated by the CI job (not Playwright's `webServer`); the web is served with `vite preview` on the CORS-allowed `:5173`; the API runs in Development.
 
 Goal: a reliable authenticated browser E2E suite that can verify send/receive, cookie auth, and the ChatPage flows the sandbox cannot currently runtime-test.
 
