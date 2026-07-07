@@ -31,13 +31,21 @@ export function wrongOtp(realOtp: string): string {
   return realOtp === '000000' ? '111111' : '000000'
 }
 
-// Creates a registered user directly via the API. Used to set up state for tests
-// whose subject is login/session rather than the registration UI.
+export interface CreatedUser {
+  userId: string
+  email: string
+  displayName: string
+  accessToken: string
+}
+
+// Creates a registered user directly via the API and returns their identity.
+// Used to set up state for tests whose subject is login/session/messaging rather
+// than the registration UI.
 export async function createUserViaApi(
   request: APIRequestContext,
   email: string,
   displayName = 'E2E User',
-): Promise<void> {
+): Promise<CreatedUser> {
   const send = await request.post(`${API_URL}/api/auth/send-otp`, { data: { email } })
   expect(send.ok(), `send-otp failed with ${send.status()}`).toBeTruthy()
   const otp = await fetchOtp(request, email)
@@ -45,6 +53,8 @@ export async function createUserViaApi(
     data: { email, otp, displayName },
   })
   expect(register.ok(), `register failed with ${register.status()}`).toBeTruthy()
+  const body = (await register.json()) as { accessToken: string; user: { id: string } }
+  return { userId: body.user.id, email, displayName, accessToken: body.accessToken }
 }
 
 // A stable indicator that we are authenticated and on the chat page: the empty
