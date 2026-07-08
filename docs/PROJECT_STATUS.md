@@ -192,11 +192,13 @@ Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **90 tests total*
 - Backend E2E against the real docker-compose stack: migration applies; register/login; HttpOnly cookie login→refresh→logout; upload rejection + headers; `/health` + `/health/ready` (incl. Redis-down → 503); a real `@microsoft/signalr` client connect/disconnect (exercises the hub + `ConnectionRegistry`).
 - Frontend **mount-render smoke**: build the web image, serve `dist` on port **5173** (a CORS-allowed origin) via `python3 -m http.server`, use the Claude Preview MCP to load the app and confirm the login page renders with `ChatProvider` + all hooks mounted and **zero console errors**. See §15 for why this only covers the unauthenticated/mount path.
 
-### 5.4 Playwright E2E (implemented — authentication + realtime messaging)
+### 5.4 Playwright E2E (implemented — authentication + realtime messaging + group management)
 
-- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 13 tests:
+- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 15 tests:
   - **Authentication (12):** register (valid + invalid OTP), login (valid + invalid OTP + unknown user, asserting the inline error), session persistence across reload, HttpOnly refresh-cookie set/cleared, logout blocks protected routes, anonymous access-control redirects, plus a self-contained harness smoke test.
-  - **Realtime messaging (1, PR #5):** two isolated browser contexts (two users), a 1:1 conversation seeded via the API, one user sends a text message and both sender and receiver display it live over SignalR. Reusable helpers live in `web/e2e/support/chat.ts` (`createDirectConversation`, `openConversationWith`, `sendMessage`, `messageInThread`).
+  - **Realtime messaging (1, PR #5):** two isolated browser contexts (two users), a 1:1 conversation seeded via the API, one user sends a text message and both sender and receiver display it live over SignalR.
+  - **Group management (2, PR #6):** a group seeded via `POST /api/groups` (creator = Owner, listed members = Member). (a) The management modal renders members with their roles; (b) the Owner promotes a Member to Admin from the modal and the affected member's client observes the new role live (`GroupUpdated` fan-out → conversations reload → header role flips) with no action on their side.
+  - Reusable helpers live in `web/e2e/support/chat.ts` (`createDirectConversation`, `createGroupViaApi`, `openConversationWith`, `openGroupManagement`, `memberCard`, `sendMessage`, `messageInThread`).
 - Run by a CI `e2e` job (SQL/Mongo/Redis service containers + API in Development + `vite preview` + Playwright). See §14 for the full wiring and §16 for the invariants that keep it deterministic.
 - **Not yet covered:** messaging/realtime, groups, uploads (see §13). Expired-OTP is intentionally not E2E-tested (5-min TTL; covered by backend unit/integration tests).
 
@@ -255,7 +257,7 @@ All exported via `web/src/components/index.ts` (barrel).
 | --- | --- |
 | Backend build | Release, **0 warnings, 0 errors** |
 | Backend tests | **90 passed / 0 failed** (unit + integration) |
-| Playwright E2E | **13 passed / 0 failed** (12 auth + 1 realtime messaging; chromium; CI `e2e` job) |
+| Playwright E2E | **15 passed / 0 failed** (12 auth + 1 realtime messaging + 2 group management; chromium; CI `e2e` job) |
 | Frontend lint | eslint **0 problems** |
 | Frontend typecheck | `tsc -b` **0 errors** |
 | Frontend build | Vite production build passes (~1886 modules) |
@@ -348,7 +350,7 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 E2E roadmap (current focus, same PR discipline):
 - **PR #4 — Authentication robustness & interceptor fix** ✅ *(done)* — fixed the axios refresh recursion found by the auth E2E suite; negative-login tests now assert the visible error. See §3.5.
 - **PR #5 — Messaging / Realtime E2E** ✅ *(done)* — two-context send/receive of a text message over SignalR, with an API-seeded 1:1 conversation. Reusable chat helpers added (`web/e2e/support/chat.ts`).
-- **PR #6 — Group management E2E** — open the group Management modal on a seeded group, membership/role flows; needs a group/membership seed helper.
+- **PR #6 — Group management E2E** ✅ *(done)* — seeded group via API (`createGroupViaApi`), management modal renders members/roles, Owner promotes a Member to Admin, and the affected client observes the role change live via `GroupUpdated`. Lessons: (a) role words collide with counter text ("2 members · …") — always scope role assertions to the member card; (b) `NotifyGroupAsync` fans out per-member connections, so the affected client updates even without joining the SignalR conversation group; (c) the header-subtitle click is the stable way to open the modal (unique text, sidebar rows never render it).
 - **PR #7 — Full E2E hardening & CI promotion** — broaden coverage (reactions/edits/read-receipts), stabilize, and promote the `e2e` job to a required gate; trim flakiness and CI wall-clock.
 
 Parallel/after E2E (unchanged from before):
