@@ -51,3 +51,39 @@ export async function sendMessage(page: Page, text: string): Promise<void> {
 export function messageInThread(page: Page, text: string): Locator {
   return page.locator('[id^="message-"]').filter({ hasText: text })
 }
+
+// Creates a group via the API with a known owner (the caller of the request) and
+// member set: the creator becomes Owner, every listed member starts as Member.
+// Returns the group id. Deterministic setup for group-management tests.
+export async function createGroupViaApi(
+  request: APIRequestContext,
+  ownerAccessToken: string,
+  name: string,
+  memberIds: string[],
+): Promise<string> {
+  const res = await request.post(`${API_URL}/api/groups`, {
+    headers: { Authorization: `Bearer ${ownerAccessToken}` },
+    data: { name, memberIds },
+  })
+  expect(res.ok(), `create group failed with ${res.status()}`).toBeTruthy()
+  const body = (await res.json()) as { id: string }
+  return body.id
+}
+
+// Opens the Group Management modal for the currently open group conversation by
+// clicking the chat header (the "<n> members · <Role>" subtitle is unique to the
+// header — sidebar rows never render it). Resolves when the modal's Members
+// section is visible.
+export async function openGroupManagement(page: Page, headerSubtitle: string): Promise<void> {
+  await page.getByText(headerSubtitle).click()
+  await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible()
+}
+
+// Locates a member card inside the management modal's Members section, so role
+// assertions never collide with similar text elsewhere (e.g. "2 members · …").
+export function memberCard(page: Page, displayName: string): Locator {
+  const membersSection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Members', exact: true }) })
+  return membersSection.locator('div.rounded-xl').filter({ hasText: displayName })
+}
