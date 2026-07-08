@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { API_URL } from './auth'
+import { API_URL, revealSidebar } from './auth'
 
 let nameSeq = 0
 
@@ -31,10 +31,7 @@ export async function createDirectConversation(
 // sidebar starts collapsed, so it is revealed first. Resolves once the message
 // composer is present, i.e. the conversation is open and ready.
 export async function openConversationWith(page: Page, otherDisplayName: string): Promise<void> {
-  const openChats = page.getByRole('button', { name: 'Open Chats' })
-  if (await openChats.isVisible()) {
-    await openChats.click()
-  }
+  await revealSidebar(page)
   await page.getByText(otherDisplayName).click()
   await expect(page.getByPlaceholder('Message...')).toBeVisible()
 }
@@ -79,11 +76,9 @@ export async function openGroupManagement(page: Page, headerSubtitle: string): P
   await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible()
 }
 
-// Locates a member card inside the management modal's Members section, so role
-// assertions never collide with similar text elsewhere (e.g. "2 members · …").
+// Locates a member card inside the management modal by its stable test id, so
+// role assertions never collide with similar text elsewhere (e.g. "2 members · …")
+// and never depend on styling classes.
 export function memberCard(page: Page, displayName: string): Locator {
-  const membersSection = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'Members', exact: true }) })
-  return membersSection.locator('div.rounded-xl').filter({ hasText: displayName })
+  return page.getByTestId('group-member-card').filter({ hasText: displayName })
 }

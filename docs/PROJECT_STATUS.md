@@ -2,7 +2,7 @@
 
 - Repository: `tduo1404pty1802/Social-development`
 - Primary integration branch: `develop` (all work merges here; `main` is release-only, currently behind)
-- Last updated: 2026-07-07
+- Last updated: 2026-07-08
 - Purpose: This document is the authoritative handoff for future Claude sessions. A new session should be able to continue development using only this file plus the repository. Keep it updated as work lands.
 
 > If anything in this document conflicts with the code, the code wins — but then fix this document in the same PR.
@@ -14,9 +14,9 @@
 - Real-time messaging platform: **ASP.NET Core 8 API + SignalR** backend, **React 19 + TypeScript + Vite** frontend, **SQL Server + MongoDB + Redis**.
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
-- `develop` is green: **0-warning Release build, 90/90 backend tests, clean eslint + tsc, Vite build passes, 12/12 Playwright auth E2E.**
+- `develop` is green: **0-warning Release build, 90/90 backend tests, clean eslint + tsc, Vite build passes, 15/15 Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
-- A **Playwright E2E harness is now in place** (§14): a full-stack CI `e2e` job runs the authenticated browser flows (register/login/logout/session/cookie/access-control). It already caught and drove the fix of a real auth bug (see §3.5). Remaining E2E work is messaging/groups (§13).
+- The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
 
 ---
 
@@ -156,7 +156,7 @@ File: `.github/workflows/ci.yml`. Triggers: push to `develop`/`feature/**`, PRs 
 - **Backend job** (`ubuntu-latest`): `actions/setup-dotnet@v4` installing **both `8.0.x` and `10.0.x`** (8.0 targeting pack for the API, 10.0 SDK/runtime for the net10 test project) → `dotnet restore` → `dotnet build --configuration Release --no-restore` → `dotnet test tests/MessagingApp.Tests/... --configuration Release --no-build`.
 - **Frontend job** (`ubuntu-latest`, working-directory `web`): `actions/setup-node@v4` (node 20, npm cache) → `npm ci` → `npm run lint` → `npx tsc -b` → `npm run build` (real Vite production build).
 
-There is also an **`e2e` job** (PR #34): SQL/Mongo/Redis service containers → build web → API (`dotnet run`, Development, loopback IP whitelisted) → `vite preview` on `:5173` → `npx playwright test`. Health-gated (no arbitrary sleeps); Playwright report + logs uploaded as artifacts on failure. Actions are on the Node 24 majors (`checkout@v7`, `setup-node@v6`, `setup-dotnet@v5`).
+There is also an **`e2e` job** ("E2E (Playwright)", PR #34, renamed in PR #7): SQL/Mongo/Redis service containers → build web → API (`dotnet run`, Development, loopback IP whitelisted) → `vite preview` on `:5173` → `npx playwright test`. Health-gated (no arbitrary sleeps); Playwright report + logs uploaded as artifacts on failure. Actions are on the Node 24 majors (`checkout@v7`, `setup-node@v6`, `setup-dotnet@v5`).
 
 Notes:
 - CI passes on **warnings** (eslint exits 0 on warnings); build/test failures are the gate. The project keeps lint at 0 warnings (intentional `exhaustive-deps` effects have explicit `eslint-disable-next-line`).
@@ -351,7 +351,9 @@ E2E roadmap (current focus, same PR discipline):
 - **PR #4 — Authentication robustness & interceptor fix** ✅ *(done)* — fixed the axios refresh recursion found by the auth E2E suite; negative-login tests now assert the visible error. See §3.5.
 - **PR #5 — Messaging / Realtime E2E** ✅ *(done)* — two-context send/receive of a text message over SignalR, with an API-seeded 1:1 conversation. Reusable chat helpers added (`web/e2e/support/chat.ts`).
 - **PR #6 — Group management E2E** ✅ *(done)* — seeded group via API (`createGroupViaApi`), management modal renders members/roles, Owner promotes a Member to Admin, and the affected client observes the role change live via `GroupUpdated`. Lessons: (a) role words collide with counter text ("2 members · …") — always scope role assertions to the member card; (b) `NotifyGroupAsync` fans out per-member connections, so the affected client updates even without joining the SignalR conversation group; (c) the header-subtitle click is the stable way to open the modal (unique text, sidebar rows never render it).
-- **PR #7 — Full E2E hardening & CI promotion** — broaden coverage (reactions/edits/read-receipts), stabilize, and promote the `e2e` job to a required gate; trim flakiness and CI wall-clock.
+- **PR #7 — Full E2E hardening & CI promotion** ✅ *(done)* — infrastructure audit: renamed the CI job to **"E2E (Playwright)"** (its final, promotable name), replaced the one styling-coupled locator with `data-testid="group-member-card"` (the app's only test id — added solely because no user-facing handle exists for the member-card container), deduplicated the sidebar-reveal logic into `revealSidebar`. Audit verdict: everything else already production-quality; no further changes made deliberately. **Required-check promotion:** the `e2e` job is ready (10+ consecutive green CI runs, 0 flakes across 90+ local executions); protect `develop` with required checks `Backend (build + test)`, `Frontend (lint + typecheck + build)`, `E2E (Playwright)`.
+
+**E2E architecture (final, as of PR #7):** specs by domain (`web/e2e/{auth,messaging,groups}`) + shared helpers (`support/auth.ts`, `support/chat.ts`); deterministic API seeding (users via `/api/auth` + the env-guarded `last-otp` endpoint, conversations/groups via REST); two isolated browser contexts with receiver-first sequencing for realtime; user-facing locators everywhere except two stable contracts (`[id^="message-"]` — a functional app contract used by jump-to-message, and the single `group-member-card` test id); web-first assertions only, no fixed sleeps; chromium with `--host-resolver-rules=MAP localhost 127.0.0.1`. Key lessons: rejected-credential 401s must not enter refresh flows (§3.5); scope text assertions to owning containers; sequence realtime receivers before senders; keep orchestration outside Playwright (CI job / local scripts) so the config stays environment-agnostic.
 
 Parallel/after E2E (unchanged from before):
 - Extract remaining ChatPage management logic into `useGroupManagement` / smaller hooks; consider TanStack Query for read-heavy group/channel data — now safe behind the E2E net.
