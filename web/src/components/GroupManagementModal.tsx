@@ -196,7 +196,7 @@ export const GroupManagementModal: React.FC<GroupManagementModalProps> = ({
                 <h4 className="font-black flex items-center gap-2"><Users size={18} /> Members</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto">
                   {groupMembers.map(member => (
-                    <div key={member.userId} className="border-2 border-black rounded-xl p-3 bg-white">
+                    <div key={member.userId} data-testid="group-member-card" className="border-2 border-black rounded-xl p-3 bg-white">
                       <div className="flex items-center gap-2 mb-2">
                         <Avatar user={{ id: member.userId, displayName: member.displayName, avatarUrl: member.avatarUrl, phoneNumber: '', createdAt: member.joinedAt }} size="sm" />
                         <div className="min-w-0 flex-1">

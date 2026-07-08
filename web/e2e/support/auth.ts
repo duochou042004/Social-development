@@ -78,13 +78,20 @@ export async function loginViaUi(page: Page, request: APIRequestContext, email: 
   await expectOnChatPage(page)
 }
 
-// Logs out via the UI. On desktop the sidebar starts collapsed, so the Logout
-// control (which lives in the sidebar) is reached by first opening it.
-export async function logoutViaUi(page: Page): Promise<void> {
+// Reveals the conversation sidebar if it is collapsed (the desktop default is
+// collapsed, showing an "Open Chats" button in the empty state). Safe to call
+// when the sidebar is already open.
+export async function revealSidebar(page: Page): Promise<void> {
   const openChats = page.getByRole('button', { name: 'Open Chats' })
   if (await openChats.isVisible()) {
     await openChats.click()
   }
+}
+
+// Logs out via the UI. The Logout control lives in the sidebar, so it is
+// revealed first.
+export async function logoutViaUi(page: Page): Promise<void> {
+  await revealSidebar(page)
   await page.getByRole('button', { name: 'Logout' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }
