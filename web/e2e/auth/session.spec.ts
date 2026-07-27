@@ -9,7 +9,8 @@ test.describe('Session & cookies', () => {
 
     await page.reload()
 
-    // Session is restored from the persisted access token, not re-login.
+    // Session is restored through the HttpOnly refresh cookie; the access token
+    // is memory-only and was discarded by the page reload.
     await expectOnChatPage(page)
   })
 

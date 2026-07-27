@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type AxiosError } from 'axios';
 import { API_BASE_URL } from '../config';
+import { authTokenStore } from './authToken';
 import type {
   AuthResponse,
   LoginRequest,
@@ -70,6 +71,7 @@ function isAuthEndpoint(url?: string): boolean {
 
 class ApiService {
   private api: AxiosInstance;
+  private refreshPromise: Promise<AuthResponse> | null = null;
 
   constructor() {
     this.api = axios.create({
@@ -84,7 +86,7 @@ class ApiService {
     // Add request interceptor to include auth token
     this.api.interceptors.request.use(
       (config) => {
-        const token = localStorage.getItem('accessToken');
+        const token = authTokenStore.get();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -114,13 +116,15 @@ class ApiService {
         ) {
           original._retry = true;
           try {
-            const response = await this.refreshToken();
-            localStorage.setItem('accessToken', response.accessToken);
+            // Coalesce simultaneous 401s into one refresh-token rotation. Without
+            // this, parallel requests can race and invalidate each other's cookie.
+            const response = await this.refreshSession();
+            authTokenStore.set(response.accessToken);
             original.headers.Authorization = `Bearer ${response.accessToken}`;
             return this.api.request(original);
           } catch {
             // Refresh failed, log the user out.
-            localStorage.clear();
+            authTokenStore.clear();
             window.location.href = '/login';
           }
         }
@@ -149,6 +153,24 @@ class ApiService {
     // Refresh token is sent as an HttpOnly cookie; no body needed.
     const response = await this.api.post('/auth/refresh-token');
     return response.data;
+  }
+
+  async refreshSession(): Promise<AuthResponse> {
+    if (!this.refreshPromise) {
+      this.refreshPromise = this.refreshToken().finally(() => {
+        this.refreshPromise = null;
+      });
+    }
+
+    return this.refreshPromise;
+  }
+
+  setAccessToken(token: string): void {
+    authTokenStore.set(token);
+  }
+
+  clearAccessToken(): void {
+    authTokenStore.clear();
   }
 
   async logout(): Promise<void> {

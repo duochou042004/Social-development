@@ -19,32 +19,32 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is already logged in
+    // Restore the session through the HttpOnly refresh cookie. The access token
+    // itself is memory-only and intentionally does not survive a page reload.
     const initAuth = async () => {
-      const token = localStorage.getItem('accessToken');
-      if (token) {
-        try {
-          const currentUser = await apiService.getCurrentUser();
-          setUser(currentUser);
-          // Connect to SignalR (non-blocking)
-          signalRService.connect(token).catch((err) => {
-            console.error('SignalR connection failed:', err);
-          });
-        } catch (error) {
-          console.error('Failed to initialize auth:', error);
-          localStorage.clear();
-        }
+      try {
+        const response = await apiService.refreshSession();
+        apiService.setAccessToken(response.accessToken);
+        setUser(response.user);
+        signalRService.connect(response.accessToken).catch((err) => {
+          console.error('SignalR connection failed:', err);
+        });
+      } catch {
+        // No valid refresh cookie means an anonymous session, which is expected
+        // on first visit and after logout.
+        apiService.clearAccessToken();
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     initAuth();
   }, []);
 
   const handleAuthResponse = async (response: AuthResponse) => {
-    // Only the short-lived access token is kept in JS; the refresh token is an
-    // HttpOnly cookie set by the server and never touched here.
-    localStorage.setItem('accessToken', response.accessToken);
+    // The short-lived access token stays in memory; the refresh token is an
+    // HttpOnly cookie set by the server and never touched by JavaScript.
+    apiService.setAccessToken(response.accessToken);
     setUser(response.user);
     // Connect to SignalR (non-blocking)
     signalRService.connect(response.accessToken).catch((err) => {
@@ -80,12 +80,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Then logout from API (revokes the refresh token and clears its cookie)
       await apiService.logout();
 
-      localStorage.clear();
+      apiService.clearAccessToken();
       setUser(null);
     } catch (error) {
       console.error('Logout failed:', error);
       // Still clear local state
-      localStorage.clear();
+      apiService.clearAccessToken();
       setUser(null);
     }
   };
