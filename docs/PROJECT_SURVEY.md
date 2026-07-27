@@ -29,7 +29,7 @@ The checks were rerun on the stacked hardening branch after the initial
 | --- | --- |
 | Git state | Review branch based on the mirrored `develop` baseline |
 | Backend Release build | Pass, 0 warnings, 0 errors |
-| Backend tests | 142/142 pass |
+| Backend tests | 156/156 pass |
 | Frontend lint and type-check | Pass |
 | Frontend production build | Pass |
 | Playwright E2E | 17/17 pass with SQL Server, MongoDB, Redis, API, and web |
@@ -75,12 +75,12 @@ Implemented: image/video/audio/document upload, thumbnails, attachment
 hardening, email notifications for offline users, and device-token endpoints.
 
 New uploads now support S3-compatible storage, durable SQL ownership records,
-stable range-capable delivery URLs, and signature/container inspection.
-Legacy attachments still use their filesystem URLs and filename-derived
-ownership, and documents do not yet pass through quarantine or malware
-scanning. Device tokens do not feed a real Web Push/FCM/APNs provider, so the
-product surface currently promises more than the delivery implementation
-provides.
+stable range-capable delivery URLs, signature/container inspection, and a
+fail-closed ClamAV gate before durable persistence. Legacy attachments still
+use their filesystem URLs and filename-derived ownership and have not been
+retroactively scanned. Device tokens do not feed a real Web Push/FCM/APNs
+provider, so the product surface currently promises more than the delivery
+implementation provides.
 
 ## Engineering findings
 
@@ -113,8 +113,8 @@ provides.
 
 ### Highest-priority remaining work
 
-1. **Media security:** add malware scanning/quarantine for documents and plan
-   migration or expiry for remaining filename-owned legacy attachments.
+1. **Legacy media:** plan migration, rescan, or expiry for remaining
+   filename-owned attachments; consider content disarm for high-risk documents.
 2. **Product completeness:** implement archive/delete conversation behavior,
    either complete the sticker-store action or remove its placeholder, and
    replace synthetic browser device tokens with a real Web Push subscription.
@@ -145,6 +145,24 @@ The next stacked branch addresses the original top storage risk:
   intact, avoiding a message-history migration.
 - Production startup rejects local filesystem media storage; local development
   can use either the filesystem or the pinned Compose MinIO service.
+
+### Malware-scanning increment
+
+- Every accepted avatar, image, video, audio, and document upload is streamed
+  through ClamAV before the object or SQL ownership row is created.
+- Detected content is rejected without persistence. Scanner outages, timeouts,
+  protocol errors, and configured-size mismatches fail closed as retryable
+  service failures.
+- Production startup requires scanning to be enabled, and `/health/ready`
+  checks the scanner alongside SQL, MongoDB, Redis, and media storage.
+- The local Compose profile uses the official supported ClamAV 1.4 LTS image,
+  persists signature databases, raises its stream limit to the application's
+  100 MiB upload ceiling, alerts on engine limits, and binds TCP to loopback.
+- Legacy files are deliberately not claimed as clean; they require a separate
+  migration/rescan policy.
+- New avatars now use the same durable stable-asset route; replacing an avatar
+  cleans up its previous durable object while legacy `/avatars/...` values
+  remain readable and are removed on the next successful replacement.
 
 ## Video calling recommendation
 

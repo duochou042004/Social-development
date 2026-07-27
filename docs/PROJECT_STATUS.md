@@ -15,7 +15,7 @@
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
 - The current stacked review branch is green locally: **0-warning Release build,
-  142/142 backend tests, clean eslint + tsc, Vite build passes, and 17/17
+  156/156 backend tests, clean eslint + tsc, Vite build passes, and 17/17
   Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
 - The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
@@ -54,7 +54,7 @@ Social-development
 ├── scripts                     mongo-init.js
 ├── .github/workflows/ci.yml    GitHub Actions CI
 ├── .gitlab-ci.yml              GitLab CI
-├── docker-compose.yml          Local SQL Server, MongoDB, Redis
+├── docker-compose.yml          Local SQL, MongoDB, Redis, MinIO, optional ClamAV
 ├── src/MessagingApp.Api/Dockerfile   Multi-stage API image
 ├── web/Dockerfile              Multi-stage web image (Vite build -> nginx)
 ├── LICENSE                     MIT
@@ -95,10 +95,11 @@ Social-development
 - Secrets: JWT secret / connection strings / Brevo key are read from configuration/environment; `appsettings.json` holds dev-only defaults and empty placeholders; `appsettings.Example.json` and `.env.example` document env overrides. `appsettings.Development.json` is gitignored.
 - Distributed OTP store (Redis) — see above.
 - Upload hardening: uploads use explicit extension whitelists plus image
-  decoding or format/container signatures. New assets are private filesystem or
-  S3-compatible objects with SQL ownership records, stable range-capable API
-  routes, `nosniff`, and forced document download. Legacy `/media/...` links
-  remain compatible.
+  decoding or format/container signatures. New assets are streamed through
+  ClamAV before persistence, then stored as private filesystem or S3-compatible
+  objects with SQL ownership records, stable range-capable API routes,
+  `nosniff`, and forced document download. Legacy `/media/...` links remain
+  compatible but have not been retroactively scanned.
 - IP rate limiting (`AspNetCoreRateLimit`) per-endpoint, stricter on OTP/login/register; `/health` and `/health/ready` are whitelisted; disabled entirely under the `Testing` environment.
 
 ### 2.3 Production-readiness (P1 complete)
@@ -114,8 +115,8 @@ Social-development
 
 - **Serilog** structured console logging + `UseSerilogRequestLogging()`; `Microsoft.AspNetCore` noise dropped to Warning.
 - **Health checks:** `GET /health` (liveness, no dependency checks) and
-  `GET /health/ready` (readiness: SQL, Mongo, configured media storage, and
-  Redis when enabled).
+  `GET /health/ready` (readiness: SQL, Mongo, configured media storage, malware
+  scanner, and Redis when enabled).
 - **FluentValidation** for the auth DTOs (single source of truth; data-annotations removed from those DTOs). `AddFluentValidationAutoValidation()` populates ModelState so `[ApiController]` still returns automatic 400 ProblemDetails.
 
 ### 2.5 Notifications
@@ -197,7 +198,7 @@ Notes:
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **142 tests
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **156 tests
 total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
@@ -213,7 +214,8 @@ total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 - `ConnectionRegistryTests` — set/overwrite/remove/presence.
 - Media tests cover extension and signature validation, durable ownership,
   filesystem containment/ranges, S3 request behavior, deletion-outage safety,
-  and legacy deletion/traversal boundaries.
+  ClamAV protocol and fail-closed behavior, and legacy deletion/traversal
+  boundaries.
 - `MessageReferenceRulesTests` — scheduled-message visibility and same-conversation
   reply-reference rules.
 - `StartupConfigurationValidatorTests` — exact-origin parsing, HTTPS Production
@@ -302,7 +304,7 @@ All exported via `web/src/components/index.ts` (barrel).
 | Metric | Value |
 | --- | --- |
 | Backend build | Release, **0 warnings, 0 errors** |
-| Backend tests | **142 passed / 0 failed** (unit + integration) |
+| Backend tests | **156 passed / 0 failed** (unit + integration) |
 | Playwright E2E | **17 passed / 0 failed** (chromium; CI `e2e` job) |
 | Frontend lint | eslint **0 problems** |
 | Frontend typecheck | `tsc -b` **0 errors** |
@@ -342,7 +344,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 142 tests
+dotnet test MessagingApp.sln                       # 156 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)
@@ -352,7 +354,8 @@ npx tsc -b
 npm run build            # needs esbuild; use Docker if blocked locally
 
 # Infra
-docker compose up -d     # SQL Server 1433, MongoDB 27017, Redis 6379
+docker compose up -d     # SQL Server, MongoDB, Redis, and MinIO
+docker compose --profile media-security up -d clamav  # optional scanner on 3310
 
 # EF migrations
 cd src/MessagingApp.Api && dotnet ef migrations add <Name>
@@ -373,8 +376,8 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 - GitHub remains the source review repository and GitLab is the CI/CD
   counterpart. `main` and `develop` have matching hashes on both remotes.
 - Open review stack: PR #39 (GitLab/security baseline), PR #40 (message/media
-  authorization boundaries), PR #41 (Production configuration), followed by
-  the durable-media branch documented here.
+  authorization boundaries), PR #41 (Production configuration), PR #42
+  (durable media), followed by the malware-scanning branch documented here.
 - Merge and retarget that stack in order; do not merge independent versions on
   GitHub and GitLab.
 - `main` remains the release branch and is not promoted automatically from
@@ -387,9 +390,10 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 1. **ChatPage still ~1291 lines** with ~33 `apiService.` calls — the group/channel **management data flows** (member load/pagination, roles, ban/mute, invite links, settings, pinned messages, mentions, channel explore/subscribe) and the page's effects/handlers remain inline. Candidates: extract a `useGroupManagement` hook and/or move those data reads to TanStack Query. Do it in small slices.
 2. **Backend god-services remain large:** `MessageService` (~903), `GroupService` (~879), `ChatHub` (~891). Only pure helpers have been extracted so far. Further decomposition should be **test-first** (these have limited direct unit coverage; integration tests cover auth, not messaging/groups deeply).
 3. **Realtime chat state is not on TanStack Query** (see §7) — still Context + manual optimistic updates + IndexedDB offline queue.
-4. **Media documents are not malware-scanned or quarantined.** Signature and
-   container validation blocks simple extension spoofing, but it is not a
-   substitute for an antivirus/content-disarm pipeline.
+4. **Legacy media is not retroactively scanned.** New uploads fail closed
+   through ClamAV before persistence, but existing filename-owned `/media/...`
+   files still need a migration/rescan or expiry policy. High-risk documents
+   may also warrant content disarm beyond antivirus scanning.
 5. **Push notifications are email-only** (offline users). No native FCM/APNs/Web Push.
 6. **`ffprobe`** is an optional runtime dependency for media duration (degrades to 0 if absent) — not bundled in the API image.
 7. **No structured correlation IDs across services** beyond Serilog request logging.

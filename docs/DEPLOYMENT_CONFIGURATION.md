@@ -21,6 +21,11 @@ supplied by its environment or secret store.
 | `MediaStorage__AccessKey` / `SecretKey` | Supply both, or omit both for the AWS credential chain |
 | `MediaStorage__ForcePathStyle` | Usually `true` for S3-compatible providers; normally `false` for AWS S3 |
 | `MediaStorage__AutoCreateBucket` | Must be `false` in Production |
+| `MalwareScanning__Enabled` | Must be `true` in Production |
+| `MalwareScanning__Host` / `Port` | Private ClamAV clamd endpoint; default port `3310` |
+| `MalwareScanning__ConnectTimeoutSeconds` | Connection timeout from 1–60 seconds |
+| `MalwareScanning__ScanTimeoutSeconds` | Per-upload scan timeout from 1–600 seconds |
+| `MalwareScanning__MaxStreamSizeBytes` | Must cover the 100 MiB application upload limit and match clamd `StreamMaxLength` |
 | `ConnectionStrings__SqlServerConnection` | Non-development SQL Server connection |
 | `ConnectionStrings__MongoDbConnection` | Non-development MongoDB connection |
 | `MongoDbSettings__DatabaseName` | MongoDB database name |
@@ -63,6 +68,25 @@ Upload validation failures return `400`. Storage/database outages return `503`
 with `retryable: true`, allowing clients to distinguish a bad attachment from a
 temporary infrastructure failure.
 
+All new avatar, image, video, audio, and document uploads are streamed through
+ClamAV and format inspection before durable object storage. Detected content is
+rejected with `400` and is never given a `MediaAssets` row or storage key.
+Scanner errors, timeouts, and invalid daemon responses fail closed with a
+retryable `503`. The readiness endpoint also probes clamd, so a Production
+instance is removed from service when it cannot enforce this boundary.
+
+New profile avatars use the same stable asset route and object storage as
+message attachments. Replacing one deletes its previous durable asset only
+after the user record points at the new asset. Older `/avatars/...` values
+remain compatible and are cleaned up on a later successful replacement.
+
+Clamd TCP provides neither authentication nor encryption. Place it on a
+private service network or same-host boundary, restrict ingress to the API,
+and never publish port 3310 publicly. Configure clamd's `StreamMaxLength` to at
+least `104857600` bytes. Also set bounded expanded-content limits and
+`AlertExceedsMax yes` so archive limits cannot silently turn into a scanning
+bypass. Keep FreshClam signature updates persistent and monitor their age.
+
 Asset reads are anonymous, matching the project's existing public attachment
 behavior and allowing `<img>`, `<audio>`, and `<video>` elements to load without
 putting bearer tokens in URLs. Asset IDs are random UUIDs. If private
@@ -88,6 +112,25 @@ dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj
 Local development can also keep the default `FileSystem` provider, which writes
 new objects under `App_Data/media`. That mode is deliberately rejected in
 Production because its files are tied to one API instance.
+
+For local malware-scanning tests, Compose includes the official ClamAV 1.4 LTS
+feature image behind an opt-in profile. Its database is persisted in a named
+volume and its TCP port is bound to loopback only:
+
+```bash
+podman compose --profile media-security up -d clamav
+
+MalwareScanning__Enabled=true \
+MalwareScanning__Host=localhost \
+MalwareScanning__Port=3310 \
+dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj
+```
+
+The feature-version image tag intentionally follows ClamAV's latest supported
+1.4 LTS patch and container revision. Revalidate it through staging before
+moving to a new feature release. ClamAV recommends substantial memory for its
+signature database; budget up to 4 GiB and watch real usage rather than
+co-locating it blindly on a small API node.
 
 ## Frontend setting
 
