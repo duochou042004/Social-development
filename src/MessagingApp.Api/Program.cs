@@ -152,7 +152,14 @@ builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
 builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
 builder.Services.AddSingleton<IPushNotificationService, EmailNotificationService>();
-builder.Services.AddHostedService<ChannelPostSchedulerHostedService>();
+// Integration tests replace the data stores and do not exercise scheduled channel
+// publishing. Avoid starting the poller there: it would otherwise contact the local
+// MongoDB/Redis defaults, emit misleading errors, and hold the test host open for a
+// full polling interval.
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddHostedService<ChannelPostSchedulerHostedService>();
+}
 
 // Add HttpClient for external API calls (Giphy)
 builder.Services.AddHttpClient();
