@@ -14,7 +14,7 @@
 - Real-time messaging platform: **ASP.NET Core 8 API + SignalR** backend, **React 19 + TypeScript + Vite** frontend, **SQL Server + MongoDB + Redis**.
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
-- `develop` is green: **0-warning Release build, 100/100 backend tests, clean eslint + tsc, Vite build passes, 16/16 Playwright E2E.**
+- `develop` is green: **0-warning Release build, 113/113 backend tests, clean eslint + tsc, Vite build passes, 16/16 Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
 - The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
 
@@ -81,7 +81,11 @@ Social-development
 - `OtpService`: crypto-random codes, constant-time compare (`CryptographicOperations.FixedTimeEquals`), single-use, case-insensitive identifier.
 - `IEmailSender` → `BrevoEmailSender`: `SendOtpEmailAsync` + `SendNotificationEmailAsync`; posts to `https://api.brevo.com/v3/smtp/email` with an `api-key` header; HTML-encoded bodies; Development logs instead of sending when no key.
 - **JWT + HttpOnly refresh cookie:** access token in the response body (short-lived), refresh token issued as an **HttpOnly cookie** (`Secure` + `SameSite=None` over HTTPS, `Lax` over local HTTP), removed from the body. `refresh-token` and `logout` read the cookie; refresh rotates it; logout clears it.
-- **Production JWT-secret guard:** the app refuses to start in Production if `JwtSettings:Secret` is empty or still the built-in development value.
+- **Production configuration guard:** before migrations or external connections,
+  the app rejects HTTP/loopback public origins and CORS origins, wildcard hosts,
+  placeholder database/Brevo values, and weak/default JWT settings.
+  `appsettings.Production.json` clears inherited development endpoints first.
+  See `docs/DEPLOYMENT_CONFIGURATION.md`.
 
 ### 2.2 Security hardening (P0 complete)
 
@@ -95,6 +99,10 @@ Social-development
 
 - **Global exception handling:** `Middleware/GlobalExceptionHandler` (`IExceptionHandler`) + `AddProblemDetails()` → uniform **RFC 7807** responses with a `traceId`; exception detail only outside Production. Wired with `app.UseExceptionHandler()` at the front of the pipeline.
 - **Dockerfiles:** multi-stage API (`src/MessagingApp.Api/Dockerfile`, SDK build → aspnet runtime, listens on 8080) and web (`web/Dockerfile`, Vite build → nginx with SPA fallback `web/nginx.conf`; `VITE_SERVER_URL` build arg). `.dockerignore` at root and `web/.dockerignore`.
+- **Deployment origins:** generated media URLs use
+  `Deployment:PublicBaseUrl`; credentialed CORS uses the configured
+  semicolon-separated `Deployment:CorsAllowedOrigins` value. Static media no
+  longer appends a conflicting wildcard origin.
 
 ### 2.4 Observability + validation (P2)
 
@@ -181,7 +189,7 @@ Notes:
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **100 tests total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **113 tests total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
 
@@ -199,11 +207,15 @@ Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **100 tests total
   media and generated thumbnails.
 - `MessageReferenceRulesTests` — scheduled-message visibility and same-conversation
   reply-reference rules.
+- `StartupConfigurationValidatorTests` — exact-origin parsing, HTTPS Production
+  requirements, and rejection of development/placeholder deployment values.
 
 ### 5.2 Integration tests (`Integration/`)
 
 - `ApiWebApplicationFactory` — boots the real API pipeline in-memory (`WebApplicationFactory<Program>`) under the `Testing` environment (skips DB migrate / Mongo index init / rate limiting). Overrides `MessagingDbContext` → EF InMemory, `IDistributedCache` → in-memory, `IEmailSender` → `FakeEmailSender` (captures OTPs).
 - `AuthFlowIntegrationTests` — full auth flow over real HTTP (send-otp → register → call a JWT-protected endpoint → cookie-based refresh), 401 without token, 401 refresh without cookie, 400 ProblemDetails on invalid input, `/health` liveness.
+- `CorsConfigurationIntegrationTests` — configured credentialed preflight and
+  unknown-origin rejection through the real middleware pipeline.
 
 ### 5.3 Manual smoke tests performed during development
 
@@ -318,7 +330,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 100 tests
+dotnet test MessagingApp.sln                       # 113 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)
@@ -400,8 +412,10 @@ Parallel/after E2E (unchanged from before):
 Goal: a reliable authenticated browser E2E suite that can verify send/receive, cookie auth, and the ChatPage flows the sandbox cannot currently runtime-test.
 
 Prerequisites / environment:
-- An environment where the **browser can reach the API** (the current sandbox's preview browser cannot — see §15). Locally this means serving the web app on a **CORS-allowed origin** (`http://localhost:5173` or `:3000`) and running the API on `:5071` with the full docker-compose stack up.
-- The API's CORS policy already allows `http://localhost:3000` and `http://localhost:5173` with credentials — keep the web app on one of those origins for cookie-based auth to work.
+- An environment where the **browser can reach the API** (the current sandbox's preview browser cannot — see §15). Locally this means serving the web app on an origin listed in `Deployment:CorsAllowedOrigins` (the defaults are `http://localhost:5173` and `:3000`) and running the API on `:5071` with the full docker-compose stack up.
+- The API's default Development CORS policy allows `http://localhost:3000` and
+  `http://localhost:5173` with credentials. Production must supply its HTTPS
+  origins explicitly.
 
 Suggested setup:
 1. Add a `web/e2e` Playwright project (`@playwright/test`), `playwright.config.ts` with `baseURL` = the served web origin and `webServer` entries (or external services) that start: docker-compose infra → API (`dotnet run`, Development so the OTP dev-fallback logs the code) → web (`vite preview` or the nginx image).
@@ -420,7 +434,7 @@ Do not add a flaky full-stack browser job that leaves CI red; that is worse than
 - **IPv6 gotcha:** `curl localhost:PORT` may resolve to `::1` and fail against podman-published ports; use `127.0.0.1`.
 - **Local `vite build`/`dev`** need esbuild's native binary, whose postinstall the sandbox blocks; use the Docker web build for a real production build. `lint` + `tsc -b` work locally.
 - **git author** may be recorded as `viettel <viettel@linux.net>` by the sandbox; always pass `--author="tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>"` (see §16).
-- **Brevo key:** the OTP/notification emails only actually send when `BrevoSettings__ApiKey` is set and the sender is Brevo-verified; otherwise Development logs the code and Production fails the send.
+- **Brevo key:** the OTP/notification emails only actually send when `BrevoSettings__ApiKey` is set and the sender is Brevo-verified; otherwise Development logs the code and Production refuses to start.
 
 ---
 

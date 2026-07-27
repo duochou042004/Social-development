@@ -122,14 +122,24 @@ locally with no extra setup. Real secrets must never be committed.
 
 - Local overrides go in `src/MessagingApp.Api/appsettings.Development.json` (gitignored).
   Use `src/MessagingApp.Api/appsettings.Example.json` as a template.
+- `appsettings.Production.json` clears all development endpoints and secrets;
+  the deployment environment must supply the required replacements.
 - In other environments, supply secrets as environment variables using the `__`
   separator, e.g. `JwtSettings__Secret`, `ConnectionStrings__SqlServerConnection`,
   `BrevoSettings__ApiKey`. See `.env.example`.
-- The API refuses to start in Production if `JwtSettings:Secret` is empty or still the
-  built-in development value, so tokens can never be signed with a public key.
+- Configure the browser-reachable API origin with `Deployment__PublicBaseUrl`
+  and exact credentialed web origins with `Deployment__CorsAllowedOrigins`
+  (semicolon-separated when more than one origin is needed).
+- Production startup rejects HTTP/loopback origins, wildcard hosts, placeholder
+  database credentials, missing Brevo settings, and weak/default JWT settings
+  before migrations or external connections begin.
 - `BrevoSettings:ApiKey` (used to email OTP codes) is read from configuration/environment
-  only. Without it, Development logs the code instead of sending it; Production fails the
-  send. The frontend server origin is configured via `VITE_SERVER_URL`.
+  only. Without it, Development logs the code instead of sending it; Production
+  refuses to start. The frontend server origin is configured via
+  `VITE_SERVER_URL`.
+
+The complete Production checklist is in
+[`docs/DEPLOYMENT_CONFIGURATION.md`](docs/DEPLOYMENT_CONFIGURATION.md).
 
 ## Verification Commands
 

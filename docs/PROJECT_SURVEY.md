@@ -29,7 +29,7 @@ The checks were rerun on the stacked hardening branch after the initial
 | --- | --- |
 | Git state | Review branch based on the mirrored `develop` baseline |
 | Backend Release build | Pass, 0 warnings, 0 errors |
-| Backend tests | 100/100 pass |
+| Backend tests | 113/113 pass |
 | Frontend lint and type-check | Pass |
 | Frontend production build | Pass |
 | Playwright E2E | 16/16 pass with SQL Server, MongoDB, Redis, API, and web |
@@ -104,6 +104,11 @@ implementation provides.
    and hid media URLs from deleted reply previews.
 9. Hardened media deletion with exact filename ownership, allowed-directory,
    and path-containment checks instead of substring matching.
+10. Parameterized the API public origin and credentialed CORS origins, removed
+    conflicting wildcard media CORS headers, and added fail-fast Production
+    validation for hosts, HTTPS origins, JWT, databases, and Brevo settings.
+11. Wired local SQL Server and MongoDB Compose credentials to `.env` values
+    instead of silently ignoring the documented variables.
 
 ### Highest-priority remaining work
 
@@ -111,20 +116,19 @@ implementation provides.
    (MinIO locally; managed S3-compatible storage in deployment), store ownership
    metadata, and use signed or policy-controlled deletion.
 2. **Media security:** validate magic bytes for every supported format, add
-   malware scanning/quarantine for documents, and remove or harden the unused
-   media-deletion endpoint.
-3. **Configuration:** parameterize CORS origins and the API public base URL;
-   validate all required production settings at startup.
-4. **Product completeness:** implement archive/delete conversation behavior,
+   malware scanning/quarantine for documents, and replace filename-derived
+   ownership with durable media records.
+3. **Product completeness:** implement archive/delete conversation behavior,
    either complete the sticker-store action or remove its placeholder, and
    replace synthetic browser device tokens with a real Web Push subscription.
-5. **Regression depth:** add backend tests for message/group/channel
+4. **Regression depth:** add backend tests for message/group/channel
    authorization and scheduling, plus Vitest/React Testing Library coverage for
    auth, optimistic updates, and offline retry.
-6. **Incremental decomposition:** extract `ChatPage` management flows and split
+5. **Incremental decomposition:** extract `ChatPage` management flows and split
    the three largest backend classes behind tests. Avoid a wholesale rewrite.
-7. **Operations:** add staging deployment manifests, backup/restore procedures,
-   centralized logs/traces, error monitoring, and secret management.
+6. **Operations:** add staging deployment manifests, trusted reverse-proxy
+   forwarding, backup/restore procedures, centralized logs/traces, error
+   monitoring, and secret management.
 
 ## Video calling recommendation
 
