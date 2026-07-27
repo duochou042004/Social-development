@@ -9,6 +9,7 @@ using Serilog;
 using Serilog.Events;
 using StackExchange.Redis;
 using MessagingApp.Api.Data;
+using MessagingApp.Api.Configuration;
 using MessagingApp.Api.Services;
 using MessagingApp.Api.HealthChecks;
 using MessagingApp.Api.Hubs;
@@ -16,10 +17,31 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
 
-// Configure MongoDB GUID serialization globally
-BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+// Configure MongoDB GUID serialization globally. WebApplicationFactory can boot
+// more than one host in the same test process, so registration must be idempotent.
+BsonSerializer.TryRegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
 
 var builder = WebApplication.CreateBuilder(args);
+
+var deploymentSettings = builder.Configuration
+    .GetSection(DeploymentSettings.SectionName)
+    .Get<DeploymentSettings>() ?? new DeploymentSettings();
+var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>()
+    ?? new JwtSettings();
+var brevoSettings = builder.Configuration.GetSection("BrevoSettings").Get<BrevoSettings>()
+    ?? new BrevoSettings();
+
+StartupConfigurationValidator.ThrowIfInvalid(
+    new StartupConfiguration(
+        deploymentSettings,
+        jwtSettings,
+        brevoSettings,
+        builder.Configuration.GetConnectionString("SqlServerConnection"),
+        builder.Configuration.GetConnectionString("MongoDbConnection"),
+        builder.Configuration["MongoDbSettings:DatabaseName"],
+        builder.Configuration["MongoDbSettings:MessagesCollectionName"],
+        builder.Configuration["AllowedHosts"]),
+    builder.Environment.IsProduction());
 
 // Structured logging via Serilog (console). Reads optional overrides from the
 // "Serilog" configuration section if present.
@@ -83,20 +105,8 @@ builder.Services.AddSingleton<MongoDbContext>(sp =>
 
 // Configure JWT
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
-var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>();
-
-// The value shipped in appsettings.json is a development-only convenience. In
-// Production the signing key MUST come from a secret store / environment
-// variable (JwtSettings__Secret); refuse to start otherwise so tokens can never
-// be forged with a public key.
-const string InsecureDevJwtSecret = "YourSuperSecretKeyForJwtTokenGeneration123456789";
-if (builder.Environment.IsProduction()
-    && (string.IsNullOrWhiteSpace(jwtSettings?.Secret) || jwtSettings!.Secret == InsecureDevJwtSecret))
-{
-    throw new InvalidOperationException(
-        "JwtSettings:Secret must be supplied via a secret store or the JwtSettings__Secret " +
-        "environment variable in Production. The built-in development secret is not permitted.");
-}
+builder.Services.Configure<DeploymentSettings>(
+    builder.Configuration.GetSection(DeploymentSettings.SectionName));
 
 builder.Services.AddAuthentication(options =>
 {
@@ -108,7 +118,7 @@ builder.Services.AddAuthentication(options =>
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings!.Secret)),
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
         ValidateIssuer = true,
         ValidIssuer = jwtSettings.Issuer,
         ValidateAudience = true,
@@ -212,7 +222,12 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
+        var allowedOrigins = deploymentSettings.GetCorsAllowedOrigins()
+            .Select(origin => origin.Trim().TrimEnd('/'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -236,7 +251,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// Serve static files with CORS headers
+// Apply the configured credentialed CORS policy before controllers, SignalR,
+// and static media. Do not append a wildcard header to media responses: mixing
+// "*" with a credentialed origin creates invalid duplicate CORS headers.
 app.UseCors();
 
 app.UseStaticFiles(new StaticFileOptions
@@ -244,9 +261,6 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = ctx =>
     {
         var headers = ctx.Context.Response.Headers;
-        headers.Append("Access-Control-Allow-Origin", "*");
-        headers.Append("Access-Control-Allow-Methods", "GET");
-        headers.Append("Access-Control-Allow-Headers", "Content-Type");
         // Prevent MIME sniffing of user-uploaded content.
         headers["X-Content-Type-Options"] = "nosniff";
 

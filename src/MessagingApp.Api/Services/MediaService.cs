@@ -4,6 +4,7 @@ using SixLabors.ImageSharp.Formats.Jpeg;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using MessagingApp.Api.Configuration;
 
 namespace MessagingApp.Api.Services;
 
@@ -59,7 +60,8 @@ public class MediaService : IMediaService
         _env = env;
         _logger = logger;
         _mediaRoot = Path.Combine(_env.WebRootPath, "media");
-        _baseUrl = config["BaseUrl"] ?? "http://localhost:5071";
+        _baseUrl = (config[$"{DeploymentSettings.SectionName}:PublicBaseUrl"]
+            ?? DeploymentSettings.DefaultPublicBaseUrl).TrimEnd('/');
 
         // Ensure directories exist
         EnsureDirectoriesExist();

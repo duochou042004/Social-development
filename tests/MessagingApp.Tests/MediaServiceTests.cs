@@ -30,12 +30,20 @@ public class MediaServiceTests
     private static MediaService CreateService()
         => CreateService(out _);
 
-    private static MediaService CreateService(out string root)
+    private static MediaService CreateService(out string root, string? publicBaseUrl = null)
     {
         root = Path.Combine(Path.GetTempPath(), "media-tests-" + Guid.NewGuid());
         Directory.CreateDirectory(root);
         var env = new StubWebHostEnvironment(root);
-        var config = new ConfigurationBuilder().Build();
+        var values = publicBaseUrl == null
+            ? null
+            : new Dictionary<string, string?>
+            {
+                ["Deployment:PublicBaseUrl"] = publicBaseUrl,
+            };
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(values)
+            .Build();
         return new MediaService(env, NullLogger<MediaService>.Instance, config);
     }
 
@@ -139,5 +147,17 @@ public class MediaServiceTests
 
         Assert.True(deleted);
         Assert.False(File.Exists(filePath));
+    }
+
+    [Fact]
+    public async Task UploadFile_UsesConfiguredPublicBaseUrl()
+    {
+        var service = CreateService(out _, "https://api.example.test/");
+        var file = FakeFile("notes.txt");
+
+        var result = await service.UploadFileAsync(file, Guid.NewGuid());
+
+        Assert.True(result.Success);
+        Assert.StartsWith("https://api.example.test/media/files/", result.MediaUrl);
     }
 }
