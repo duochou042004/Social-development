@@ -158,10 +158,11 @@ Found by the PR #3 Playwright suite — the first real production bug the E2E ha
 
 Files: `.github/workflows/ci.yml` and `.gitlab-ci.yml`.
 
-GitHub Actions triggers on pushes to `develop`/`feature/**` and pull requests to
-`develop`/`main`. GitLab CI runs for branch and merge-request pipelines. Both
-platforms enforce backend build/tests, frontend lint/typecheck/build, and the
-full-stack Playwright suite against SQL Server, MongoDB, and Redis.
+GitHub Actions triggers on pushes to `develop`, `feature/**`, and `fix/**`, and
+on pull requests to `develop`/`main`. GitLab CI runs for branch and
+merge-request pipelines. Both platforms enforce backend build/tests, frontend
+lint/typecheck/build, and the full-stack Playwright suite against SQL Server,
+MongoDB, and Redis.
 
 - **Backend job** (`ubuntu-latest`): `actions/setup-dotnet@v4` installing **both `8.0.x` and `10.0.x`** (8.0 targeting pack for the API, 10.0 SDK/runtime for the net10 test project) → `dotnet restore` → `dotnet build --configuration Release --no-restore` → `dotnet test tests/MessagingApp.Tests/... --configuration Release --no-build`.
 - **Frontend job** (`ubuntu-latest`, working-directory `web`): `actions/setup-node@v4` (node 20, npm cache) → `npm ci` → `npm run lint` → `npx tsc -b` → `npm run build` (real Vite production build).
