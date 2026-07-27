@@ -129,17 +129,8 @@ public class MediaController : ControllerBase
     [HttpDelete("{*mediaPath}")]
     public async Task<IActionResult> DeleteMedia(string mediaPath)
     {
-        // Only allow users to delete their own media
         var userId = GetUserId();
-        
-        // Check if the media path contains the user's ID
-        if (!mediaPath.Contains(userId.ToString()))
-        {
-            return Forbid();
-        }
-
-        var fullUrl = $"http://localhost:5071/media/{mediaPath}";
-        var result = await _mediaService.DeleteMediaAsync(fullUrl);
+        var result = await _mediaService.DeleteMediaAsync(mediaPath, userId);
 
         if (!result)
         {

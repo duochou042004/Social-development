@@ -28,8 +28,11 @@ public class MediaServiceTests
     }
 
     private static MediaService CreateService()
+        => CreateService(out _);
+
+    private static MediaService CreateService(out string root)
     {
-        var root = Path.Combine(Path.GetTempPath(), "media-tests-" + Guid.NewGuid());
+        root = Path.Combine(Path.GetTempPath(), "media-tests-" + Guid.NewGuid());
         Directory.CreateDirectory(root);
         var env = new StubWebHostEnvironment(root);
         var config = new ConfigurationBuilder().Build();
@@ -72,5 +75,69 @@ public class MediaServiceTests
         var result = await service.UploadFileAsync(FakeFile(fileName), Guid.NewGuid());
 
         Assert.True(result.Success);
+    }
+
+    [Fact]
+    public async Task DeleteMedia_OwnerCanDeleteOwnFile()
+    {
+        var service = CreateService(out var root);
+        var ownerId = Guid.NewGuid();
+        var fileName = $"{ownerId}_{Guid.NewGuid()}.jpg";
+        var filePath = Path.Combine(root, "media", "images", fileName);
+        await File.WriteAllTextAsync(filePath, "owned");
+
+        var deleted = await service.DeleteMediaAsync($"images/{fileName}", ownerId);
+
+        Assert.True(deleted);
+        Assert.False(File.Exists(filePath));
+    }
+
+    [Fact]
+    public async Task DeleteMedia_CannotDeleteAnotherUsersFile()
+    {
+        var service = CreateService(out var root);
+        var ownerId = Guid.NewGuid();
+        var attackerId = Guid.NewGuid();
+        var fileName = $"{ownerId}_{Guid.NewGuid()}.jpg";
+        var filePath = Path.Combine(root, "media", "images", fileName);
+        await File.WriteAllTextAsync(filePath, "private");
+
+        var deleted = await service.DeleteMediaAsync($"images/{fileName}", attackerId);
+
+        Assert.False(deleted);
+        Assert.True(File.Exists(filePath));
+    }
+
+    [Fact]
+    public async Task DeleteMedia_RejectsTraversalEvenWhenPathContainsRequesterId()
+    {
+        var service = CreateService(out var root);
+        var requesterId = Guid.NewGuid();
+        var victimId = Guid.NewGuid();
+        var victimName = $"{victimId}_{Guid.NewGuid()}.pdf";
+        var victimPath = Path.Combine(root, "media", "files", victimName);
+        await File.WriteAllTextAsync(victimPath, "private");
+
+        var deleted = await service.DeleteMediaAsync(
+            $"images/{requesterId}_marker/../../files/{victimName}",
+            requesterId);
+
+        Assert.False(deleted);
+        Assert.True(File.Exists(victimPath));
+    }
+
+    [Fact]
+    public async Task DeleteMedia_OwnerCanDeleteGeneratedThumbnail()
+    {
+        var service = CreateService(out var root);
+        var ownerId = Guid.NewGuid();
+        var fileName = $"thumb_{ownerId}_{Guid.NewGuid()}.jpg";
+        var filePath = Path.Combine(root, "media", "thumbnails", fileName);
+        await File.WriteAllTextAsync(filePath, "thumbnail");
+
+        var deleted = await service.DeleteMediaAsync($"thumbnails/{fileName}", ownerId);
+
+        Assert.True(deleted);
+        Assert.False(File.Exists(filePath));
     }
 }

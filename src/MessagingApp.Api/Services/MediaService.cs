@@ -13,7 +13,7 @@ public interface IMediaService
     Task<MediaUploadResult> UploadVideoAsync(IFormFile file, Guid userId);
     Task<MediaUploadResult> UploadAudioAsync(IFormFile file, Guid userId);
     Task<MediaUploadResult> UploadFileAsync(IFormFile file, Guid userId);
-    Task<bool> DeleteMediaAsync(string mediaUrl);
+    Task<bool> DeleteMediaAsync(string mediaPath, Guid userId);
     string GetMediaPath(string relativePath);
 }
 
@@ -294,16 +294,49 @@ public class MediaService : IMediaService
         }
     }
 
-    public Task<bool> DeleteMediaAsync(string mediaUrl)
+    public Task<bool> DeleteMediaAsync(string mediaPath, Guid userId)
     {
         try
         {
-            if (string.IsNullOrEmpty(mediaUrl)) return Task.FromResult(false);
+            if (string.IsNullOrWhiteSpace(mediaPath)) return Task.FromResult(false);
 
-            // Extract relative path from URL
-            var uri = new Uri(mediaUrl);
-            var relativePath = uri.AbsolutePath.TrimStart('/');
-            var fullPath = Path.Combine(_env.WebRootPath, relativePath);
+            var normalized = mediaPath.Replace('\\', '/').Trim('/');
+            if (normalized.StartsWith("media/", StringComparison.OrdinalIgnoreCase))
+            {
+                normalized = normalized["media/".Length..];
+            }
+
+            var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length != 2) return Task.FromResult(false);
+
+            var directory = segments[0];
+            var fileName = segments[1];
+            var allowedDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "images", "thumbnails", "videos", "audio", "files"
+            };
+            if (!allowedDirectories.Contains(directory)
+                || Path.GetFileName(fileName) != fileName)
+            {
+                return Task.FromResult(false);
+            }
+
+            var expectedPrefix = directory.Equals("thumbnails", StringComparison.OrdinalIgnoreCase)
+                ? $"thumb_{userId:D}_"
+                : $"{userId:D}_";
+            if (!fileName.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(false);
+            }
+
+            var directoryPath = Path.GetFullPath(Path.Combine(_mediaRoot, directory));
+            var fullPath = Path.GetFullPath(Path.Combine(directoryPath, fileName));
+            var directoryPrefix = directoryPath.TrimEnd(Path.DirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            if (!fullPath.StartsWith(directoryPrefix, StringComparison.Ordinal))
+            {
+                return Task.FromResult(false);
+            }
 
             if (File.Exists(fullPath))
             {
@@ -316,7 +349,7 @@ public class MediaService : IMediaService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error deleting media: {Url}", mediaUrl);
+            _logger.LogError(ex, "Error deleting media path {MediaPath}", mediaPath);
             return Task.FromResult(false);
         }
     }

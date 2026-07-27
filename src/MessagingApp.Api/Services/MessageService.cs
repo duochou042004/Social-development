@@ -53,6 +53,8 @@ public class MessageService : IMessageService
             throw new UnauthorizedAccessException("User cannot send messages to this conversation");
         }
 
+        await ValidateReplyTargetAsync(request.ConversationId, request.ReplyToMessageId);
+
         var groupId = request.GroupId ?? await _dbContext.Groups
             .Where(g => g.ConversationId == request.ConversationId && !g.IsDeleted)
             .Select(g => (Guid?)g.Id)
@@ -110,6 +112,8 @@ public class MessageService : IMessageService
         {
             throw new UnauthorizedAccessException("User cannot send messages to this conversation");
         }
+
+        await ValidateReplyTargetAsync(request.ConversationId, request.ReplyToMessageId);
 
         var groupId = request.GroupId ?? await _dbContext.Groups
             .Where(g => g.ConversationId == request.ConversationId && !g.IsDeleted)
@@ -287,6 +291,7 @@ public class MessageService : IMessageService
         // Filter out messages deleted for the current user
         var filter = Builders<Message>.Filter.And(
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false),
             Builders<Message>.Filter.Not(
                 Builders<Message>.Filter.AnyEq(m => m.DeletedForUsers, userId)
             )
@@ -314,7 +319,9 @@ public class MessageService : IMessageService
 
     public async Task<bool> UpdateMessageStatusAsync(string messageId, string status)
     {
-        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.Id, messageId),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false));
         var update = Builders<Message>.Update.Set(m => m.Status, status);
 
         if (status == "read")
@@ -332,7 +339,8 @@ public class MessageService : IMessageService
     public async Task<bool> MarkMessageReadAsync(string messageId, Guid userId)
     {
         var message = await _mongoContext.Messages.Find(Builders<Message>.Filter.Eq(m => m.Id, messageId)).FirstOrDefaultAsync();
-        if (message == null || !await CanAccessConversationAsync(userId, message.ConversationId))
+        if (!MessageVisibilityRules.IsPublished(message)
+            || !await CanAccessConversationAsync(userId, message!.ConversationId))
         {
             return false;
         }
@@ -367,8 +375,11 @@ public class MessageService : IMessageService
 
     public async Task<bool> SetMessagePinnedAsync(string messageId, bool isPinned)
     {
-        var result = await _mongoContext.Messages.UpdateOneAsync(
+        var filter = Builders<Message>.Filter.And(
             Builders<Message>.Filter.Eq(m => m.Id, messageId),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false));
+        var result = await _mongoContext.Messages.UpdateOneAsync(
+            filter,
             Builders<Message>.Update.Set(m => m.IsPinned, isPinned));
 
         return result.ModifiedCount > 0;
@@ -378,7 +389,7 @@ public class MessageService : IMessageService
     {
         var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
-        if (message == null || message.SenderId == userId)
+        if (!MessageVisibilityRules.IsPublished(message) || message!.SenderId == userId)
         {
             return false;
         }
@@ -399,7 +410,9 @@ public class MessageService : IMessageService
     public async Task<bool> TrackViewAsync(string messageId, Guid userId)
     {
         var message = await _mongoContext.Messages.Find(Builders<Message>.Filter.Eq(m => m.Id, messageId)).FirstOrDefaultAsync();
-        if (message == null || message.SenderId == userId || !await CanAccessConversationAsync(userId, message.ConversationId))
+        if (!MessageVisibilityRules.IsPublished(message)
+            || message!.SenderId == userId
+            || !await CanAccessConversationAsync(userId, message.ConversationId))
         {
             return false;
         }
@@ -421,7 +434,8 @@ public class MessageService : IMessageService
     {
         var filter = Builders<Message>.Filter.And(
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
-            Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false)
+            Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false)
         );
         var sort = Builders<Message>.Sort.Descending(m => m.CreatedAt);
 
@@ -444,7 +458,8 @@ public class MessageService : IMessageService
         var filter = Builders<Message>.Filter.And(
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
             Builders<Message>.Filter.Ne(m => m.SenderId, userId),
-            Builders<Message>.Filter.Ne(m => m.Status, "read")
+            Builders<Message>.Filter.Ne(m => m.Status, "read"),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false)
         );
 
         var messages = await _mongoContext.Messages.Find(filter).ToListAsync();
@@ -486,6 +501,7 @@ public class MessageService : IMessageService
             Builders<Message>.Filter.Ne(m => m.SenderId, userId),
             Builders<Message>.Filter.Gte(m => m.CreatedAt, floor),
             Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false),
             Builders<Message>.Filter.Not(
                 Builders<Message>.Filter.AnyEq(m => m.DeletedForUsers, userId)
             ),
@@ -517,10 +533,12 @@ public class MessageService : IMessageService
 
     public async Task<MessageDto?> GetMessageByIdAsync(string messageId)
     {
-        var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.Id, messageId),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false));
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
 
-        if (message == null) return null;
+        if (!MessageVisibilityRules.IsPublished(message)) return null;
 
         return await MapToMessageDtoAsync(message);
     }
@@ -535,7 +553,7 @@ public class MessageService : IMessageService
 
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
 
-        if (message == null) return null;
+        if (!MessageVisibilityRules.IsPublished(message)) return null;
 
         if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
 
@@ -567,7 +585,7 @@ public class MessageService : IMessageService
         var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
 
-        if (message == null) return false;
+        if (!MessageVisibilityRules.IsPublished(message)) return false;
 
         if (!await CanAccessConversationAsync(userId, message.ConversationId)) return false;
 
@@ -601,7 +619,7 @@ public class MessageService : IMessageService
         var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
 
-        if (message == null) return null;
+        if (!MessageVisibilityRules.IsPublished(message)) return null;
 
         if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
 
@@ -645,7 +663,7 @@ public class MessageService : IMessageService
         var filter = Builders<Message>.Filter.Eq(m => m.Id, messageId);
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
 
-        if (message == null) return null;
+        if (!MessageVisibilityRules.IsPublished(message)) return null;
 
         if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
 
@@ -671,7 +689,8 @@ public class MessageService : IMessageService
         var filters = new List<FilterDefinition<Message>>
         {
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
-            Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false)
+            Builders<Message>.Filter.Eq(m => m.IsDeletedForEveryone, false),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false)
         };
 
         if (!string.IsNullOrWhiteSpace(query))
@@ -785,8 +804,12 @@ public class MessageService : IMessageService
         // Get reply-to message if exists
         if (!string.IsNullOrEmpty(m.ReplyToMessageId))
         {
+            var replyFilter = Builders<Message>.Filter.And(
+                Builders<Message>.Filter.Eq(x => x.Id, m.ReplyToMessageId),
+                Builders<Message>.Filter.Eq(x => x.ConversationId, m.ConversationId),
+                Builders<Message>.Filter.Eq(x => x.IsScheduled, false));
             var replyTo = await _mongoContext.Messages
-                .Find(Builders<Message>.Filter.Eq(x => x.Id, m.ReplyToMessageId))
+                .Find(replyFilter)
                 .FirstOrDefaultAsync();
 
             if (replyTo != null)
@@ -798,14 +821,33 @@ public class MessageService : IMessageService
                     SenderId = replyTo.SenderId,
                     Content = replyTo.IsDeletedForEveryone ? "This message was deleted" : replyTo.Content,
                     Type = replyTo.Type,
-                    MediaUrl = replyTo.MediaUrl,
-                    ThumbnailUrl = replyTo.ThumbnailUrl,
+                    MediaUrl = replyTo.IsDeletedForEveryone ? null : replyTo.MediaUrl,
+                    ThumbnailUrl = replyTo.IsDeletedForEveryone ? null : replyTo.ThumbnailUrl,
                     CreatedAt = replyTo.CreatedAt
                 };
             }
         }
 
         return dto;
+    }
+
+    private async Task ValidateReplyTargetAsync(Guid conversationId, string? replyToMessageId)
+    {
+        if (string.IsNullOrWhiteSpace(replyToMessageId))
+        {
+            return;
+        }
+
+        var target = await _mongoContext.Messages
+            .Find(Builders<Message>.Filter.Eq(m => m.Id, replyToMessageId))
+            .FirstOrDefaultAsync();
+
+        if (!MessageReferenceRules.IsValidReply(conversationId, target))
+        {
+            throw new ArgumentException(
+                "Reply target must be a published message in the same conversation.",
+                nameof(replyToMessageId));
+        }
     }
 
     /// <summary>
