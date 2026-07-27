@@ -11,7 +11,10 @@ public interface IUserService
     Task<UserDto?> UpdateProfileAsync(Guid userId, UpdateProfileRequest request);
     Task<List<UserDto>> SearchUsersAsync(string query);
     Task UpdateLastSeenAsync(Guid userId);
-    Task<string> UploadAvatarAsync(Guid userId, IFormFile file);
+    Task<string> UploadAvatarAsync(
+        Guid userId,
+        IFormFile file,
+        CancellationToken cancellationToken = default);
     Task<UserDto?> UpdatePrivacyAsync(Guid userId, UpdatePrivacySettingsRequest request);
 }
 
@@ -19,11 +22,19 @@ public class UserService : IUserService
 {
     private readonly MessagingDbContext _dbContext;
     private readonly ILogger<UserService> _logger;
+    private readonly IMediaService _mediaService;
+    private readonly IWebHostEnvironment _environment;
 
-    public UserService(MessagingDbContext dbContext, ILogger<UserService> logger)
+    public UserService(
+        MessagingDbContext dbContext,
+        ILogger<UserService> logger,
+        IMediaService mediaService,
+        IWebHostEnvironment environment)
     {
         _dbContext = dbContext;
         _logger = logger;
+        _mediaService = mediaService;
+        _environment = environment;
     }
 
     public async Task<UserDto?> GetUserByIdAsync(Guid userId)
@@ -109,47 +120,166 @@ public class UserService : IUserService
         }
     }
 
-    public async Task<string> UploadAvatarAsync(Guid userId, IFormFile file)
+    public async Task<string> UploadAvatarAsync(
+        Guid userId,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
     {
-        var user = await _dbContext.Users.FindAsync(userId);
+        var user = await _dbContext.Users.FindAsync(
+            [userId],
+            cancellationToken);
         if (user == null)
         {
-            throw new Exception("User not found");
+            throw new KeyNotFoundException("User not found");
         }
 
-        // Delete old avatar if exists
-        if (!string.IsNullOrEmpty(user.AvatarUrl))
+        var upload = await _mediaService.UploadImageAsync(
+            file,
+            userId,
+            cancellationToken);
+        if (!upload.Success || string.IsNullOrWhiteSpace(upload.MediaUrl))
         {
-            var oldFilePath = Path.Combine("wwwroot", user.AvatarUrl.TrimStart('/'));
-            if (File.Exists(oldFilePath))
+            throw new AvatarUploadException(
+                upload.Error ?? "Failed to upload avatar",
+                upload.Retryable);
+        }
+
+        var previousAvatarUrl = user.AvatarUrl;
+        user.AvatarUrl = upload.MediaUrl;
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            user.AvatarUrl = previousAvatarUrl;
+            await TryDeleteDurableAvatarAsync(upload.MediaUrl, userId);
+            throw;
+        }
+
+        await TryDeletePreviousAvatarAsync(
+            previousAvatarUrl,
+            userId,
+            cancellationToken);
+
+        _logger.LogInformation(
+            "Avatar uploaded for user {UserId}: {AvatarUrl}",
+            userId,
+            upload.MediaUrl);
+
+        return upload.MediaUrl;
+    }
+
+    private async Task TryDeletePreviousAvatarAsync(
+        string? avatarUrl,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+        {
+            return;
+        }
+
+        if (TryGetDurableAssetId(avatarUrl, out var assetId))
+        {
+            try
             {
-                File.Delete(oldFilePath);
-                _logger.LogInformation("Deleted old avatar: {OldFilePath}", oldFilePath);
+                var result = await _mediaService.DeleteAssetAsync(
+                    assetId,
+                    userId,
+                    cancellationToken);
+                if (result == MediaAssetDeleteResult.StorageUnavailable)
+                {
+                    _logger.LogWarning(
+                        "Previous avatar asset {AssetId} is hidden but awaits storage cleanup",
+                        assetId);
+                }
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Failed to clean up previous avatar asset {AssetId}",
+                    assetId);
+            }
+
+            return;
+        }
+
+        TryDeleteLegacyAvatar(avatarUrl);
+    }
+
+    private async Task TryDeleteDurableAvatarAsync(
+        string avatarUrl,
+        Guid userId)
+    {
+        if (!TryGetDurableAssetId(avatarUrl, out var assetId))
+        {
+            return;
+        }
+
+        try
+        {
+            await _mediaService.DeleteAssetAsync(assetId, userId);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to roll back avatar asset {AssetId}",
+                assetId);
+        }
+    }
+
+    private void TryDeleteLegacyAvatar(string avatarUrl)
+    {
+        const string prefix = "/avatars/";
+        if (!avatarUrl.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var fileName = avatarUrl[prefix.Length..];
+        if (string.IsNullOrWhiteSpace(fileName)
+            || fileName != Path.GetFileName(fileName))
+        {
+            return;
+        }
+
+        try
+        {
+            var path = Path.Combine(
+                _environment.WebRootPath,
+                "avatars",
+                fileName);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+                _logger.LogInformation(
+                    "Deleted previous legacy avatar {FileName}",
+                    fileName);
             }
         }
-
-        // Generate unique filename
-        var fileName = $"{userId}_{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
-        var avatarDirectory = Path.Combine("wwwroot", "avatars");
-        var filePath = Path.Combine(avatarDirectory, fileName);
-
-        // Ensure directory exists
-        Directory.CreateDirectory(avatarDirectory);
-
-        // Save file
-        using (var stream = new FileStream(filePath, FileMode.Create))
+        catch (Exception exception)
         {
-            await file.CopyToAsync(stream);
+            _logger.LogWarning(
+                exception,
+                "Failed to remove previous legacy avatar {FileName}",
+                fileName);
         }
+    }
 
-        // Update user avatar URL
-        var avatarUrl = $"/avatars/{fileName}";
-        user.AvatarUrl = avatarUrl;
-        await _dbContext.SaveChangesAsync();
-
-        _logger.LogInformation("Avatar uploaded for user {UserId}: {AvatarUrl}", userId, avatarUrl);
-
-        return avatarUrl;
+    private static bool TryGetDurableAssetId(
+        string avatarUrl,
+        out Guid assetId)
+    {
+        assetId = default;
+        var path = Uri.TryCreate(avatarUrl, UriKind.Absolute, out var absolute)
+            ? absolute.AbsolutePath
+            : avatarUrl.Split('?', '#')[0];
+        const string prefix = "/api/media/assets/";
+        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParse(path[prefix.Length..].TrimEnd('/'), out assetId);
     }
 
     public async Task<UserDto?> UpdatePrivacyAsync(Guid userId, UpdatePrivacySettingsRequest request)
@@ -175,5 +305,16 @@ public class UserService : IUserService
             ShowReadReceipts = user.ShowReadReceipts,
             ShowLastSeen = user.ShowLastSeen,
         };
+    }
+}
+
+public sealed class AvatarUploadException : Exception
+{
+    public bool Retryable { get; }
+
+    public AvatarUploadException(string message, bool retryable)
+        : base(message)
+    {
+        Retryable = retryable;
     }
 }

@@ -29,6 +29,9 @@ var deploymentSettings = builder.Configuration
 var mediaStorageSettings = builder.Configuration
     .GetSection(MediaStorageSettings.SectionName)
     .Get<MediaStorageSettings>() ?? new MediaStorageSettings();
+var malwareScanningSettings = builder.Configuration
+    .GetSection(MalwareScanningSettings.SectionName)
+    .Get<MalwareScanningSettings>() ?? new MalwareScanningSettings();
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>()
     ?? new JwtSettings();
 var brevoSettings = builder.Configuration.GetSection("BrevoSettings").Get<BrevoSettings>()
@@ -38,6 +41,7 @@ StartupConfigurationValidator.ThrowIfInvalid(
     new StartupConfiguration(
         deploymentSettings,
         mediaStorageSettings,
+        malwareScanningSettings,
         jwtSettings,
         brevoSettings,
         builder.Configuration.GetConnectionString("SqlServerConnection"),
@@ -80,6 +84,9 @@ builder.Services.AddHealthChecks()
         tags: new[] { "ready" })
     .AddTypeActivatedCheck<MediaStorageHealthCheck>("media-storage",
         failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+        tags: new[] { "ready" })
+    .AddTypeActivatedCheck<MalwareScannerHealthCheck>("malware-scanner",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
         tags: new[] { "ready" });
 
 // Configure SQL Server
@@ -116,6 +123,8 @@ builder.Services.Configure<DeploymentSettings>(
     builder.Configuration.GetSection(DeploymentSettings.SectionName));
 builder.Services.Configure<MediaStorageSettings>(
     builder.Configuration.GetSection(MediaStorageSettings.SectionName));
+builder.Services.Configure<MalwareScanningSettings>(
+    builder.Configuration.GetSection(MalwareScanningSettings.SectionName));
 
 builder.Services.AddAuthentication(options =>
 {
@@ -179,6 +188,14 @@ builder.Services.AddSingleton<IMediaObjectStorage>(sp =>
         StringComparison.OrdinalIgnoreCase)
         ? ActivatorUtilities.CreateInstance<S3MediaObjectStorage>(sp)
         : ActivatorUtilities.CreateInstance<FileSystemMediaObjectStorage>(sp);
+});
+builder.Services.AddSingleton<IMalwareScanner>(sp =>
+{
+    var settings = sp.GetRequiredService<
+        Microsoft.Extensions.Options.IOptions<MalwareScanningSettings>>().Value;
+    return settings.Enabled
+        ? ActivatorUtilities.CreateInstance<ClamAvMalwareScanner>(sp)
+        : new DisabledMalwareScanner();
 });
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();

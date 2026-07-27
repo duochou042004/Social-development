@@ -32,6 +32,10 @@ public class StartupConfigurationValidatorTests
             {
                 Provider = MediaStorageSettings.FileSystemProvider,
             },
+            new MalwareScanningSettings
+            {
+                Enabled = false,
+            },
             new JwtSettings
             {
                 Secret = DevelopmentJwtSecret,
@@ -56,6 +60,7 @@ public class StartupConfigurationValidatorTests
         Assert.Contains(errors, error => error.Contains("Deployment:PublicBaseUrl"));
         Assert.Contains(errors, error => error.Contains("Deployment:CorsAllowedOrigins"));
         Assert.Contains(errors, error => error.Contains("MediaStorage:Provider"));
+        Assert.Contains(errors, error => error.Contains("MalwareScanning:Enabled"));
         Assert.Contains(errors, error => error.Contains("JwtSettings:Secret"));
         Assert.Contains(errors, error => error.Contains("BrevoSettings:ApiKey"));
         Assert.Contains(errors, error => error.Contains("BrevoSettings:SenderEmail"));
@@ -167,6 +172,67 @@ public class StartupConfigurationValidatorTests
             error => error.Contains("placeholder"));
     }
 
+    [Fact]
+    public void Production_RequiresMalwareScanning()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.MalwareScanning.Enabled = false;
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: true);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains("MalwareScanning:Enabled"));
+    }
+
+    [Fact]
+    public void EnabledMalwareScanning_RequiresValidConnectionAndUploadLimit()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.MalwareScanning.Host = "https://clamav.example.test/path";
+        configuration.MalwareScanning.Port = 0;
+        configuration.MalwareScanning.ConnectTimeoutSeconds = 0;
+        configuration.MalwareScanning.ScanTimeoutSeconds = 0;
+        configuration.MalwareScanning.MaxStreamSizeBytes = 25 * 1024 * 1024;
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: false);
+
+        Assert.Contains(errors, error => error.Contains("MalwareScanning:Host"));
+        Assert.Contains(errors, error => error.Contains("MalwareScanning:Port"));
+        Assert.Contains(
+            errors,
+            error => error.Contains("MalwareScanning:ConnectTimeoutSeconds"));
+        Assert.Contains(
+            errors,
+            error => error.Contains("MalwareScanning:ScanTimeoutSeconds"));
+        Assert.Contains(
+            errors,
+            error => error.Contains("MalwareScanning:MaxStreamSizeBytes"));
+    }
+
+    [Theory]
+    [InlineData("YOUR_PRIVATE_CLAMAV_HOST")]
+    [InlineData("https://clamav.example.test")]
+    [InlineData("clamav.internal/path")]
+    public void EnabledMalwareScanning_RejectsInvalidOrPlaceholderHost(
+        string host)
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.MalwareScanning.Host = host;
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: false);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains("MalwareScanning:Host"));
+    }
+
     private static StartupConfiguration CreateValidProductionConfiguration()
         => new(
             new DeploymentSettings
@@ -181,6 +247,16 @@ public class StartupConfigurationValidatorTests
                 BucketName = "messaging-production-media",
                 ServiceUrl = "https://objects.example.test",
                 AutoCreateBucket = false,
+            },
+            new MalwareScanningSettings
+            {
+                Enabled = true,
+                Host = "clamav.internal",
+                Port = 3310,
+                ConnectTimeoutSeconds = 5,
+                ScanTimeoutSeconds = 120,
+                MaxStreamSizeBytes =
+                    MalwareScanningSettings.MinimumStreamSizeBytes,
             },
             new JwtSettings
             {

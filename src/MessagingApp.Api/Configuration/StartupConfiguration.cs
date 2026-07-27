@@ -21,6 +21,7 @@ public sealed class DeploymentSettings
 public sealed record StartupConfiguration(
     DeploymentSettings Deployment,
     MediaStorageSettings MediaStorage,
+    MalwareScanningSettings MalwareScanning,
     JwtSettings Jwt,
     BrevoSettings Brevo,
     string? SqlServerConnection,
@@ -47,6 +48,9 @@ public static class StartupConfigurationValidator
 
         errors.AddRange(MediaStorageSettingsValidator.GetErrors(
             configuration.MediaStorage,
+            isProduction));
+        errors.AddRange(MalwareScanningSettingsValidator.GetErrors(
+            configuration.MalwareScanning,
             isProduction));
 
         var allowedOrigins = configuration.Deployment.GetCorsAllowedOrigins();

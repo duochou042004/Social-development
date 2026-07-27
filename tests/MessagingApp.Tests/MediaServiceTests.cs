@@ -208,6 +208,70 @@ public class MediaServiceTests
     }
 
     [Fact]
+    public async Task UploadFile_RejectsDetectedContentBeforeStorage()
+    {
+        using var harness = new TestHarness();
+        var scanner = new StubMalwareScanner(
+            new MalwareScanResult(false, "Win.Test.EICAR_HDB-1"));
+        var service = harness.CreateService(harness.Storage, scanner);
+
+        var result = await service.UploadFileAsync(
+            CreateFile("notes.txt", "detected payload"),
+            Guid.NewGuid());
+
+        Assert.False(result.Success);
+        Assert.False(result.Retryable);
+        Assert.Equal("Upload rejected by security scan", result.Error);
+        Assert.Equal(
+            Encoding.UTF8.GetBytes("detected payload"),
+            scanner.LastScannedContent);
+        Assert.Empty(harness.DbContext.MediaAssets);
+        Assert.Empty(harness.StorageRootFiles);
+    }
+
+    [Fact]
+    public async Task UploadImage_RejectsDetectedContentBeforeThumbnailStorage()
+    {
+        using var harness = new TestHarness();
+        using var sourceImage = new Image<Rgba32>(8, 8);
+        await using var encoded = new MemoryStream();
+        await sourceImage.SaveAsPngAsync(encoded);
+        var scanner = new StubMalwareScanner(
+            new MalwareScanResult(false, "Img.Malware.Test"));
+        var service = harness.CreateService(harness.Storage, scanner);
+
+        var result = await service.UploadImageAsync(
+            CreateFile("photo.png", encoded.ToArray()),
+            Guid.NewGuid());
+
+        Assert.False(result.Success);
+        Assert.Equal("Upload rejected by security scan", result.Error);
+        Assert.Empty(harness.DbContext.MediaAssets);
+        Assert.Empty(harness.StorageRootFiles);
+    }
+
+    [Fact]
+    public async Task UploadFile_ReportsScannerOutageAsRetryable()
+    {
+        using var harness = new TestHarness();
+        var service = harness.CreateService(
+            harness.Storage,
+            new StubMalwareScanner(new IOException("scanner unavailable")));
+
+        var result = await service.UploadFileAsync(
+            CreateFile("notes.txt", "retry later"),
+            Guid.NewGuid());
+
+        Assert.False(result.Success);
+        Assert.True(result.Retryable);
+        Assert.Equal(
+            "Security scan is temporarily unavailable",
+            result.Error);
+        Assert.Empty(harness.DbContext.MediaAssets);
+        Assert.Empty(harness.StorageRootFiles);
+    }
+
+    [Fact]
     public async Task DeleteMedia_OwnerCanDeleteOwnLegacyFile()
     {
         using var harness = new TestHarness();
@@ -352,6 +416,13 @@ public class MediaServiceTests
         public MessagingDbContext DbContext { get; }
         public FileSystemMediaObjectStorage Storage { get; }
         public MediaService Service { get; }
+        public IEnumerable<string> StorageRootFiles
+            => Directory.Exists(Path.Combine(Root, "objects"))
+                ? Directory.EnumerateFiles(
+                    Path.Combine(Root, "objects"),
+                    "*",
+                    SearchOption.AllDirectories)
+                : [];
 
         public TestHarness(string? publicBaseUrl = null)
         {
@@ -394,15 +465,21 @@ public class MediaServiceTests
             _configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(values)
                 .Build();
-            Service = CreateService(Storage);
+            Service = CreateService(
+                Storage,
+                new StubMalwareScanner(MalwareScanResult.Clean));
         }
 
-        public MediaService CreateService(IMediaObjectStorage storage)
+        public MediaService CreateService(
+            IMediaObjectStorage storage,
+            IMalwareScanner? malwareScanner = null)
             => new(
                 _environment,
                 NullLogger<MediaService>.Instance,
                 _configuration,
                 storage,
+                malwareScanner
+                    ?? new StubMalwareScanner(MalwareScanResult.Clean),
                 DbContext);
 
         public void Dispose()
@@ -413,6 +490,45 @@ public class MediaServiceTests
                 Directory.Delete(Root, recursive: true);
             }
         }
+    }
+
+    private sealed class StubMalwareScanner : IMalwareScanner
+    {
+        private readonly MalwareScanResult? _result;
+        private readonly Exception? _exception;
+
+        public byte[]? LastScannedContent { get; private set; }
+
+        public StubMalwareScanner(MalwareScanResult result)
+        {
+            _result = result;
+        }
+
+        public StubMalwareScanner(Exception exception)
+        {
+            _exception = exception;
+        }
+
+        public async Task<MalwareScanResult> ScanAsync(
+            Stream content,
+            CancellationToken cancellationToken = default)
+        {
+            if (_exception != null)
+            {
+                throw _exception;
+            }
+
+            await using var copy = new MemoryStream();
+            await content.CopyToAsync(copy, cancellationToken);
+            LastScannedContent = copy.ToArray();
+            return _result!;
+        }
+
+        public Task CheckHealthAsync(
+            CancellationToken cancellationToken = default)
+            => _exception == null
+                ? Task.CompletedTask
+                : Task.FromException(_exception);
     }
 
     private sealed class DeleteFailingStorage : IMediaObjectStorage

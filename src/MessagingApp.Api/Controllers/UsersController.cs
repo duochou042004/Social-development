@@ -105,7 +105,10 @@ public class UsersController : ControllerBase
     }
 
     [HttpPost("avatar")]
-    public async Task<IActionResult> UploadAvatar(IFormFile file)
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> UploadAvatar(
+        IFormFile file,
+        CancellationToken cancellationToken)
     {
         var userId = GetUserId();
         if (!userId.HasValue)
@@ -134,8 +137,23 @@ public class UsersController : ControllerBase
 
         try
         {
-            var avatarUrl = await _userService.UploadAvatarAsync(userId.Value, file);
+            var avatarUrl = await _userService.UploadAvatarAsync(
+                userId.Value,
+                file,
+                cancellationToken);
             return Ok(new { avatarUrl });
+        }
+        catch (AvatarUploadException exception)
+        {
+            return exception.Retryable
+                ? StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        message = exception.Message,
+                        retryable = true,
+                    })
+                : BadRequest(new { message = exception.Message });
         }
         catch (Exception ex)
         {

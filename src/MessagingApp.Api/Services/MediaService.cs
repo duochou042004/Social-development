@@ -68,6 +68,7 @@ public sealed class MediaService : IMediaService
 
     private readonly ILogger<MediaService> _logger;
     private readonly IMediaObjectStorage _storage;
+    private readonly IMalwareScanner _malwareScanner;
     private readonly MessagingDbContext _dbContext;
     private readonly LegacyMediaFileStore _legacyMedia;
     private readonly MediaDurationProbe _durationProbe;
@@ -78,10 +79,12 @@ public sealed class MediaService : IMediaService
         ILogger<MediaService> logger,
         IConfiguration configuration,
         IMediaObjectStorage storage,
+        IMalwareScanner malwareScanner,
         MessagingDbContext dbContext)
     {
         _logger = logger;
         _storage = storage;
+        _malwareScanner = malwareScanner;
         _dbContext = dbContext;
         _legacyMedia = new LegacyMediaFileStore(environment, logger);
         _durationProbe = new MediaDurationProbe(logger);
@@ -110,6 +113,19 @@ public sealed class MediaService : IMediaService
 
         try
         {
+            await using (var scanStream = file.OpenReadStream())
+            {
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "image",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
+                }
+            }
+
             int width;
             int height;
             string contentType;
@@ -232,6 +248,19 @@ public sealed class MediaService : IMediaService
                 }
             }
 
+            await using (var scanStream = OpenTemporaryMedia(temporaryPath))
+            {
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "video",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
+                }
+            }
+
             var duration = await _durationProbe.ReadAsync(
                 temporaryPath,
                 cancellationToken);
@@ -299,6 +328,19 @@ public sealed class MediaService : IMediaService
                 }
             }
 
+            await using (var scanStream = OpenTemporaryMedia(temporaryPath))
+            {
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "audio",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
+                }
+            }
+
             var duration = await _durationProbe.ReadAsync(
                 temporaryPath,
                 cancellationToken);
@@ -361,6 +403,19 @@ public sealed class MediaService : IMediaService
                 {
                     return Failed(
                         "File content does not match the selected file type");
+                }
+            }
+
+            await using (var scanStream = file.OpenReadStream())
+            {
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "file",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
                 }
             }
 
@@ -584,6 +639,47 @@ public sealed class MediaService : IMediaService
                 exception,
                 "Failed to roll back media object {StorageKey}",
                 key);
+        }
+    }
+
+    private async Task<MediaUploadResult?> ScanForMalwareAsync(
+        Stream content,
+        Guid userId,
+        string kind,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _malwareScanner.ScanAsync(
+                content,
+                cancellationToken);
+            if (result.IsClean)
+            {
+                return null;
+            }
+
+            _logger.LogWarning(
+                "Malware scanner rejected {Kind} upload from user {UserId} with signature {ThreatName}",
+                kind,
+                userId,
+                result.ThreatName);
+            return Failed("Upload rejected by security scan");
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Malware scanning failed for {Kind} upload from user {UserId}",
+                kind,
+                userId);
+            return Failed(
+                "Security scan is temporarily unavailable",
+                retryable: true);
         }
     }
 
