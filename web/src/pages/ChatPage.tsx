@@ -48,6 +48,7 @@ const ChatPage: React.FC = () => {
     sendImageFiles,
     sendTypingIndicator,
     createConversation,
+    archiveConversation,
     loadMoreMessages,
     editMessage,
     deleteMessage,
@@ -934,6 +935,7 @@ const ChatPage: React.FC = () => {
         handleExploreChannels={handleExploreChannels}
         handleSearch={handleSearch}
         handleStartConversation={handleStartConversation}
+        archiveConversation={archiveConversation}
         setCurrentConversation={setCurrentConversation}
         conversationUser={conversationUser}
       />

@@ -242,6 +242,10 @@ class ApiService {
     return response.data;
   }
 
+  async archiveConversation(id: string): Promise<void> {
+    await this.api.delete(`/conversations/${id}`);
+  }
+
   // Group endpoints
   async createGroup(data: CreateGroupRequest): Promise<Group> {
     const response = await this.api.post('/groups', data);

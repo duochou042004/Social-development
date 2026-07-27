@@ -11,6 +11,7 @@ public interface IConversationService
     Task<ConversationDto?> GetConversationByIdAsync(Guid conversationId, Guid currentUserId);
     Task<List<ConversationListDto>> GetUserConversationsAsync(Guid userId);
     Task<ConversationDto?> GetOrCreateOneToOneConversationAsync(Guid user1Id, Guid user2Id);
+    Task<bool> ArchiveConversationAsync(Guid conversationId, Guid userId);
     Task IncrementUnreadCountAsync(Guid conversationId, Guid userId);
     Task ResetUnreadCountAsync(Guid conversationId, Guid userId);
 }
@@ -94,7 +95,7 @@ public class ConversationService : IConversationService
             .Include(uc => uc.Conversation)
             .ThenInclude(c => c.UserConversations)
             .ThenInclude(uc => uc.User)
-            .Where(uc => uc.UserId == userId)
+            .Where(uc => uc.UserId == userId && !uc.IsArchived)
             .OrderByDescending(uc => uc.Conversation.CreatedAt)
             .ToListAsync();
 
@@ -159,6 +160,12 @@ public class ConversationService : IConversationService
         {
             var lastMessage = await _messageService.GetLastMessageAsync(existingConversation.Id);
             var userConv = existingConversation.UserConversations.First(uc => uc.UserId == user1Id);
+            if (userConv.IsArchived)
+            {
+                userConv.IsArchived = false;
+                userConv.ArchivedAt = null;
+                await _dbContext.SaveChangesAsync();
+            }
 
             return new ConversationDto
             {
@@ -235,14 +242,64 @@ public class ConversationService : IConversationService
         };
     }
 
+    public async Task<bool> ArchiveConversationAsync(Guid conversationId, Guid userId)
+    {
+        var userConversation = await _dbContext.UserConversations
+            .FirstOrDefaultAsync(uc =>
+                uc.ConversationId == conversationId
+                && uc.UserId == userId);
+
+        if (userConversation == null)
+        {
+            return false;
+        }
+
+        if (userConversation.IsArchived)
+        {
+            return true;
+        }
+
+        userConversation.IsArchived = true;
+        userConversation.ArchivedAt = DateTime.UtcNow;
+        userConversation.UnreadCount = 0;
+        await _dbContext.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "User {UserId} archived conversation {ConversationId}",
+            userId,
+            conversationId);
+        return true;
+    }
+
     public async Task IncrementUnreadCountAsync(Guid conversationId, Guid userId)
     {
+        if (_dbContext.Database.IsRelational())
+        {
+            await _dbContext.UserConversations
+                .Where(uc =>
+                    uc.ConversationId == conversationId
+                    && uc.UserId == userId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(
+                        uc => uc.UnreadCount,
+                        uc => uc.UnreadCount + 1)
+                    .SetProperty(uc => uc.IsArchived, false)
+                    .SetProperty(
+                        uc => uc.ArchivedAt,
+                        (DateTime?)null));
+            return;
+        }
+
+        // The in-memory provider used by unit/integration tests does not support
+        // ExecuteUpdate. Keep equivalent behavior for that provider.
         var userConversation = await _dbContext.UserConversations
             .FirstOrDefaultAsync(uc => uc.ConversationId == conversationId && uc.UserId == userId);
 
         if (userConversation != null)
         {
             userConversation.UnreadCount++;
+            userConversation.IsArchived = false;
+            userConversation.ArchivedAt = null;
             await _dbContext.SaveChangesAsync();
         }
     }

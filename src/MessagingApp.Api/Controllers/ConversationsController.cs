@@ -102,6 +102,35 @@ public class ConversationsController : ControllerBase
         }
     }
 
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> ArchiveConversation(Guid id)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var archived = await _conversationService.ArchiveConversationAsync(
+                id,
+                userId.Value);
+
+            return archived ? NoContent() : NotFound();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Error archiving conversation {ConversationId}",
+                id);
+            return StatusCode(
+                500,
+                new { message = "Failed to archive conversation" });
+        }
+    }
+
     private Guid? GetUserId()
     {
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);

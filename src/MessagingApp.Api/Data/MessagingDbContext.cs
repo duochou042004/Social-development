@@ -191,6 +191,7 @@ public class MessagingDbContext : DbContext
             entity.HasIndex(uc => new { uc.UserId, uc.ConversationId }).IsUnique();
             entity.Property(uc => uc.JoinedAt).HasDefaultValueSql("GETUTCDATE()");
             entity.Property(uc => uc.UnreadCount).HasDefaultValue(0);
+            entity.Property(uc => uc.IsArchived).HasDefaultValue(false);
 
             entity.HasOne(uc => uc.User)
                 .WithMany(u => u.UserConversations)
