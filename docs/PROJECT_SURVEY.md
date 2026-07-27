@@ -29,10 +29,10 @@ The checks were rerun on the stacked hardening branch after the initial
 | --- | --- |
 | Git state | Review branch based on the mirrored `develop` baseline |
 | Backend Release build | Pass, 0 warnings, 0 errors |
-| Backend tests | 113/113 pass |
+| Backend tests | 142/142 pass |
 | Frontend lint and type-check | Pass |
 | Frontend production build | Pass |
-| Playwright E2E | 16/16 pass with SQL Server, MongoDB, Redis, API, and web |
+| Playwright E2E | 17/17 pass with SQL Server, MongoDB, Redis, API, and web |
 | GitHub branches copied to GitLab | `main` and `develop`, exact commit hashes |
 
 ## Product capability survey
@@ -74,12 +74,13 @@ publishing/scheduling, or negative authorization cases end to end.
 Implemented: image/video/audio/document upload, thumbnails, attachment
 hardening, email notifications for offline users, and device-token endpoints.
 
-Gaps: uploads live on the API filesystem, which is unsuitable for horizontal
-scaling or ephemeral containers. Media ownership is inferred from filenames
-rather than a durable ownership record, content inspection is limited, and
-there is no malware scan. Device tokens do not feed a real Web Push/FCM/APNs
-provider, so the product surface currently promises more than the delivery
-implementation provides.
+New uploads now support S3-compatible storage, durable SQL ownership records,
+stable range-capable delivery URLs, and signature/container inspection.
+Legacy attachments still use their filesystem URLs and filename-derived
+ownership, and documents do not yet pass through quarantine or malware
+scanning. Device tokens do not feed a real Web Push/FCM/APNs provider, so the
+product surface currently promises more than the delivery implementation
+provides.
 
 ## Engineering findings
 
@@ -112,23 +113,38 @@ implementation provides.
 
 ### Highest-priority remaining work
 
-1. **Deployment storage:** move user media to S3-compatible object storage
-   (MinIO locally; managed S3-compatible storage in deployment), store ownership
-   metadata, and use signed or policy-controlled deletion.
-2. **Media security:** validate magic bytes for every supported format, add
-   malware scanning/quarantine for documents, and replace filename-derived
-   ownership with durable media records.
-3. **Product completeness:** implement archive/delete conversation behavior,
+1. **Media security:** add malware scanning/quarantine for documents and plan
+   migration or expiry for remaining filename-owned legacy attachments.
+2. **Product completeness:** implement archive/delete conversation behavior,
    either complete the sticker-store action or remove its placeholder, and
    replace synthetic browser device tokens with a real Web Push subscription.
-4. **Regression depth:** add backend tests for message/group/channel
+3. **Regression depth:** add backend tests for message/group/channel
    authorization and scheduling, plus Vitest/React Testing Library coverage for
    auth, optimistic updates, and offline retry.
-5. **Incremental decomposition:** extract `ChatPage` management flows and split
+4. **Incremental decomposition:** extract `ChatPage` management flows and split
    the three largest backend classes behind tests. Avoid a wholesale rewrite.
-6. **Operations:** add staging deployment manifests, trusted reverse-proxy
+5. **Operations:** add staging deployment manifests, trusted reverse-proxy
    forwarding, backup/restore procedures, centralized logs/traces, error
-   monitoring, and secret management.
+  monitoring, and secret management.
+
+### Durable-media increment
+
+The next stacked branch addresses the original top storage risk:
+
+- New uploads are stored behind a filesystem/S3-compatible abstraction.
+- SQL `MediaAssets` rows record the owner, object keys, type, original name,
+  byte lengths, and soft-deletion state.
+- Stable API delivery routes support `GET`, `HEAD`, and single byte ranges, so
+  audio/video seeking works without exposing provider credentials or URLs.
+- Image decoding and format/container signatures reject extension-spoofed
+  images, documents, Office packages, archives, audio, and video before storage.
+- Deletion is authorized from the durable ownership record. The row is hidden
+  before object cleanup so a temporary provider outage cannot re-expose an
+  attachment the owner attempted to delete.
+- Legacy `/media/...` URLs and their hardened filename deletion path remain
+  intact, avoiding a message-history migration.
+- Production startup rejects local filesystem media storage; local development
+  can use either the filesystem or the pinned Compose MinIO service.
 
 ## Video calling recommendation
 

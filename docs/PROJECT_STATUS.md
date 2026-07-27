@@ -14,7 +14,9 @@
 - Real-time messaging platform: **ASP.NET Core 8 API + SignalR** backend, **React 19 + TypeScript + Vite** frontend, **SQL Server + MongoDB + Redis**.
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
-- `develop` is green: **0-warning Release build, 113/113 backend tests, clean eslint + tsc, Vite build passes, 16/16 Playwright E2E.**
+- The current stacked review branch is green locally: **0-warning Release build,
+  142/142 backend tests, clean eslint + tsc, Vite build passes, and 17/17
+  Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
 - The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
 
@@ -92,7 +94,11 @@ Social-development
 - OTP leak removed (see above).
 - Secrets: JWT secret / connection strings / Brevo key are read from configuration/environment; `appsettings.json` holds dev-only defaults and empty placeholders; `appsettings.Example.json` and `.env.example` document env overrides. `appsettings.Development.json` is gitignored.
 - Distributed OTP store (Redis) — see above.
-- Upload hardening: `MediaService.UploadFileAsync` enforces a document-extension whitelist (rejects `.exe`/`.html`/`.svg`, etc.); static responses send `X-Content-Type-Options: nosniff`; files under `/media/files/` are served with `Content-Disposition: attachment`.
+- Upload hardening: uploads use explicit extension whitelists plus image
+  decoding or format/container signatures. New assets are private filesystem or
+  S3-compatible objects with SQL ownership records, stable range-capable API
+  routes, `nosniff`, and forced document download. Legacy `/media/...` links
+  remain compatible.
 - IP rate limiting (`AspNetCoreRateLimit`) per-endpoint, stricter on OTP/login/register; `/health` and `/health/ready` are whitelisted; disabled entirely under the `Testing` environment.
 
 ### 2.3 Production-readiness (P1 complete)
@@ -107,7 +113,9 @@ Social-development
 ### 2.4 Observability + validation (P2)
 
 - **Serilog** structured console logging + `UseSerilogRequestLogging()`; `Microsoft.AspNetCore` noise dropped to Warning.
-- **Health checks:** `GET /health` (liveness, no dependency checks) and `GET /health/ready` (readiness: SQL via `CanConnect`, Mongo via `PingAsync`, Redis via a shared `IConnectionMultiplexer` with `AbortOnConnectFail=false` so it never blocks startup).
+- **Health checks:** `GET /health` (liveness, no dependency checks) and
+  `GET /health/ready` (readiness: SQL, Mongo, configured media storage, and
+  Redis when enabled).
 - **FluentValidation** for the auth DTOs (single source of truth; data-annotations removed from those DTOs). `AddFluentValidationAutoValidation()` populates ModelState so `[ApiController]` still returns automatic 400 ProblemDetails.
 
 ### 2.5 Notifications
@@ -189,7 +197,8 @@ Notes:
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **113 tests total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **142 tests
+total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
 
@@ -202,9 +211,9 @@ Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **113 tests total
 - `GroupPermissionsTests` (17) — role hierarchy, edit/add settings, banned/non-member cases.
 - `MessagePreviewTests` (8) — media labels, file name, text fallback, 120-char truncation.
 - `ConnectionRegistryTests` — set/overwrite/remove/presence.
-- `MediaServiceTests` — upload extension whitelist (rejects `.exe`/`.html`/`.svg`/no-extension; accepts `.txt`/`.pdf`/`.zip`).
-- `MediaServiceTests` — deletion ownership and traversal boundaries for uploaded
-  media and generated thumbnails.
+- Media tests cover extension and signature validation, durable ownership,
+  filesystem containment/ranges, S3 request behavior, deletion-outage safety,
+  and legacy deletion/traversal boundaries.
 - `MessageReferenceRulesTests` — scheduled-message visibility and same-conversation
   reply-reference rules.
 - `StartupConfigurationValidatorTests` — exact-origin parsing, HTTPS Production
@@ -222,19 +231,22 @@ Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **113 tests total
 - Backend E2E against the real docker-compose stack: migration applies; register/login; HttpOnly cookie login→refresh→logout; upload rejection + headers; `/health` + `/health/ready` (incl. Redis-down → 503); a real `@microsoft/signalr` client connect/disconnect (exercises the hub + `ConnectionRegistry`).
 - Frontend **mount-render smoke**: build the web image, serve `dist` on port **5173** (a CORS-allowed origin) via `python3 -m http.server`, use the Claude Preview MCP to load the app and confirm the login page renders with `ChatProvider` + all hooks mounted and **zero console errors**. See §15 for why this only covers the unauthenticated/mount path.
 
-### 5.4 Playwright E2E (implemented — authentication + realtime messaging + group management)
+### 5.4 Playwright E2E (implemented — auth, messaging, groups, channels, and media)
 
-- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 16 tests:
+- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 17 tests:
   - **Authentication (12):** register (valid + invalid OTP), login (valid + invalid OTP + unknown user, asserting the inline error), session persistence across reload, HttpOnly refresh-cookie set/cleared, logout blocks protected routes, anonymous access-control redirects, plus a self-contained harness smoke test.
   - **Realtime messaging (1, PR #5):** two isolated browser contexts (two users), a 1:1 conversation seeded via the API, one user sends a text message and both sender and receiver display it live over SignalR.
   - **Group management (2, PR #6):** a group seeded via `POST /api/groups` (creator = Owner, listed members = Member). (a) The management modal renders members with their roles; (b) the Owner promotes a Member to Admin from the modal and the affected member's client observes the new role live (`GroupUpdated` fan-out → conversations reload → header role flips) with no action on their side.
   - **Scheduled channel posts (1):** an unpublished future post is absent from
     channel history, message search, and the conversation's last-message preview.
+  - **Durable media (1):** an authenticated upload produces a stable asset URL;
+    anonymous byte-range and HEAD delivery work; spoofed document content is
+    rejected; owner deletion makes the asset inaccessible.
   - Reusable helpers live in `web/e2e/support/chat.ts` (`createDirectConversation`, `createGroupViaApi`, `openConversationWith`, `openGroupManagement`, `memberCard`, `sendMessage`, `messageInThread`).
 - Run by a CI `e2e` job (SQL/Mongo/Redis service containers + API in Development + `vite preview` + Playwright). See §14 for the full wiring and §16 for the invariants that keep it deterministic.
-- **Not yet covered:** uploads and negative group/channel authorization paths
-  (see §13). Expired-OTP is intentionally not E2E-tested (5-min TTL; covered
-  by backend unit/integration tests).
+- **Not yet covered:** negative group/channel authorization paths (see §13).
+  Expired-OTP is intentionally not E2E-tested (5-min TTL; covered by backend
+  unit/integration tests).
 
 ---
 
@@ -290,8 +302,8 @@ All exported via `web/src/components/index.ts` (barrel).
 | Metric | Value |
 | --- | --- |
 | Backend build | Release, **0 warnings, 0 errors** |
-| Backend tests | **90 passed / 0 failed** (unit + integration) |
-| Playwright E2E | **15 passed / 0 failed** (12 auth + 1 realtime messaging + 2 group management; chromium; CI `e2e` job) |
+| Backend tests | **142 passed / 0 failed** (unit + integration) |
+| Playwright E2E | **17 passed / 0 failed** (chromium; CI `e2e` job) |
 | Frontend lint | eslint **0 problems** |
 | Frontend typecheck | `tsc -b` **0 errors** |
 | Frontend build | Vite production build passes (~1889 modules) |
@@ -330,7 +342,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 113 tests
+dotnet test MessagingApp.sln                       # 142 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)
@@ -358,11 +370,15 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 
 ## 11. Current Branch / Develop Status
 
-- `develop` HEAD: latest merge is **PR #4** (auth interceptor fix); recent E2E line is PRs #31 (test-support OTP endpoint) → #32 (Playwright scaffold) → #33 (Actions Node 24 bump) → #34 (auth E2E suite + CI `e2e` job) → #4 (this PR).
-- No open feature branches; all listed PRs merged.
-- `develop` is fully green (build + tests + lint + typecheck + Vite build + Playwright auth E2E).
-- `main` is behind `develop` (release-only; not promoted).
-- The local `develop` in the worktree may be reset/detached during work — always `git fetch --prune origin && git reset --hard origin/develop` before branching.
+- GitHub remains the source review repository and GitLab is the CI/CD
+  counterpart. `main` and `develop` have matching hashes on both remotes.
+- Open review stack: PR #39 (GitLab/security baseline), PR #40 (message/media
+  authorization boundaries), PR #41 (Production configuration), followed by
+  the durable-media branch documented here.
+- Merge and retarget that stack in order; do not merge independent versions on
+  GitHub and GitLab.
+- `main` remains the release branch and is not promoted automatically from
+  `develop`.
 
 ---
 
@@ -371,7 +387,9 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 1. **ChatPage still ~1291 lines** with ~33 `apiService.` calls — the group/channel **management data flows** (member load/pagination, roles, ban/mute, invite links, settings, pinned messages, mentions, channel explore/subscribe) and the page's effects/handlers remain inline. Candidates: extract a `useGroupManagement` hook and/or move those data reads to TanStack Query. Do it in small slices.
 2. **Backend god-services remain large:** `MessageService` (~903), `GroupService` (~879), `ChatHub` (~891). Only pure helpers have been extracted so far. Further decomposition should be **test-first** (these have limited direct unit coverage; integration tests cover auth, not messaging/groups deeply).
 3. **Realtime chat state is not on TanStack Query** (see §7) — still Context + manual optimistic updates + IndexedDB offline queue.
-4. **`MediaService`** validates by extension + size but not by magic bytes; no antivirus scanning. Image validation is implicit via ImageSharp load.
+4. **Media documents are not malware-scanned or quarantined.** Signature and
+   container validation blocks simple extension spoofing, but it is not a
+   substitute for an antivirus/content-disarm pipeline.
 5. **Push notifications are email-only** (offline users). No native FCM/APNs/Web Push.
 6. **`ffprobe`** is an optional runtime dependency for media duration (degrades to 0 if absent) — not bundled in the API image.
 7. **No structured correlation IDs across services** beyond Serilog request logging.

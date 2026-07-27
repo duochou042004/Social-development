@@ -14,6 +14,13 @@ supplied by its environment or secret store.
 | `AllowedHosts` | Semicolon-separated API host names; wildcard `*` is rejected |
 | `Deployment__PublicBaseUrl` | Public HTTPS API origin, without a path |
 | `Deployment__CorsAllowedOrigins` | Semicolon-separated public HTTPS web origins |
+| `MediaStorage__Provider` | `S3` (filesystem storage is rejected in Production) |
+| `MediaStorage__ServiceUrl` | Optional HTTPS S3-compatible endpoint; omit for AWS S3 |
+| `MediaStorage__Region` | S3 signing region |
+| `MediaStorage__BucketName` | Pre-provisioned private media bucket |
+| `MediaStorage__AccessKey` / `SecretKey` | Supply both, or omit both for the AWS credential chain |
+| `MediaStorage__ForcePathStyle` | Usually `true` for S3-compatible providers; normally `false` for AWS S3 |
+| `MediaStorage__AutoCreateBucket` | Must be `false` in Production |
 | `ConnectionStrings__SqlServerConnection` | Non-development SQL Server connection |
 | `ConnectionStrings__MongoDbConnection` | Non-development MongoDB connection |
 | `MongoDbSettings__DatabaseName` | MongoDB database name |
@@ -33,6 +40,54 @@ instance only.
 browser-reachable API origin, not a container-only service name. CORS origins
 are exact origins: do not include paths, wildcards, credentials, or query
 strings. A trailing slash is accepted and normalized.
+
+New uploads are private storage objects referenced by a SQL `MediaAssets`
+ownership record. Messages receive a stable
+`/api/media/assets/{id}` URL instead of a provider URL, so moving between
+S3-compatible services does not rewrite message history. The API proxies byte
+ranges for audio/video seeking, forces documents to download, and authorizes
+deletion from the ownership record. Existing `/media/...` links remain
+available for backward compatibility.
+
+The S3 principal needs bucket visibility plus object read/write/delete
+permissions (`ListBucket`, `GetObject`, `PutObject`, and `DeleteObject`) for the
+configured bucket. Keep the bucket private; browsers only access the stable API
+delivery route.
+
+With the S3 provider, new uploads do not write to `wwwroot`; the built-in video
+placeholder is packaged with the application, so the application image can be
+read-only. If a separate legacy-media volume is mounted and legacy deletion
+must remain available, that volume still needs write permission.
+
+Upload validation failures return `400`. Storage/database outages return `503`
+with `retryable: true`, allowing clients to distinguish a bad attachment from a
+temporary infrastructure failure.
+
+Asset reads are anonymous, matching the project's existing public attachment
+behavior and allowing `<img>`, `<audio>`, and `<video>` elements to load without
+putting bearer tokens in URLs. Asset IDs are random UUIDs. If private
+conversation-scoped downloads are required later, add a short-lived signed
+delivery policy before changing this contract.
+
+For local S3-compatible testing, Compose includes a pinned MinIO service:
+
+```bash
+podman compose up -d minio
+
+MediaStorage__Provider=S3 \
+MediaStorage__ServiceUrl=http://localhost:9000 \
+MediaStorage__Region=us-east-1 \
+MediaStorage__BucketName=messaging-media \
+MediaStorage__AccessKey=messaging-local \
+MediaStorage__SecretKey=ChangeThisLocalMinioPassword \
+MediaStorage__ForcePathStyle=true \
+MediaStorage__AutoCreateBucket=true \
+dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj
+```
+
+Local development can also keep the default `FileSystem` provider, which writes
+new objects under `App_Data/media`. That mode is deliberately rejected in
+Production because its files are tied to one API instance.
 
 ## Frontend setting
 

@@ -48,7 +48,7 @@ Social-development
 │   └── src/types               Shared TypeScript contracts
 ├── docs                        Phase requirements and project notes
 ├── scripts                     Database initialization scripts
-└── docker-compose.yml          Local SQL Server, MongoDB, Redis stack
+└── docker-compose.yml          Local SQL Server, MongoDB, Redis, MinIO stack
 ```
 
 ## Technology Stack
@@ -60,6 +60,7 @@ Social-development
 | Realtime | SignalR WebSocket with Redis backplane |
 | Relational data | SQL Server 2022 |
 | Message store | MongoDB 7 |
+| Media storage | S3-compatible object storage in Production; filesystem or MinIO locally |
 | Local infrastructure | Docker Compose |
 | Authentication | JWT bearer tokens and refresh tokens |
 | Offline support | IndexedDB-backed outgoing message queue |
@@ -94,6 +95,7 @@ The compose stack starts:
 - SQL Server on `localhost:1433`.
 - MongoDB on `localhost:27017`.
 - Redis on `localhost:6379`.
+- MinIO S3 API on `localhost:9000` and console on `localhost:9001`.
 
 ### 3. Run backend
 
@@ -130,6 +132,9 @@ locally with no extra setup. Real secrets must never be committed.
 - Configure the browser-reachable API origin with `Deployment__PublicBaseUrl`
   and exact credentialed web origins with `Deployment__CorsAllowedOrigins`
   (semicolon-separated when more than one origin is needed).
+- Production requires `MediaStorage__Provider=S3`, a pre-provisioned private
+  bucket, and either explicit S3 credentials or the platform's default AWS
+  credential chain. See `docs/DEPLOYMENT_CONFIGURATION.md`.
 - Production startup rejects HTTP/loopback origins, wildcard hosts, placeholder
   database credentials, missing Brevo settings, and weak/default JWT settings
   before migrations or external connections begin.
