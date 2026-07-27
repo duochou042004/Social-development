@@ -10,11 +10,18 @@
 
 Real-time messaging platform built with ASP.NET Core, SignalR, React, SQL Server, MongoDB, and Redis. The application supports one-to-one chat, media messaging, offline queueing, reactions, group administration, invite links, channels, read receipts, and scalable realtime delivery.
 
+The repository is hosted on both
+[GitHub](https://github.com/duochou042004/Social-development) and
+[GitLab](https://gitlab.com/duochou042004/Social-development). GitHub remains the
+local `origin`; the GitLab counterpart is intended for GitLab CI/CD and is normally
+configured as the `gitlab` remote.
+
 ## Current Scope
 
 The repository currently implements the Phase 1, Phase 2, and Phase 3 messaging scope:
 
-- Authentication with phone OTP, JWT access token, and refresh token.
+- Authentication with email OTP, an in-memory JWT access token, and an HttpOnly
+  refresh-token cookie.
 - One-to-one conversations with realtime SignalR delivery.
 - Media messaging for image, video, voice, file, GIF, and stickers.
 - Message editing, deletion, forwarding, replies, reactions, search, and offline retry.
@@ -69,9 +76,10 @@ Social-development
 ### 1. Clone and select the development branch
 
 ```bash
-git clone https://github.com/tduo1404pty1802/Social-development.git
+git clone https://github.com/duochou042004/Social-development.git
 cd Social-development
 git checkout develop
+git remote add gitlab https://gitlab.com/duochou042004/Social-development.git
 ```
 
 ### 2. Start infrastructure
@@ -133,6 +141,9 @@ cd web
 npm run lint
 npm run build
 ```
+
+GitHub Actions and GitLab CI run the same backend, frontend, and full-stack
+Playwright gates. GitLab's pipeline is defined in `.gitlab-ci.yml`.
 
 Recommended runtime smoke tests:
 

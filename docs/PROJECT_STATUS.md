@@ -1,8 +1,8 @@
 # Project Status — Single Source of Truth
 
-- Repository: `tduo1404pty1802/Social-development`
+- Repositories: GitHub and GitLab `duochou042004/Social-development`
 - Primary integration branch: `develop` (all work merges here; `main` is release-only, currently behind)
-- Last updated: 2026-07-08
+- Last updated: 2026-07-27
 - Purpose: This document is the authoritative handoff for future Claude sessions. A new session should be able to continue development using only this file plus the repository. Keep it updated as work lands.
 
 > If anything in this document conflicts with the code, the code wins — but then fix this document in the same PR.
@@ -51,6 +51,7 @@ Social-development
 ├── docs                        Assessment, this status doc, phase docs, GIF setup
 ├── scripts                     mongo-init.js
 ├── .github/workflows/ci.yml    GitHub Actions CI
+├── .gitlab-ci.yml              GitLab CI
 ├── docker-compose.yml          Local SQL Server, MongoDB, Redis
 ├── src/MessagingApp.Api/Dockerfile   Multi-stage API image
 ├── web/Dockerfile              Multi-stage web image (Vite build -> nginx)
@@ -118,7 +119,11 @@ Social-development
 ### 3.1 Auth flow
 
 - Email-based Login/Register pages (send-otp → OTP → login/register); dev "OTP is …" banner removed; `sendOtp` response no longer carries the OTP.
-- `AuthContext`: stores only the short-lived access token in `localStorage`; the refresh token is an HttpOnly cookie (never touched by JS). `axios` uses `withCredentials: true` and does a single silent cookie-based refresh on 401.
+- `AuthContext`: keeps the short-lived access token in memory; the refresh token
+  is an HttpOnly cookie (never touched by JS). On reload, the cookie restores the
+  session and rotates through `/auth/refresh-token`. `axios` uses
+  `withCredentials: true`, coalesces concurrent refresh attempts, and does a
+  single silent cookie-based refresh on 401.
 - Profile page shows email (the account identifier).
 
 ### 3.2 Configurable server origin
@@ -151,7 +156,12 @@ Found by the PR #3 Playwright suite — the first real production bug the E2E ha
 
 ## 4. CI/CD Pipeline
 
-File: `.github/workflows/ci.yml`. Triggers: push to `develop`/`feature/**`, PRs to `develop`/`main`.
+Files: `.github/workflows/ci.yml` and `.gitlab-ci.yml`.
+
+GitHub Actions triggers on pushes to `develop`/`feature/**` and pull requests to
+`develop`/`main`. GitLab CI runs for branch and merge-request pipelines. Both
+platforms enforce backend build/tests, frontend lint/typecheck/build, and the
+full-stack Playwright suite against SQL Server, MongoDB, and Redis.
 
 - **Backend job** (`ubuntu-latest`): `actions/setup-dotnet@v4` installing **both `8.0.x` and `10.0.x`** (8.0 targeting pack for the API, 10.0 SDK/runtime for the net10 test project) → `dotnet restore` → `dotnet build --configuration Release --no-restore` → `dotnet test tests/MessagingApp.Tests/... --configuration Release --no-build`.
 - **Frontend job** (`ubuntu-latest`, working-directory `web`): `actions/setup-node@v4` (node 20, npm cache) → `npm ci` → `npm run lint` → `npx tsc -b` → `npm run build` (real Vite production build).
@@ -160,7 +170,10 @@ There is also an **`e2e` job** ("E2E (Playwright)", PR #34, renamed in PR #7): S
 
 Notes:
 - CI passes on **warnings** (eslint exits 0 on warnings); build/test failures are the gate. The project keeps lint at 0 warnings (intentional `exhaustive-deps` effects have explicit `eslint-disable-next-line`).
-- The "Node.js 20 is deprecated" runner annotation was **cleared in PR #33** by bumping the action majors. NuGet audit advisories are suppressed on the test-only project (`<NuGetAudit>false</NuGetAudit>`).
+- The "Node.js 20 is deprecated" runner annotation was **cleared in PR #33** by bumping the action majors.
+- On 2026-07-27, obsolete SignalR 1.1 was removed and the .NET 8/MongoDB
+  dependencies were patched. `dotnet list MessagingApp.sln package --vulnerable
+  --include-transitive` now reports no vulnerable packages.
 - **Merge discipline:** every change goes through a PR; merge only after CI is green.
 
 ---
@@ -260,7 +273,7 @@ All exported via `web/src/components/index.ts` (barrel).
 | Playwright E2E | **15 passed / 0 failed** (12 auth + 1 realtime messaging + 2 group management; chromium; CI `e2e` job) |
 | Frontend lint | eslint **0 problems** |
 | Frontend typecheck | `tsc -b` **0 errors** |
-| Frontend build | Vite production build passes (~1886 modules) |
+| Frontend build | Vite production build passes (~1889 modules) |
 | `web/src/contexts/ChatContext.tsx` | **216 lines** (was 1094) |
 | `web/src/pages/ChatPage.tsx` | **1291 lines** (was 2218; ~33 `apiService.` calls remain) |
 | Frontend components | 35 |
@@ -296,7 +309,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 76 tests
+dotnet test MessagingApp.sln                       # 90 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)
@@ -341,7 +354,11 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
 5. **Push notifications are email-only** (offline users). No native FCM/APNs/Web Push.
 6. **`ffprobe`** is an optional runtime dependency for media duration (degrades to 0 if absent) — not bundled in the API image.
 7. **No structured correlation IDs across services** beyond Serilog request logging.
-8. **NuGet audit** flags a transitive MessagePack (via SignalR) advisory; suppressed only on the test project. The shipped API still surfaces it — track for a framework/transitive bump.
+8. **Frontend dependency audit:** the production-facing Axios, Vite, PostCSS,
+   Rollup, and older React Router advisories were patched on 2026-07-27. npm
+   still reports build-tool-only ESLint transitives and a React Router RSC
+   advisory; the application is an SPA and does not enable RSC, but these should
+   be rechecked when upstream patches are released.
 
 ---
 
