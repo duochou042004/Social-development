@@ -29,10 +29,10 @@ The checks were rerun on the stacked hardening branch after the initial
 | --- | --- |
 | Git state | Review branch based on the mirrored `develop` baseline |
 | Backend Release build | Pass, 0 warnings, 0 errors |
-| Backend tests | 156/156 pass |
+| Backend tests | 160/160 pass |
 | Frontend lint and type-check | Pass |
 | Frontend production build | Pass |
-| Playwright E2E | 17/17 pass with SQL Server, MongoDB, Redis, API, and web |
+| Playwright E2E | 18/18 pass with SQL Server, MongoDB, Redis, API, and web |
 | GitHub branches copied to GitLab | `main` and `develop`, exact commit hashes |
 
 ## Product capability survey
@@ -53,10 +53,12 @@ Implemented: one-to-one chat, SignalR delivery, typing, editing/deletion,
 replies, forwarding, reactions, search, read receipts, media, stickers/GIFs,
 and an IndexedDB-backed outgoing queue.
 
-Gaps: conversation deletion is still a UI placeholder, the client has no unit
-or component test suite, and most message/realtime rules are not directly
-covered by backend tests. The offline queue and optimistic state paths deserve
-targeted failure/reconnect tests before deeper state-management migration.
+Conversation hiding is implemented as reversible, per-user archiving: it does
+not delete shared history or remove group/channel membership, repeated requests
+are safe, and new activity restores the chat. The client still has no unit or
+component test suite, and most message/realtime rules are not directly covered
+by backend tests. The offline queue and optimistic state paths deserve targeted
+failure/reconnect tests before deeper state-management migration.
 
 ### Groups and channels
 
@@ -115,9 +117,9 @@ implementation provides.
 
 1. **Legacy media:** plan migration, rescan, or expiry for remaining
    filename-owned attachments; consider content disarm for high-risk documents.
-2. **Product completeness:** implement archive/delete conversation behavior,
-   either complete the sticker-store action or remove its placeholder, and
-   replace synthetic browser device tokens with a real Web Push subscription.
+2. **Product completeness:** either complete the sticker-store action or remove
+   its placeholder, and replace synthetic browser device tokens with a real Web
+   Push subscription.
 3. **Regression depth:** add backend tests for message/group/channel
    authorization and scheduling, plus Vitest/React Testing Library coverage for
    auth, optimistic updates, and offline retry.
@@ -163,6 +165,18 @@ The next stacked branch addresses the original top storage risk:
 - New avatars now use the same durable stable-asset route; replacing an avatar
   cleans up its previous durable object while legacy `/avatars/...` values
   remain readable and are removed on the next successful replacement.
+
+### Conversation-archiving increment
+
+- The sidebar's nonfunctional delete gesture is replaced with per-user archive
+  semantics and clear copy that shared history is not deleted.
+- The SQL membership records carry archive state and timestamp; list queries
+  omit archived memberships while authorization remains intact.
+- Incoming unread activity restores archived conversations, and explicitly
+  starting an existing one-to-one chat reuses and restores the same record.
+- Touch swipe and desktop keyboard/hover actions share the same API path.
+- Backend service and authenticated HTTP tests cover user isolation and
+  idempotency; Playwright covers archive followed by realtime restoration.
 
 ## Video calling recommendation
 

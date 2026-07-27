@@ -15,7 +15,7 @@
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
 - The current stacked review branch is green locally: **0-warning Release build,
-  156/156 backend tests, clean eslint + tsc, Vite build passes, and 17/17
+  160/160 backend tests, clean eslint + tsc, Vite build passes, and 18/18
   Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
 - The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
@@ -129,6 +129,19 @@ Social-development
 - `GroupPermissions` (static) — pure group role rules (`IsElevated`, `CanRemoveMember`, `CanManageGroupInfo`, `CanAddMembers`) extracted from `GroupService`. 17 unit tests.
 - `MessagePreview` (static) — pure notification/preview text builder extracted from `MessageService`. 8 unit tests.
 
+### 2.7 Per-user conversation archiving
+
+- `DELETE /api/conversations/{id}` hides a conversation only for the
+  authenticated user. It preserves the other participants, shared message
+  history, and group/channel membership, and repeated requests are idempotent.
+- Archived memberships are omitted from the conversation list and have their
+  unread count cleared. A new incoming message or reopening an existing
+  one-to-one chat restores the membership automatically.
+- The former sidebar placeholder is now a touch swipe action plus an accessible
+  desktop archive button. Unit, authenticated HTTP integration, and real
+  SignalR browser tests cover authorization, isolation, reopening, and
+  restore-on-message behavior.
+
 ---
 
 ## 3. Completed Frontend Work
@@ -198,7 +211,7 @@ Notes:
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **156 tests
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **160 tests
 total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
@@ -344,7 +357,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 156 tests
+dotnet test MessagingApp.sln                       # 160 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)

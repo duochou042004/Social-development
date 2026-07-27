@@ -203,6 +203,7 @@ Recommended runtime smoke tests:
 
 - `GET /api/conversations`
 - `POST /api/conversations`
+- `DELETE /api/conversations/{id}` (hide for the current user)
 - `GET /api/messages/{conversationId}`
 - `GET /api/messages/{conversationId}/search`
 - `POST /api/messages/{messageId}/react`
