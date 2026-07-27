@@ -1,7 +1,7 @@
 # Project Survey and Prioritized Roadmap
 
 - Survey date: 2026-07-27
-- Branch baseline: `develop` at `89ecfb7`
+- Initial branch baseline: `develop` at `89ecfb7`
 - Repositories:
   [GitHub](https://github.com/duochou042004/Social-development) and
   [GitLab](https://gitlab.com/duochou042004/Social-development)
@@ -20,18 +20,19 @@ design, incomplete UI actions, limited tests around the largest business
 services, and several state-management and security details. Video calling
 should follow those foundations rather than compete with them.
 
-## Verified baseline
+## Latest verified state
 
-The following checks were run from a clean `develop` checkout:
+The checks were rerun on the stacked hardening branch after the initial
+`develop` survey:
 
 | Check | Result |
 | --- | --- |
-| Git state | Clean; `develop` matched `origin/develop` |
+| Git state | Review branch based on the mirrored `develop` baseline |
 | Backend Release build | Pass, 0 warnings, 0 errors |
-| Backend tests | 90/90 pass |
+| Backend tests | 100/100 pass |
 | Frontend lint and type-check | Pass |
 | Frontend production build | Pass |
-| Playwright E2E | 15/15 pass with SQL Server, MongoDB, Redis, API, and web |
+| Playwright E2E | 16/16 pass with SQL Server, MongoDB, Redis, API, and web |
 | GitHub branches copied to GitLab | `main` and `develop`, exact commit hashes |
 
 ## Product capability survey
@@ -97,6 +98,12 @@ implementation provides.
 6. Moved the access token from `localStorage` to memory, restored sessions via
    the HttpOnly refresh cookie, coalesced concurrent refresh attempts, and made
    SignalR reconnect with the current token.
+7. Prevented unpublished scheduled posts from leaking through message history,
+   search, unread/pending delivery, direct reads, and conversation previews.
+8. Restricted reply references to published messages in the same conversation,
+   and hid media URLs from deleted reply previews.
+9. Hardened media deletion with exact filename ownership, allowed-directory,
+   and path-containment checks instead of substring matching.
 
 ### Highest-priority remaining work
 

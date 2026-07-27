@@ -14,7 +14,7 @@
 - Real-time messaging platform: **ASP.NET Core 8 API + SignalR** backend, **React 19 + TypeScript + Vite** frontend, **SQL Server + MongoDB + Redis**.
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
-- `develop` is green: **0-warning Release build, 90/90 backend tests, clean eslint + tsc, Vite build passes, 15/15 Playwright E2E.**
+- `develop` is green: **0-warning Release build, 100/100 backend tests, clean eslint + tsc, Vite build passes, 16/16 Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
 - The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
 
@@ -180,7 +180,7 @@ Notes:
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **90 tests total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **100 tests total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
 
@@ -194,6 +194,10 @@ Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **90 tests total*
 - `MessagePreviewTests` (8) — media labels, file name, text fallback, 120-char truncation.
 - `ConnectionRegistryTests` — set/overwrite/remove/presence.
 - `MediaServiceTests` — upload extension whitelist (rejects `.exe`/`.html`/`.svg`/no-extension; accepts `.txt`/`.pdf`/`.zip`).
+- `MediaServiceTests` — deletion ownership and traversal boundaries for uploaded
+  media and generated thumbnails.
+- `MessageReferenceRulesTests` — scheduled-message visibility and same-conversation
+  reply-reference rules.
 
 ### 5.2 Integration tests (`Integration/`)
 
@@ -207,13 +211,17 @@ Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **90 tests total*
 
 ### 5.4 Playwright E2E (implemented — authentication + realtime messaging + group management)
 
-- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 15 tests:
+- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 16 tests:
   - **Authentication (12):** register (valid + invalid OTP), login (valid + invalid OTP + unknown user, asserting the inline error), session persistence across reload, HttpOnly refresh-cookie set/cleared, logout blocks protected routes, anonymous access-control redirects, plus a self-contained harness smoke test.
   - **Realtime messaging (1, PR #5):** two isolated browser contexts (two users), a 1:1 conversation seeded via the API, one user sends a text message and both sender and receiver display it live over SignalR.
   - **Group management (2, PR #6):** a group seeded via `POST /api/groups` (creator = Owner, listed members = Member). (a) The management modal renders members with their roles; (b) the Owner promotes a Member to Admin from the modal and the affected member's client observes the new role live (`GroupUpdated` fan-out → conversations reload → header role flips) with no action on their side.
+  - **Scheduled channel posts (1):** an unpublished future post is absent from
+    channel history, message search, and the conversation's last-message preview.
   - Reusable helpers live in `web/e2e/support/chat.ts` (`createDirectConversation`, `createGroupViaApi`, `openConversationWith`, `openGroupManagement`, `memberCard`, `sendMessage`, `messageInThread`).
 - Run by a CI `e2e` job (SQL/Mongo/Redis service containers + API in Development + `vite preview` + Playwright). See §14 for the full wiring and §16 for the invariants that keep it deterministic.
-- **Not yet covered:** messaging/realtime, groups, uploads (see §13). Expired-OTP is intentionally not E2E-tested (5-min TTL; covered by backend unit/integration tests).
+- **Not yet covered:** uploads and negative group/channel authorization paths
+  (see §13). Expired-OTP is intentionally not E2E-tested (5-min TTL; covered
+  by backend unit/integration tests).
 
 ---
 
@@ -309,7 +317,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 90 tests
+dotnet test MessagingApp.sln                       # 100 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)
