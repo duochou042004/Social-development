@@ -26,6 +26,9 @@ var builder = WebApplication.CreateBuilder(args);
 var deploymentSettings = builder.Configuration
     .GetSection(DeploymentSettings.SectionName)
     .Get<DeploymentSettings>() ?? new DeploymentSettings();
+var mediaStorageSettings = builder.Configuration
+    .GetSection(MediaStorageSettings.SectionName)
+    .Get<MediaStorageSettings>() ?? new MediaStorageSettings();
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>()
     ?? new JwtSettings();
 var brevoSettings = builder.Configuration.GetSection("BrevoSettings").Get<BrevoSettings>()
@@ -34,6 +37,7 @@ var brevoSettings = builder.Configuration.GetSection("BrevoSettings").Get<BrevoS
 StartupConfigurationValidator.ThrowIfInvalid(
     new StartupConfiguration(
         deploymentSettings,
+        mediaStorageSettings,
         jwtSettings,
         brevoSettings,
         builder.Configuration.GetConnectionString("SqlServerConnection"),
@@ -73,6 +77,9 @@ builder.Services.AddHealthChecks()
         tags: new[] { "ready" })
     .AddTypeActivatedCheck<MongoDbHealthCheck>("mongodb",
         failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+        tags: new[] { "ready" })
+    .AddTypeActivatedCheck<MediaStorageHealthCheck>("media-storage",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
         tags: new[] { "ready" });
 
 // Configure SQL Server
@@ -107,6 +114,8 @@ builder.Services.AddSingleton<MongoDbContext>(sp =>
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
 builder.Services.Configure<DeploymentSettings>(
     builder.Configuration.GetSection(DeploymentSettings.SectionName));
+builder.Services.Configure<MediaStorageSettings>(
+    builder.Configuration.GetSection(MediaStorageSettings.SectionName));
 
 builder.Services.AddAuthentication(options =>
 {
@@ -156,6 +165,21 @@ builder.Services.AddScoped<IEmailSender, BrevoEmailSender>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
+builder.Services.AddSingleton<Amazon.S3.IAmazonS3>(sp =>
+    MediaStorageRegistration.CreateS3Client(
+        sp.GetRequiredService<
+            Microsoft.Extensions.Options.IOptions<MediaStorageSettings>>().Value));
+builder.Services.AddSingleton<IMediaObjectStorage>(sp =>
+{
+    var settings = sp.GetRequiredService<
+        Microsoft.Extensions.Options.IOptions<MediaStorageSettings>>().Value;
+    return string.Equals(
+        settings.Provider,
+        MediaStorageSettings.S3Provider,
+        StringComparison.OrdinalIgnoreCase)
+        ? ActivatorUtilities.CreateInstance<S3MediaObjectStorage>(sp)
+        : ActivatorUtilities.CreateInstance<FileSystemMediaObjectStorage>(sp);
+});
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
@@ -273,16 +297,6 @@ app.UseStaticFiles(new StaticFileOptions
         }
     }
 });
-
-// Create media directories
-var mediaPath = Path.Combine(app.Environment.WebRootPath, "media");
-var mediaDirs = new[] { "images", "thumbnails", "videos", "audio", "files" };
-foreach (var dir in mediaDirs)
-{
-    var path = Path.Combine(mediaPath, dir);
-    if (!Directory.Exists(path))
-        Directory.CreateDirectory(path);
-}
 
 // Rate Limiting (disabled under Testing so integration tests are deterministic).
 if (!app.Environment.IsEnvironment("Testing"))

@@ -28,6 +28,10 @@ public class StartupConfigurationValidatorTests
                 PublicBaseUrl = "http://localhost:5071",
                 CorsAllowedOrigins = "http://localhost:5173",
             },
+            new MediaStorageSettings
+            {
+                Provider = MediaStorageSettings.FileSystemProvider,
+            },
             new JwtSettings
             {
                 Secret = DevelopmentJwtSecret,
@@ -51,6 +55,7 @@ public class StartupConfigurationValidatorTests
 
         Assert.Contains(errors, error => error.Contains("Deployment:PublicBaseUrl"));
         Assert.Contains(errors, error => error.Contains("Deployment:CorsAllowedOrigins"));
+        Assert.Contains(errors, error => error.Contains("MediaStorage:Provider"));
         Assert.Contains(errors, error => error.Contains("JwtSettings:Secret"));
         Assert.Contains(errors, error => error.Contains("BrevoSettings:ApiKey"));
         Assert.Contains(errors, error => error.Contains("BrevoSettings:SenderEmail"));
@@ -103,12 +108,79 @@ public class StartupConfigurationValidatorTests
         Assert.Contains(errors, error => error.Contains("Deployment:CorsAllowedOrigins[0]"));
     }
 
+    [Fact]
+    public void Production_RejectsAutoCreatedOrInsecureS3Storage()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.MediaStorage.ServiceUrl = "http://objects.example.test";
+        configuration.MediaStorage.AutoCreateBucket = true;
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: true);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains("MediaStorage:ServiceUrl"));
+        Assert.Contains(
+            errors,
+            error => error.Contains("MediaStorage:AutoCreateBucket"));
+    }
+
+    [Fact]
+    public void S3Storage_RequiresCredentialPairAndValidBucket()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.MediaStorage.BucketName = "INVALID_BUCKET";
+        configuration.MediaStorage.AccessKey = "access-only";
+        configuration.MediaStorage.SecretKey = "";
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: false);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains("MediaStorage:BucketName"));
+        Assert.Contains(
+            errors,
+            error => error.Contains("MediaStorage:AccessKey"));
+    }
+
+    [Fact]
+    public void Production_RejectsLoopbackStorageAndPlaceholderCredentials()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.MediaStorage.ServiceUrl = "https://localhost:9000";
+        configuration.MediaStorage.AccessKey = "YOUR_MEDIA_ACCESS_KEY";
+        configuration.MediaStorage.SecretKey = "ChangeThisSecret";
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: true);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains("loopback"));
+        Assert.Contains(
+            errors,
+            error => error.Contains("placeholder"));
+    }
+
     private static StartupConfiguration CreateValidProductionConfiguration()
         => new(
             new DeploymentSettings
             {
                 PublicBaseUrl = "https://api.example.test",
                 CorsAllowedOrigins = "https://chat.example.test",
+            },
+            new MediaStorageSettings
+            {
+                Provider = MediaStorageSettings.S3Provider,
+                Region = "us-east-1",
+                BucketName = "messaging-production-media",
+                ServiceUrl = "https://objects.example.test",
+                AutoCreateBucket = false,
             },
             new JwtSettings
             {

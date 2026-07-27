@@ -24,6 +24,7 @@ public class MessagingDbContext : DbContext
     public DbSet<Channel> Channels { get; set; } = null!;
     public DbSet<UserChannel> UserChannels { get; set; } = null!;
     public DbSet<DeviceToken> DeviceTokens { get; set; } = null!;
+    public DbSet<MediaAsset> MediaAssets { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,6 +44,18 @@ public class MessagingDbContext : DbContext
                 .IsUnique()
                 .HasFilter("[PhoneNumber] <> ''");
             entity.Property(u => u.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+        });
+
+        modelBuilder.Entity<MediaAsset>(entity =>
+        {
+            entity.HasIndex(asset => asset.OwnerId);
+            entity.HasIndex(asset => asset.StorageKey).IsUnique();
+            entity.Property(asset => asset.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(asset => asset.Owner)
+                .WithMany()
+                .HasForeignKey(asset => asset.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // Group configuration

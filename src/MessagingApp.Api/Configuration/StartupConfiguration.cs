@@ -20,6 +20,7 @@ public sealed class DeploymentSettings
 
 public sealed record StartupConfiguration(
     DeploymentSettings Deployment,
+    MediaStorageSettings MediaStorage,
     JwtSettings Jwt,
     BrevoSettings Brevo,
     string? SqlServerConnection,
@@ -43,6 +44,10 @@ public static class StartupConfigurationValidator
             configuration.Deployment.PublicBaseUrl,
             "Deployment:PublicBaseUrl",
             errors);
+
+        errors.AddRange(MediaStorageSettingsValidator.GetErrors(
+            configuration.MediaStorage,
+            isProduction));
 
         var allowedOrigins = configuration.Deployment.GetCorsAllowedOrigins();
         if (allowedOrigins.Length == 0)
