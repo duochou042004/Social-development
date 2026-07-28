@@ -1,6 +1,6 @@
 # Project Survey and Prioritized Roadmap
 
-- Survey date: 2026-07-27
+- Survey date: 2026-07-28
 - Initial branch baseline: `develop` at `89ecfb7`
 - Repositories:
   [GitHub](https://github.com/duochou042004/Social-development) and
@@ -29,10 +29,10 @@ The checks were rerun on the stacked hardening branch after the initial
 | --- | --- |
 | Git state | Review branch based on the mirrored `develop` baseline |
 | Backend Release build | Pass, 0 warnings, 0 errors |
-| Backend tests | 160/160 pass |
+| Backend tests | 164/164 pass |
 | Frontend lint and type-check | Pass |
 | Frontend production build | Pass |
-| Playwright E2E | 18/18 pass with SQL Server, MongoDB, Redis, API, and web |
+| Playwright E2E | 19/19 pass with SQL Server, MongoDB, Redis, API, and web |
 | GitHub branches copied to GitLab | `main` and `develop`, exact commit hashes |
 
 ## Product capability survey
@@ -52,6 +52,13 @@ must never be enabled by a deployed environment configuration.
 Implemented: one-to-one chat, SignalR delivery, typing, editing/deletion,
 replies, forwarding, reactions, search, read receipts, media, stickers/GIFs,
 and an IndexedDB-backed outgoing queue.
+
+The sticker picker now includes a real pack catalog rather than a placeholder:
+default packs are available to everyone, optional packs can be added or
+removed, persisted selection recovers when a pack disappears, and service
+guards prevent default, missing, or duplicate membership mutations. The Hand
+Gestures pack is now optional; the data migration preserves it for existing
+users so the change does not silently remove their prior experience.
 
 Conversation hiding is implemented as reversible, per-user archiving: it does
 not delete shared history or remove group/channel membership, repeated requests
@@ -117,9 +124,8 @@ implementation provides.
 
 1. **Legacy media:** plan migration, rescan, or expiry for remaining
    filename-owned attachments; consider content disarm for high-risk documents.
-2. **Product completeness:** either complete the sticker-store action or remove
-   its placeholder, and replace synthetic browser device tokens with a real Web
-   Push subscription.
+2. **Product completeness:** replace synthetic browser device tokens with a
+   real Web Push subscription.
 3. **Regression depth:** add backend tests for message/group/channel
    authorization and scheduling, plus Vitest/React Testing Library coverage for
    auth, optimistic updates, and offline retry.
@@ -177,6 +183,19 @@ The next stacked branch addresses the original top storage risk:
 - Touch swipe and desktop keyboard/hover actions share the same API path.
 - Backend service and authenticated HTTP tests cover user isolation and
   idempotency; Playwright covers archive followed by realtime restoration.
+
+### Sticker-pack catalog increment
+
+- The picker exposes an accessible pack-management catalog with explicit
+  included, add, and remove states instead of a nonfunctional action.
+- Default packs remain universal and immutable by membership APIs; optional
+  packs can be added once and removed safely.
+- Hand Gestures becomes the first optional pack. The migration creates
+  explicit membership for existing users before changing its default status,
+  preserving their visible pack set and ordering across upgrade and rollback.
+- Unit and authenticated HTTP tests cover ordering, duplicate/default/missing
+  guards, and the add/remove lifecycle. Playwright verifies the complete
+  browser flow.
 
 ## Video calling recommendation
 

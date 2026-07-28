@@ -2,7 +2,7 @@
 
 - Repositories: GitHub and GitLab `duochou042004/Social-development`
 - Primary integration branch: `develop` (all work merges here; `main` is release-only, currently behind)
-- Last updated: 2026-07-27
+- Last updated: 2026-07-28
 - Purpose: This document is the authoritative handoff for future Claude sessions. A new session should be able to continue development using only this file plus the repository. Keep it updated as work lands.
 
 > If anything in this document conflicts with the code, the code wins — but then fix this document in the same PR.
@@ -15,7 +15,7 @@
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
 - The current stacked review branch is green locally: **0-warning Release build,
-  160/160 backend tests, clean eslint + tsc, Vite build passes, and 18/18
+  164/164 backend tests, clean eslint + tsc, Vite build passes, and 19/19
   Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
 - The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
@@ -142,6 +142,16 @@ Social-development
   SignalR browser tests cover authorization, isolation, reopening, and
   restore-on-message behavior.
 
+### 2.8 Sticker-pack membership lifecycle
+
+- Default packs are universal and ordered before explicitly installed optional
+  packs. Membership mutations reject default, missing, and duplicate packs.
+- Hand Gestures is now optional. Migration `MakeHandGesturesOptional` first
+  appends explicit membership for every existing user, preserving their
+  current pack access and existing membership order before changing the pack.
+- Service and authenticated HTTP tests cover catalog ordering plus the complete
+  add/remove lifecycle and its invalid cases.
+
 ---
 
 ## 3. Completed Frontend Work
@@ -182,6 +192,17 @@ Found by the PR #3 Playwright suite — the first real production bug the E2E ha
 - **Fix (least-risky, single condition):** an `isAuthEndpoint(url)` guard (`url.startsWith('/auth/')`) added to the refresh condition. 401s from auth endpoints (login/register/refresh-token/logout/send-otp) now reject straight to the caller instead of refreshing. This simultaneously (a) lets login/register errors surface and (b) makes `/auth/refresh-token` unable to recurse into itself. **Behavior for non-auth endpoints is unchanged** — an expired access token on a protected endpoint still triggers exactly one silent refresh + retry (session restoration preserved).
 - **Verification:** the negative-login E2E tests now assert the visible "Invalid OTP or user not found." error **and** that no session is established; success/session/logout flows unchanged. 12/12 E2E green, stable across repeated parallel and single-worker runs.
 
+### 3.6 Sticker-pack catalog
+
+- `StickerPicker` now opens a real catalog from its management button and shows
+  whether each pack is included, installed, or available to add.
+- Adding an optional pack selects it immediately; removing one clears stale
+  persisted selection and returns to a valid available pack.
+- Query invalidation keeps the picker and catalog synchronized, while explicit
+  loading, retry, empty, and accessible-label states cover the full lifecycle.
+- Playwright exercises adding and removing the optional Hand Gestures pack
+  against the real API and SQL Server.
+
 ---
 
 ## 4. CI/CD Pipeline
@@ -211,7 +232,7 @@ Notes:
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **160 tests
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **164 tests
 total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
@@ -306,7 +327,9 @@ All exported via `web/src/components/index.ts` (barrel).
 **Adopted incrementally; the realtime chat core is intentionally NOT on TanStack Query yet.**
 
 - `QueryClientProvider` is installed at the app root (`web/src/App.tsx`) with defaults: `staleTime: 60_000`, `retry: 1`, `refetchOnWindowFocus: false`.
-- **On TanStack Query:** `StickerPicker` (sticker packs + stickers) and `GifPicker` (trending + debounced search). These are read-only, self-contained.
+- **On TanStack Query:** `StickerPicker` (pack catalog/membership mutations +
+  stickers) and `GifPicker` (trending + debounced search). These are
+  self-contained.
 - **On Zustand:** app-level error/toast (`uiStore`), sticker last-pack UI (`stickerUiStore`).
 - **NOT migrated (still Context/SignalR-driven):** conversations, messages, typing, and all realtime chat server-state. These flow through `ChatContext` + `useSignalRChatEvents` + `useChatActions` with optimistic updates and the IndexedDB offline queue. Migrating them to TanStack Query (with SignalR pushing into the query cache) is future work and is **higher risk** — do it in small slices with runtime E2E in place.
 
@@ -317,8 +340,8 @@ All exported via `web/src/components/index.ts` (barrel).
 | Metric | Value |
 | --- | --- |
 | Backend build | Release, **0 warnings, 0 errors** |
-| Backend tests | **156 passed / 0 failed** (unit + integration) |
-| Playwright E2E | **17 passed / 0 failed** (chromium; CI `e2e` job) |
+| Backend tests | **164 passed / 0 failed** (unit + integration) |
+| Playwright E2E | **19 passed / 0 failed** (chromium; CI `e2e` job) |
 | Frontend lint | eslint **0 problems** |
 | Frontend typecheck | `tsc -b` **0 errors** |
 | Frontend build | Vite production build passes (~1889 modules) |
@@ -357,7 +380,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 160 tests
+dotnet test MessagingApp.sln                       # 164 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)
