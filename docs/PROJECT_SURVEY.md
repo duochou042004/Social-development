@@ -29,10 +29,10 @@ The checks were rerun on the stacked hardening branch after the initial
 | --- | --- |
 | Git state | Review branch based on the mirrored `develop` baseline |
 | Backend Release build | Pass, 0 warnings, 0 errors |
-| Backend tests | 164/164 pass |
+| Backend tests | 175/175 pass |
 | Frontend lint and type-check | Pass |
 | Frontend production build | Pass |
-| Playwright E2E | 19/19 pass with SQL Server, MongoDB, Redis, API, and web |
+| Playwright E2E | 20/20 pass with SQL Server, MongoDB, Redis, API, and web |
 | GitHub branches copied to GitLab | `main` and `develop`, exact commit hashes |
 
 ## Product capability survey
@@ -81,15 +81,16 @@ publishing/scheduling, or negative authorization cases end to end.
 ### Media and notifications
 
 Implemented: image/video/audio/document upload, thumbnails, attachment
-hardening, email notifications for offline users, and device-token endpoints.
+hardening, VAPID Web Push for offline browsers, and email fallback.
 
 New uploads now support S3-compatible storage, durable SQL ownership records,
 stable range-capable delivery URLs, signature/container inspection, and a
 fail-closed ClamAV gate before durable persistence. Legacy attachments still
 use their filesystem URLs and filename-derived ownership and have not been
-retroactively scanned. Device tokens do not feed a real Web Push/FCM/APNs
-provider, so the product surface currently promises more than the delivery
-implementation provides.
+retroactively scanned. Browser notification permission is explicit in Settings;
+subscriptions are synchronized per account, expired endpoints are removed, and
+notification clicks deep-link to the relevant conversation. Native mobile
+FCM/APNs clients remain outside the current web application scope.
 
 ## Engineering findings
 
@@ -124,14 +125,12 @@ implementation provides.
 
 1. **Legacy media:** plan migration, rescan, or expiry for remaining
    filename-owned attachments; consider content disarm for high-risk documents.
-2. **Product completeness:** replace synthetic browser device tokens with a
-   real Web Push subscription.
-3. **Regression depth:** add backend tests for message/group/channel
+2. **Regression depth:** add backend tests for message/group/channel
    authorization and scheduling, plus Vitest/React Testing Library coverage for
    auth, optimistic updates, and offline retry.
-4. **Incremental decomposition:** extract `ChatPage` management flows and split
+3. **Incremental decomposition:** extract `ChatPage` management flows and split
    the three largest backend classes behind tests. Avoid a wholesale rewrite.
-5. **Operations:** add staging deployment manifests, trusted reverse-proxy
+4. **Operations:** add staging deployment manifests, trusted reverse-proxy
    forwarding, backup/restore procedures, centralized logs/traces, error
   monitoring, and secret management.
 
@@ -196,6 +195,23 @@ The next stacked branch addresses the original top storage risk:
 - Unit and authenticated HTTP tests cover ordering, duplicate/default/missing
   guards, and the add/remove lifecycle. Playwright verifies the complete
   browser flow.
+
+### Web Push increment
+
+- Replaced random localStorage device UUIDs with real Push API subscriptions
+  (`endpoint`, `p256dh`, and `auth`) stored per account in SQL Server.
+- VAPID delivery is restricted to an explicit push-service host allowlist.
+  Production startup validates the subject, P-256 keys, TTL, and allowlist
+  before migrations or network access.
+- Offline delivery fans out to registered browsers, removes endpoints returning
+  `404`/`410`, and falls back to the existing Brevo email path only when no
+  browser push succeeds. Connected SignalR users do not receive duplicates.
+- Settings now owns explicit permission/enable/disable behavior. The service
+  worker displays closed-tab notifications and opens the exact conversation;
+  logout removes the account association before revoking the session.
+- Unit and authenticated HTTP tests cover validation, account isolation,
+  duplicate registration, stale cleanup, fallback, and online suppression.
+  Playwright covers Settings readiness plus conversation deep-linking.
 
 ## Video calling recommendation
 

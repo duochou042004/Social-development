@@ -27,6 +27,8 @@ The repository currently implements the Phase 1, Phase 2, and Phase 3 messaging 
 - Message editing, deletion, forwarding, replies, reactions, search, and offline retry.
 - Group chat with owner/admin/member roles, invite links, member management, system messages, mute/ban, advanced settings, pinned messages, mentions, and group read receipts.
 - Channels with public discovery, subscriptions, one-way publishing, reactions, forwarding, and view tracking.
+- Standards-based VAPID Web Push for offline browser notifications, with
+  explicit opt-in, expired-subscription cleanup, and email fallback.
 - Redis SignalR backplane for horizontal realtime fan-out.
 
 ## Architecture
@@ -65,6 +67,7 @@ Social-development
 | Local infrastructure | Docker Compose |
 | Authentication | JWT bearer tokens and refresh tokens |
 | Offline support | IndexedDB-backed outgoing message queue |
+| Notifications | SignalR in-app delivery, VAPID Web Push, Brevo email fallback |
 
 ## Requirements
 
@@ -155,9 +158,12 @@ locally with no extra setup. Real secrets must never be committed.
   clamd endpoint. Every accepted upload must pass scanning before an object or
   SQL ownership row is created; scanner outages fail closed with a retryable
   `503`.
+- Production requires a VAPID identity and key pair in `WebPush__Subject`,
+  `WebPush__PublicKey`, and `WebPush__PrivateKey`. Generate and configure them
+  using [`docs/WEB_PUSH_CONFIGURATION.md`](docs/WEB_PUSH_CONFIGURATION.md).
 - Production startup rejects HTTP/loopback origins, wildcard hosts, placeholder
-  database credentials, missing Brevo settings, and weak/default JWT settings
-  before migrations or external connections begin.
+  database credentials, missing Brevo/Web Push settings, and weak/default JWT
+  settings before migrations or external connections begin.
 - `BrevoSettings:ApiKey` (used to email OTP codes) is read from configuration/environment
   only. Without it, Development logs the code instead of sending it; Production
   refuses to start. The frontend server origin is configured via
@@ -229,6 +235,13 @@ Recommended runtime smoke tests:
 
 - `GET /api/invite/{token}`
 - `POST /api/invite/{token}/join`
+
+### Browser Notifications
+
+- `GET /api/notifications/web-push/configuration`
+- `GET /api/notifications/web-push/subscriptions`
+- `POST /api/notifications/web-push/subscriptions`
+- `DELETE /api/notifications/web-push/subscriptions`
 
 ### Channels
 

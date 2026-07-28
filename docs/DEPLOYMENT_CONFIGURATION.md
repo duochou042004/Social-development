@@ -36,6 +36,11 @@ supplied by its environment or secret store.
 | `BrevoSettings__ApiKey` | Brevo transactional-email API key |
 | `BrevoSettings__SenderEmail` | Brevo-verified sender address |
 | `BrevoSettings__SenderName` | Display name for outgoing mail |
+| `WebPush__Subject` | Monitored `mailto:` address or public HTTPS VAPID subject |
+| `WebPush__PublicKey` | URL-safe base64 VAPID public key |
+| `WebPush__PrivateKey` | URL-safe base64 VAPID private key; keep in the secret store |
+| `WebPush__TimeToLiveSeconds` | Push-service retention, from 0–2419200 seconds |
+| `WebPush__AllowedEndpointHosts` | Semicolon-separated browser push-service hosts |
 
 Redis remains optional. Without `ConnectionStrings__RedisConnection`, the API
 uses process-local SignalR and OTP storage and should therefore run as a single
@@ -45,6 +50,20 @@ instance only.
 browser-reachable API origin, not a container-only service name. CORS origins
 are exact origins: do not include paths, wildcards, credentials, or query
 strings. A trailing slash is accepted and normalized.
+
+Generate the VAPID pair once per environment with:
+
+```bash
+dotnet run \
+  --project src/MessagingApp.Api/MessagingApp.Api.csproj \
+  -- --generate-vapid-keys
+```
+
+Store the private output only in the deployment secret store. The endpoint
+allowlist is an outbound-request security boundary; do not replace it with a
+wildcard. Browser setup, key rotation, delivery fallback, and HTTPS
+requirements are detailed in
+[`WEB_PUSH_CONFIGURATION.md`](WEB_PUSH_CONFIGURATION.md).
 
 New uploads are private storage objects referenced by a SQL `MediaAssets`
 ownership record. Messages receive a stable

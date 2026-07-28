@@ -15,7 +15,7 @@
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
 - The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
 - The current stacked review branch is green locally: **0-warning Release build,
-  164/164 backend tests, clean eslint + tsc, Vite build passes, and 19/19
+  175/175 backend tests, clean eslint + tsc, Vite build passes, and 20/20
   Playwright E2E.**
 - **Commits on this repo must use the owner's identity and carry NO Claude attribution** (see §16).
 - The **E2E roadmap (PRs #1–#7) is complete** (§13/§14): a full-stack CI job ("E2E (Playwright)") covers authentication, realtime messaging, and group management, and is ready to be a required branch-protection check. It already caught and drove the fix of a real auth bug (§3.5). Next phase: the higher-risk frontend work (ChatPage management extraction, realtime TanStack Query migration) behind this net.
@@ -41,7 +41,7 @@ Social-development
 │   ├── Migrations              EF Core migrations + StickerSeeder
 │   └── Program.cs              Composition root / middleware pipeline
 ├── web                         React 19 + TypeScript + Vite frontend
-│   ├── src/components          Presentational + shared UI components (35 files)
+│   ├── src/components          Presentational + shared UI components (36 files)
 │   ├── src/contexts            AuthContext, ChatContext (thin providers)
 │   ├── src/hooks               useSignalRChatEvents, useChatActions, useOfflineSync
 │   ├── src/stores              Zustand stores (uiStore, stickerUiStore)
@@ -63,7 +63,7 @@ Social-development
 
 ### 1.2 Data stores & their roles
 
-- **SQL Server (EF Core)** — identities/users, conversations, group & channel metadata, memberships/roles, invite links, pinned messages, refresh tokens, sticker packs, device tokens. Migrations applied automatically at startup (skipped under the `Testing` environment).
+- **SQL Server (EF Core)** — identities/users, conversations, group & channel metadata, memberships/roles, invite links, pinned messages, refresh tokens, sticker packs, Web Push subscriptions. Migrations applied automatically at startup (skipped under the `Testing` environment).
 - **MongoDB (MongoDB.Driver 3.0)** — message documents (content, media metadata, replies, reactions, mentions, pinned status, system-message metadata, channel view counts, read-receipt user IDs). Indexes created at startup.
 - **Redis** — (a) SignalR backplane for horizontal fan-out, (b) OTP distributed cache (`IDistributedCache`), (c) readiness health check target. All optional: if `RedisConnection` is unset, SignalR runs single-instance and OTP uses an in-memory distributed cache.
 
@@ -121,7 +121,17 @@ Social-development
 
 ### 2.5 Notifications
 
-- `EmailNotificationService` (implements `IPushNotificationService`): keeps a 5s burst-aggregation window, then emails the recipient via Brevo — **only when the recipient is offline** (checked via `IConnectionRegistry.IsOnline`). Online users see messages in-app; no email spam. The old SMS/device-token push path is gone.
+- `AggregatingPushNotificationService` keeps a five-second per-user/conversation
+  burst window. Offline delivery uses real VAPID Web Push subscriptions; expired
+  endpoints (`404`/`410`) are removed, and Brevo email is used only when no
+  browser delivery succeeds. Online users receive SignalR and are not sent a
+  duplicate server notification.
+- Subscription endpoints validate HTTPS, P-256/auth keys, and an explicit
+  browser push-service host allowlist. A unique endpoint hash prevents duplicate
+  rows and safely transfers a browser when the authenticated account changes.
+- Production startup requires a valid VAPID subject/key pair and TTL.
+  `--generate-vapid-keys` creates environment-ready keys without starting the
+  application. See `docs/WEB_PUSH_CONFIGURATION.md`.
 
 ### 2.6 Backend decomposition (extracted, test-backed)
 
@@ -151,6 +161,16 @@ Social-development
   current pack access and existing membership order before changing the pack.
 - Service and authenticated HTTP tests cover catalog ordering plus the complete
   add/remove lifecycle and its invalid cases.
+
+### 2.9 Web Push subscription lifecycle
+
+- Migration `ReplaceDeviceTokensWithWebPushSubscriptions` replaces
+  undeliverable `web_<UUID>` rows with real endpoint/key triples. There is no
+  possible data conversion because the old values were never provider tokens.
+- Registration, re-registration, account transfer, current-user-only removal,
+  metadata-only listing, stale cleanup, and email fallback are directly tested.
+- Server payloads contain only same-origin relative chat links; subscription
+  endpoints are never returned by the listing API.
 
 ---
 
@@ -203,6 +223,17 @@ Found by the PR #3 Playwright suite — the first real production bug the E2E ha
 - Playwright exercises adding and removing the optional Hand Gestures pack
   against the real API and SQL Server.
 
+### 3.7 Browser notification settings
+
+- The Settings page now has a functional Web Push status and enable/disable
+  control instead of listing notifications as a future placeholder.
+- Permission is requested only from the explicit enable action. Existing
+  approved subscriptions synchronize after login without prompting, key
+  rotation replaces mismatched subscriptions, and logout unsubscribes before
+  revoking authorization.
+- `web/public/service-worker.js` renders closed-tab notifications and safely
+  opens `/chat?conversationId=...`; ChatPage consumes and clears that deep link.
+
 ---
 
 ## 4. CI/CD Pipeline
@@ -232,7 +263,7 @@ Notes:
 
 ## 5. Test Strategy
 
-Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **164 tests
+Test project: `tests/MessagingApp.Tests` (**net10.0**, xUnit). **175 tests
 total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ### 5.1 Unit tests
@@ -253,7 +284,11 @@ total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 - `MessageReferenceRulesTests` — scheduled-message visibility and same-conversation
   reply-reference rules.
 - `StartupConfigurationValidatorTests` — exact-origin parsing, HTTPS Production
-  requirements, and rejection of development/placeholder deployment values.
+  requirements, VAPID integrity, and rejection of
+  development/placeholder deployment values.
+- Web Push tests cover endpoint/key validation, duplicate/account-transfer
+  behavior, current-user isolation, online suppression, expired-subscription
+  cleanup, email fallback, and authenticated HTTP subscription management.
 
 ### 5.2 Integration tests (`Integration/`)
 
@@ -261,15 +296,18 @@ total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 - `AuthFlowIntegrationTests` — full auth flow over real HTTP (send-otp → register → call a JWT-protected endpoint → cookie-based refresh), 401 without token, 401 refresh without cookie, 400 ProblemDetails on invalid input, `/health` liveness.
 - `CorsConfigurationIntegrationTests` — configured credentialed preflight and
   unknown-origin rejection through the real middleware pipeline.
+- `WebPushFlowIntegrationTests` — authenticated configuration discovery,
+  endpoint/key validation, idempotent registration, redacted listing,
+  cross-user deletion isolation, and removal.
 
 ### 5.3 Manual smoke tests performed during development
 
 - Backend E2E against the real docker-compose stack: migration applies; register/login; HttpOnly cookie login→refresh→logout; upload rejection + headers; `/health` + `/health/ready` (incl. Redis-down → 503); a real `@microsoft/signalr` client connect/disconnect (exercises the hub + `ConnectionRegistry`).
 - Frontend **mount-render smoke**: build the web image, serve `dist` on port **5173** (a CORS-allowed origin) via `python3 -m http.server`, use the Claude Preview MCP to load the app and confirm the login page renders with `ChatProvider` + all hooks mounted and **zero console errors**. See §15 for why this only covers the unauthenticated/mount path.
 
-### 5.4 Playwright E2E (implemented — auth, messaging, groups, channels, and media)
+### 5.4 Playwright E2E (implemented — auth, messaging, groups, channels, media, notifications, and stickers)
 
-- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 17 tests:
+- **`web/e2e`** Playwright suite (`@playwright/test`, chromium). 20 tests:
   - **Authentication (12):** register (valid + invalid OTP), login (valid + invalid OTP + unknown user, asserting the inline error), session persistence across reload, HttpOnly refresh-cookie set/cleared, logout blocks protected routes, anonymous access-control redirects, plus a self-contained harness smoke test.
   - **Realtime messaging (1, PR #5):** two isolated browser contexts (two users), a 1:1 conversation seeded via the API, one user sends a text message and both sender and receiver display it live over SignalR.
   - **Group management (2, PR #6):** a group seeded via `POST /api/groups` (creator = Owner, listed members = Member). (a) The management modal renders members with their roles; (b) the Owner promotes a Member to Admin from the modal and the affected member's client observes the new role live (`GroupUpdated` fan-out → conversations reload → header role flips) with no action on their side.
@@ -278,6 +316,13 @@ total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
   - **Durable media (1):** an authenticated upload produces a stable asset URL;
     anonymous byte-range and HEAD delivery work; spoofed document content is
     rejected; owner deletion makes the asset inaccessible.
+  - **Conversation archiving (1):** per-user archive followed by restoration on
+    realtime activity.
+  - **Browser notifications (1):** Settings reports server readiness and a
+    notification-style conversation deep link selects the target then clears
+    the query parameter.
+  - **Sticker catalog (1):** an optional pack is added and removed through the
+    real picker/API lifecycle.
   - Reusable helpers live in `web/e2e/support/chat.ts` (`createDirectConversation`, `createGroupViaApi`, `openConversationWith`, `openGroupManagement`, `memberCard`, `sendMessage`, `messageInThread`).
 - Run by a CI `e2e` job (SQL/Mongo/Redis service containers + API in Development + `vite preview` + Playwright). See §14 for the full wiring and §16 for the invariants that keep it deterministic.
 - **Not yet covered:** negative group/channel authorization paths (see §13).
@@ -288,7 +333,7 @@ total**, all green. (Browser E2E lives separately in `web/e2e` — see §5.4.)
 
 ## 6. Extracted Components / Hooks / Services
 
-### 6.1 Frontend components (`web/src/components`, 35 files)
+### 6.1 Frontend components (`web/src/components`, 36 files)
 
 Extracted during modernization (presentational; state owned by parent unless noted):
 - `TypingIndicator`, `ScrollToBottomButton`, `NoConversationSelected`, `PinnedMessagesBanner`, `Toast`
@@ -296,6 +341,8 @@ Extracted during modernization (presentational; state owned by parent unless not
 - `ConversationSidebar` (left sidebar: header, user info, search, conversation/search-result list)
 - `MessageComposer` (reply/edit indicators, voice/media/gif/sticker buttons, textarea + mention suggestions, send)
 - `MessageList` (date separators, message bubbles with media/reactions/status/read-receipts, swipeable reply/delete, typing indicator)
+- `NotificationSettings` (Web Push readiness plus explicit enable/disable
+  lifecycle)
 
 Pre-existing components (kept): `Avatar`, `AvatarUpload`, `DateSeparator`, `ErrorBoundary`, `ErrorToast`, `GifPicker` (TanStack Query), `ImageViewer`, `LazyEmojiPicker`, `LoadingSkeleton`, `MediaMessageBubble`, `MediaPicker`, `MessageContextMenu`, `MessageSearch`, `PrivacySettings`, `ReactionPicker`, `StickerPicker` (TanStack Query + Zustand), `SwipeableConversation`, `SwipeableMessage`, `VideoPlayer`, `VoicePlayer`, `VoiceRecorder`.
 
@@ -340,14 +387,14 @@ All exported via `web/src/components/index.ts` (barrel).
 | Metric | Value |
 | --- | --- |
 | Backend build | Release, **0 warnings, 0 errors** |
-| Backend tests | **164 passed / 0 failed** (unit + integration) |
-| Playwright E2E | **19 passed / 0 failed** (chromium; CI `e2e` job) |
+| Backend tests | **175 passed / 0 failed** (unit + integration) |
+| Playwright E2E | **20 passed / 0 failed** (chromium; CI `e2e` job) |
 | Frontend lint | eslint **0 problems** |
 | Frontend typecheck | `tsc -b` **0 errors** |
 | Frontend build | Vite production build passes (~1889 modules) |
 | `web/src/contexts/ChatContext.tsx` | **216 lines** (was 1094) |
 | `web/src/pages/ChatPage.tsx` | **1291 lines** (was 2218; ~33 `apiService.` calls remain) |
-| Frontend components | 35 |
+| Frontend components | 36 |
 | Frontend hooks | 3 |
 | Zustand stores | 2 |
 | Backend `MessageService.cs` | ~903 lines (still large — see §12) |
@@ -380,7 +427,7 @@ Commands:
 ```bash
 # Backend
 dotnet build MessagingApp.sln --configuration Release
-dotnet test MessagingApp.sln                       # 164 tests
+dotnet test MessagingApp.sln                       # 175 tests
 dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj --launch-profile http   # http://localhost:5071
 
 # Frontend (after PATH export)
@@ -430,7 +477,9 @@ Frontend mount-render smoke (unauthenticated path): build the web image, `docker
    through ClamAV before persistence, but existing filename-owned `/media/...`
    files still need a migration/rescan or expiry policy. High-risk documents
    may also warrant content disarm beyond antivirus scanning.
-5. **Push notifications are email-only** (offline users). No native FCM/APNs/Web Push.
+5. **Native mobile push is not implemented.** The web application now uses
+   standards-based Web Push; future native iOS/Android clients would still need
+   APNs/FCM device registration and delivery.
 6. **`ffprobe`** is an optional runtime dependency for media duration (degrades to 0 if absent) — not bundled in the API image.
 7. **No structured correlation IDs across services** beyond Serilog request logging.
 8. **Frontend dependency audit:** the production-facing Axios, Vite, PostCSS,
@@ -455,7 +504,8 @@ Parallel/after E2E (unchanged from before):
 - Extract remaining ChatPage management logic into `useGroupManagement` / smaller hooks; consider TanStack Query for read-heavy group/channel data — now safe behind the E2E net.
 - Continue backend decomposition of `MessageService`/`GroupService`/`ChatHub`, **test-first**.
 - Migrate conversations/messages server-state to TanStack Query with SignalR pushing into the query cache (small slices, behind the E2E net).
-- Real push provider (FCM/APNs/Web Push); bundle/verify `ffprobe`; Clean Architecture/CQRS alignment; Sentry/App Insights + deploy manifests.
+- Native mobile APNs/FCM when native clients exist; bundle/verify `ffprobe`;
+  Clean Architecture/CQRS alignment; Sentry/App Insights + deploy manifests.
 
 ---
 
@@ -492,7 +542,11 @@ Do not add a flaky full-stack browser job that leaves CI red; that is worse than
 - **IPv6 gotcha:** `curl localhost:PORT` may resolve to `::1` and fail against podman-published ports; use `127.0.0.1`.
 - **Local `vite build`/`dev`** need esbuild's native binary, whose postinstall the sandbox blocks; use the Docker web build for a real production build. `lint` + `tsc -b` work locally.
 - **git author** may be recorded as `viettel <viettel@linux.net>` by the sandbox; always pass `--author="tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>"` (see §16).
-- **Brevo key:** the OTP/notification emails only actually send when `BrevoSettings__ApiKey` is set and the sender is Brevo-verified; otherwise Development logs the code and Production refuses to start.
+- **Notification credentials:** OTP and fallback email require a configured,
+  verified Brevo sender. Closed-tab browser delivery additionally requires the
+  VAPID settings documented in `docs/WEB_PUSH_CONFIGURATION.md`; Development
+  reports Web Push as unavailable when they are omitted, while Production
+  refuses to start.
 
 ---
 
@@ -501,7 +555,11 @@ Do not add a flaky full-stack browser job that leaves CI red; that is worse than
 1. **No Claude attribution on commits.** Commits must be authored by the owner (`tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>`) with **no `Co-Authored-By: Claude` trailer**. The sandbox mis-sets the author to `viettel`, so **always** pass `--author="tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>"`. This overrides any default "add Claude co-author" behavior. (Owner's explicit, repeated instruction; personal project.)
 2. **Email OTP via Brevo — NOT SMS.** Authentication is email-based; do not reintroduce SMS/phone OTP. Email is the account identifier.
 3. **OTP is never returned or logged** (except the Development-only, no-key fallback log). Do not add the OTP back to any response.
-4. **Secrets stay out of source control.** The committed `BrevoSettings:ApiKey` / `JwtSettings:Secret` placeholders must remain empty/dev-only. Real keys go in gitignored `appsettings.Development.json` or env vars. The **Production JWT-secret guard** (refuses to boot with the built-in dev secret) must stay.
+4. **Secrets stay out of source control.** The committed
+   `BrevoSettings:ApiKey`, `JwtSettings:Secret`, and `WebPush:PrivateKey`
+   placeholders must remain empty/dev-only. Real keys go in gitignored
+   `appsettings.Development.json` or environment variables. Production
+   configuration guards must stay.
 5. **Refresh token is an HttpOnly cookie**, not in the response body / localStorage. Keep `withCredentials` on the axios client and the cookie read on refresh/logout.
 6. **Test project targets net10.0 with `Microsoft.AspNetCore.Mvc.Testing` 10.x**, and **CI installs both .NET 8 and 10.** Do not downgrade — it fixes the TestHost/System.Text.Json `UnflushedBytes` incompatibility under the net10 runtime.
 7. **`Program.cs` `Testing`-environment guards** (skip DB migrate / Mongo index init / IP rate limiting) and `public partial class Program {}` must stay — the integration tests depend on them.
@@ -521,6 +579,11 @@ Do not add a flaky full-stack browser job that leaves CI red; that is worse than
 - Realtime: `Hubs/ChatHub.cs`, `Services/ConnectionRegistry.cs`
 - Data: `Data/MessagingDbContext.cs`, `Data/MongoDbContext.cs`, `Migrations/`
 - Config templates: `src/MessagingApp.Api/appsettings.json`, `appsettings.Example.json`, root `.env.example`
+- Web Push: `Configuration/WebPushSettings.cs`,
+  `Services/WebPushSubscriptionService.cs`,
+  `Services/PushNotificationService.cs`, `web/public/service-worker.js`,
+  `web/src/services/browserNotifications.ts`,
+  `docs/WEB_PUSH_CONFIGURATION.md`
 - Frontend config: `web/src/config.ts`, `web/.env.example`, `web/src/vite-env.d.ts`
 - Frontend state: `web/src/contexts/ChatContext.tsx`, `web/src/hooks/*`, `web/src/stores/*`
 - Frontend entry: `web/src/App.tsx` (QueryClientProvider + providers + routes)
