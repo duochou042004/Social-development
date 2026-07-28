@@ -67,6 +67,7 @@ Thumbs.db
 .idea/
 
 # User uploaded files
+src/MessagingApp.Api/App_Data/
 src/MessagingApp.Api/wwwroot/avatars/*
 src/MessagingApp.Api/wwwroot/media/audio/*
 src/MessagingApp.Api/wwwroot/media/files/*
@@ -78,6 +79,7 @@ src/MessagingApp.Api/wwwroot/media/videos/*
 !src/MessagingApp.Api/wwwroot/media/files/.gitkeep
 !src/MessagingApp.Api/wwwroot/media/images/.gitkeep
 !src/MessagingApp.Api/wwwroot/media/thumbnails/.gitkeep
+!src/MessagingApp.Api/wwwroot/media/thumbnails/video_placeholder.svg
 !src/MessagingApp.Api/wwwroot/media/videos/.gitkeep
 
 # Local backups

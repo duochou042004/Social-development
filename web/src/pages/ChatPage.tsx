@@ -48,6 +48,7 @@ const ChatPage: React.FC = () => {
     sendImageFiles,
     sendTypingIndicator,
     createConversation,
+    archiveConversation,
     loadMoreMessages,
     editMessage,
     deleteMessage,
@@ -161,11 +162,19 @@ const ChatPage: React.FC = () => {
 
   useEffect(() => {
     const state = location.state as { conversationId?: string } | null;
-    if (state?.conversationId) {
-      setCurrentConversation(state.conversationId);
-      window.history.replaceState({}, document.title);
+    const queryConversationId = new URLSearchParams(location.search)
+      .get('conversationId');
+    const conversationId = state?.conversationId ?? queryConversationId;
+    if (conversationId) {
+      setCurrentConversation(conversationId);
+      navigate('/chat', { replace: true });
     }
-  }, [location.state, setCurrentConversation]);
+  }, [
+    location.search,
+    location.state,
+    navigate,
+    setCurrentConversation,
+  ]);
 
   // Keep pinned-banner data in sync with the current group/channel.
   // Refetch when the user switches conversation, when pinnedChangeSignal
@@ -934,6 +943,7 @@ const ChatPage: React.FC = () => {
         handleExploreChannels={handleExploreChannels}
         handleSearch={handleSearch}
         handleStartConversation={handleStartConversation}
+        archiveConversation={archiveConversation}
         setCurrentConversation={setCurrentConversation}
         conversationUser={conversationUser}
       />
@@ -973,7 +983,9 @@ const ChatPage: React.FC = () => {
                 >
                   <Avatar user={conversationUser(currentConversation)} size="md" fallbackColor={currentConversation.type === 'Channel' ? '#BFDBFE' : currentConversation.type === 'Group' ? '#BBF7D0' : '#FCA5A5'} />
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-base sm:text-xl truncate">{conversationUser(currentConversation)?.displayName}</p>
+                    <h2 className="font-bold text-base sm:text-xl truncate">
+                      {conversationUser(currentConversation)?.displayName}
+                    </h2>
                     <p className="text-xs sm:text-sm font-medium text-gray-600 truncate">
                       {currentConversation.type === 'Group' || currentConversation.type === 'Channel'
                         ? `${currentConversation.memberCount || 0} ${currentConversation.type === 'Channel' ? 'subscribers' : 'members'} · ${currentConversation.currentUserRole || 'Member'}`

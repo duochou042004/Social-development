@@ -41,7 +41,10 @@ public static class StickerSeeder
             Name = "Hand Gestures",
             Description = "Express yourself with hands",
             IconUrl = "https://em-content.zobj.net/thumbs/120/apple/354/thumbs-up_1f44d.png",
-            IsDefault = true,
+            // Optional catalog pack: existing installations are preserved by
+            // the MakeHandGesturesOptional migration, while new users can add
+            // it from the sticker picker.
+            IsDefault = false,
             CreatedAt = DateTime.UtcNow
         };
 

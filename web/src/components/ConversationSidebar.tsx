@@ -1,6 +1,6 @@
 import React, { type Dispatch, type SetStateAction } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MessageSquare, Settings, X, Users, Radio } from 'lucide-react';
+import { Archive, MessageSquare, Settings, X, Users, Radio } from 'lucide-react';
 import Avatar from './Avatar';
 import { ConversationListSkeleton } from './LoadingSkeleton';
 import { SwipeableConversation } from './SwipeableConversation';
@@ -25,6 +25,7 @@ interface ConversationSidebarProps {
   handleExploreChannels: () => void;
   handleSearch: (query: string) => void;
   handleStartConversation: (user: User) => void;
+  archiveConversation: (id: string) => Promise<void>;
   setCurrentConversation: (id: string | null) => Promise<void>;
   conversationUser: (conv: ConversationListItem) => User | null | undefined;
 }
@@ -51,10 +52,21 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
   handleExploreChannels,
   handleSearch,
   handleStartConversation,
+  archiveConversation,
   setCurrentConversation,
   conversationUser,
 }) => {
   const navigate = useNavigate();
+
+  const confirmArchive = (conversation: ConversationListItem) => {
+    const displayName = conversationUser(conversation)?.displayName
+      || 'this conversation';
+    if (window.confirm(
+      `Hide ${displayName} from your chat list? It will return when a new message arrives.`
+    )) {
+      void archiveConversation(conversation.id);
+    }
+  };
 
   return (
       <div className={`
@@ -184,31 +196,39 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
             conversations.map((conv) => (
               <SwipeableConversation
                 key={conv.id}
-                conversationId={conv.id}
-                onSwipeLeft={() => {
-                  if (window.confirm(`Delete conversation with ${conversationUser(conv)?.displayName}?`)) {
-                    // TODO: Implement delete conversation API
-                    console.log('Delete conversation:', conv.id);
-                  }
-                }}
+                onArchive={() => confirmArchive(conv)}
               >
                 <div
                   onClick={() => {
                     setCurrentConversation(conv.id);
                     setIsMobileSidebarOpen(false);
                   }}
-                  className={`conversation-item ${conv.id === currentConversationId ? 'active' : ''}`}
+                  className={`conversation-item group ${conv.id === currentConversationId ? 'active' : ''}`}
                 >
                   <div className="flex items-center gap-2.5 sm:gap-3">
                     <Avatar user={conversationUser(conv)} size="md" fallbackColor={conv.type === 'Channel' ? '#BFDBFE' : conv.type === 'Group' ? '#BBF7D0' : '#FCA5A5'} />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-0.5 sm:mb-1">
+                    <div className="flex items-center justify-between gap-2 mb-0.5 sm:mb-1">
                       <p className="font-bold text-base sm:text-lg truncate">{conversationUser(conv)?.displayName}</p>
-                      {conv.unreadCount > 0 && (
-                        <span className="brutal-badge-danger text-xs px-1.5 sm:px-2">
-                          {conv.unreadCount}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {conv.unreadCount > 0 && (
+                          <span className="brutal-badge-danger text-xs px-1.5 sm:px-2">
+                            {conv.unreadCount}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Hide conversation with ${conversationUser(conv)?.displayName || 'this conversation'}`}
+                          title="Hide conversation"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            confirmArchive(conv);
+                          }}
+                          className="hidden sm:inline-flex p-1 border-2 border-black bg-amber-300 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                        >
+                          <Archive size={16} strokeWidth={2.5} />
+                        </button>
+                      </div>
                     </div>
                     {conv.lastMessage && (
                       <p className="text-xs sm:text-sm text-gray-600 font-medium truncate">

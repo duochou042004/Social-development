@@ -9,17 +9,60 @@ using Serilog;
 using Serilog.Events;
 using StackExchange.Redis;
 using MessagingApp.Api.Data;
+using MessagingApp.Api.Configuration;
 using MessagingApp.Api.Services;
 using MessagingApp.Api.HealthChecks;
 using MessagingApp.Api.Hubs;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
+using WebPush;
 
-// Configure MongoDB GUID serialization globally
-BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+if (args.Contains("--generate-vapid-keys", StringComparer.Ordinal))
+{
+    var vapid = VapidHelper.GenerateVapidKeys();
+    Console.WriteLine($"WebPush__PublicKey={vapid.PublicKey}");
+    Console.WriteLine($"WebPush__PrivateKey={vapid.PrivateKey}");
+    return;
+}
+
+// Configure MongoDB GUID serialization globally. WebApplicationFactory can boot
+// more than one host in the same test process, so registration must be idempotent.
+BsonSerializer.TryRegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
 
 var builder = WebApplication.CreateBuilder(args);
+
+var deploymentSettings = builder.Configuration
+    .GetSection(DeploymentSettings.SectionName)
+    .Get<DeploymentSettings>() ?? new DeploymentSettings();
+var mediaStorageSettings = builder.Configuration
+    .GetSection(MediaStorageSettings.SectionName)
+    .Get<MediaStorageSettings>() ?? new MediaStorageSettings();
+var malwareScanningSettings = builder.Configuration
+    .GetSection(MalwareScanningSettings.SectionName)
+    .Get<MalwareScanningSettings>() ?? new MalwareScanningSettings();
+var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>()
+    ?? new JwtSettings();
+var brevoSettings = builder.Configuration.GetSection("BrevoSettings").Get<BrevoSettings>()
+    ?? new BrevoSettings();
+var webPushSettings = builder.Configuration
+    .GetSection(WebPushSettings.SectionName)
+    .Get<WebPushSettings>() ?? new WebPushSettings();
+
+StartupConfigurationValidator.ThrowIfInvalid(
+    new StartupConfiguration(
+        deploymentSettings,
+        mediaStorageSettings,
+        malwareScanningSettings,
+        jwtSettings,
+        brevoSettings,
+        webPushSettings,
+        builder.Configuration.GetConnectionString("SqlServerConnection"),
+        builder.Configuration.GetConnectionString("MongoDbConnection"),
+        builder.Configuration["MongoDbSettings:DatabaseName"],
+        builder.Configuration["MongoDbSettings:MessagesCollectionName"],
+        builder.Configuration["AllowedHosts"]),
+    builder.Environment.IsProduction());
 
 // Structured logging via Serilog (console). Reads optional overrides from the
 // "Serilog" configuration section if present.
@@ -50,6 +93,12 @@ builder.Services.AddHealthChecks()
         failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
         tags: new[] { "ready" })
     .AddTypeActivatedCheck<MongoDbHealthCheck>("mongodb",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+        tags: new[] { "ready" })
+    .AddTypeActivatedCheck<MediaStorageHealthCheck>("media-storage",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
+        tags: new[] { "ready" })
+    .AddTypeActivatedCheck<MalwareScannerHealthCheck>("malware-scanner",
         failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
         tags: new[] { "ready" });
 
@@ -83,20 +132,14 @@ builder.Services.AddSingleton<MongoDbContext>(sp =>
 
 // Configure JWT
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
-var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>();
-
-// The value shipped in appsettings.json is a development-only convenience. In
-// Production the signing key MUST come from a secret store / environment
-// variable (JwtSettings__Secret); refuse to start otherwise so tokens can never
-// be forged with a public key.
-const string InsecureDevJwtSecret = "YourSuperSecretKeyForJwtTokenGeneration123456789";
-if (builder.Environment.IsProduction()
-    && (string.IsNullOrWhiteSpace(jwtSettings?.Secret) || jwtSettings!.Secret == InsecureDevJwtSecret))
-{
-    throw new InvalidOperationException(
-        "JwtSettings:Secret must be supplied via a secret store or the JwtSettings__Secret " +
-        "environment variable in Production. The built-in development secret is not permitted.");
-}
+builder.Services.Configure<DeploymentSettings>(
+    builder.Configuration.GetSection(DeploymentSettings.SectionName));
+builder.Services.Configure<MediaStorageSettings>(
+    builder.Configuration.GetSection(MediaStorageSettings.SectionName));
+builder.Services.Configure<MalwareScanningSettings>(
+    builder.Configuration.GetSection(MalwareScanningSettings.SectionName));
+builder.Services.Configure<WebPushSettings>(
+    builder.Configuration.GetSection(WebPushSettings.SectionName));
 
 builder.Services.AddAuthentication(options =>
 {
@@ -108,7 +151,7 @@ builder.Services.AddAuthentication(options =>
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings!.Secret)),
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
         ValidateIssuer = true,
         ValidIssuer = jwtSettings.Issuer,
         ValidateAudience = true,
@@ -146,13 +189,52 @@ builder.Services.AddScoped<IEmailSender, BrevoEmailSender>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
+builder.Services.AddScoped<
+    IWebPushSubscriptionService,
+    WebPushSubscriptionService>();
+builder.Services.AddScoped<
+    INotificationDeliveryService,
+    NotificationDeliveryService>();
+builder.Services.AddSingleton<IWebPushSender, WebPushSender>();
+builder.Services.AddSingleton<Amazon.S3.IAmazonS3>(sp =>
+    MediaStorageRegistration.CreateS3Client(
+        sp.GetRequiredService<
+            Microsoft.Extensions.Options.IOptions<MediaStorageSettings>>().Value));
+builder.Services.AddSingleton<IMediaObjectStorage>(sp =>
+{
+    var settings = sp.GetRequiredService<
+        Microsoft.Extensions.Options.IOptions<MediaStorageSettings>>().Value;
+    return string.Equals(
+        settings.Provider,
+        MediaStorageSettings.S3Provider,
+        StringComparison.OrdinalIgnoreCase)
+        ? ActivatorUtilities.CreateInstance<S3MediaObjectStorage>(sp)
+        : ActivatorUtilities.CreateInstance<FileSystemMediaObjectStorage>(sp);
+});
+builder.Services.AddSingleton<IMalwareScanner>(sp =>
+{
+    var settings = sp.GetRequiredService<
+        Microsoft.Extensions.Options.IOptions<MalwareScanningSettings>>().Value;
+    return settings.Enabled
+        ? ActivatorUtilities.CreateInstance<ClamAvMalwareScanner>(sp)
+        : new DisabledMalwareScanner();
+});
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
 builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
-builder.Services.AddSingleton<IPushNotificationService, EmailNotificationService>();
-builder.Services.AddHostedService<ChannelPostSchedulerHostedService>();
+builder.Services.AddSingleton<
+    IPushNotificationService,
+    AggregatingPushNotificationService>();
+// Integration tests replace the data stores and do not exercise scheduled channel
+// publishing. Avoid starting the poller there: it would otherwise contact the local
+// MongoDB/Redis defaults, emit misleading errors, and hold the test host open for a
+// full polling interval.
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddHostedService<ChannelPostSchedulerHostedService>();
+}
 
 // Add HttpClient for external API calls (Giphy)
 builder.Services.AddHttpClient();
@@ -205,7 +287,12 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
+        var allowedOrigins = deploymentSettings.GetCorsAllowedOrigins()
+            .Select(origin => origin.Trim().TrimEnd('/'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -229,7 +316,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// Serve static files with CORS headers
+// Apply the configured credentialed CORS policy before controllers, SignalR,
+// and static media. Do not append a wildcard header to media responses: mixing
+// "*" with a credentialed origin creates invalid duplicate CORS headers.
 app.UseCors();
 
 app.UseStaticFiles(new StaticFileOptions
@@ -237,9 +326,6 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = ctx =>
     {
         var headers = ctx.Context.Response.Headers;
-        headers.Append("Access-Control-Allow-Origin", "*");
-        headers.Append("Access-Control-Allow-Methods", "GET");
-        headers.Append("Access-Control-Allow-Headers", "Content-Type");
         // Prevent MIME sniffing of user-uploaded content.
         headers["X-Content-Type-Options"] = "nosniff";
 
@@ -252,16 +338,6 @@ app.UseStaticFiles(new StaticFileOptions
         }
     }
 });
-
-// Create media directories
-var mediaPath = Path.Combine(app.Environment.WebRootPath, "media");
-var mediaDirs = new[] { "images", "thumbnails", "videos", "audio", "files" };
-foreach (var dir in mediaDirs)
-{
-    var path = Path.Combine(mediaPath, dir);
-    if (!Directory.Exists(path))
-        Directory.CreateDirectory(path);
-}
 
 // Rate Limiting (disabled under Testing so integration tests are deterministic).
 if (!app.Environment.IsEnvironment("Testing"))

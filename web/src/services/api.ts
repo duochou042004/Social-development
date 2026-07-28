@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type AxiosError } from 'axios';
 import { API_BASE_URL } from '../config';
+import { authTokenStore } from './authToken';
 import type {
   AuthResponse,
   LoginRequest,
@@ -60,6 +61,18 @@ export interface InvitePreview {
   error?: string;
 }
 
+export interface WebPushConfiguration {
+  isConfigured: boolean;
+  publicKey: string | null;
+}
+
+export interface WebPushSubscriptionInput {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  deviceName?: string;
+}
+
 // True for the authentication endpoints (login/register/refresh-token/logout/
 // send-otp). A 401 from these is a definitive auth failure rather than an expired
 // access token, so it must not trigger the silent refresh flow — and excluding
@@ -70,6 +83,7 @@ function isAuthEndpoint(url?: string): boolean {
 
 class ApiService {
   private api: AxiosInstance;
+  private refreshPromise: Promise<AuthResponse> | null = null;
 
   constructor() {
     this.api = axios.create({
@@ -84,7 +98,7 @@ class ApiService {
     // Add request interceptor to include auth token
     this.api.interceptors.request.use(
       (config) => {
-        const token = localStorage.getItem('accessToken');
+        const token = authTokenStore.get();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -114,13 +128,15 @@ class ApiService {
         ) {
           original._retry = true;
           try {
-            const response = await this.refreshToken();
-            localStorage.setItem('accessToken', response.accessToken);
+            // Coalesce simultaneous 401s into one refresh-token rotation. Without
+            // this, parallel requests can race and invalidate each other's cookie.
+            const response = await this.refreshSession();
+            authTokenStore.set(response.accessToken);
             original.headers.Authorization = `Bearer ${response.accessToken}`;
             return this.api.request(original);
           } catch {
             // Refresh failed, log the user out.
-            localStorage.clear();
+            authTokenStore.clear();
             window.location.href = '/login';
           }
         }
@@ -151,6 +167,24 @@ class ApiService {
     return response.data;
   }
 
+  async refreshSession(): Promise<AuthResponse> {
+    if (!this.refreshPromise) {
+      this.refreshPromise = this.refreshToken().finally(() => {
+        this.refreshPromise = null;
+      });
+    }
+
+    return this.refreshPromise;
+  }
+
+  setAccessToken(token: string): void {
+    authTokenStore.set(token);
+  }
+
+  clearAccessToken(): void {
+    authTokenStore.clear();
+  }
+
   async logout(): Promise<void> {
     await this.api.post('/auth/logout');
   }
@@ -175,12 +209,21 @@ class ApiService {
     await this.api.put(`/groups/${groupId}/notification-level`, { level });
   }
 
-  async registerPushToken(token: string, platform: string = 'web', deviceName?: string): Promise<void> {
-    await this.api.post('/notifications/register-token', { token, platform, deviceName });
+  async getWebPushConfiguration(): Promise<WebPushConfiguration> {
+    const response = await this.api.get('/notifications/web-push/configuration');
+    return response.data;
   }
 
-  async unregisterPushToken(token: string): Promise<void> {
-    await this.api.delete(`/notifications/unregister-token?token=${encodeURIComponent(token)}`);
+  async registerWebPushSubscription(
+    subscription: WebPushSubscriptionInput,
+  ): Promise<void> {
+    await this.api.post('/notifications/web-push/subscriptions', subscription);
+  }
+
+  async unregisterWebPushSubscription(endpoint: string): Promise<void> {
+    await this.api.delete('/notifications/web-push/subscriptions', {
+      data: { endpoint },
+    });
   }
 
   async searchUsers(query: string): Promise<User[]> {
@@ -218,6 +261,10 @@ class ApiService {
   async createConversation(data: CreateConversationRequest): Promise<Conversation> {
     const response = await this.api.post('/conversations', data);
     return response.data;
+  }
+
+  async archiveConversation(id: string): Promise<void> {
+    await this.api.delete(`/conversations/${id}`);
   }
 
   // Group endpoints

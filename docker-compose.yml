@@ -3,9 +3,9 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: messaging-sqlserver
     environment:
-      - ACCEPT_EULA=Y
-      - SA_PASSWORD=YourStrong@Password123
-      - MSSQL_PID=Developer
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:-YourStrong@Password123}"
+      MSSQL_PID: "Developer"
     ports:
       - "1433:1433"
     volumes:
@@ -13,7 +13,7 @@ services:
     networks:
       - messaging-network
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'YourStrong@Password123' -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'YourStrong@Password123' -Q 'SELECT 1' || exit 1"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '${SA_PASSWORD:-YourStrong@Password123}' -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P '${SA_PASSWORD:-YourStrong@Password123}' -Q 'SELECT 1' || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -23,9 +23,9 @@ services:
     image: mongo:7.0
     container_name: messaging-mongodb
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=admin
-      - MONGO_INITDB_ROOT_PASSWORD=YourStrong@Password123
-      - MONGO_INITDB_DATABASE=messaging
+      MONGO_INITDB_ROOT_USERNAME: "${MONGO_INITDB_ROOT_USERNAME:-admin}"
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_INITDB_ROOT_PASSWORD:-YourStrong@Password123}"
+      MONGO_INITDB_DATABASE: "messaging"
     ports:
       - "27017:27017"
     volumes:
@@ -34,7 +34,7 @@ services:
     networks:
       - messaging-network
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --username admin --password 'YourStrong@Password123' --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' --quiet"]
+      test: ["CMD-SHELL", "mongosh --username '${MONGO_INITDB_ROOT_USERNAME:-admin}' --password '${MONGO_INITDB_ROOT_PASSWORD:-YourStrong@Password123}' --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' --quiet"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -56,12 +56,53 @@ services:
       retries: 5
       start_period: 5s
 
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z.hotfix.7aa24e772
+    container_name: messaging-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-messaging-local}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-ChangeThisLocalMinioPassword}"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - messaging-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  clamav:
+    image: clamav/clamav:1.4
+    container_name: messaging-clamav
+    profiles: ["media-security"]
+    environment:
+      CLAMD_CONF_StreamMaxLength: "104857600"
+      CLAMD_CONF_MaxFileSize: "104857600"
+      CLAMD_CONF_MaxScanSize: "209715200"
+      CLAMD_CONF_AlertExceedsMax: "yes"
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav_data:/var/lib/clamav
+    networks:
+      - messaging-network
+
 volumes:
   sqlserver_data:
     driver: local
   mongodb_data:
     driver: local
   redis_data:
+    driver: local
+  minio_data:
+    driver: local
+  clamav_data:
     driver: local
 
 networks:

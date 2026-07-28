@@ -1,6 +1,7 @@
 import * as signalR from '@microsoft/signalr';
 import type { Message, SendMessageRequest, TypingIndicator, MessageMetadata, MessageReaction } from '../types';
 import { HUB_URL } from '../config';
+import { authTokenStore } from './authToken';
 
 class SignalRService {
   private connection: signalR.HubConnection | null = null;
@@ -8,7 +9,15 @@ class SignalRService {
   private maxReconnectAttempts = 5;
   private isIntentionalDisconnect = false;
 
-  async connect(accessToken: string): Promise<void> {
+  async connect(accessToken?: string): Promise<void> {
+    if (accessToken) {
+      authTokenStore.set(accessToken);
+    }
+
+    if (!authTokenStore.get()) {
+      throw new Error('Cannot connect SignalR without an access token');
+    }
+
     if (this.connection) {
       console.log('Disconnecting existing SignalR connection before reconnecting...');
       await this.disconnect();
@@ -18,7 +27,9 @@ class SignalRService {
 
     this.connection = new signalR.HubConnectionBuilder()
       .withUrl(HUB_URL, {
-        accessTokenFactory: () => accessToken,
+        // Read at connection/reconnect time so an HTTP refresh is immediately
+        // visible to SignalR instead of reusing the token captured at login.
+        accessTokenFactory: () => authTokenStore.get() ?? '',
       })
       .configureLogging(signalR.LogLevel.Information)
       .build();
@@ -38,7 +49,7 @@ class SignalRService {
       
       if (!this.isIntentionalDisconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
         console.log('🔄 Attempting to reconnect...');
-        setTimeout(() => this.connect(accessToken), 5000);
+        setTimeout(() => this.connect(), 5000);
       } else if (this.isIntentionalDisconnect) {
         console.log('🚫 Skipping reconnect - this was an intentional disconnect (logout)');
       }

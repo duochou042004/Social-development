@@ -10,16 +10,25 @@
 
 Real-time messaging platform built with ASP.NET Core, SignalR, React, SQL Server, MongoDB, and Redis. The application supports one-to-one chat, media messaging, offline queueing, reactions, group administration, invite links, channels, read receipts, and scalable realtime delivery.
 
+The repository is hosted on both
+[GitHub](https://github.com/duochou042004/Social-development) and
+[GitLab](https://gitlab.com/duochou042004/Social-development). GitHub remains the
+local `origin`; the GitLab counterpart is intended for GitLab CI/CD and is normally
+configured as the `gitlab` remote.
+
 ## Current Scope
 
 The repository currently implements the Phase 1, Phase 2, and Phase 3 messaging scope:
 
-- Authentication with phone OTP, JWT access token, and refresh token.
+- Authentication with email OTP, an in-memory JWT access token, and an HttpOnly
+  refresh-token cookie.
 - One-to-one conversations with realtime SignalR delivery.
 - Media messaging for image, video, voice, file, GIF, and stickers.
 - Message editing, deletion, forwarding, replies, reactions, search, and offline retry.
 - Group chat with owner/admin/member roles, invite links, member management, system messages, mute/ban, advanced settings, pinned messages, mentions, and group read receipts.
 - Channels with public discovery, subscriptions, one-way publishing, reactions, forwarding, and view tracking.
+- Standards-based VAPID Web Push for offline browser notifications, with
+  explicit opt-in, expired-subscription cleanup, and email fallback.
 - Redis SignalR backplane for horizontal realtime fan-out.
 
 ## Architecture
@@ -41,7 +50,7 @@ Social-development
 │   └── src/types               Shared TypeScript contracts
 ├── docs                        Phase requirements and project notes
 ├── scripts                     Database initialization scripts
-└── docker-compose.yml          Local SQL Server, MongoDB, Redis stack
+└── docker-compose.yml          Local SQL, MongoDB, Redis, MinIO, optional ClamAV
 ```
 
 ## Technology Stack
@@ -53,9 +62,12 @@ Social-development
 | Realtime | SignalR WebSocket with Redis backplane |
 | Relational data | SQL Server 2022 |
 | Message store | MongoDB 7 |
+| Media storage | S3-compatible object storage in Production; filesystem or MinIO locally |
+| Upload security | Signature/container inspection plus ClamAV in Production |
 | Local infrastructure | Docker Compose |
 | Authentication | JWT bearer tokens and refresh tokens |
 | Offline support | IndexedDB-backed outgoing message queue |
+| Notifications | SignalR in-app delivery, VAPID Web Push, Brevo email fallback |
 
 ## Requirements
 
@@ -69,9 +81,10 @@ Social-development
 ### 1. Clone and select the development branch
 
 ```bash
-git clone https://github.com/tduo1404pty1802/Social-development.git
+git clone https://github.com/duochou042004/Social-development.git
 cd Social-development
 git checkout develop
+git remote add gitlab https://gitlab.com/duochou042004/Social-development.git
 ```
 
 ### 2. Start infrastructure
@@ -86,6 +99,22 @@ The compose stack starts:
 - SQL Server on `localhost:1433`.
 - MongoDB on `localhost:27017`.
 - Redis on `localhost:6379`.
+- MinIO S3 API on `localhost:9000` and console on `localhost:9001`.
+
+ClamAV is intentionally an opt-in local profile because loading its signature
+database requires substantial memory. To exercise the Production upload
+security path locally:
+
+```bash
+docker compose --profile media-security up -d clamav
+
+MalwareScanning__Enabled=true \
+MalwareScanning__Host=localhost \
+dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj
+```
+
+The Compose port is bound to `127.0.0.1` only. Do not expose clamd's
+unauthenticated, unencrypted TCP port to an untrusted network.
 
 ### 3. Run backend
 
@@ -114,14 +143,34 @@ locally with no extra setup. Real secrets must never be committed.
 
 - Local overrides go in `src/MessagingApp.Api/appsettings.Development.json` (gitignored).
   Use `src/MessagingApp.Api/appsettings.Example.json` as a template.
+- `appsettings.Production.json` clears all development endpoints and secrets;
+  the deployment environment must supply the required replacements.
 - In other environments, supply secrets as environment variables using the `__`
   separator, e.g. `JwtSettings__Secret`, `ConnectionStrings__SqlServerConnection`,
   `BrevoSettings__ApiKey`. See `.env.example`.
-- The API refuses to start in Production if `JwtSettings:Secret` is empty or still the
-  built-in development value, so tokens can never be signed with a public key.
+- Configure the browser-reachable API origin with `Deployment__PublicBaseUrl`
+  and exact credentialed web origins with `Deployment__CorsAllowedOrigins`
+  (semicolon-separated when more than one origin is needed).
+- Production requires `MediaStorage__Provider=S3`, a pre-provisioned private
+  bucket, and either explicit S3 credentials or the platform's default AWS
+  credential chain. See `docs/DEPLOYMENT_CONFIGURATION.md`.
+- Production also requires `MalwareScanning__Enabled=true` and a private ClamAV
+  clamd endpoint. Every accepted upload must pass scanning before an object or
+  SQL ownership row is created; scanner outages fail closed with a retryable
+  `503`.
+- Production requires a VAPID identity and key pair in `WebPush__Subject`,
+  `WebPush__PublicKey`, and `WebPush__PrivateKey`. Generate and configure them
+  using [`docs/WEB_PUSH_CONFIGURATION.md`](docs/WEB_PUSH_CONFIGURATION.md).
+- Production startup rejects HTTP/loopback origins, wildcard hosts, placeholder
+  database credentials, missing Brevo/Web Push settings, and weak/default JWT
+  settings before migrations or external connections begin.
 - `BrevoSettings:ApiKey` (used to email OTP codes) is read from configuration/environment
-  only. Without it, Development logs the code instead of sending it; Production fails the
-  send. The frontend server origin is configured via `VITE_SERVER_URL`.
+  only. Without it, Development logs the code instead of sending it; Production
+  refuses to start. The frontend server origin is configured via
+  `VITE_SERVER_URL`.
+
+The complete Production checklist is in
+[`docs/DEPLOYMENT_CONFIGURATION.md`](docs/DEPLOYMENT_CONFIGURATION.md).
 
 ## Verification Commands
 
@@ -133,6 +182,9 @@ cd web
 npm run lint
 npm run build
 ```
+
+GitHub Actions and GitLab CI run the same backend, frontend, and full-stack
+Playwright gates. GitLab's pipeline is defined in `.gitlab-ci.yml`.
 
 Recommended runtime smoke tests:
 
@@ -157,6 +209,7 @@ Recommended runtime smoke tests:
 
 - `GET /api/conversations`
 - `POST /api/conversations`
+- `DELETE /api/conversations/{id}` (hide for the current user)
 - `GET /api/messages/{conversationId}`
 - `GET /api/messages/{conversationId}/search`
 - `POST /api/messages/{messageId}/react`
@@ -182,6 +235,13 @@ Recommended runtime smoke tests:
 
 - `GET /api/invite/{token}`
 - `POST /api/invite/{token}/join`
+
+### Browser Notifications
+
+- `GET /api/notifications/web-push/configuration`
+- `GET /api/notifications/web-push/subscriptions`
+- `POST /api/notifications/web-push/subscriptions`
+- `DELETE /api/notifications/web-push/subscriptions`
 
 ### Channels
 

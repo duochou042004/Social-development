@@ -23,7 +23,8 @@ public class MessagingDbContext : DbContext
     public DbSet<PinnedMessage> PinnedMessages { get; set; } = null!;
     public DbSet<Channel> Channels { get; set; } = null!;
     public DbSet<UserChannel> UserChannels { get; set; } = null!;
-    public DbSet<DeviceToken> DeviceTokens { get; set; } = null!;
+    public DbSet<WebPushSubscription> WebPushSubscriptions { get; set; } = null!;
+    public DbSet<MediaAsset> MediaAssets { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,6 +44,34 @@ public class MessagingDbContext : DbContext
                 .IsUnique()
                 .HasFilter("[PhoneNumber] <> ''");
             entity.Property(u => u.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+        });
+
+        modelBuilder.Entity<MediaAsset>(entity =>
+        {
+            entity.HasIndex(asset => asset.OwnerId);
+            entity.HasIndex(asset => asset.StorageKey).IsUnique();
+            entity.Property(asset => asset.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(asset => asset.Owner)
+                .WithMany()
+                .HasForeignKey(asset => asset.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<WebPushSubscription>(entity =>
+        {
+            entity.HasIndex(subscription => subscription.EndpointHash)
+                .IsUnique();
+            entity.HasIndex(subscription => subscription.UserId);
+            entity.Property(subscription => subscription.CreatedAt)
+                .HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(subscription => subscription.LastUsedAt)
+                .HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(subscription => subscription.User)
+                .WithMany()
+                .HasForeignKey(subscription => subscription.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Group configuration
@@ -178,6 +207,7 @@ public class MessagingDbContext : DbContext
             entity.HasIndex(uc => new { uc.UserId, uc.ConversationId }).IsUnique();
             entity.Property(uc => uc.JoinedAt).HasDefaultValueSql("GETUTCDATE()");
             entity.Property(uc => uc.UnreadCount).HasDefaultValue(0);
+            entity.Property(uc => uc.IsArchived).HasDefaultValue(false);
 
             entity.HasOne(uc => uc.User)
                 .WithMany(u => u.UserConversations)

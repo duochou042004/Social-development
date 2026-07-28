@@ -29,6 +29,7 @@ interface ChatContextType {
   sendTypingIndicator: (conversationId: string, isTyping: boolean) => void;
   markAsRead: (messageId: string, conversationId: string) => void;
   createConversation: (participantUserId: string) => Promise<string>;
+  archiveConversation: (conversationId: string) => Promise<void>;
   searchMessages: (conversationId: string, query: string) => Promise<Message[]>;
   replyToMessage: (message: Message) => void;
   cancelReply: () => void;
@@ -57,11 +58,11 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Initialize IndexedDB
       indexedDBService.init().catch(console.error);
       loadConversations();
-      // Best-effort browser notification permission + token registration.
-      browserNotifications.requestAndRegister().catch(() => undefined);
+      // Reassociate an already-approved browser subscription without prompting.
+      // Permission requests happen only from the explicit Settings action.
+      browserNotifications.syncExistingSubscription().catch(() => undefined);
     } else {
       console.log('User logged out - clearing chat state');
-      browserNotifications.unregister().catch(() => undefined);
       setConversations([]);
       setCurrentConversationId(null);
       setMessages([]);
@@ -161,6 +162,29 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const archiveConversation = async (conversationId: string) => {
+    setError(null);
+    try {
+      await apiService.archiveConversation(conversationId);
+      setConversations(prev =>
+        prev.filter(conversation => conversation.id !== conversationId)
+      );
+
+      if (currentConversationId === conversationId) {
+        setCurrentConversationId(null);
+        setMessages([]);
+        setReplyingTo(null);
+      }
+
+      // Reconcile a message that may have arrived after the archive request.
+      // The backend restores archived conversations on new activity.
+      await loadConversations();
+    } catch (error) {
+      console.error('Failed to archive conversation:', error);
+      setError('Failed to hide conversation. Please try again.');
+    }
+  };
+
   const actions = useChatActions({
     replyingTo,
     user,
@@ -198,6 +222,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         loadConversations,
         loadMessages,
         loadMoreMessages,
+        archiveConversation,
         ...actions,
         pinnedChangeSignal,
       }}

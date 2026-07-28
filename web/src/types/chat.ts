@@ -115,6 +115,7 @@ export interface MediaUploadResult {
   duration?: number;
   mimeType?: string;
   error?: string;
+  retryable?: boolean;
 }
 
 export interface GroupMember {

@@ -20,6 +20,10 @@ public class UserConversation
 
     public int UnreadCount { get; set; } = 0;
 
+    public bool IsArchived { get; set; }
+
+    public DateTime? ArchivedAt { get; set; }
+
     // Navigation properties
     [ForeignKey("UserId")]
     public User User { get; set; } = null!;

@@ -1,370 +1,790 @@
+using MessagingApp.Api.Configuration;
+using MessagingApp.Api.Data;
+using MessagingApp.Api.Models;
+using Microsoft.EntityFrameworkCore;
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Jpeg;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Globalization;
+using SixLabors.ImageSharp.Processing;
 
 namespace MessagingApp.Api.Services;
 
-public interface IMediaService
+public sealed class MediaService : IMediaService
 {
-    Task<MediaUploadResult> UploadImageAsync(IFormFile file, Guid userId);
-    Task<MediaUploadResult> UploadVideoAsync(IFormFile file, Guid userId);
-    Task<MediaUploadResult> UploadAudioAsync(IFormFile file, Guid userId);
-    Task<MediaUploadResult> UploadFileAsync(IFormFile file, Guid userId);
-    Task<bool> DeleteMediaAsync(string mediaUrl);
-    string GetMediaPath(string relativePath);
-}
+    private const long MaxImageSize = 10 * 1024 * 1024;
+    private const long MaxVideoSize = 100 * 1024 * 1024;
+    private const long MaxAudioSize = 25 * 1024 * 1024;
+    private const long MaxFileSize = 100 * 1024 * 1024;
+    private const long MaxImagePixels = 40_000_000;
+    private const int MaxImageDimension = 12_000;
 
-public class MediaUploadResult
-{
-    public bool Success { get; set; }
-    public string? MediaUrl { get; set; }
-    public string? ThumbnailUrl { get; set; }
-    public string? FileName { get; set; }
-    public long? Size { get; set; }
-    public int? Width { get; set; }
-    public int? Height { get; set; }
-    public int? Duration { get; set; }
-    public string? MimeType { get; set; }
-    public string? Error { get; set; }
-}
+    private static readonly HashSet<string> ImageExtensions = new(
+        [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"],
+        StringComparer.OrdinalIgnoreCase);
 
-public class MediaService : IMediaService
-{
-    private readonly IWebHostEnvironment _env;
+    private static readonly HashSet<string> VideoExtensions = new(
+        [".mp4", ".mov", ".avi", ".mkv", ".webm"],
+        StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HashSet<string> AudioExtensions = new(
+        [".mp3", ".m4a", ".ogg", ".wav", ".aac", ".webm"],
+        StringComparer.OrdinalIgnoreCase);
+
+    private static readonly IReadOnlyDictionary<string, string> VideoContentTypes =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [".mp4"] = "video/mp4",
+            [".mov"] = "video/quicktime",
+            [".avi"] = "video/x-msvideo",
+            [".mkv"] = "video/x-matroska",
+            [".webm"] = "video/webm",
+        };
+
+    private static readonly IReadOnlyDictionary<string, string> AudioContentTypes =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [".mp3"] = "audio/mpeg",
+            [".m4a"] = "audio/mp4",
+            [".ogg"] = "audio/ogg",
+            [".wav"] = "audio/wav",
+            [".aac"] = "audio/aac",
+            [".webm"] = "audio/webm",
+        };
+
+    private static readonly IReadOnlyDictionary<string, string> DocumentContentTypes =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [".pdf"] = "application/pdf",
+            [".doc"] = "application/msword",
+            [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            [".xls"] = "application/vnd.ms-excel",
+            [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            [".ppt"] = "application/vnd.ms-powerpoint",
+            [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            [".txt"] = "text/plain",
+            [".zip"] = "application/zip",
+            [".rar"] = "application/vnd.rar",
+        };
+
     private readonly ILogger<MediaService> _logger;
-    private readonly string _mediaRoot;
+    private readonly IMediaObjectStorage _storage;
+    private readonly IMalwareScanner _malwareScanner;
+    private readonly MessagingDbContext _dbContext;
+    private readonly LegacyMediaFileStore _legacyMedia;
+    private readonly MediaDurationProbe _durationProbe;
     private readonly string _baseUrl;
 
-    // Allowed file extensions
-    private readonly HashSet<string> _imageExtensions = new(StringComparer.OrdinalIgnoreCase) 
-        { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp" };
-    private readonly HashSet<string> _videoExtensions = new(StringComparer.OrdinalIgnoreCase) 
-        { ".mp4", ".mov", ".avi", ".mkv", ".webm" };
-    private readonly HashSet<string> _audioExtensions = new(StringComparer.OrdinalIgnoreCase) 
-        { ".mp3", ".m4a", ".ogg", ".wav", ".aac", ".webm" };
-    private readonly HashSet<string> _documentExtensions = new(StringComparer.OrdinalIgnoreCase) 
-        { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".zip", ".rar" };
-
-    // Size limits
-    private const long MaxImageSize = 10 * 1024 * 1024; // 10MB
-    private const long MaxVideoSize = 100 * 1024 * 1024; // 100MB
-    private const long MaxAudioSize = 25 * 1024 * 1024; // 25MB
-    private const long MaxFileSize = 100 * 1024 * 1024; // 100MB
-
-    public MediaService(IWebHostEnvironment env, ILogger<MediaService> logger, IConfiguration config)
+    public MediaService(
+        IWebHostEnvironment environment,
+        ILogger<MediaService> logger,
+        IConfiguration configuration,
+        IMediaObjectStorage storage,
+        IMalwareScanner malwareScanner,
+        MessagingDbContext dbContext)
     {
-        _env = env;
         _logger = logger;
-        _mediaRoot = Path.Combine(_env.WebRootPath, "media");
-        _baseUrl = config["BaseUrl"] ?? "http://localhost:5071";
-
-        // Ensure directories exist
-        EnsureDirectoriesExist();
+        _storage = storage;
+        _malwareScanner = malwareScanner;
+        _dbContext = dbContext;
+        _legacyMedia = new LegacyMediaFileStore(environment, logger);
+        _durationProbe = new MediaDurationProbe(logger);
+        _baseUrl = (configuration[
+                $"{DeploymentSettings.SectionName}:PublicBaseUrl"]
+            ?? DeploymentSettings.DefaultPublicBaseUrl).TrimEnd('/');
     }
 
-    private void EnsureDirectoriesExist()
+    public async Task<MediaUploadResult> UploadImageAsync(
+        IFormFile file,
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
-        var directories = new[] { "images", "thumbnails", "videos", "audio", "files" };
-        foreach (var dir in directories)
+        var extension = Path.GetExtension(file.FileName);
+        var validationError = ValidateUpload(
+            file,
+            extension,
+            ImageExtensions,
+            MaxImageSize,
+            "Invalid image format",
+            "Image too large (max 10MB)");
+        if (validationError != null)
         {
-            var path = Path.Combine(_mediaRoot, dir);
-            if (!Directory.Exists(path))
-            {
-                Directory.CreateDirectory(path);
-            }
+            return validationError;
         }
 
-        EnsureVideoPlaceholderExists();
-    }
-
-    private void EnsureVideoPlaceholderExists()
-    {
-        var placeholderPath = Path.Combine(_mediaRoot, "thumbnails", "video_placeholder.svg");
-        if (File.Exists(placeholderPath)) return;
-
-        const string svg = """
-            <svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
-              <rect width="640" height="360" rx="28" fill="#111827"/>
-              <circle cx="320" cy="180" r="64" fill="#FDE68A"/>
-              <path d="M300 142 L300 218 L362 180 Z" fill="#111827"/>
-              <text x="320" y="300" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#F9FAFB">Video</text>
-            </svg>
-            """;
-
-        File.WriteAllText(placeholderPath, svg);
-    }
-
-    public async Task<MediaUploadResult> UploadImageAsync(IFormFile file, Guid userId)
-    {
         try
         {
-            var ext = Path.GetExtension(file.FileName);
-            if (!_imageExtensions.Contains(ext))
+            await using (var scanStream = file.OpenReadStream())
             {
-                return new MediaUploadResult { Success = false, Error = "Invalid image format" };
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "image",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
+                }
             }
 
-            if (file.Length > MaxImageSize)
+            int width;
+            int height;
+            string contentType;
+            await using var inspectionStream = file.OpenReadStream();
+            var imageInfo = await Image.IdentifyAsync(
+                new DecoderOptions
+                {
+                    MaxFrames = 1,
+                    SkipMetadata = true,
+                },
+                inspectionStream,
+                cancellationToken);
+            width = imageInfo.Width;
+            height = imageInfo.Height;
+            if (width > MaxImageDimension
+                || height > MaxImageDimension
+                || (long)width * height > MaxImagePixels)
             {
-                return new MediaUploadResult { Success = false, Error = "Image too large (max 10MB)" };
+                return Failed(
+                    "Image dimensions are too large (max 40 megapixels and 12000 pixels per side)");
             }
 
-            var fileName = $"{userId}_{Guid.NewGuid()}{ext}";
-            var imagePath = Path.Combine(_mediaRoot, "images", fileName);
-            var thumbPath = Path.Combine(_mediaRoot, "thumbnails", $"thumb_{fileName}");
+            contentType = imageInfo.Metadata.DecodedImageFormat?.DefaultMimeType
+                ?? "application/octet-stream";
+            inspectionStream.Position = 0;
+            using var image = await Image.LoadAsync(
+                new DecoderOptions
+                {
+                    MaxFrames = 1,
+                    SkipMetadata = true,
+                    TargetSize = new Size(300, 300),
+                },
+                inspectionStream,
+                cancellationToken);
 
-            int width, height;
-
-            // Save original image and create thumbnail
-            using (var stream = file.OpenReadStream())
-            using (var image = await Image.LoadAsync(stream))
+            image.Mutate(context => context.Resize(new ResizeOptions
             {
-                width = image.Width;
-                height = image.Height;
+                Mode = ResizeMode.Max,
+                Size = new Size(300, 300),
+            }));
+            await using var thumbnail = new MemoryStream();
+            await image.SaveAsync(
+                thumbnail,
+                new JpegEncoder { Quality = 80 },
+                cancellationToken);
+            thumbnail.Position = 0;
 
-                // Save original
-                await image.SaveAsync(imagePath);
-
-                // Create thumbnail (max 300x300)
-                var thumbWidth = Math.Min(300, width);
-                var thumbHeight = (int)((double)height / width * thumbWidth);
-                image.Mutate(x => x.Resize(thumbWidth, thumbHeight));
-                await image.SaveAsync(thumbPath, new JpegEncoder { Quality = 80 });
-            }
-
-            _logger.LogInformation("Image uploaded: {FileName} by user {UserId}", fileName, userId);
-
+            await using var original = file.OpenReadStream();
+            var result = await StoreAssetAsync(
+                file,
+                userId,
+                kind: "image",
+                extension,
+                contentType,
+                original,
+                thumbnail,
+                cancellationToken);
+            result.Width = width;
+            result.Height = height;
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (UnknownImageFormatException)
+        {
             return new MediaUploadResult
             {
-                Success = true,
-                MediaUrl = $"{_baseUrl}/media/images/{fileName}",
-                ThumbnailUrl = $"{_baseUrl}/media/thumbnails/thumb_{fileName}",
-                FileName = file.FileName,
-                Size = file.Length,
-                Width = width,
-                Height = height,
-                MimeType = file.ContentType
+                Success = false,
+                Error = "Image content does not match a supported image format",
             };
         }
-        catch (Exception ex)
+        catch (InvalidImageContentException)
         {
-            _logger.LogError(ex, "Error uploading image");
-            return new MediaUploadResult { Success = false, Error = "Failed to upload image" };
-        }
-    }
-
-    public async Task<MediaUploadResult> UploadVideoAsync(IFormFile file, Guid userId)
-    {
-        try
-        {
-            var ext = Path.GetExtension(file.FileName);
-            if (!_videoExtensions.Contains(ext))
-            {
-                return new MediaUploadResult { Success = false, Error = "Invalid video format" };
-            }
-
-            if (file.Length > MaxVideoSize)
-            {
-                return new MediaUploadResult { Success = false, Error = "Video too large (max 100MB)" };
-            }
-
-            var fileName = $"{userId}_{Guid.NewGuid()}{ext}";
-            var videoPath = Path.Combine(_mediaRoot, "videos", fileName);
-
-            // Save video
-            using (var stream = new FileStream(videoPath, FileMode.Create))
-            {
-                await file.CopyToAsync(stream);
-            }
-
-            var duration = await TryReadMediaDurationAsync(videoPath);
-            var thumbUrl = $"{_baseUrl}/media/thumbnails/video_placeholder.svg";
-
-            _logger.LogInformation("Video uploaded: {FileName} by user {UserId}", fileName, userId);
-
             return new MediaUploadResult
             {
-                Success = true,
-                MediaUrl = $"{_baseUrl}/media/videos/{fileName}",
-                ThumbnailUrl = thumbUrl,
-                FileName = file.FileName,
-                Size = file.Length,
-                MimeType = file.ContentType,
-                Duration = duration
+                Success = false,
+                Error = "Image content is invalid",
             };
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            _logger.LogError(ex, "Error uploading video");
-            return new MediaUploadResult { Success = false, Error = "Failed to upload video" };
+            _logger.LogError(exception, "Error uploading image");
+            return Failed("Failed to upload image", retryable: true);
         }
     }
 
-    public async Task<MediaUploadResult> UploadAudioAsync(IFormFile file, Guid userId)
+    public async Task<MediaUploadResult> UploadVideoAsync(
+        IFormFile file,
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
+        var extension = Path.GetExtension(file.FileName);
+        var validationError = ValidateUpload(
+            file,
+            extension,
+            VideoExtensions,
+            MaxVideoSize,
+            "Invalid video format",
+            "Video too large (max 100MB)");
+        if (validationError != null)
+        {
+            return validationError;
+        }
+
+        var temporaryPath = GetTemporaryMediaPath(extension);
         try
         {
-            var ext = Path.GetExtension(file.FileName);
-            if (!_audioExtensions.Contains(ext))
+            await CopyFormFileToPathAsync(file, temporaryPath, cancellationToken);
+            await using (var inspection = OpenTemporaryMedia(temporaryPath))
             {
-                return new MediaUploadResult { Success = false, Error = "Invalid audio format" };
+                if (!await MediaContentInspector.MatchesExtensionAsync(
+                        inspection,
+                        extension,
+                        cancellationToken))
+                {
+                    return Failed(
+                        "Video content does not match the selected file type");
+                }
             }
 
-            if (file.Length > MaxAudioSize)
+            await using (var scanStream = OpenTemporaryMedia(temporaryPath))
             {
-                return new MediaUploadResult { Success = false, Error = "Audio too large (max 25MB)" };
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "video",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
+                }
             }
 
-            var fileName = $"{userId}_{Guid.NewGuid()}{ext}";
-            var audioPath = Path.Combine(_mediaRoot, "audio", fileName);
-
-            // Save audio
-            using (var stream = new FileStream(audioPath, FileMode.Create))
-            {
-                await file.CopyToAsync(stream);
-            }
-
-            var duration = await TryReadMediaDurationAsync(audioPath);
-
-            _logger.LogInformation("Audio uploaded: {FileName} by user {UserId}", fileName, userId);
-
-            return new MediaUploadResult
-            {
-                Success = true,
-                MediaUrl = $"{_baseUrl}/media/audio/{fileName}",
-                FileName = file.FileName,
-                Size = file.Length,
-                MimeType = file.ContentType,
-                Duration = duration
-            };
+            var duration = await _durationProbe.ReadAsync(
+                temporaryPath,
+                cancellationToken);
+            await using var content = OpenTemporaryMedia(temporaryPath);
+            var result = await StoreAssetAsync(
+                file,
+                userId,
+                kind: "video",
+                extension,
+                VideoContentTypes[extension],
+                content,
+                thumbnail: null,
+                cancellationToken);
+            result.Duration = duration;
+            result.ThumbnailUrl =
+                $"{_baseUrl}/media/thumbnails/video_placeholder.svg";
+            return result;
         }
-        catch (Exception ex)
+        catch (OperationCanceledException)
         {
-            _logger.LogError(ex, "Error uploading audio");
-            return new MediaUploadResult { Success = false, Error = "Failed to upload audio" };
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Error uploading video");
+            return Failed("Failed to upload video", retryable: true);
+        }
+        finally
+        {
+            DeleteTemporaryFile(temporaryPath);
         }
     }
 
-    public async Task<MediaUploadResult> UploadFileAsync(IFormFile file, Guid userId)
+    public async Task<MediaUploadResult> UploadAudioAsync(
+        IFormFile file,
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
+        var extension = Path.GetExtension(file.FileName);
+        var validationError = ValidateUpload(
+            file,
+            extension,
+            AudioExtensions,
+            MaxAudioSize,
+            "Invalid audio format",
+            "Audio too large (max 25MB)");
+        if (validationError != null)
+        {
+            return validationError;
+        }
+
+        var temporaryPath = GetTemporaryMediaPath(extension);
         try
         {
-            var ext = Path.GetExtension(file.FileName);
-
-            // Only accept an explicit whitelist of document types. Arbitrary
-            // extensions (e.g. .html, .svg, .exe) are rejected so uploads cannot be
-            // served back as executable/inline content.
-            if (string.IsNullOrWhiteSpace(ext) || !_documentExtensions.Contains(ext))
+            await CopyFormFileToPathAsync(file, temporaryPath, cancellationToken);
+            await using (var inspection = OpenTemporaryMedia(temporaryPath))
             {
-                return new MediaUploadResult { Success = false, Error = "File type not allowed" };
+                if (!await MediaContentInspector.MatchesExtensionAsync(
+                        inspection,
+                        extension,
+                        cancellationToken))
+                {
+                    return Failed(
+                        "Audio content does not match the selected file type");
+                }
             }
 
-            if (file.Length > MaxFileSize)
+            await using (var scanStream = OpenTemporaryMedia(temporaryPath))
             {
-                return new MediaUploadResult { Success = false, Error = "File too large (max 100MB)" };
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "audio",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
+                }
             }
 
-            var fileName = $"{userId}_{Guid.NewGuid()}{ext}";
-            var filePath = Path.Combine(_mediaRoot, "files", fileName);
-
-            // Save file
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await file.CopyToAsync(stream);
-            }
-
-            _logger.LogInformation("File uploaded: {FileName} by user {UserId}", fileName, userId);
-
-            return new MediaUploadResult
-            {
-                Success = true,
-                MediaUrl = $"{_baseUrl}/media/files/{fileName}",
-                FileName = file.FileName,
-                Size = file.Length,
-                MimeType = file.ContentType
-            };
+            var duration = await _durationProbe.ReadAsync(
+                temporaryPath,
+                cancellationToken);
+            await using var content = OpenTemporaryMedia(temporaryPath);
+            var result = await StoreAssetAsync(
+                file,
+                userId,
+                kind: "audio",
+                extension,
+                AudioContentTypes[extension],
+                content,
+                thumbnail: null,
+                cancellationToken);
+            result.Duration = duration;
+            return result;
         }
-        catch (Exception ex)
+        catch (OperationCanceledException)
         {
-            _logger.LogError(ex, "Error uploading file");
-            return new MediaUploadResult { Success = false, Error = "Failed to upload file" };
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Error uploading audio");
+            return Failed("Failed to upload audio", retryable: true);
+        }
+        finally
+        {
+            DeleteTemporaryFile(temporaryPath);
         }
     }
 
-    public Task<bool> DeleteMediaAsync(string mediaUrl)
+    public async Task<MediaUploadResult> UploadFileAsync(
+        IFormFile file,
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
+        var extension = Path.GetExtension(file.FileName);
+        var allowedExtensions = DocumentContentTypes.Keys.ToHashSet(
+            StringComparer.OrdinalIgnoreCase);
+        var validationError = ValidateUpload(
+            file,
+            extension,
+            allowedExtensions,
+            MaxFileSize,
+            "File type not allowed",
+            "File too large (max 100MB)");
+        if (validationError != null)
+        {
+            return validationError;
+        }
+
         try
         {
-            if (string.IsNullOrEmpty(mediaUrl)) return Task.FromResult(false);
-
-            // Extract relative path from URL
-            var uri = new Uri(mediaUrl);
-            var relativePath = uri.AbsolutePath.TrimStart('/');
-            var fullPath = Path.Combine(_env.WebRootPath, relativePath);
-
-            if (File.Exists(fullPath))
+            await using (var inspection = file.OpenReadStream())
             {
-                File.Delete(fullPath);
-                _logger.LogInformation("Media deleted: {Path}", fullPath);
-                return Task.FromResult(true);
+                if (!await MediaContentInspector.MatchesExtensionAsync(
+                        inspection,
+                        extension,
+                        cancellationToken))
+                {
+                    return Failed(
+                        "File content does not match the selected file type");
+                }
             }
 
+            await using (var scanStream = file.OpenReadStream())
+            {
+                var scanFailure = await ScanForMalwareAsync(
+                    scanStream,
+                    userId,
+                    kind: "file",
+                    cancellationToken);
+                if (scanFailure != null)
+                {
+                    return scanFailure;
+                }
+            }
+
+            await using var content = file.OpenReadStream();
+            return await StoreAssetAsync(
+                file,
+                userId,
+                kind: "file",
+                extension,
+                DocumentContentTypes[extension],
+                content,
+                thumbnail: null,
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Error uploading file");
+            return Failed("Failed to upload file", retryable: true);
+        }
+    }
+
+    public Task<MediaAsset?> GetAssetAsync(
+        Guid assetId,
+        CancellationToken cancellationToken = default)
+        => _dbContext.MediaAssets
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                asset => asset.Id == assetId && asset.DeletedAt == null,
+                cancellationToken);
+
+    public Task<bool> CopyAssetAsync(
+        MediaAsset asset,
+        bool thumbnail,
+        Stream destination,
+        long offset,
+        long length,
+        CancellationToken cancellationToken = default)
+    {
+        var key = thumbnail ? asset.ThumbnailStorageKey : asset.StorageKey;
+        if (string.IsNullOrWhiteSpace(key))
+        {
             return Task.FromResult(false);
         }
-        catch (Exception ex)
+
+        return _storage.CopyToAsync(
+            key,
+            destination,
+            offset,
+            length,
+            cancellationToken);
+    }
+
+    public async Task<MediaAssetDeleteResult> DeleteAssetAsync(
+        Guid assetId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var asset = await _dbContext.MediaAssets.SingleOrDefaultAsync(
+            candidate => candidate.Id == assetId && candidate.OwnerId == userId,
+            cancellationToken);
+        if (asset == null)
         {
-            _logger.LogError(ex, "Error deleting media: {Url}", mediaUrl);
-            return Task.FromResult(false);
+            return MediaAssetDeleteResult.NotFound;
+        }
+
+        if (asset.DeletedAt == null)
+        {
+            asset.DeletedAt = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        try
+        {
+            await _storage.DeleteAsync(asset.StorageKey, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(asset.ThumbnailStorageKey))
+            {
+                await _storage.DeleteAsync(
+                    asset.ThumbnailStorageKey,
+                    cancellationToken);
+            }
+
+            _dbContext.MediaAssets.Remove(asset);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation(
+                "Media asset {AssetId} deleted by owner {OwnerId}",
+                assetId,
+                userId);
+            return MediaAssetDeleteResult.Deleted;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Media asset {AssetId} was hidden but object cleanup failed; deletion can be retried",
+                assetId);
+            return MediaAssetDeleteResult.StorageUnavailable;
         }
     }
+
+    public Task<bool> DeleteMediaAsync(string mediaPath, Guid userId)
+        => _legacyMedia.DeleteAsync(mediaPath, userId);
 
     public string GetMediaPath(string relativePath)
+        => _legacyMedia.GetPath(relativePath);
+
+    private async Task<MediaUploadResult> StoreAssetAsync(
+        IFormFile file,
+        Guid userId,
+        string kind,
+        string extension,
+        string contentType,
+        Stream content,
+        MemoryStream? thumbnail,
+        CancellationToken cancellationToken)
     {
-        return Path.Combine(_mediaRoot, relativePath);
+        var assetId = Guid.NewGuid();
+        var normalizedExtension = extension.ToLowerInvariant();
+        var objectPrefix = $"assets/{userId:D}/{assetId:D}";
+        var storageKey = $"{objectPrefix}/original{normalizedExtension}";
+        var thumbnailKey = thumbnail == null
+            ? null
+            : $"{objectPrefix}/thumbnail.jpg";
+        var originalStored = false;
+        var thumbnailStored = false;
+        MediaAsset? asset = null;
+
+        try
+        {
+            await _storage.StoreAsync(
+                storageKey,
+                content,
+                file.Length,
+                contentType,
+                cancellationToken);
+            originalStored = true;
+
+            if (thumbnail != null && thumbnailKey != null)
+            {
+                await _storage.StoreAsync(
+                    thumbnailKey,
+                    thumbnail,
+                    thumbnail.Length,
+                    "image/jpeg",
+                    cancellationToken);
+                thumbnailStored = true;
+            }
+
+            asset = new MediaAsset
+            {
+                Id = assetId,
+                OwnerId = userId,
+                Kind = kind,
+                StorageKey = storageKey,
+                ThumbnailStorageKey = thumbnailKey,
+                OriginalFileName = NormalizeOriginalFileName(file.FileName),
+                ContentType = contentType,
+                ThumbnailContentType = thumbnail == null ? null : "image/jpeg",
+                Size = file.Length,
+                ThumbnailSize = thumbnail?.Length,
+                CreatedAt = DateTime.UtcNow,
+            };
+            _dbContext.MediaAssets.Add(asset);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Media asset {AssetId} ({Kind}) uploaded by user {UserId}",
+                assetId,
+                kind,
+                userId);
+
+            return new MediaUploadResult
+            {
+                Success = true,
+                MediaUrl = GetAssetUrl(assetId),
+                ThumbnailUrl = thumbnail == null
+                    ? null
+                    : GetAssetUrl(assetId, thumbnail: true),
+                FileName = asset.OriginalFileName,
+                Size = asset.Size,
+                MimeType = asset.ContentType,
+            };
+        }
+        catch
+        {
+            if (asset != null)
+            {
+                _dbContext.Entry(asset).State = EntityState.Detached;
+            }
+
+            if (thumbnailStored && thumbnailKey != null)
+            {
+                await TryDeleteStoredObjectAsync(thumbnailKey);
+            }
+
+            if (originalStored)
+            {
+                await TryDeleteStoredObjectAsync(storageKey);
+            }
+
+            throw;
+        }
     }
 
-    private List<int> GenerateFakeWaveform()
-    {
-        var random = new Random();
-        return Enumerable.Range(0, 50).Select(_ => random.Next(10, 100)).ToList();
-    }
-
-    private async Task<int> TryReadMediaDurationAsync(string filePath)
+    private async Task TryDeleteStoredObjectAsync(string key)
     {
         try
         {
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo
-            {
-                FileName = "ffprobe",
-                Arguments = $"-v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 \"{filePath}\"",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
+            await _storage.DeleteAsync(key);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to roll back media object {StorageKey}",
+                key);
+        }
+    }
 
-            process.Start();
-            var output = await process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync();
-
-            if (process.ExitCode == 0 && double.TryParse(output.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
+    private async Task<MediaUploadResult?> ScanForMalwareAsync(
+        Stream content,
+        Guid userId,
+        string kind,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _malwareScanner.ScanAsync(
+                content,
+                cancellationToken);
+            if (result.IsClean)
             {
-                return Math.Max(0, (int)Math.Round(seconds));
+                return null;
+            }
+
+            _logger.LogWarning(
+                "Malware scanner rejected {Kind} upload from user {UserId} with signature {ThreatName}",
+                kind,
+                userId,
+                result.ThreatName);
+            return Failed("Upload rejected by security scan");
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Malware scanning failed for {Kind} upload from user {UserId}",
+                kind,
+                userId);
+            return Failed(
+                "Security scan is temporarily unavailable",
+                retryable: true);
+        }
+    }
+
+    private string GetAssetUrl(Guid assetId, bool thumbnail = false)
+        => $"{_baseUrl}/api/media/assets/{assetId:D}"
+            + (thumbnail ? "/thumbnail" : string.Empty);
+
+    private static MediaUploadResult? ValidateUpload(
+        IFormFile file,
+        string extension,
+        IReadOnlySet<string> allowedExtensions,
+        long maximumSize,
+        string invalidFormatError,
+        string tooLargeError)
+    {
+        if (file.Length <= 0)
+        {
+            return Failed("File is empty");
+        }
+
+        if (string.IsNullOrWhiteSpace(extension)
+            || !allowedExtensions.Contains(extension))
+        {
+            return Failed(invalidFormatError);
+        }
+
+        if (file.Length > maximumSize)
+        {
+            return Failed(tooLargeError);
+        }
+
+        return null;
+    }
+
+    private static MediaUploadResult Failed(
+        string error,
+        bool retryable = false)
+        => new()
+        {
+            Success = false,
+            Error = error,
+            Retryable = retryable,
+        };
+
+    private static string NormalizeOriginalFileName(string fileName)
+    {
+        var normalized = new string(
+                Path.GetFileName(fileName)
+                    .Where(character => !char.IsControl(character))
+                    .ToArray())
+            .Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return "attachment";
+        }
+
+        return normalized.Length <= 255 ? normalized : normalized[..255];
+    }
+
+    private static string GetTemporaryMediaPath(string extension)
+        => Path.Combine(
+            Path.GetTempPath(),
+            $"messaging-media-{Guid.NewGuid():N}{extension.ToLowerInvariant()}");
+
+    private static async Task CopyFormFileToPathAsync(
+        IFormFile file,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        await using var destination = new FileStream(
+            path,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await file.CopyToAsync(destination, cancellationToken);
+        await destination.FlushAsync(cancellationToken);
+    }
+
+    private static FileStream OpenTemporaryMedia(string path)
+        => new(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+    private void DeleteTemporaryFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
             }
         }
-        catch (Exception ex) when (ex is FileNotFoundException or Win32Exception or InvalidOperationException)
+        catch (Exception exception)
         {
-            _logger.LogDebug("ffprobe is unavailable; media duration will be omitted for {FilePath}", filePath);
+            _logger.LogWarning(
+                exception,
+                "Failed to remove temporary media file {TemporaryPath}",
+                path);
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to read media duration for {FilePath}", filePath);
-        }
-
-        return 0;
     }
+
 }
