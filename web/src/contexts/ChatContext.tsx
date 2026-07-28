@@ -58,11 +58,11 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Initialize IndexedDB
       indexedDBService.init().catch(console.error);
       loadConversations();
-      // Best-effort browser notification permission + token registration.
-      browserNotifications.requestAndRegister().catch(() => undefined);
+      // Reassociate an already-approved browser subscription without prompting.
+      // Permission requests happen only from the explicit Settings action.
+      browserNotifications.syncExistingSubscription().catch(() => undefined);
     } else {
       console.log('User logged out - clearing chat state');
-      browserNotifications.unregister().catch(() => undefined);
       setConversations([]);
       setCurrentConversationId(null);
       setMessages([]);

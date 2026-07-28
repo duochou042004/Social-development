@@ -1,9 +1,12 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using MessagingApp.Api.Configuration;
+using MessagingApp.Api.Data;
+using MessagingApp.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using MessagingApp.Api.Data;
-using MessagingApp.Api.Services;
+using Microsoft.Extensions.Options;
 
 namespace MessagingApp.Api.Controllers;
 
@@ -12,65 +15,132 @@ namespace MessagingApp.Api.Controllers;
 [Route("api/notifications")]
 public class NotificationsController : ControllerBase
 {
-    private readonly IPushNotificationService _push;
+    private readonly IWebPushSubscriptionService _subscriptions;
     private readonly MessagingDbContext _db;
+    private readonly WebPushSettings _settings;
 
-    public NotificationsController(IPushNotificationService push, MessagingDbContext db)
+    public NotificationsController(
+        IWebPushSubscriptionService subscriptions,
+        MessagingDbContext db,
+        IOptions<WebPushSettings> settings)
     {
-        _push = push;
+        _subscriptions = subscriptions;
         _db = db;
+        _settings = settings.Value;
     }
 
-    public class RegisterTokenRequest
+    public sealed class RegisterWebPushRequest
     {
-        public string Token { get; set; } = string.Empty;
-        public string Platform { get; set; } = "web";
+        [Required]
+        [StringLength(2048)]
+        public string Endpoint { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(255)]
+        public string P256dh { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(255)]
+        public string Auth { get; set; } = string.Empty;
+
+        [StringLength(200)]
         public string? DeviceName { get; set; }
     }
 
-    [HttpPost("register-token")]
-    public async Task<IActionResult> RegisterToken([FromBody] RegisterTokenRequest request)
+    public sealed class UnregisterWebPushRequest
     {
-        if (string.IsNullOrWhiteSpace(request.Token))
+        [Required]
+        [StringLength(2048)]
+        public string Endpoint { get; set; } = string.Empty;
+    }
+
+    [HttpGet("web-push/configuration")]
+    public IActionResult GetWebPushConfiguration()
+        => Ok(new
         {
-            return BadRequest(new { error = "Token is required" });
+            isConfigured = _settings.IsConfigured,
+            publicKey = _settings.IsConfigured
+                ? _settings.PublicKey
+                : null,
+        });
+
+    [HttpPost("web-push/subscriptions")]
+    public async Task<IActionResult> RegisterWebPush(
+        [FromBody] RegisterWebPushRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized();
         }
 
-        var userId = GetUserId();
-        if (userId == Guid.Empty) return Unauthorized();
+        if (!_settings.IsConfigured)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Web Push is not configured");
+        }
 
-        await _push.RegisterTokenAsync(userId, request.Token, request.Platform, request.DeviceName);
-        return Ok(new { success = true });
+        var input = new WebPushSubscriptionInput(
+            request.Endpoint,
+            request.P256dh,
+            request.Auth,
+            request.DeviceName);
+        var validationError = _subscriptions.Validate(input);
+        if (validationError != null)
+        {
+            return BadRequest(new { error = validationError });
+        }
+
+        var subscription = await _subscriptions.RegisterAsync(userId, input);
+        return Ok(new { subscription.Id });
     }
 
-    [HttpDelete("unregister-token")]
-    public async Task<IActionResult> UnregisterToken([FromQuery] string token)
+    [HttpDelete("web-push/subscriptions")]
+    public async Task<IActionResult> UnregisterWebPush(
+        [FromBody] UnregisterWebPushRequest request)
     {
-        if (string.IsNullOrWhiteSpace(token)) return BadRequest();
         var userId = GetUserId();
-        if (userId == Guid.Empty) return Unauthorized();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized();
+        }
 
-        await _push.UnregisterTokenAsync(userId, token);
-        return Ok(new { success = true });
+        await _subscriptions.UnregisterAsync(userId, request.Endpoint);
+        return NoContent();
     }
 
-    [HttpGet("tokens")]
-    public async Task<IActionResult> ListTokens()
+    [HttpGet("web-push/subscriptions")]
+    public async Task<IActionResult> ListWebPushSubscriptions()
     {
         var userId = GetUserId();
-        if (userId == Guid.Empty) return Unauthorized();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized();
+        }
 
-        var tokens = await _db.DeviceTokens
-            .Where(t => t.UserId == userId)
-            .Select(t => new { t.Id, t.Platform, t.DeviceName, t.CreatedAt, t.LastUsedAt })
+        var subscriptions = await _db.WebPushSubscriptions
+            .AsNoTracking()
+            .Where(item => item.UserId == userId)
+            .OrderByDescending(item => item.LastUsedAt)
+            .Select(item => new
+            {
+                item.Id,
+                item.DeviceName,
+                item.CreatedAt,
+                item.LastUsedAt,
+            })
             .ToListAsync();
 
-        return Ok(tokens);
+        return Ok(subscriptions);
     }
 
     private Guid GetUserId()
     {
-        var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        return Guid.TryParse(sub, out var id) ? id : Guid.Empty;
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+        return Guid.TryParse(subject, out var id)
+            ? id
+            : Guid.Empty;
     }
 }

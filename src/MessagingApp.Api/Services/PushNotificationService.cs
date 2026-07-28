@@ -1,7 +1,14 @@
 using System.Collections.Concurrent;
-using Microsoft.EntityFrameworkCore;
+using System.Net;
+using System.Text.Json;
+using MessagingApp.Api.Configuration;
 using MessagingApp.Api.Data;
 using MessagingApp.Api.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using WebPush;
+using StoredWebPushSubscription =
+    MessagingApp.Api.Models.WebPushSubscription;
 
 namespace MessagingApp.Api.Services;
 
@@ -13,167 +20,380 @@ public class PushNotificationPayload
     public Guid? GroupId { get; set; }
     public string? MessageId { get; set; }
     public string? AvatarUrl { get; set; }
-    /// <summary>
-    /// Optional category — used for client-side aggregation/grouping.
-    /// </summary>
     public string? Tag { get; set; }
 }
 
 public interface IPushNotificationService
 {
-    Task RegisterTokenAsync(Guid userId, string token, string platform, string? deviceName);
-    Task UnregisterTokenAsync(Guid userId, string token);
-    Task<bool> SendToUserAsync(Guid userId, PushNotificationPayload payload);
-    Task<int> SendToUsersAsync(IEnumerable<Guid> userIds, PushNotificationPayload payload);
+    Task<bool> SendToUserAsync(
+        Guid userId,
+        PushNotificationPayload payload);
+    Task<int> SendToUsersAsync(
+        IEnumerable<Guid> userIds,
+        PushNotificationPayload payload);
 }
 
-/// <summary>
-/// Email-based notifier. Keeps an in-memory per-user debounce window (5s) to
-/// aggregate bursts into a single notification (same UX strategy as
-/// Messenger/Telegram), then emails the recipient via Brevo — but only when they
-/// are offline, since online users already see messages in-app.
-/// </summary>
-public class EmailNotificationService : IPushNotificationService
+public sealed class WebPushDeliveryException : Exception
 {
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IConnectionRegistry _connectionRegistry;
-    private readonly ILogger<EmailNotificationService> _logger;
-
-    private static readonly TimeSpan AggregationWindow = TimeSpan.FromSeconds(5);
-
-    private record PendingBucket(Guid UserId, Guid ConversationId)
+    public WebPushDeliveryException(
+        HttpStatusCode? statusCode,
+        Exception innerException)
+        : base("The push service rejected the notification.", innerException)
     {
-        public int Count;
-        public PushNotificationPayload Last = new();
-        public DateTime FirstAt;
-        public CancellationTokenSource? Cts;
+        StatusCode = statusCode;
     }
 
-    private readonly ConcurrentDictionary<(Guid UserId, Guid ConversationId), PendingBucket> _buckets = new();
+    public HttpStatusCode? StatusCode { get; }
+}
 
-    public EmailNotificationService(
-        IServiceScopeFactory scopeFactory,
-        IConnectionRegistry connectionRegistry,
-        ILogger<EmailNotificationService> logger)
+public interface IWebPushSender
+{
+    Task SendAsync(
+        StoredWebPushSubscription subscription,
+        string payload,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class WebPushSender : IWebPushSender, IDisposable
+{
+    private readonly WebPushClient _client = new();
+    private readonly VapidDetails? _vapid;
+    private readonly int _timeToLiveSeconds;
+
+    public WebPushSender(IOptions<WebPushSettings> settings)
     {
-        _scopeFactory = scopeFactory;
+        var value = settings.Value;
+        if (value.IsConfigured)
+        {
+            _vapid = new VapidDetails(
+                value.Subject,
+                value.PublicKey,
+                value.PrivateKey);
+        }
+        _timeToLiveSeconds = value.TimeToLiveSeconds;
+    }
+
+    public async Task SendAsync(
+        StoredWebPushSubscription subscription,
+        string payload,
+        CancellationToken cancellationToken = default)
+    {
+        if (_vapid == null)
+        {
+            throw new InvalidOperationException(
+                "Web Push is not configured.");
+        }
+
+        var target = new PushSubscription(
+            subscription.Endpoint,
+            subscription.P256dh,
+            subscription.Auth);
+        var options = new Dictionary<string, object>
+        {
+            ["vapidDetails"] = _vapid,
+            ["TTL"] = _timeToLiveSeconds,
+        };
+
+        try
+        {
+            await _client.SendNotificationAsync(
+                target,
+                payload,
+                options,
+                cancellationToken);
+        }
+        catch (WebPushException exception)
+        {
+            throw new WebPushDeliveryException(
+                exception.StatusCode,
+                exception);
+        }
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+    }
+}
+
+public sealed record NotificationDeliveryResult(
+    bool SkippedOnline,
+    int PushesSent,
+    int StaleSubscriptionsRemoved,
+    bool EmailFallbackSent);
+
+public interface INotificationDeliveryService
+{
+    Task<NotificationDeliveryResult> DeliverAsync(
+        Guid userId,
+        PushNotificationPayload payload,
+        int messageCount);
+}
+
+public sealed class NotificationDeliveryService
+    : INotificationDeliveryService
+{
+    private readonly MessagingDbContext _db;
+    private readonly IConnectionRegistry _connectionRegistry;
+    private readonly IWebPushSender _webPushSender;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<NotificationDeliveryService> _logger;
+
+    public NotificationDeliveryService(
+        MessagingDbContext db,
+        IConnectionRegistry connectionRegistry,
+        IWebPushSender webPushSender,
+        IEmailSender emailSender,
+        ILogger<NotificationDeliveryService> logger)
+    {
+        _db = db;
         _connectionRegistry = connectionRegistry;
+        _webPushSender = webPushSender;
+        _emailSender = emailSender;
         _logger = logger;
     }
 
-    public async Task RegisterTokenAsync(Guid userId, string token, string platform, string? deviceName)
+    public async Task<NotificationDeliveryResult> DeliverAsync(
+        Guid userId,
+        PushNotificationPayload payload,
+        int messageCount)
     {
-        using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
-
-        var existing = await db.DeviceTokens
-            .FirstOrDefaultAsync(t => t.UserId == userId && t.Token == token);
-
-        if (existing != null)
+        // A connected client receives the same event through SignalR and can
+        // show a local browser notification when its tab is hidden.
+        if (_connectionRegistry.IsOnline(userId))
         {
-            existing.LastUsedAt = DateTime.UtcNow;
-            existing.Platform = platform;
-            existing.DeviceName = deviceName ?? existing.DeviceName;
+            return new NotificationDeliveryResult(true, 0, 0, false);
         }
-        else
+
+        var body = messageCount > 1
+            ? $"{messageCount} new messages: {payload.Body}"
+            : payload.Body;
+        var serializedPayload = JsonSerializer.Serialize(new
         {
-            db.DeviceTokens.Add(new DeviceToken
+            title = payload.Title,
+            body,
+            icon = payload.AvatarUrl,
+            tag = payload.Tag,
+            data = new
             {
-                UserId = userId,
-                Token = token,
-                Platform = platform,
-                DeviceName = deviceName,
-            });
-        }
-
-        await db.SaveChangesAsync();
-        _logger.LogInformation("Registered push token for user {UserId} on {Platform}", userId, platform);
-    }
-
-    public async Task UnregisterTokenAsync(Guid userId, string token)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
-        var rows = await db.DeviceTokens
-            .Where(t => t.UserId == userId && t.Token == token)
-            .ExecuteDeleteAsync();
-        if (rows > 0)
-        {
-            _logger.LogInformation("Unregistered push token for user {UserId}", userId);
-        }
-    }
-
-    public Task<bool> SendToUserAsync(Guid userId, PushNotificationPayload payload)
-    {
-        var key = (userId, payload.ConversationId);
-        var bucket = _buckets.GetOrAdd(key, _ => new PendingBucket(userId, payload.ConversationId)
-        {
-            FirstAt = DateTime.UtcNow,
+                url = $"/chat?conversationId={payload.ConversationId}",
+                conversationId = payload.ConversationId,
+                messageId = payload.MessageId,
+            },
         });
 
-        lock (bucket)
-        {
-            bucket.Count++;
-            bucket.Last = payload;
-            bucket.Cts?.Cancel();
-            bucket.Cts = new CancellationTokenSource();
-        }
+        var subscriptions = await _db.WebPushSubscriptions
+            .Where(item => item.UserId == userId)
+            .ToListAsync();
 
-        var ct = bucket.Cts.Token;
-        _ = Task.Run(async () =>
+        var sent = 0;
+        var stale = 0;
+        foreach (var subscription in subscriptions)
         {
             try
             {
-                await Task.Delay(AggregationWindow, ct);
+                await _webPushSender.SendAsync(
+                    subscription,
+                    serializedPayload);
+                subscription.LastUsedAt = DateTime.UtcNow;
+                sent++;
             }
-            catch (TaskCanceledException) { return; }
+            catch (WebPushDeliveryException exception)
+                when (exception.StatusCode is HttpStatusCode.Gone
+                    or HttpStatusCode.NotFound)
+            {
+                _db.WebPushSubscriptions.Remove(subscription);
+                stale++;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Web Push delivery failed for subscription {SubscriptionId}",
+                    subscription.Id);
+            }
+        }
 
-            if (!_buckets.TryRemove(key, out var b)) return;
-            await DispatchAsync(b);
-        });
+        if (subscriptions.Count > 0)
+        {
+            await _db.SaveChangesAsync();
+        }
 
+        if (sent > 0)
+        {
+            return new NotificationDeliveryResult(false, sent, stale, false);
+        }
+
+        var email = await _db.Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.Email)
+            .FirstOrDefaultAsync();
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            _logger.LogInformation(
+                "[NOTIFY/no-destination] user={UserId} title=\"{Title}\"",
+                userId,
+                payload.Title);
+            return new NotificationDeliveryResult(false, 0, stale, false);
+        }
+
+        var emailSent = await _emailSender.SendNotificationEmailAsync(
+            email,
+            payload.Title,
+            body);
+        return new NotificationDeliveryResult(false, 0, stale, emailSent);
+    }
+}
+
+/// <summary>
+/// Coalesces message bursts by user and conversation before delegating to the
+/// durable Web Push/email delivery service.
+/// </summary>
+public sealed class AggregatingPushNotificationService
+    : IPushNotificationService
+{
+    private static readonly TimeSpan AggregationWindow =
+        TimeSpan.FromSeconds(5);
+
+    private sealed record PendingBucket(
+        Guid UserId,
+        Guid ConversationId,
+        int Count,
+        PushNotificationPayload Last,
+        CancellationTokenSource Cancellation);
+
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<AggregatingPushNotificationService> _logger;
+    private readonly TimeSpan _aggregationWindow;
+    private readonly ConcurrentDictionary<
+        (Guid UserId, Guid ConversationId),
+        PendingBucket> _buckets = new();
+
+    public AggregatingPushNotificationService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<AggregatingPushNotificationService> logger)
+        : this(scopeFactory, logger, AggregationWindow)
+    {
+    }
+
+    internal AggregatingPushNotificationService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<AggregatingPushNotificationService> logger,
+        TimeSpan aggregationWindow)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+        _aggregationWindow = aggregationWindow;
+    }
+
+    public Task<bool> SendToUserAsync(
+        Guid userId,
+        PushNotificationPayload payload)
+    {
+        var key = (userId, payload.ConversationId);
+        PendingBucket bucket;
+        while (true)
+        {
+            var cancellation = new CancellationTokenSource();
+            if (_buckets.TryGetValue(key, out var current))
+            {
+                bucket = new PendingBucket(
+                    userId,
+                    payload.ConversationId,
+                    current.Count + 1,
+                    payload,
+                    cancellation);
+                if (_buckets.TryUpdate(key, bucket, current))
+                {
+                    current.Cancellation.Cancel();
+                    current.Cancellation.Dispose();
+                    break;
+                }
+            }
+            else
+            {
+                bucket = new PendingBucket(
+                    userId,
+                    payload.ConversationId,
+                    1,
+                    payload,
+                    cancellation);
+                if (_buckets.TryAdd(key, bucket))
+                {
+                    break;
+                }
+            }
+
+            cancellation.Dispose();
+        }
+
+        _ = DispatchAfterWindowAsync(
+            key,
+            bucket,
+            bucket.Cancellation.Token);
         return Task.FromResult(true);
     }
 
-    public async Task<int> SendToUsersAsync(IEnumerable<Guid> userIds, PushNotificationPayload payload)
+    public async Task<int> SendToUsersAsync(
+        IEnumerable<Guid> userIds,
+        PushNotificationPayload payload)
     {
-        var sent = 0;
-        foreach (var uid in userIds.Distinct())
+        var queued = 0;
+        foreach (var userId in userIds.Distinct())
         {
-            if (await SendToUserAsync(uid, payload)) sent++;
+            if (await SendToUserAsync(userId, payload))
+            {
+                queued++;
+            }
         }
-        return sent;
+
+        return queued;
     }
 
-    private async Task DispatchAsync(PendingBucket bucket)
+    private async Task DispatchAfterWindowAsync(
+        (Guid UserId, Guid ConversationId) key,
+        PendingBucket bucket,
+        CancellationToken cancellationToken)
     {
-        // Online users already see the message in-app; don't email them.
-        if (_connectionRegistry.IsOnline(bucket.UserId))
+        try
         {
-            _logger.LogDebug("Skipping email notification for online user {UserId}", bucket.UserId);
+            await Task.Delay(_aggregationWindow, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
             return;
         }
 
-        using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
-
-        var email = await db.Users
-            .Where(u => u.Id == bucket.UserId)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync();
-
-        var title = bucket.Last.Title;
-        var body = bucket.Count > 1
-            ? $"{bucket.Count} new messages: {bucket.Last.Body}"
-            : bucket.Last.Body;
-
-        if (string.IsNullOrWhiteSpace(email))
+        var buckets = (ICollection<KeyValuePair<
+            (Guid UserId, Guid ConversationId),
+            PendingBucket>>)_buckets;
+        if (!buckets.Remove(new KeyValuePair<
+                (Guid UserId, Guid ConversationId),
+                PendingBucket>(key, bucket)))
         {
-            _logger.LogInformation("[NOTIFY/no-email] user={UserId} title=\"{Title}\"", bucket.UserId, title);
             return;
         }
 
-        var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
-        await emailSender.SendNotificationEmailAsync(email, title, body);
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var delivery = scope.ServiceProvider
+                .GetRequiredService<INotificationDeliveryService>();
+            await delivery.DeliverAsync(
+                bucket.UserId,
+                bucket.Last,
+                bucket.Count);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(
+                exception,
+                "Notification dispatch failed for user {UserId}",
+                bucket.UserId);
+        }
+        finally
+        {
+            bucket.Cancellation.Dispose();
+        }
     }
 }

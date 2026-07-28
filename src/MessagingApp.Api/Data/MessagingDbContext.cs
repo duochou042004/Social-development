@@ -23,7 +23,7 @@ public class MessagingDbContext : DbContext
     public DbSet<PinnedMessage> PinnedMessages { get; set; } = null!;
     public DbSet<Channel> Channels { get; set; } = null!;
     public DbSet<UserChannel> UserChannels { get; set; } = null!;
-    public DbSet<DeviceToken> DeviceTokens { get; set; } = null!;
+    public DbSet<WebPushSubscription> WebPushSubscriptions { get; set; } = null!;
     public DbSet<MediaAsset> MediaAssets { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -56,6 +56,22 @@ public class MessagingDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(asset => asset.OwnerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<WebPushSubscription>(entity =>
+        {
+            entity.HasIndex(subscription => subscription.EndpointHash)
+                .IsUnique();
+            entity.HasIndex(subscription => subscription.UserId);
+            entity.Property(subscription => subscription.CreatedAt)
+                .HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(subscription => subscription.LastUsedAt)
+                .HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(subscription => subscription.User)
+                .WithMany()
+                .HasForeignKey(subscription => subscription.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Group configuration

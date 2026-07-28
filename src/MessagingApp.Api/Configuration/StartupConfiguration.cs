@@ -24,6 +24,7 @@ public sealed record StartupConfiguration(
     MalwareScanningSettings MalwareScanning,
     JwtSettings Jwt,
     BrevoSettings Brevo,
+    WebPushSettings WebPush,
     string? SqlServerConnection,
     string? MongoDbConnection,
     string? MongoDatabaseName,
@@ -51,6 +52,9 @@ public static class StartupConfigurationValidator
             isProduction));
         errors.AddRange(MalwareScanningSettingsValidator.GetErrors(
             configuration.MalwareScanning,
+            isProduction));
+        errors.AddRange(WebPushSettingsValidator.GetErrors(
+            configuration.WebPush,
             isProduction));
 
         var allowedOrigins = configuration.Deployment.GetCorsAllowedOrigins();

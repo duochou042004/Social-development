@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MessagingApp.Api.Configuration;
 using MessagingApp.Api.Services;
 using Xunit;
@@ -49,6 +50,7 @@ public class StartupConfigurationValidatorTests
                 ApiKey = "YOUR_BREVO_API_KEY",
                 SenderEmail = "your-verified-sender@example.com",
             },
+            new WebPushSettings(),
             "Server=localhost;Password=YourStrong@Password123;",
             "mongodb://admin:YourStrong%40Password123@localhost:27017/messaging",
             null,
@@ -64,6 +66,7 @@ public class StartupConfigurationValidatorTests
         Assert.Contains(errors, error => error.Contains("JwtSettings:Secret"));
         Assert.Contains(errors, error => error.Contains("BrevoSettings:ApiKey"));
         Assert.Contains(errors, error => error.Contains("BrevoSettings:SenderEmail"));
+        Assert.Contains(errors, error => error.Contains("WebPush:Subject"));
         Assert.Contains(errors, error => error.Contains("ConnectionStrings:SqlServerConnection"));
         Assert.Contains(errors, error => error.Contains("ConnectionStrings:MongoDbConnection"));
         Assert.Contains(errors, error => error.Contains("MongoDbSettings:DatabaseName"));
@@ -188,6 +191,66 @@ public class StartupConfigurationValidatorTests
     }
 
     [Fact]
+    public void Production_RequiresCompleteWebPushConfiguration()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.WebPush.PrivateKey = "";
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: true);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains(
+                "WebPush:Subject, WebPush:PublicKey, and WebPush:PrivateKey"));
+        Assert.Contains(
+            errors,
+            error => error.Contains("WebPush:PrivateKey"));
+    }
+
+    [Fact]
+    public void WebPush_RejectsMismatchedVapidKeyPair()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.WebPush.PrivateKey =
+            CreateValidWebPushSettings().PrivateKey;
+
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: true);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains("matching valid P-256 key pair"));
+    }
+
+    [Fact]
+    public void Development_AllowsWebPushToBeDisabledButRejectsPartialKeys()
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.WebPush.Subject = "";
+        configuration.WebPush.PublicKey = "";
+        configuration.WebPush.PrivateKey = "";
+
+        Assert.DoesNotContain(
+            StartupConfigurationValidator.GetErrors(
+                configuration,
+                isProduction: false),
+            error => error.Contains("WebPush:"));
+
+        configuration.WebPush.Subject = "mailto:operator@example.test";
+        var errors = StartupConfigurationValidator.GetErrors(
+            configuration,
+            isProduction: false);
+
+        Assert.Contains(
+            errors,
+            error => error.Contains(
+                "WebPush:Subject, WebPush:PublicKey, and WebPush:PrivateKey"));
+    }
+
+    [Fact]
     public void EnabledMalwareScanning_RequiresValidConnectionAndUploadLimit()
     {
         var configuration = CreateValidProductionConfiguration();
@@ -272,9 +335,33 @@ public class StartupConfigurationValidatorTests
                 SenderEmail = "no-reply@example.test",
                 SenderName = "ChatApp",
             },
+            CreateValidWebPushSettings(),
             "Server=sql.example.test;Database=MessagingDb;User Id=app;Password=secret;",
             "mongodb://app:secret@mongo.example.test:27017/messaging",
             "messaging",
             "messages",
             "api.example.test");
+
+    private static WebPushSettings CreateValidWebPushSettings()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var parameters = key.ExportParameters(includePrivateParameters: true);
+        var publicKey = new byte[65];
+        publicKey[0] = 4;
+        parameters.Q.X!.CopyTo(publicKey, 1);
+        parameters.Q.Y!.CopyTo(publicKey, 33);
+        return new WebPushSettings
+        {
+            Subject = "mailto:operator@example.test",
+            PublicKey = ToBase64Url(publicKey),
+            PrivateKey = ToBase64Url(parameters.D!),
+            TimeToLiveSeconds = 3600,
+        };
+    }
+
+    private static string ToBase64Url(byte[] bytes)
+        => Convert.ToBase64String(bytes)
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
 }

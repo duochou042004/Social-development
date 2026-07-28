@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { User, AuthResponse, LoginRequest, RegisterRequest } from '../types';
-import { apiService, signalRService } from '../services';
+import { apiService, browserNotifications, signalRService } from '../services';
 
 interface AuthContextType {
   user: User | null;
@@ -74,6 +74,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const logout = async () => {
     try {
+      // Detach this browser from the account while authorization is still
+      // available. Push-service unsubscription still happens if the API call
+      // fails, so a logged-out browser cannot keep receiving messages.
+      await browserNotifications.disable().catch(() => undefined);
+
       // Disconnect SignalR FIRST (while token is still valid)
       await signalRService.disconnect();
       

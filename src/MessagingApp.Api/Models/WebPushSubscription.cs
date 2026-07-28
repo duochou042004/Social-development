@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MessagingApp.Api.Models;
 
-[Table("DeviceTokens")]
-public class DeviceToken
+[Table("WebPushSubscriptions")]
+public class WebPushSubscription
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
@@ -14,15 +14,20 @@ public class DeviceToken
     public Guid UserId { get; set; }
 
     [Required]
-    [StringLength(500)]
-    public string Token { get; set; } = string.Empty;
+    [StringLength(2048)]
+    public string Endpoint { get; set; } = string.Empty;
 
-    /// <summary>
-    /// "fcm" | "apns" | "web"
-    /// </summary>
     [Required]
-    [StringLength(20)]
-    public string Platform { get; set; } = "web";
+    [StringLength(64)]
+    public string EndpointHash { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(255)]
+    public string P256dh { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(255)]
+    public string Auth { get; set; } = string.Empty;
 
     [StringLength(200)]
     public string? DeviceName { get; set; }
@@ -30,6 +35,6 @@ public class DeviceToken
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime LastUsedAt { get; set; } = DateTime.UtcNow;
 
-    [ForeignKey("UserId")]
+    [ForeignKey(nameof(UserId))]
     public User User { get; set; } = null!;
 }

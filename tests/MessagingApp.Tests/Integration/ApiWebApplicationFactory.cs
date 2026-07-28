@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MessagingApp.Api.Data;
 using MessagingApp.Api.Services;
 using Microsoft.AspNetCore.Hosting;
@@ -20,7 +21,11 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        var vapid = GenerateVapidKeys();
         builder.UseEnvironment("Testing");
+        builder.UseSetting("WebPush:Subject", "mailto:tests@example.test");
+        builder.UseSetting("WebPush:PublicKey", vapid.PublicKey);
+        builder.UseSetting("WebPush:PrivateKey", vapid.PrivateKey);
 
         builder.ConfigureTestServices(services =>
         {
@@ -50,6 +55,25 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton<IEmailSender>(Email);
         });
     }
+
+    private static (string PublicKey, string PrivateKey) GenerateVapidKeys()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var parameters = key.ExportParameters(includePrivateParameters: true);
+        var publicKey = new byte[65];
+        publicKey[0] = 4;
+        parameters.Q.X!.CopyTo(publicKey, 1);
+        parameters.Q.Y!.CopyTo(publicKey, 33);
+        return (
+            ToBase64Url(publicKey),
+            ToBase64Url(parameters.D!));
+    }
+
+    private static string ToBase64Url(byte[] value)
+        => Convert.ToBase64String(value)
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
 
     private sealed class InMemoryMediaObjectStorage : IMediaObjectStorage
     {

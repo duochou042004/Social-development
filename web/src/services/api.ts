@@ -61,6 +61,18 @@ export interface InvitePreview {
   error?: string;
 }
 
+export interface WebPushConfiguration {
+  isConfigured: boolean;
+  publicKey: string | null;
+}
+
+export interface WebPushSubscriptionInput {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  deviceName?: string;
+}
+
 // True for the authentication endpoints (login/register/refresh-token/logout/
 // send-otp). A 401 from these is a definitive auth failure rather than an expired
 // access token, so it must not trigger the silent refresh flow — and excluding
@@ -197,12 +209,21 @@ class ApiService {
     await this.api.put(`/groups/${groupId}/notification-level`, { level });
   }
 
-  async registerPushToken(token: string, platform: string = 'web', deviceName?: string): Promise<void> {
-    await this.api.post('/notifications/register-token', { token, platform, deviceName });
+  async getWebPushConfiguration(): Promise<WebPushConfiguration> {
+    const response = await this.api.get('/notifications/web-push/configuration');
+    return response.data;
   }
 
-  async unregisterPushToken(token: string): Promise<void> {
-    await this.api.delete(`/notifications/unregister-token?token=${encodeURIComponent(token)}`);
+  async registerWebPushSubscription(
+    subscription: WebPushSubscriptionInput,
+  ): Promise<void> {
+    await this.api.post('/notifications/web-push/subscriptions', subscription);
+  }
+
+  async unregisterWebPushSubscription(endpoint: string): Promise<void> {
+    await this.api.delete('/notifications/web-push/subscriptions', {
+      data: { endpoint },
+    });
   }
 
   async searchUsers(query: string): Promise<User[]> {

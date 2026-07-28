@@ -16,6 +16,15 @@ using MessagingApp.Api.Hubs;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
+using WebPush;
+
+if (args.Contains("--generate-vapid-keys", StringComparer.Ordinal))
+{
+    var vapid = VapidHelper.GenerateVapidKeys();
+    Console.WriteLine($"WebPush__PublicKey={vapid.PublicKey}");
+    Console.WriteLine($"WebPush__PrivateKey={vapid.PrivateKey}");
+    return;
+}
 
 // Configure MongoDB GUID serialization globally. WebApplicationFactory can boot
 // more than one host in the same test process, so registration must be idempotent.
@@ -36,6 +45,9 @@ var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSetting
     ?? new JwtSettings();
 var brevoSettings = builder.Configuration.GetSection("BrevoSettings").Get<BrevoSettings>()
     ?? new BrevoSettings();
+var webPushSettings = builder.Configuration
+    .GetSection(WebPushSettings.SectionName)
+    .Get<WebPushSettings>() ?? new WebPushSettings();
 
 StartupConfigurationValidator.ThrowIfInvalid(
     new StartupConfiguration(
@@ -44,6 +56,7 @@ StartupConfigurationValidator.ThrowIfInvalid(
         malwareScanningSettings,
         jwtSettings,
         brevoSettings,
+        webPushSettings,
         builder.Configuration.GetConnectionString("SqlServerConnection"),
         builder.Configuration.GetConnectionString("MongoDbConnection"),
         builder.Configuration["MongoDbSettings:DatabaseName"],
@@ -125,6 +138,8 @@ builder.Services.Configure<MediaStorageSettings>(
     builder.Configuration.GetSection(MediaStorageSettings.SectionName));
 builder.Services.Configure<MalwareScanningSettings>(
     builder.Configuration.GetSection(MalwareScanningSettings.SectionName));
+builder.Services.Configure<WebPushSettings>(
+    builder.Configuration.GetSection(WebPushSettings.SectionName));
 
 builder.Services.AddAuthentication(options =>
 {
@@ -174,6 +189,13 @@ builder.Services.AddScoped<IEmailSender, BrevoEmailSender>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
+builder.Services.AddScoped<
+    IWebPushSubscriptionService,
+    WebPushSubscriptionService>();
+builder.Services.AddScoped<
+    INotificationDeliveryService,
+    NotificationDeliveryService>();
+builder.Services.AddSingleton<IWebPushSender, WebPushSender>();
 builder.Services.AddSingleton<Amazon.S3.IAmazonS3>(sp =>
     MediaStorageRegistration.CreateS3Client(
         sp.GetRequiredService<
@@ -202,7 +224,9 @@ builder.Services.AddScoped<IStickerService, StickerService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
 builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
-builder.Services.AddSingleton<IPushNotificationService, EmailNotificationService>();
+builder.Services.AddSingleton<
+    IPushNotificationService,
+    AggregatingPushNotificationService>();
 // Integration tests replace the data stores and do not exercise scheduled channel
 // publishing. Avoid starting the poller there: it would otherwise contact the local
 // MongoDB/Redis defaults, emit misleading errors, and hold the test host open for a
