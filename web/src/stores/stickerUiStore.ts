@@ -5,7 +5,7 @@ import { persist } from 'zustand/middleware';
 // viewed so the picker reopens where they left off. Persisted to localStorage.
 interface StickerUiState {
   lastPackId: string | null;
-  setLastPackId: (id: string) => void;
+  setLastPackId: (id: string | null) => void;
 }
 
 export const useStickerUiStore = create<StickerUiState>()(

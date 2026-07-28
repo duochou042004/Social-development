@@ -53,6 +53,7 @@ public class StickerService : IStickerService
         var defaultPacks = await _context.StickerPacks
             .Include(sp => sp.Stickers)
             .Where(sp => sp.IsDefault)
+            .OrderBy(sp => sp.CreatedAt)
             .ToListAsync();
 
         // Combine and remove duplicates
@@ -68,7 +69,16 @@ public class StickerService : IStickerService
     {
         try
         {
-            // Check if already added
+            // Default packs are already available to every user. Only optional
+            // catalog packs need a membership row.
+            var pack = await _context.StickerPacks
+                .AsNoTracking()
+                .FirstOrDefaultAsync(sp => sp.Id == stickerPackId);
+            if (pack == null || pack.IsDefault)
+            {
+                return false;
+            }
+
             var exists = await _context.UserStickerPacks
                 .AnyAsync(usp => usp.UserId == userId && usp.StickerPackId == stickerPackId);
 
@@ -106,6 +116,15 @@ public class StickerService : IStickerService
     {
         try
         {
+            var isDefault = await _context.StickerPacks
+                .Where(sp => sp.Id == stickerPackId)
+                .Select(sp => sp.IsDefault)
+                .FirstOrDefaultAsync();
+            if (isDefault)
+            {
+                return false;
+            }
+
             var userStickerPack = await _context.UserStickerPacks
                 .FirstOrDefaultAsync(usp => usp.UserId == userId && usp.StickerPackId == stickerPackId);
 
