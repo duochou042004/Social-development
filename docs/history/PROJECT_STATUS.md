@@ -1,4 +1,4 @@
-# Project Status — Single Source of Truth
+# Project Status — Historical Snapshot
 
 - Repositories: GitHub and GitLab `duochou042004/Social-development`
 - Primary integration branch: `develop` (all work merges here; `main` is release-only, currently behind)
@@ -13,7 +13,7 @@
 
 - Real-time messaging platform: **ASP.NET Core 8 API + SignalR** backend, **React 19 + TypeScript + Vite** frontend, **SQL Server + MongoDB + Redis**.
 - Authentication is **email OTP delivered via Brevo** (NOT SMS) with **JWT access token + HttpOnly refresh-token cookie**.
-- The security roadmap (P0/P1/P2 from `docs/PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
+- The security roadmap (P0/P1/P2 from `PROJECT_ASSESSMENT.md`) is essentially complete; the current focus is **incremental frontend/backend decomposition** and **TanStack Query + Zustand adoption**.
 - The current stacked review branch is green locally: **0-warning Release build,
   175/175 backend tests, clean eslint + tsc, Vite build passes, and 20/20
   Playwright E2E.**
@@ -87,7 +87,7 @@ Social-development
   the app rejects HTTP/loopback public origins and CORS origins, wildcard hosts,
   placeholder database/Brevo values, and weak/default JWT settings.
   `appsettings.Production.json` clears inherited development endpoints first.
-  See `docs/DEPLOYMENT_CONFIGURATION.md`.
+  See `../guides/DEPLOYMENT_CONFIGURATION.md`.
 
 ### 2.2 Security hardening (P0 complete)
 
@@ -131,7 +131,7 @@ Social-development
   rows and safely transfers a browser when the authenticated account changes.
 - Production startup requires a valid VAPID subject/key pair and TTL.
   `--generate-vapid-keys` creates environment-ready keys without starting the
-  application. See `docs/WEB_PUSH_CONFIGURATION.md`.
+  application. See `../guides/WEB_PUSH_CONFIGURATION.md`.
 
 ### 2.6 Backend decomposition (extracted, test-backed)
 
@@ -544,7 +544,7 @@ Do not add a flaky full-stack browser job that leaves CI red; that is worse than
 - **git author** may be recorded as `viettel <viettel@linux.net>` by the sandbox; always pass `--author="tduo1404pty1802 <135544218+tduo1404pty1802@users.noreply.github.com>"` (see §16).
 - **Notification credentials:** OTP and fallback email require a configured,
   verified Brevo sender. Closed-tab browser delivery additionally requires the
-  VAPID settings documented in `docs/WEB_PUSH_CONFIGURATION.md`; Development
+  VAPID settings documented in `../guides/WEB_PUSH_CONFIGURATION.md`; Development
   reports Web Push as unavailable when they are omitted, while Production
   refuses to start.
 
@@ -565,7 +565,7 @@ Do not add a flaky full-stack browser job that leaves CI red; that is worse than
 7. **`Program.cs` `Testing`-environment guards** (skip DB migrate / Mongo index init / IP rate limiting) and `public partial class Program {}` must stay — the integration tests depend on them.
 8. **Behavior-preserving verbatim extraction pattern** (§9) is the required approach for large decomposition; do not do speculative "large-scale rewrites."
 9. **CI must stay green before merge**; every change is a focused PR into `develop`.
-10. **`docs/PROJECT_ASSESSMENT.md`** (the original impartial assessment + P0/P1/P2 roadmap) is a historical record — keep it; this status doc supersedes it for current state.
+10. **`PROJECT_ASSESSMENT.md`** (the original impartial assessment + P0/P1/P2 roadmap) is a historical record — keep it; this status doc supersedes it for current state.
 
 ### Action item carried over (owner)
 - **Rotate the Brevo API key** that was briefly committed to `appsettings.json` earlier and scrubbed from `develop` via squash. It must be considered compromised until rotated.
@@ -583,9 +583,9 @@ Do not add a flaky full-stack browser job that leaves CI red; that is worse than
   `Services/WebPushSubscriptionService.cs`,
   `Services/PushNotificationService.cs`, `web/public/service-worker.js`,
   `web/src/services/browserNotifications.ts`,
-  `docs/WEB_PUSH_CONFIGURATION.md`
+  `../guides/WEB_PUSH_CONFIGURATION.md`
 - Frontend config: `web/src/config.ts`, `web/.env.example`, `web/src/vite-env.d.ts`
 - Frontend state: `web/src/contexts/ChatContext.tsx`, `web/src/hooks/*`, `web/src/stores/*`
 - Frontend entry: `web/src/App.tsx` (QueryClientProvider + providers + routes)
 - CI: `.github/workflows/ci.yml`
-- Assessment/roadmap history: `docs/PROJECT_ASSESSMENT.md`
+- Assessment/roadmap history: `PROJECT_ASSESSMENT.md`

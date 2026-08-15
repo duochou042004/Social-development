@@ -164,9 +164,9 @@ docker build -f web/Dockerfile \
 
 ## Templates and validation
 
-- Use [.env.example](../.env.example) as the environment-variable checklist.
+- Use [.env.example](../../.env.example) as the environment-variable checklist.
 - Use
-  [`src/MessagingApp.Api/appsettings.Example.json`](../src/MessagingApp.Api/appsettings.Example.json)
+  [`src/MessagingApp.Api/appsettings.Example.json`](../../src/MessagingApp.Api/appsettings.Example.json)
   when a JSON configuration file is preferred.
 - Keep real secrets in the deployment platform's protected secret store.
 - Terminate TLS before the API and ensure the application receives the original

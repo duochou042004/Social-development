@@ -153,14 +153,14 @@ locally with no extra setup. Real secrets must never be committed.
   (semicolon-separated when more than one origin is needed).
 - Production requires `MediaStorage__Provider=S3`, a pre-provisioned private
   bucket, and either explicit S3 credentials or the platform's default AWS
-  credential chain. See `docs/DEPLOYMENT_CONFIGURATION.md`.
+  credential chain. See `docs/guides/DEPLOYMENT_CONFIGURATION.md`.
 - Production also requires `MalwareScanning__Enabled=true` and a private ClamAV
   clamd endpoint. Every accepted upload must pass scanning before an object or
   SQL ownership row is created; scanner outages fail closed with a retryable
   `503`.
 - Production requires a VAPID identity and key pair in `WebPush__Subject`,
   `WebPush__PublicKey`, and `WebPush__PrivateKey`. Generate and configure them
-  using [`docs/WEB_PUSH_CONFIGURATION.md`](docs/WEB_PUSH_CONFIGURATION.md).
+  using [`docs/guides/WEB_PUSH_CONFIGURATION.md`](docs/guides/WEB_PUSH_CONFIGURATION.md).
 - Production startup rejects HTTP/loopback origins, wildcard hosts, placeholder
   database credentials, missing Brevo/Web Push settings, and weak/default JWT
   settings before migrations or external connections begin.
@@ -170,7 +170,7 @@ locally with no extra setup. Real secrets must never be committed.
   `VITE_SERVER_URL`.
 
 The complete Production checklist is in
-[`docs/DEPLOYMENT_CONFIGURATION.md`](docs/DEPLOYMENT_CONFIGURATION.md).
+[`docs/guides/DEPLOYMENT_CONFIGURATION.md`](docs/guides/DEPLOYMENT_CONFIGURATION.md).
 
 ## Verification Commands
 
@@ -355,9 +355,19 @@ docker compose up -d
 
 ## Documentation
 
-- [Phase 1 MVP](docs/messaging-mvp-doc.md)
-- [Phase 2 Media and Interactions](docs/messaging-mvp-doc2.md)
-- [Phase 3 Groups and Channels](docs/messaging-mvp-doc3.md)
+- [Current technical review](docs/PROJECT_REVIEW.md)
+- [Prioritized development plan](docs/DEVELOPMENT_PLAN.md)
+- [Risk and issues register](docs/RISK_AND_ISSUES.md)
+- [Current architecture](docs/ARCHITECTURE.md)
+- [Production configuration](docs/guides/DEPLOYMENT_CONFIGURATION.md)
+- [Web Push configuration](docs/guides/WEB_PUSH_CONFIGURATION.md)
+- [Giphy integration](docs/guides/GIF_INTEGRATION_SETUP.md)
+- [Phase 1 MVP](docs/requirements/messaging-mvp-doc.md)
+- [Phase 2 Media and Interactions](docs/requirements/messaging-mvp-doc2.md)
+- [Phase 3 Groups and Channels](docs/requirements/messaging-mvp-doc3.md)
+
+Superseded assessments and development transcripts are retained under
+`docs/history/` for traceability.
 
 ## License
 
