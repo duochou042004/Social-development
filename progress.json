@@ -626,6 +626,25 @@
           "reRun": "settings.json unchanged; check_handover 5/5; stale-wording grep clean except historic H-1 spec; no product/CI change",
           "corrections": "none",
           "notVerifiedByQA": "owner chat answers; D-19 push behaviour not observed until the owner applies the settings edit; PR 47 needs fresh QA on its new head"
+        },
+        {
+          "task": "PR-47",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent resumed (not the author), gate-6 pass 1",
+          "headSha": "2eba712e78302a23631dd80e4d2b120b04937244",
+          "result": "reject",
+          "corrections": "uncommitted owner settings edit and untracked .bak; records said edit not applied; checker 4/5",
+          "authorFollowUp": "edit committed with records in 2e014e6; owner removed the .bak"
+        },
+        {
+          "task": "PR-47",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent resumed (not the author), gate-6 pass 2",
+          "headSha": "2e014e6500d575eb347aa0695e2f1c3418116938",
+          "result": "accept",
+          "reRun": "HEAD = PR head; clean tree; check_handover 5/5; settings diff limited to D-19; gitleaks clean; no product/CI change 8c6fe40..2e014e6",
+          "corrections": "non-blocking: currentTask.status .bak note stale (update when the merge is recorded)",
+          "notVerifiedByQA": "CI on 2e014e6 pending when read; recorded pushes not reproduced; who edited settings or removed the .bak"
         }
       ]
     }
