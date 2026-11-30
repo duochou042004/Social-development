@@ -30,10 +30,11 @@ runbook says (never `compose down -v` or volume prune).
 
 - Never claim a step passed unless it ran in this session. A step that cannot run is recorded
   as `not-run` with the reason (for example "sandbox: api.nuget.org not in allowedDomains").
-- Inside the Claude Code sandbox, network and cache access follow `.claude/settings.json`. Until
-  the owner applies the widening in `docs/harness/CLAUDE_CODE_SETTINGS.md` section 3, steps 1,
-  4, 5 and 6 may fail on blocked hosts or cache paths. Report the blocked host or path from the
-  sandbox message; do not try to work around it.
+- Inside the Claude Code sandbox, network and cache access follow `.claude/settings.json` (section
+  3 widening applied 2026-11-30). Steps 1, 2 and 4 need the sandbox variants in the runbook
+  ("Inside the Claude Code sandbox": `-m:1`, `-p:EnableSourceControlManagerQueries=false`,
+  per-project vulnerable listing). For any other blocked host or path, report it from the sandbox
+  message; do not try to work around it.
 - Do not modify code, lockfiles or configuration to make a step pass while verifying; that is a
   separate change with its own plan.
 - Long steps (restore, test, `npm ci`) may run in the background; wait for completion before

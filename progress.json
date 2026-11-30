@@ -5,7 +5,7 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "ready; T1.1 waits for the owner to apply the approved sandbox widening",
+    "status": "ready; next task T1.1",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
@@ -14,7 +14,7 @@
     "base": "develop",
     "baseCommit": "8c6fe40",
     "committed": true,
-    "note": "Session 1-3 work committed locally on this branch in session 3 (owner approved, D-08); not pushed. Each push and the PR into develop ask the owner.",
+    "note": "Session 1-3 work committed in session 3 (owner approved, D-08): 91a4426 plus the widening-verification follow-up commit; not pushed until the owner confirms. Each push and the PR into develop ask the owner.",
     "uncommitted": []
   },
   "currentTask": {
@@ -491,6 +491,71 @@
           "command": "rm -r claude-setting-setup",
           "result": "pass",
           "notes": "owner confirmed; 2 files; guidance kept in docs/harness/CLAUDE_CODE_SETTINGS.md"
+        },
+        {
+          "command": "git commit (session 1-3 work, explicit paths)",
+          "result": "pass",
+          "notes": "91a4426 on docs/modernization-assessment; gitleaks git --pre-commit --staged: no leaks"
+        },
+        {
+          "command": "gh read-back after commit",
+          "result": "info",
+          "notes": "branches all protected=false; Dependabot security updates and secret scanning still disabled; squash and rebase still allowed"
+        },
+        {
+          "command": "curl to each section 3 host",
+          "result": "pass",
+          "notes": "all 10 answered through the proxy (HTTP 200/400/401/403/404 from the servers; no proxy denial)"
+        },
+        {
+          "command": "dotnet restore MessagingApp.sln",
+          "result": "fail-then-pass",
+          "notes": "exit 1 with 0 errors (MSBuild worker nodes); pass with -m:1; per-project restore passes"
+        },
+        {
+          "command": "dotnet build MessagingApp.sln -c Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+          "result": "pass",
+          "notes": "0 errors, 7 warnings; without the property SourceLink fails on the masked .gitmodules"
+        },
+        {
+          "command": "dotnet test tests/MessagingApp.Tests -c Release --no-build",
+          "result": "pass",
+          "notes": "175/175"
+        },
+        {
+          "command": "dotnet list src/MessagingApp.Api/MessagingApp.Api.csproj package --vulnerable --include-transitive",
+          "result": "findings",
+          "notes": "SignalR.StackExchangeRedis 8.0.29 High, ImageSharp 3.1.12 High/Moderate (as baseline); solution-level listing exits 1 with no output in the sandbox"
+        },
+        {
+          "command": "trivy fs --scanners vuln web/package-lock.json",
+          "result": "findings",
+          "notes": "DB download via mirror.gcr.io/ghcr.io and ~/.cache/trivy worked; 16 vulnerabilities"
+        },
+        {
+          "command": "osv-scanner scan source --lockfile web/package-lock.json",
+          "result": "findings",
+          "notes": "337 packages; 14 affected, 41 vulnerabilities (25 High, 15 Medium, 1 Low)"
+        },
+        {
+          "command": "semgrep --config p/dockerfile src/MessagingApp.Api/Dockerfile",
+          "result": "findings",
+          "notes": "registry reachable; 1 missing-user-entrypoint (as baseline); exit 2 from read-only ~/.cache/semgrep_version, exit 0 with SEMGREP_VERSION_CACHE_PATH in $TMPDIR"
+        },
+        {
+          "command": "glab api version",
+          "result": "fail",
+          "notes": "token read from OS keyring over D-Bus; socket blocked by the sandbox"
+        },
+        {
+          "command": "local bind test (python http.server 127.0.0.1:5173 + curl in one command)",
+          "result": "pass",
+          "notes": "HTTP 200"
+        },
+        {
+          "command": "npx playwright install chromium",
+          "result": "not-run",
+          "notes": "browser already installed; CDN hosts reachable by curl only"
         }
       ],
       "independentQA": [
@@ -514,13 +579,24 @@
           "reRun": "progress.json and settings JSON valid; check_handover 5/5; git status scope unchanged; corrections 1-5 verified",
           "corrections": "none",
           "notVerifiedByQA": "owner chat answers and zero active Brevo keys; deleted template; rm file count; branch protection and security features need gh read-back after the owner enables them (D-15, D-17)"
+        },
+        {
+          "task": "H-4 follow-up: widening verification and sandbox runbook notes",
+          "date": "2026-11-30",
+          "reviewer": "same verifier subagent resumed, pass 3",
+          "headSha": "not applicable (uncommitted on 91a4426)",
+          "result": "reject",
+          "reRun": "settings diff = section 3 exactly, deny/ask/hooks untouched; restore exit 1 vs -m:1 exit 0; build with flags 0 errors 7 warnings; SourceLink failure without the property; test 175/175; vulnerable listing solution exit 1 vs project findings; semgrep exit 2 vs 0 with env; glab D-Bus failure; osv 41 vulns; trivy 16",
+          "corrections": "1 branch.uncommitted empty while files modified (resolved by the follow-up commit); 2-3 stale HANDOFF section 2 lines; 4 stale handoff string; 5 runbook wording (count, command-line claim, restore output); 6 H-4 status QA reference",
+          "notVerifiedByQA": "curl to all hosts, local bind, Playwright CDN not re-run; fresh trivy DB and fresh NuGet download not observed (caches populated); who edited settings.json",
+          "authorFollowUp": "2-6 applied; 1 resolved by committing, checker re-run after commit"
         }
       ]
     }
   },
   "blockers": [
-    "T1.1 needs the approved sandbox widening (NuGet hosts, cache paths) applied by the owner in .claude/settings.json",
-    "K-13/K-15: branch protection and GitHub security features decided (D-15, D-17) but not yet read back"
+    "K-13/K-15: branch protection and GitHub security features decided (D-15, D-17) but still disabled when read back after the commit (session 3)",
+    "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run"
   ],
   "decisions": [
     {
@@ -682,7 +758,7 @@
       "id": "T1.1",
       "title": "Patch-level dependency security update on .NET 8 line",
       "phase": "P1",
-      "status": "ready (G0 approved); needs the NuGet widening applied by the owner",
+      "status": "ready (G0 approved; NuGet reachable in the sandbox)",
       "findings": [
         "F-01",
         "F-02",
@@ -783,10 +859,10 @@
   "nextTask": {
     "id": "T1.1",
     "title": "Patch-level dependency security update on .NET 8 (harness pilot)",
-    "precondition": "owner applies the section 3 widening; re-check branch protection and security features with gh",
+    "precondition": "re-check branch protection and security features with gh; owner OK for the PR of docs/modernization-assessment into develop",
     "spec": "docs/modernization/ROADMAP.md 'First safe task'; docs/harness/README.md"
   },
-  "handoff": "Session 3 collected all owner decisions (D-15..D-18, G0 approved, D-10 settings), deleted claude-setting-setup/, and moves to T1.1 once the owner applies the widening.",
+  "handoff": "Session 3 collected all owner decisions (D-15..D-18, G0 approved, D-10), deleted claude-setting-setup/, committed the branch, and verified the owner-applied section 3 widening. Next: gh read-back of protection and security features, owner OK for the PR into develop, then T1.1.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -800,7 +876,7 @@
     "node": "26.13.1",
     "podmanCompose": "1.3.0",
     "playwright": "1.61.1 (chromium headless shell installed)",
-    "claudeSandbox": "enabled via .claude/settings.json (GitHub/npm only; gh, podman, podman-compose excluded); section 3 widening approved 2026-11-30, to be applied by the owner; not applied as of session 3"
+    "claudeSandbox": "enabled via .claude/settings.json; section 3 widening applied by the owner 2026-11-30 and verified (NuGet, trivy, semgrep, osv, local binding work; dotnet needs -m:1 and SourceLink off; glab blocked by D-Bus keyring); gh, podman, podman-compose excluded"
   },
   "backlog": [
     {
@@ -827,7 +903,7 @@
     {
       "id": "H-4",
       "title": "Configure Claude Code settings from claude-setting-setup/; keep deny/ask; propose sandbox widening to owner; delete folder after confirmation",
-      "status": "done 2026-11-30 (independent QA accept, pass 2): owner decisions recorded (D-10); folder deleted; section 3 widening approved, to be applied by the owner (not applied as of session 3); user tier not applied",
+      "status": "done 2026-11-30 (independent QA accept pass 2; widening verification QA in evidence.session3.independentQA): owner decisions recorded (D-10); folder deleted; section 3 widening applied by the owner and verified; user tier not applied",
       "spec": "docs/modernization/HANDOFF.md#h-4-claude-code-settings-from-claude-setting-setup",
       "evidence": ".claude/settings.json, docs/harness/CLAUDE_CODE_SETTINGS.md, D-10"
     }

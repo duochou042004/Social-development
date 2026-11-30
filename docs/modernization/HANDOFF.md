@@ -32,25 +32,27 @@ Handover checklist:
 
 ## 2. Current state (session 3, 2026-11-30)
 
-- Branch `docs/modernization-assessment` from `develop@8c6fe40`. **Nothing committed or pushed.**
-  All session 1 and 2 work exists only in this working tree; `progress.json`
-  `branch.uncommitted` lists it.
+- Branch `docs/modernization-assessment` from `develop@8c6fe40`. Session 1-3 work
+  committed in session 3 (owner approved, D-08): `91a4426` plus a follow-up commit for the
+  widening verification. Push asks the owner; edits after the last commit are listed in
+  `progress.json` `branch.uncommitted`.
 - Gate G0 approved by the owner on 2026-11-30 (session 3): ADR-0001..0005 and D-06 accepted. ADR-0006 (harness) accepted by the
   owner on 2026-11-30, built, accepted and active (see H-2). Git rules: `docs/git-governance.md`
   (agents push only to topic branches, no `git merge`, every push asks the owner; agents merge
   verified pull requests and clean up branches with the `merge-pr` skill, D-12).
 - No product code, dependency, schema or CI file changed.
 - `.claude/settings.json` (project) is active: template deny/ask, deny `git merge`, ask every
-  `git push`, the guard hook, and a sandbox with GitHub/npm domains only. The owner excluded
+  `git push`, the guard hook, and a sandbox with GitHub/npm plus the section 3 domains, local binding and cache paths. The owner excluded
   `gh`, `podman` and `podman-compose` from the sandbox (run them as the first word of a command,
-  without `cd ... &&`). Until the owner applies the rest of the widening in
-  `docs/harness/CLAUDE_CODE_SETTINGS.md` section 3, sandboxed commands cannot reach NuGet,
-  GitLab, scanner databases or the Playwright CDN.
+  without `cd ... &&`). The owner applied the section 3 widening of
+  `docs/harness/CLAUDE_CODE_SETTINGS.md` on 2026-11-30 (session 3); NuGet, scanners and caches
+  work, with the sandbox variants in `docs/runbooks/LOCAL_VERIFICATION.md` (`-m:1`, SourceLink
+  off, per-project vulnerable listing). glab still fails in the sandbox (keyring over D-Bus).
 - GitHub branch protection on `main`/`develop`: not enabled when checked on 2026-11-30; the
   owner decided to enable it with required checks and to disable squash/rebase merges (D-15), and
   to enable Dependabot and secret scanning (D-17). Read both back with `gh` before relying on them.
 - Owner-provided `claude-setting-setup/` deleted 2026-11-30 after owner confirmation (guidance kept
-  in `docs/harness/CLAUDE_CODE_SETTINGS.md`). Section 3 widening approved; the owner applies it.
+  in `docs/harness/CLAUDE_CODE_SETTINGS.md`). Section 3 widening approved and applied by the owner (session 3).
   User tier not changed (D-10).
 - Podman images `localhost/messaging-api:h1` and `localhost/messaging-web:h1` kept locally;
   no containers or volumes from session 2 remain.
@@ -139,8 +141,8 @@ Status: **done** (`.claude/skills/handover/`; dry run passed; see `progress.json
 
 ### H-4 Claude Code settings from `claude-setting-setup/`
 
-Status: **owner decisions complete (session 3, D-10)**: section 3 widening approved; the owner applies it
-(not applied when checked in session 3); user-tier diff not applied; folder deleted. See `docs/harness/CLAUDE_CODE_SETTINGS.md`, D-10 and D-11.
+Status: **owner decisions complete (session 3, D-10)**: section 3 widening approved, applied by the owner
+and verified in session 3 (see `docs/runbooks/LOCAL_VERIFICATION.md` sandbox notes); user-tier diff not applied; folder deleted. See `docs/harness/CLAUDE_CODE_SETTINGS.md`, D-10 and D-11.
 
 - Read `claude-setting-setup/settings.json` and the Markdown guide in that folder.
 - Owner rules: keep `permissions.deny` and `permissions.ask` exactly as given; adapt `sandbox`

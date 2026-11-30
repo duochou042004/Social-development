@@ -3,8 +3,9 @@
 > Status 2026-11-30 (updated after owner decisions): project file `.claude/settings.json` holds the
 > template deny/ask plus the owner-approved additions in section 2, the guard hook is registered,
 > and the owner excluded `gh`, `podman` and `podman-compose` from the sandbox. Session 3
-> (2026-11-30): the owner approved all of section 3 and applies it (agents cannot write the settings
-> files); the user-tier change in section 4 is not applied (owner decision); the owner confirmed the
+> (2026-11-30): the owner approved all of section 3 and applied it verbatim (verified by real
+> commands; sandbox variants in `docs/runbooks/LOCAL_VERIFICATION.md`; glab still fails in the
+> sandbox because its token is read from the keyring over D-Bus); the user-tier change in section 4 is not applied (owner decision); the owner confirmed the
 > settings and `claude-setting-setup/` was deleted (D-10).
 > Source: owner template `claude-setting-setup/settings.json` and the Vietnamese guide in the same
 > folder (dated 2026-11-29; folder deleted 2026-11-30). This page keeps the guide's content.
@@ -84,9 +85,9 @@ Template `sandbox`: `enabled: true`, `autoAllowBashIfSandboxed: true`,
 applying the template at user level (section 4) brings back `excludedCommands: ["docker *"]` and
 the PyPI, yarn and crates.io domains for this project too.
 
-Effect for the next session: with only these domains, sandboxed commands cannot reach NuGet,
+Effect (before session 3): with only these domains, sandboxed commands could not reach NuGet,
 GitLab, scanner databases or the Playwright CDN, and Podman cannot run inside the sandbox. The
-verification runbook therefore needs the widening in section 3 before T1.1.
+owner applied section 3 on 2026-11-30; see the status note at the top.
 
 Observation for the owner: the template's `Read(!.env.example)`-style entries sit in `deny` and
 were kept exactly as instructed. Observed 2026-11-30: the sandbox does not treat the leading `!`

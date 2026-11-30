@@ -69,7 +69,29 @@
         "*.github.com",
         "*.githubusercontent.com",
         "registry.npmjs.org",
-        "*.npmjs.org"
+        "*.npmjs.org",
+        "api.nuget.org",
+        "globalcdn.nuget.org",
+        "gitlab.com",
+        "mirror.gcr.io",
+        "ghcr.io",
+        "semgrep.dev",
+        "api.osv.dev",
+        "osv-vulnerabilities.storage.googleapis.com",
+        "cdn.playwright.dev",
+        "playwright.download.prss.microsoft.com"
+      ],
+      "allowLocalBinding": true
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/.nuget/packages",
+        "~/.local/share/NuGet",
+        "~/.dotnet",
+        "~/.npm",
+        "~/.cache/ms-playwright",
+        "~/.cache/trivy",
+        "~/.semgrep"
       ]
     }
   }
