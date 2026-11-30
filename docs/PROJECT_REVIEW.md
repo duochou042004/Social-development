@@ -1,5 +1,11 @@
 # Project Review
 
+> **Revalidated 2026-11-30**: the findings below still hold (no product code changed since
+> `eb84105`), but several facts are outdated: .NET 8 is now out of support, NuGet now reports
+> High advisories (section 7 "no known vulnerable packages" is no longer true), and npm reports
+> 10 High / 10 Moderate. Current baseline, new findings and the modernization strategy are in
+> [modernization/README.md](modernization/README.md).
+
 > Review status: **Complete**
 > Review date: **2026-08-15**
 > Baseline: branch `develop`, commit `eb84105`

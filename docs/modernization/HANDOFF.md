@@ -1,0 +1,167 @@
+# Session Handover
+
+> Written 2026-11-30 at the end of session 1 (Phase 0 assessment). The next session must
+> work only from files in this repository, not from chat history or session memory.
+
+## 1. Handover protocol (applies to every session)
+
+Thresholds (context window 1M tokens per session):
+
+| Context used | Action |
+| --- | --- |
+| < 300K | Normal work. Update `progress.json` after each task loop. |
+| 300K (soft limit) | Stop starting new tasks. Finish or park the current step, then run the handover checklist. |
+| 400K (hard limit) | Handover must be complete. Do no further work in this session. |
+
+Check usage regularly (for example with the session usage tool if available, or by estimating
+from tool output volume). When unsure, hand over early.
+
+Handover checklist:
+
+1. Working tree is in a known state: either committed on the task branch (only if the owner
+   allowed commits) or listed in `progress.json` `branch.uncommitted` (file by file, or a whole new folder once
+   with a trailing `/`).
+2. `progress.json` updated: phase, task statuses, evidence (commands run and results, with
+   "not run" where applicable), blockers, decisions, risks, `nextTask`, `handoff`.
+3. This file updated: section 2 (state) and section 3 (backlog) reflect reality.
+4. A new goal-mode prompt written to `docs/modernization/handoff/NEXT_SESSION_GOAL.md`,
+   under 4,000 characters, self-contained, pointing at files rather than restating them.
+5. Verify the prompt length (`wc -c`) and that every file it names exists.
+6. Start the next session from that prompt in the same checkout (uncommitted work does not
+   exist in a fresh worktree), or tell the owner the exact prompt path.
+
+## 2. Current state (session 3, 2026-11-30)
+
+- Branch `docs/modernization-assessment` from `develop@8c6fe40`. **Nothing committed or pushed.**
+  All session 1 and 2 work exists only in this working tree; `progress.json`
+  `branch.uncommitted` lists it.
+- Gate G0 approved by the owner on 2026-11-30 (session 3): ADR-0001..0005 and D-06 accepted. ADR-0006 (harness) accepted by the
+  owner on 2026-11-30, built, accepted and active (see H-2). Git rules: `docs/git-governance.md`
+  (agents push only to topic branches, no `git merge`, every push asks the owner; agents merge
+  verified pull requests and clean up branches with the `merge-pr` skill, D-12).
+- No product code, dependency, schema or CI file changed.
+- `.claude/settings.json` (project) is active: template deny/ask, deny `git merge`, ask every
+  `git push`, the guard hook, and a sandbox with GitHub/npm domains only. The owner excluded
+  `gh`, `podman` and `podman-compose` from the sandbox (run them as the first word of a command,
+  without `cd ... &&`). Until the owner applies the rest of the widening in
+  `docs/harness/CLAUDE_CODE_SETTINGS.md` section 3, sandboxed commands cannot reach NuGet,
+  GitLab, scanner databases or the Playwright CDN.
+- GitHub branch protection on `main`/`develop`: not enabled when checked on 2026-11-30; the
+  owner decided to enable it with required checks and to disable squash/rebase merges (D-15), and
+  to enable Dependabot and secret scanning (D-17). Read both back with `gh` before relying on them.
+- Owner-provided `claude-setting-setup/` deleted 2026-11-30 after owner confirmation (guidance kept
+  in `docs/harness/CLAUDE_CODE_SETTINGS.md`). Section 3 widening approved; the owner applies it.
+  User tier not changed (D-10).
+- Podman images `localhost/messaging-api:h1` and `localhost/messaging-web:h1` kept locally;
+  no containers or volumes from session 2 remain.
+- Inside the Claude Code sandbox, `git status` shows phantom entries (`.env.example` as
+  modified; `.bashrc`, `.idea`, `.mcp.json` and other dotfiles as untracked). They are the
+  sandbox's masks (a character device or an empty read-only file), not changes; `git status` before the sandbox was enabled
+  listed none of them.
+
+Verified environment facts (2026-11-30, session 2; details in
+`BASELINE_2026-11-30.md` "Environment update"):
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| Podman / podman-compose | 5.4.2 / 1.3.0 | Rootless; Docker not installed. Short names other than `node` do not resolve (F-32) |
+| gitleaks | 8.30.1 | |
+| trivy | 0.76.2 | |
+| semgrep | 1.187.0 | |
+| osv-scanner | 2.7.1 | |
+| gh | 2.106.0 | Authenticated to github.com; read-only use only |
+| glab | 1.130.0 | Authenticated to gitlab.com; read-only use only |
+| Playwright | 1.61.1 | Chromium headless shell installed in `~/.cache/ms-playwright` |
+| .NET SDK | 10.0.404 | No .NET 8 SDK/runtime on the host; the API image provides runtime 8.0.34 |
+| Node / npm | 26.13.1 / 11.20.0 | |
+
+## 3. Backlog for the next session (owner requests from 2026-11-30)
+
+Do these before any roadmap Phase 1 product-code task. Each item follows the task loop in
+`AGENTS.md` (plan, implement, independent QA, record).
+
+### H-1 Environment and baseline update
+
+Status: **done** (session 2). Independent QA: reject pending listed factual corrections; all
+corrections applied by the author, not re-reviewed (documentation rule 5 in
+`docs/harness/README.md`). Evidence:
+`progress.json` `evidence.session2`; findings F-29..F-33.
+
+- Record Podman (not Docker) and the scanners in `docs/modernization/BASELINE_2026-11-30.md`
+  (add a dated "Environment update" section; do not rewrite the original results) and in
+  `docs/runbooks/LOCAL_VERIFICATION.md` (Podman equivalents of the Compose/E2E steps).
+- Run the checks that were "not run" in session 1, read-only: gitleaks (tree and history),
+  trivy (filesystem and, if images can be built with Podman, images), semgrep (C# and
+  TypeScript), osv-scanner (lockfiles), Playwright E2E against Podman Compose services.
+- Never print secret values found by scanners; record type, file and line only.
+- Use `gh`/`glab` read-only to collect CI status, open issues/PRs and pipeline history for the
+  baseline. Do not create issues, PRs, comments or pipelines without the owner's explicit OK.
+- Acceptance: baseline doc has a new dated section with commands, results and limits; new
+  findings added to `AUDIT_FINDINGS.md` with evidence; `progress.json` evidence updated.
+
+### H-2 Harness framework with a harness-to-harness (HoH) pattern
+
+Status: **done** (session 2). ADR-0006 accepted by the owner; built: `.claude/agents/verifier.md`,
+`.claude/skills/qa-review/`, `.claude/skills/verify/`, `.claude/hooks/guard_bash.py` with
+`.claude/hooks/test_guard_bash.py` (245/245), HoH section in `AGENTS.md`. The hook went through
+three QA rejects; the owner then accepted it with the documented limits, set the acceptance rule
+for guard tasks (`docs/harness/README.md` section 6), aligned it with `docs/git-governance.md`
+and had it registered (D-11). Final independent QA: accept, with non-blocking corrections
+applied. Evidence: `progress.json` `evidence.session2`.
+
+Owner intent: a structured, process-driven workflow (harness, agents, hooks, plugins, skills)
+that prevents junk systems and low-quality code, with a harness-to-harness pattern for maximum
+quality.
+
+- Design first, as a short doc `docs/harness/README.md` plus an ADR (next number 0006):
+  - Harness = a bounded unit of work with fixed inputs (goal prompt, task spec, `progress.json`)
+    and required outputs (diff, evidence, handoff record).
+  - Harness-to-harness = an executing harness hands its outputs to a separate verifying
+    harness (independent QA session or agent that did not write the change) which accepts or
+    rejects against the task's acceptance criteria; handovers between sessions use the same
+    contract.
+  - Map each concept to concrete Claude Code mechanisms: `CLAUDE.md`/`AGENTS.md` for guidance,
+    project skills for repeatable procedures (verification, handover, dependency patching),
+    hooks only where a hard block is needed (for example deny pushes to `main`/`develop`, deny
+    volume removal), subagents for independent review. The owner's guidance in
+    `claude-setting-setup/*.md` prefers `CLAUDE.md` over hooks for reminders.
+- Implement only after the design is reviewed by the owner. Keep it small; no speculative
+  framework.
+- Acceptance: design doc and ADR exist; owner decision recorded in `RISK_DECISION_LOG.md`.
+
+### H-3 Robust session handover
+
+Status: **done** (`.claude/skills/handover/`; dry run passed; see `progress.json`).
+
+- Turn section 1 of this file into a project skill (for example `.claude/skills/handover/`)
+  that performs the checklist, including prompt generation and length check.
+- Acceptance: a dry run produces a valid `NEXT_SESSION_GOAL.md` under 4,000 characters.
+
+### H-4 Claude Code settings from `claude-setting-setup/`
+
+Status: **owner decisions complete (session 3, D-10)**: section 3 widening approved; the owner applies it
+(not applied when checked in session 3); user-tier diff not applied; folder deleted. See `docs/harness/CLAUDE_CODE_SETTINGS.md`, D-10 and D-11.
+
+- Read `claude-setting-setup/settings.json` and the Markdown guide in that folder.
+- Owner rules: keep `permissions.deny` and `permissions.ask` exactly as given; adapt `sandbox`
+  to this project.
+- Safety rule for agents: an agent must not loosen its own sandbox or permissions. Write
+  `.claude/settings.json` (project level) that is at least as strict as the template. Any
+  widening this project needs (for example `excludedCommands` for `podman *`, extra
+  `allowedDomains` such as api.nuget.org, mcr.microsoft.com, gitlab.com, playwright CDN, image
+  registries) must be listed for the owner, who approves or applies it.
+- Decide user-level (`~/.claude/settings.json`) versus project-level placement following the
+  guide's three-tier model; do not overwrite an existing user settings file without showing
+  the diff to the owner.
+- After the settings are in place and the owner confirms, delete `claude-setting-setup/`
+  (owner instruction; the folder is untracked, so deletion is permanent; preserve any useful
+  guidance in `docs/harness/` first).
+- Acceptance: settings file present and valid JSON; deny/ask identical to the template;
+  folder removed; decision logged.
+
+## 4. After the backlog
+
+Gate G0 approved (session 3). Next: roadmap task T1.1 (`docs/modernization/ROADMAP.md`). T1.1 needs the
+remaining sandbox widening (NuGet, scanners) and pilots the harness (verifier, qa-review, verify,
+guard hook). F-29 is closed by D-18 (key deleted, purge declined). Owner-only action still pending: F-30
+branch protection and security features (D-15, D-17); read them back with `gh`.

@@ -1,0 +1,847 @@
+{
+  "schemaVersion": 1,
+  "project": "Social-development messaging platform",
+  "updated": "2026-11-30",
+  "phase": {
+    "id": "P1",
+    "name": "Phase 1 - security patching and safety net",
+    "status": "ready; T1.1 waits for the owner to apply the approved sandbox widening",
+    "exitGate": "G1 (docs/modernization/ROADMAP.md)",
+    "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
+  },
+  "branch": {
+    "working": "docs/modernization-assessment",
+    "base": "develop",
+    "baseCommit": "8c6fe40",
+    "committed": true,
+    "note": "Session 1-3 work committed locally on this branch in session 3 (owner approved, D-08); not pushed. Each push and the PR into develop ask the owner.",
+    "uncommitted": []
+  },
+  "currentTask": {
+    "id": "OWNER-DECISIONS",
+    "title": "Owner answers the open decisions left by session 2 (session 3)",
+    "status": "done: all answered 2026-11-30 and recorded in RISK_DECISION_LOG.md (D-01..D-06, D-08, D-10, D-15..D-18; K-07, K-12, K-13)",
+    "decisions": [
+      "Branch protection on main and develop with required checks, squash and rebase merges disabled: owner enables it (D-15); not yet read back",
+      "Sandbox widening: all of CLAUDE_CODE_SETTINGS.md section 3 approved; owner applies it (D-10); not applied when checked in session 3",
+      "User-tier settings diff: not applied (owner decision, D-10)",
+      "Settings confirmed; claude-setting-setup/ deleted 2026-11-30 (D-10)",
+      "Remote branch preventive: leave it, no agent action (D-16)",
+      "F-29/K-12: key deleted earlier, zero active Brevo keys (owner statement); no log review or purge; mitigated/accepted (D-18)",
+      "F-30/K-13: owner enables Dependabot alerts and security updates, secret scanning, push protection (D-17); not yet read back",
+      "Gate G0: approved, ADR-0001..0005 and D-06 accepted",
+      "Commit this branch: approved; push and PR ask the owner separately (D-08)"
+    ]
+  },
+  "completed": [
+    {
+      "id": "T0.1",
+      "date": "2026-11-30",
+      "summary": "Revalidated the 2026-08-15 review against code, ran baseline checks, researched advisories and lifecycles, wrote modernization docs, ADRs, runbooks, AGENTS.md and this file. No product code changed.",
+      "artifacts": [
+        "docs/modernization/README.md",
+        "docs/modernization/BASELINE_2026-11-30.md",
+        "docs/modernization/INVENTORY.md",
+        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md",
+        "docs/modernization/AUDIT_FINDINGS.md",
+        "docs/modernization/UPGRADE_MATRIX.md",
+        "docs/modernization/STRATEGY_AND_TARGET_ARCHITECTURE.md",
+        "docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md",
+        "docs/modernization/TEST_STRATEGY_AND_QUALITY_GATES.md",
+        "docs/modernization/ROADMAP.md",
+        "docs/modernization/RISK_DECISION_LOG.md",
+        "docs/adr/0001-0005",
+        "docs/runbooks/LOCAL_VERIFICATION.md",
+        "docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
+        "docs/runbooks/RELEASE_AND_ROLLBACK.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "web/README.md (replaced Vite template)",
+        "Status banners in README.md, docs/ARCHITECTURE.md, docs/PROJECT_REVIEW.md, docs/DEVELOPMENT_PLAN.md, docs/RISK_AND_ISSUES.md"
+      ]
+    }
+  ],
+  "evidence": {
+    "date": "2026-11-30",
+    "environment": "Debian 13; .NET SDK 10.0.404 / runtime 10.0.15 (no .NET 8); Node 26.13.1, npm 11.20.0; no Docker",
+    "checks": [
+      {
+        "command": "dotnet restore MessagingApp.sln",
+        "result": "pass",
+        "notes": "NuGet audit warnings"
+      },
+      {
+        "command": "dotnet build MessagingApp.sln -c Release --no-restore",
+        "result": "pass",
+        "notes": "0 errors, 7 NuGet audit warnings"
+      },
+      {
+        "command": "dotnet test tests/MessagingApp.Tests -c Release --no-build",
+        "result": "pass",
+        "notes": "175/175 on runtime 10.0.15"
+      },
+      {
+        "command": "dotnet list package --vulnerable --include-transitive",
+        "result": "findings",
+        "notes": "ImageSharp 3.1.12 4 High + 2 Moderate; SignalR.StackExchangeRedis 8.0.29 High; MessagePack 2.5.302 Moderate"
+      },
+      {
+        "command": "dotnet format --verify-no-changes",
+        "result": "fail",
+        "notes": "36 whitespace diagnostics"
+      },
+      {
+        "command": "npm ci",
+        "result": "pass",
+        "notes": "340 packages"
+      },
+      {
+        "command": "npm run lint",
+        "result": "pass"
+      },
+      {
+        "command": "npx tsc -b",
+        "result": "pass"
+      },
+      {
+        "command": "npm run build",
+        "result": "pass",
+        "notes": "1890 modules"
+      },
+      {
+        "command": "npm audit --omit=dev",
+        "result": "findings",
+        "notes": "4 High (axios, follow-redirects, react-router, react-router-dom)"
+      },
+      {
+        "command": "npm audit",
+        "result": "findings",
+        "notes": "20 total: 10 High, 10 Moderate"
+      },
+      {
+        "command": "npx playwright test --list",
+        "result": "pass",
+        "notes": "20 tests in 12 files"
+      },
+      {
+        "command": "npx playwright test",
+        "result": "not-run",
+        "notes": "Docker unavailable (session 1); superseded by session-2 run below"
+      },
+      {
+        "command": "container build/scan, secret scanner, SAST",
+        "result": "not-run",
+        "notes": "Tools unavailable (session 1); superseded by session-2 runs below"
+      }
+    ],
+    "independentQA": {
+      "date": "2026-11-30",
+      "reviewer": "separate agent session that did not author the documents",
+      "scope": "All F-01..F-28 citations, feature-map routes/methods/events, README numbers, secret leakage",
+      "result": "19 verified, 7 partially correct, 1 key fact wrong (F-09 minimum query length), F-23 bundle not individually cited; no secret values in docs",
+      "corrections": "Applied to AUDIT_FINDINGS.md (F-01, F-02, F-05, F-06, F-09, F-13, F-24, F-27), FEATURE_MAP_AND_CONTRACTS.md (hub failure semantics, Admin-only sticker routes) and README.md",
+      "notReproducedByQA": "Advisory/lifecycle facts (network) and dotnet format count were gathered by the author run only"
+    },
+    "session2": {
+      "date": "2026-11-30",
+      "environment": "Podman 5.4.2 / podman-compose 1.3.0 (rootless, no Docker); gitleaks 8.30.1; trivy 0.76.2; semgrep 1.187.0; osv-scanner 2.7.1; gh 2.106.0; glab 1.130.0; Playwright 1.61.1 with Chromium headless shell 149",
+      "ref": "docs/modernization/BASELINE_2026-11-30.md section 'Environment update' rows 20-33",
+      "checks": [
+        {
+          "command": "gitleaks dir . --redact",
+          "result": "pass",
+          "notes": "no leaks"
+        },
+        {
+          "command": "gitleaks git . --redact --log-opts=--all",
+          "result": "pass",
+          "notes": "83 commits, no leaks"
+        },
+        {
+          "command": "gitleaks on mirror clone of GitHub incl. refs/pull/*",
+          "result": "findings",
+          "notes": "1 sendinblue-api-token, appsettings.json:29, commit 02b79b1, only refs/pull/2/head (F-29); value not recorded; clone deleted"
+        },
+        {
+          "command": "gitleaks on mirror clone of GitLab",
+          "result": "pass"
+        },
+        {
+          "command": "trivy fs --scanners vuln,secret,misconfig .",
+          "result": "findings",
+          "notes": "same packages as NuGet/npm audits; Dockerfiles root + no HEALTHCHECK; no secrets"
+        },
+        {
+          "command": "semgrep (p/csharp p/typescript p/react p/javascript p/dockerfile p/github-actions p/secrets)",
+          "result": "findings",
+          "notes": "9: 8 mutable action tags (F-33), 1 missing USER; no code findings"
+        },
+        {
+          "command": "osv-scanner scan source -r .",
+          "result": "findings",
+          "notes": "2 NuGet (direct refs only), 15 npm package versions"
+        },
+        {
+          "command": "podman build API image",
+          "result": "pass",
+          "notes": "runtime 8.0.34"
+        },
+        {
+          "command": "podman build web image",
+          "result": "fail-then-pass",
+          "notes": "short name nginx:1.27-alpine unresolvable (F-32); pass after pulling qualified image"
+        },
+        {
+          "command": "trivy image API",
+          "result": "findings",
+          "notes": "Debian 12.15: 1 Critical, 38 High (6 fixable) (F-31)"
+        },
+        {
+          "command": "trivy image web",
+          "result": "findings",
+          "notes": "Alpine 3.21.3 EOSL: 3 Critical, 74 High (F-31)"
+        },
+        {
+          "command": "npx playwright test (Podman services, API image on .NET 8.0.34)",
+          "result": "pass",
+          "notes": "20/20 in 8.9 s; MinIO/ClamAV not exercised"
+        },
+        {
+          "command": "gh read-only",
+          "result": "findings",
+          "notes": "last runs green; repo public; no branch protection; Dependabot alerts and secret scanning disabled (F-30)"
+        },
+        {
+          "command": "glab read-only",
+          "result": "info",
+          "notes": "last pipeline green 2026-07-28; develop unprotected, 1 commit behind GitHub"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (first build)",
+          "result": "pass",
+          "notes": "102/102"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (after QA reject 1)",
+          "result": "pass",
+          "notes": "167/167"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (after QA reject 2)",
+          "result": "pass",
+          "notes": "193/193"
+        },
+        {
+          "command": "sh -c 'python3 -I .../guard_bash.py || exit 2' with block/allow/missing-interpreter input",
+          "result": "pass",
+          "notes": "exit 2 / 0 / 2"
+        },
+        {
+          "command": "hook inside Claude Code PreToolUse runner",
+          "result": "not-run",
+          "notes": "hook not registered; registration awaits owner"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (after QA reject 3)",
+          "result": "pass",
+          "notes": "209/209"
+        },
+        {
+          "command": "curl api.github.com/repos/duochou042004/{Social-development,eng-lms} (unauthenticated)",
+          "result": "info",
+          "notes": "both public; Social-development default main; branches develop, main, preventive, none protected"
+        },
+        {
+          "command": "gh repo view; gh api .../branches/develop/protection (after owner excluded gh from sandbox)",
+          "result": "info",
+          "notes": "PUBLIC default=main; develop: Branch not protected (404)"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (governance alignment)",
+          "result": "pass",
+          "notes": "245/245"
+        },
+        {
+          "command": "live hook check: git branch -D nonexistent-guardtest-branch; git merge nonexistent-guardtest-ref",
+          "result": "pass",
+          "notes": "both blocked by the registered PreToolUse hook"
+        },
+        {
+          "command": "podman --version (excluded from sandbox)",
+          "result": "pass",
+          "notes": "5.4.2"
+        },
+        {
+          "command": "gh api repos/duochou042004/Social-development/branches/{main,develop}/protection",
+          "result": "info",
+          "notes": "both 404 Branch not protected (2026-11-30)"
+        },
+        {
+          "command": "gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed,deleteBranchOnMerge",
+          "result": "info",
+          "notes": "merge/squash/rebase all allowed; deleteBranchOnMerge false"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (merge cleanup commands added)",
+          "result": "pass",
+          "notes": "252/252"
+        },
+        {
+          "command": "gh api user --jq .login",
+          "result": "info",
+          "notes": "duochou042004: agents run gh as the owner's account"
+        },
+        {
+          "command": "verdict_only.py in a throwaway repo (6 cases: verdict only, edited decision, other file, edited old evidence, new key, unchanged)",
+          "result": "pass",
+          "notes": "6/6 as expected"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (approval blocks)",
+          "result": "pass",
+          "notes": "273/273"
+        },
+        {
+          "command": "hook fed gh comment/api commands with RELEASE-APPROVED or event APPROVE in --body-file, -F<file>, -F body=@file, --input file",
+          "result": "pass",
+          "notes": "all 4 blocked (exit 2)"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (approval blocks after QA reject)",
+          "result": "pass",
+          "notes": "289/289 including 10 fixture-file cases"
+        },
+        {
+          "command": "live: gh pr comment 999999 --body-file $TMPDIR/<marker file>",
+          "result": "pass",
+          "notes": "blocked by the registered hook with the RELEASE-APPROVED reason (file resolved through $TMPDIR)"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (attached -f/-F values)",
+          "result": "pass",
+          "notes": "291/291"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (token rules)",
+          "result": "pass",
+          "notes": "306/306"
+        },
+        {
+          "command": "live check of the token block",
+          "result": "not-run",
+          "notes": "a failed block would print the token; covered by the test table only"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py (final)",
+          "result": "pass",
+          "notes": "307/307"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "H-1",
+          "date": "2026-11-30",
+          "reviewer": "separate subagent that did not author the H-1 changes",
+          "result": "reject pending listed factual corrections; all corrections applied by the author, not re-reviewed",
+          "reRun": "gitleaks (tree, history, GitHub mirror), trivy fs, trivy image (both), semgrep, osv-scanner, gh/glab checks: all numbers reproduced",
+          "corrections": "F-32 alias wording, F-31 semgrep scope, baseline row 24 wording, runbook semgrep/gitleaks/env-file/second-shell/$SCRATCH notes, progress.json evidence",
+          "notVerifiedByQA": "E2E 20/20 (reviewer not allowed to start containers); 22-character fixture length (would require reading the value)"
+        },
+        {
+          "task": "H-2",
+          "date": "2026-11-30",
+          "reviewer": "separate subagent that did not author H-2",
+          "result": "accept; one wording fix (prefix-deny example) applied",
+          "notes": "Owner decision recorded as proposed (D-09); rollout note added that .claude/agents|hooks|skills are sandbox-masked from Bash"
+        },
+        {
+          "task": "H-4",
+          "date": "2026-11-30",
+          "reviewer": "same subagent",
+          "result": "accept with doc corrections 1-4 applied",
+          "reRun": "settings validated against schemastore schema (0 errors); permissions diff vs template empty; sandbox strict subset of template; ~/.claude/settings.json unmodified",
+          "corrections": "!.env.example masked by sandbox; stricter only while user tier empty; allowLocalBinding insufficient for Linux E2E; guide reminder examples copied"
+        },
+        {
+          "task": "H-3",
+          "date": "2026-11-30",
+          "reviewer": "same subagent",
+          "result": "reject: checker false FAIL inside sandbox, empty prompt passed, path-parsing bugs (8 items)",
+          "followUp": "author fixed all 8; second review pass (separate subagent): accept, 8/8 fixed; its 4 minor gaps (CRLF byte count, committed+dirty, git failure, branch type) then fixed by the author and re-tested, not re-reviewed"
+        },
+        {
+          "task": "H-2-impl",
+          "date": "2026-11-30",
+          "reviewer": "general-purpose subagent acting as verifier (did not author the change), pass 1",
+          "result": "reject",
+          "reRun": "test table 102/102; 64 adversarial spellings (41 allowed that should block); 23 everyday commands (5 false positives); registration line fail-closed verified; runbook/skill consistency verified",
+          "corrections": "redirections counted as refspecs; heads/main short refs; bash -lc/-xc/-c --; shell keywords; wrapper options; dotnet ef option values and dotnet-ef; --volumes=value; podman-remote and global options; cheap indirect-execution fixes; quote-unaware substitution and heredoc false positives; AGENTS.md overclaim; README overclaims and known limits; verdict field names; write-protected wording",
+          "notVerifiedByQA": "no real push or deletion; hook not run in the live hook runner"
+        },
+        {
+          "task": "H-2-impl",
+          "date": "2026-11-30",
+          "reviewer": "same verifier subagent resumed, pass 2",
+          "result": "reject",
+          "reRun": "test table 167/167; first-pass set 57/64 blocked (rest documented limits or invalid syntax); 38 new adversarial spellings (17 allowed); 29 everyday commands (4 false positives); registration line re-verified; doc corrections checked",
+          "corrections": "BLOCKING: checkout/switch earlier in the same command ignored for bare/HEAD pushes; digit before redirection popped so 'dotnet ef database update 0 > log' passed. NON-BLOCKING: .sh file name treated as shell for heredoc; $(git branch --show-current), -c push.autoSetupRemote, --help false positives; known-limits list incomplete",
+          "notVerifiedByQA": "checkout bypass confirmed only in a throwaway bare repo; EF redirect from bash semantics; hook not run in the live hook runner",
+          "authorFollowUp": "all corrections applied after pass 2 (branch tracking, fd-only digit stripping, command-position shell detection, -o values, script -c, coproc, time -p, sudo -u git, xargs {} refspecs, dotnet tool run dotnet-ef, --help, narrowed -c push rule, docs section 8); test table 193/193; NOT re-reviewed: the two-reject limit is reached and a third pass needs the owner"
+        },
+        {
+          "task": "H-2-impl",
+          "date": "2026-11-30",
+          "reviewer": "same verifier subagent resumed, pass 3 (owner approved a third pass)",
+          "result": "reject",
+          "reRun": "test table 193/193; pass-1 and pass-2 sets re-run (all fixed or documented); 35 new spellings (19 allowed that should block, 1 blocking class); 12 realistic commands (2 blocked)",
+          "corrections": "BLOCKING: --track/-t checkout records origin/develop so a following bare/HEAD push to develop passed (confirmed in a throwaway repo). NON-BLOCKING: wrapped shells reading quoted heredocs not detected; more known limits (cd to other worktree, rebase <upstream> <branch>, push in $() after checkout, quoted-command wrappers, shell long options, find -name git); -h as an option value short-circuited the check; podman volume rm --help false positive",
+          "notVerifiedByQA": "no container, database or real remote touched; hook not run in the live hook runner",
+          "authorFollowUp": "all corrections applied: last path component of switched names compared with protected branches; wrapper and keyword prefixes in heredoc shell detection; help honoured only when not an option value; --help allowed for container commands; section 8 limits extended; test table 209/209; NOT re-reviewed"
+        },
+        {
+          "task": "H-2-impl",
+          "date": "2026-11-30",
+          "reviewer": "same verifier subagent resumed, final pass under the owner's guard-task acceptance rule",
+          "result": "accept",
+          "reRun": "test table 245/245; 49 spot-check spellings (pass-3 item, topic allow-list, mirror rule, merge, 14 ordinary commands) as expected; 8 edge cases; settings JSON valid with all 32 template deny and 3 ask entries plus the owner additions; docs compared with files",
+          "corrections": "non-blocking: branch-protection wording inconsistent; gh pr merge not denied (owner decision); git pull without --ff-only; README section 8 wording (topic branch, mirror trust); CLAUDE_CODE_SETTINGS stricter-only wording; D-10 status",
+          "notVerifiedByQA": "branch protection could not be read in the verifier's sandbox (author checked: 404 on both); no real push",
+          "authorFollowUp": "all documentation corrections applied; gh pr merge deny left to the owner"
+        },
+        {
+          "task": "D-12",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "not applicable (uncommitted)",
+          "result": "reject",
+          "corrections": "BEHIND only reported under branch protection (use compare API); owner approval writable by agent; progress.json freshness gameable; headSha undefined for uncommitted reviews; gh --delete-branch behaviour misdescribed (switches to base, git branch -D, worktree remove); branch protection described as active; settings doc sentence order",
+          "notVerifiedByQA": "no live PR; gh behaviour from v2.106.0 source"
+        },
+        {
+          "task": "D-12",
+          "date": "2026-11-30",
+          "reviewer": "same verifier, pass 2",
+          "headSha": "not applicable (uncommitted)",
+          "result": "accept",
+          "reRun": "test table 252/252; compare API behind_by semantics verified on public commits; gh review/comment fields from source; pass-1 corrections present and consistent",
+          "corrections": "owner approval not technically distinguishable (agents use owner's gh account); 'only added lines' rule breaks on updated bump; gh pr checks exit 8; governance clean-up wording",
+          "authorFollowUp": "all applied: process-only approval rule stated (agents never write RELEASE-APPROVED or approve), verdict_only.py JSON comparison (6/6 tests), exit-code note, wording; NOT re-reviewed (documentation-task rule)"
+        },
+        {
+          "task": "D-13",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "not applicable (uncommitted)",
+          "result": "reject",
+          "reRun": "273/273; 30 approval spellings (5 allowed); 15 ordinary gh commands (1 false positive)",
+          "corrections": "BLOCKING: body/input files given as $TMPDIR or relative paths after cd not read. Non-blocking: --approve=true; GraphQL event as variable; read-only --jq false positive; docs claimed the gh token is unreadable",
+          "authorFollowUp": "all applied: $VAR/~/cd resolution with fail-closed on unreadable files, truthy --approve, review-mutation check, write-subcommand scope, docs; 289/289; live check passed; awaiting re-check"
+        },
+        {
+          "task": "D-13",
+          "date": "2026-11-30",
+          "reviewer": "same verifier, pass 2",
+          "headSha": "not applicable (uncommitted)",
+          "result": "accept",
+          "reRun": "289/289; pass-1 44 cases as expected; 23 new cases with TMPDIR set and unset, identical; docs match",
+          "corrections": "non-blocking: attached short-option value -fevent=APPROVE not parsed",
+          "authorFollowUp": "fixed (attached -f/-F values split), 2 cases added, 291/291; NOT re-reviewed"
+        },
+        {
+          "task": "D-14",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent (not the author)",
+          "headSha": "not applicable (uncommitted)",
+          "result": "accept",
+          "reRun": "306/306; 24 token spellings (22 blocked); 15 ordinary auth/config commands allowed; docs match",
+          "corrections": "non-blocking: --show-token=true; gh alias missing from token limits",
+          "authorFollowUp": "both applied (truthy --show-token, doc row), 307/307; NOT re-reviewed"
+        }
+      ]
+    },
+    "session3": {
+      "date": "2026-11-30",
+      "checks": [
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py",
+          "result": "pass",
+          "notes": "307/307 (handover spot re-run)"
+        },
+        {
+          "command": "python3 -I .claude/skills/handover/scripts/check_handover.py",
+          "result": "pass",
+          "notes": "all 5 checks PASS at session start"
+        },
+        {
+          "command": "gh api repos/duochou042004/Social-development/branches",
+          "result": "info",
+          "notes": "develop, main, preventive all protected=false"
+        },
+        {
+          "command": "gh api repos/duochou042004/Social-development (security_and_analysis, merge settings)",
+          "result": "info",
+          "notes": "Dependabot security updates and all secret scanning settings disabled; merge, squash, rebase allowed; delete_branch_on_merge false"
+        },
+        {
+          "command": "gh api .../compare/develop...preventive",
+          "result": "info",
+          "notes": "0 ahead, 0 behind"
+        },
+        {
+          "command": "rm -r claude-setting-setup",
+          "result": "pass",
+          "notes": "owner confirmed; 2 files; guidance kept in docs/harness/CLAUDE_CODE_SETTINGS.md"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "OWNER-DECISIONS + H-4",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent (did not author), pass 1",
+          "headSha": "not applicable (uncommitted)",
+          "result": "reject",
+          "reRun": "git status/diff (masks confirmed, no product/CI/dependency change); progress.json and settings JSON valid; deny/ask vs template copy: 32 deny, 3 ask unchanged plus D-11 additions; check_handover 5/5; test_guard_bash 307/307; gh branches, repo security and preventive compare reproduced",
+          "corrections": "1-2 'applied by the owner' worded as done (HANDOFF H-4, progress.json H-4 and claudeSandbox); 3 HANDOFF section 4 F-29 contradicted D-18; 4 D-18 and T1.6 cited F-23 instead of F-29/K-07; 5 HANDOFF section 2 heading and ROADMAP T0.1 stale",
+          "notVerifiedByQA": "owner chat answers and zero active Brevo keys; original template file deleted; rm file count",
+          "authorFollowUp": "all 5 applied; awaiting resumed verifier pass"
+        },
+        {
+          "task": "OWNER-DECISIONS + H-4",
+          "date": "2026-11-30",
+          "reviewer": "same verifier subagent resumed, pass 2",
+          "headSha": "not applicable (uncommitted)",
+          "result": "accept",
+          "reRun": "progress.json and settings JSON valid; check_handover 5/5; git status scope unchanged; corrections 1-5 verified",
+          "corrections": "none",
+          "notVerifiedByQA": "owner chat answers and zero active Brevo keys; deleted template; rm file count; branch protection and security features need gh read-back after the owner enables them (D-15, D-17)"
+        }
+      ]
+    }
+  },
+  "blockers": [
+    "T1.1 needs the approved sandbox widening (NuGet hosts, cache paths) applied by the owner in .claude/settings.json",
+    "K-13/K-15: branch protection and GitHub security features decided (D-15, D-17) but not yet read back"
+  ],
+  "decisions": [
+    {
+      "id": "D-01",
+      "summary": "Incremental modernization, no rewrite",
+      "status": "accepted by owner 2026-11-30 (session 3, Gate G0)",
+      "ref": "docs/adr/0001-incremental-modernization-not-rewrite.md"
+    },
+    {
+      "id": "D-02",
+      "summary": "Target .NET 10 LTS",
+      "status": "accepted by owner 2026-11-30 (session 3, Gate G0)",
+      "ref": "docs/adr/0002-target-dotnet-10-lts.md"
+    },
+    {
+      "id": "D-03",
+      "summary": "Acknowledged idempotent sends",
+      "status": "accepted by owner 2026-11-30 (session 3, Gate G0)",
+      "ref": "docs/adr/0003-message-send-acknowledgement-and-idempotency.md"
+    },
+    {
+      "id": "D-04",
+      "summary": "User/group routing and Redis presence",
+      "status": "accepted by owner 2026-11-30 (session 3, Gate G0)",
+      "ref": "docs/adr/0004-realtime-connection-routing-and-presence.md"
+    },
+    {
+      "id": "D-05",
+      "summary": "CI quality and security gates",
+      "status": "accepted by owner 2026-11-30 (session 3, Gate G0)",
+      "ref": "docs/adr/0005-quality-and-security-gates.md"
+    },
+    {
+      "id": "D-06",
+      "summary": "First task T1.1 patch-level security update before .NET 10",
+      "status": "accepted by owner 2026-11-30 (session 3, Gate G0)",
+      "ref": "docs/modernization/ROADMAP.md"
+    },
+    {
+      "id": "D-08",
+      "summary": "Commit the assessment branch; push and PR into develop each ask the owner",
+      "status": "accepted by owner 2026-11-30 (session 3)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-09",
+      "summary": "Harness-to-harness quality workflow (ADR-0006)",
+      "status": "accepted by owner 2026-11-30",
+      "ref": "docs/adr/0006-harness-to-harness-quality-workflow.md"
+    },
+    {
+      "id": "D-10",
+      "summary": "Claude Code settings: section 3 widening approved (owner applies), user tier not applied, claude-setting-setup/ deleted",
+      "status": "decided by owner 2026-11-30 (session 3); widening not yet applied",
+      "ref": "docs/harness/CLAUDE_CODE_SETTINGS.md"
+    },
+    {
+      "id": "D-11",
+      "summary": "Git governance aligned with owner's eng-lms reference; topic-branch-only pushes, no git merge, push asks owner, GitLab mirror exception; hook accepted with documented limits and registered; realistic-suite acceptance rule for guard tasks",
+      "status": "accepted by owner 2026-11-30",
+      "ref": "docs/git-governance.md"
+    },
+    {
+      "id": "D-12",
+      "summary": "Agents merge verified PRs (gh pr merge --merge --delete-branch --match-head-commit) after all gates, then clean up branches and report; gh pr merge stays allowed",
+      "status": "accepted by owner 2026-11-30",
+      "ref": ".claude/skills/merge-pr/SKILL.md"
+    },
+    {
+      "id": "D-13",
+      "summary": "Guard hook refuses agent approvals (gh pr review --approve, gh api approving reviews, RELEASE-APPROVED via gh)",
+      "status": "accepted by owner 2026-11-30",
+      "ref": "docs/harness/README.md"
+    },
+    {
+      "id": "D-14",
+      "summary": "Guard hook refuses commands that print the owner's GitHub token",
+      "status": "accepted by owner 2026-11-30",
+      "ref": "docs/harness/README.md"
+    },
+    {
+      "id": "D-15",
+      "summary": "Branch protection on main/develop with required checks; squash and rebase merges disabled",
+      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back",
+      "ref": "docs/git-governance.md"
+    },
+    {
+      "id": "D-16",
+      "summary": "Remote branch preventive stays; agents take no action",
+      "status": "accepted by owner 2026-11-30",
+      "ref": "docs/git-governance.md"
+    },
+    {
+      "id": "D-17",
+      "summary": "Enable Dependabot alerts/security updates, secret scanning, push protection",
+      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back",
+      "ref": "docs/modernization/AUDIT_FINDINGS.md F-30"
+    },
+    {
+      "id": "D-18",
+      "summary": "Leaked Brevo key deleted, zero active keys (owner statement); no log review or PR-ref purge; residual risk accepted",
+      "status": "accepted by owner 2026-11-30",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    }
+  ],
+  "risks": [
+    {
+      "id": "K-01",
+      "summary": ".NET 8 out of support since 2026-11-10",
+      "severity": "high"
+    },
+    {
+      "id": "K-02",
+      "summary": "ImageSharp advisories reachable via image upload",
+      "severity": "high"
+    },
+    {
+      "id": "K-03",
+      "summary": "OTP brute force without trusted proxy",
+      "severity": "high"
+    },
+    {
+      "id": "K-04",
+      "summary": "Removed members keep receiving group broadcasts",
+      "severity": "high"
+    },
+    {
+      "id": "K-07",
+      "summary": "Historical Brevo key rotation unconfirmed",
+      "severity": "high",
+      "status": "closed 2026-11-30 (D-18)"
+    },
+    {
+      "id": "K-12",
+      "summary": "Brevo key publicly downloadable from GitHub PR ref (F-29)",
+      "severity": "high",
+      "status": "mitigated/accepted 2026-11-30 (D-18)"
+    },
+    {
+      "id": "K-13",
+      "summary": "No branch protection / GitHub security features on public repo (F-30)",
+      "severity": "high",
+      "status": "open: owner enabling (D-15, D-17); close after gh read-back"
+    },
+    {
+      "id": "K-14",
+      "summary": "Web image on EOL Alpine with Critical/High OS advisories (F-31)",
+      "severity": "high"
+    },
+    {
+      "id": "K-15",
+      "summary": "Agent merges a PR with a wrong gate check while GitHub has no branch protection",
+      "status": "open until branch protection with required checks is read back (D-15)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1.1",
+      "title": "Patch-level dependency security update on .NET 8 line",
+      "phase": "P1",
+      "status": "ready (G0 approved); needs the NuGet widening applied by the owner",
+      "findings": [
+        "F-01",
+        "F-02",
+        "F-12"
+      ]
+    },
+    {
+      "id": "T1.2",
+      "title": "Restrict ImageSharp decoders and verify format",
+      "phase": "P1",
+      "status": "pending",
+      "findings": [
+        "F-01"
+      ]
+    },
+    {
+      "id": "T1.3",
+      "title": "Characterization tests for message/hub/group paths",
+      "phase": "P1",
+      "status": "pending",
+      "findings": [
+        "F-21"
+      ]
+    },
+    {
+      "id": "T1.4",
+      "title": "CI gates in report mode; pin toolchains; Node 24",
+      "phase": "P1",
+      "status": "pending",
+      "findings": [
+        "F-18",
+        "F-25"
+      ]
+    },
+    {
+      "id": "T1.5",
+      "title": "Bind Compose ports to loopback",
+      "phase": "P1",
+      "status": "pending",
+      "findings": [
+        "F-22"
+      ]
+    },
+    {
+      "id": "T1.6",
+      "title": "Owner confirms Brevo key rotation",
+      "phase": "P1",
+      "status": "done 2026-11-30: owner confirmed the key is deleted (D-18)",
+      "findings": [
+        "F-29",
+        "K-07"
+      ]
+    },
+    {
+      "id": "T2.1",
+      "title": "Read .NET 9/10 breaking changes and spike",
+      "phase": "P2",
+      "status": "pending",
+      "findings": [
+        "F-02"
+      ]
+    },
+    {
+      "id": "T2.2",
+      "title": "Retarget to .NET 10 LTS, images and CI",
+      "phase": "P2",
+      "status": "pending",
+      "findings": [
+        "F-02",
+        "F-18"
+      ]
+    },
+    {
+      "id": "T2.3",
+      "title": "Replace FluentValidation.AspNetCore auto-validation",
+      "phase": "P2",
+      "status": "pending",
+      "findings": [
+        "F-19"
+      ]
+    },
+    {
+      "id": "T2.4",
+      "title": "Align test packages",
+      "phase": "P2",
+      "status": "pending",
+      "findings": [
+        "F-19"
+      ]
+    },
+    {
+      "id": "T3.1-T3.10",
+      "title": "Security and correctness hardening (see ROADMAP)",
+      "phase": "P3",
+      "status": "pending"
+    }
+  ],
+  "nextTask": {
+    "id": "T1.1",
+    "title": "Patch-level dependency security update on .NET 8 (harness pilot)",
+    "precondition": "owner applies the section 3 widening; re-check branch protection and security features with gh",
+    "spec": "docs/modernization/ROADMAP.md 'First safe task'; docs/harness/README.md"
+  },
+  "handoff": "Session 3 collected all owner decisions (D-15..D-18, G0 approved, D-10 settings), deleted claude-setting-setup/, and moves to T1.1 once the owner applies the widening.",
+  "environment": {
+    "verified": "2026-11-30",
+    "podman": "5.4.2 (no Docker)",
+    "gitleaks": "8.30.1",
+    "trivy": "0.76.2",
+    "semgrep": "1.187.0",
+    "osv-scanner": "2.7.1",
+    "gh": "2.106.0 authenticated github.com",
+    "glab": "1.130.0 authenticated gitlab.com",
+    "dotnetSdk": "10.0.404",
+    "node": "26.13.1",
+    "podmanCompose": "1.3.0",
+    "playwright": "1.61.1 (chromium headless shell installed)",
+    "claudeSandbox": "enabled via .claude/settings.json (GitHub/npm only; gh, podman, podman-compose excluded); section 3 widening approved 2026-11-30, to be applied by the owner; not applied as of session 3"
+  },
+  "backlog": [
+    {
+      "id": "H-1",
+      "title": "Record Podman/scanners; run previously not-run checks; gh/glab read-only CI data",
+      "status": "done",
+      "spec": "docs/modernization/HANDOFF.md#h-1-environment-and-baseline-update",
+      "evidence": "progress.json evidence.session2; AUDIT_FINDINGS F-29..F-33; RISK_DECISION_LOG K-12..K-14"
+    },
+    {
+      "id": "H-2",
+      "title": "Harness framework with harness-to-harness (HoH) pattern: design doc + ADR-0006, implement after review",
+      "status": "done: built, accepted by the owner with documented limits, registered, final independent QA accept (2026-11-30)",
+      "spec": "docs/modernization/HANDOFF.md#h-2-harness-framework-with-a-harness-to-harness-hoh-pattern",
+      "evidence": "docs/harness/README.md, ADR-0006 (Accepted), D-09, .claude/agents/verifier.md, .claude/skills/qa-review/, .claude/skills/verify/, .claude/hooks/guard_bash.py, .claude/hooks/test_guard_bash.py, AGENTS.md HoH section, docs/git-governance.md, D-11"
+    },
+    {
+      "id": "H-3",
+      "title": "Handover skill implementing the checklist (300K soft / 400K hard, goal prompt < 4000 chars)",
+      "status": "done",
+      "spec": "docs/modernization/HANDOFF.md#h-3-robust-session-handover",
+      "evidence": ".claude/skills/handover/"
+    },
+    {
+      "id": "H-4",
+      "title": "Configure Claude Code settings from claude-setting-setup/; keep deny/ask; propose sandbox widening to owner; delete folder after confirmation",
+      "status": "done 2026-11-30 (independent QA accept, pass 2): owner decisions recorded (D-10); folder deleted; section 3 widening approved, to be applied by the owner (not applied as of session 3); user tier not applied",
+      "spec": "docs/modernization/HANDOFF.md#h-4-claude-code-settings-from-claude-setting-setup",
+      "evidence": ".claude/settings.json, docs/harness/CLAUDE_CODE_SETTINGS.md, D-10"
+    }
+  ],
+  "handoffHistory": [
+    {
+      "date": "2026-11-30",
+      "from": "session 1",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-11-30",
+      "from": "session 2",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    }
+  ]
+}

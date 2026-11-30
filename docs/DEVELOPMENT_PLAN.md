@@ -1,5 +1,11 @@
 # Development Plan
 
+> **Sequencing update 2026-11-30**: [modernization/ROADMAP.md](modernization/ROADMAP.md) inserts
+> two phases before the "Do first" list below: Phase 1 (dependency security patches, image
+> decoder restriction, characterization tests, CI report gates) and Phase 2 (.NET 10 LTS
+> migration, because .NET 8 left support on 2026-11-10). Items S1-S9 and M1-M10 remain the
+> detailed specifications and are referenced from the roadmap.
+
 > Planning baseline: `develop@eb84105`, reviewed 2026-08-15
 > Goal: move from a strong MVP to a trustworthy, operable messaging product without a speculative rewrite
 
