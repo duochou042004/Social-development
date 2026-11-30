@@ -1,73 +1,56 @@
-# React + TypeScript + Vite
+# Web Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + TypeScript (strict) + Vite single-page application for the Social Development
+messaging platform. It talks to the ASP.NET Core API over REST and to the SignalR hub at
+`/hubs/chat`. Product overview and backend setup are in the root `README.md`.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm ci              # install exact lockfile versions
+npm run dev         # Vite dev server on http://localhost:5173
+npm run lint        # ESLint
+npx tsc -b          # type-check (also part of build)
+npm run build       # type-check + production build into dist/
+npm run preview     # serve dist/ locally
+npm run test:e2e    # Playwright; needs the API and infrastructure running
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Node.js 24 LTS is recommended (Node 20 reached end of life on 2026-04-30).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Configuration
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+`VITE_SERVER_URL` (see `.env.example`) is the API origin, inlined at build time. The REST base
+(`/api`), the hub (`/hubs/chat`) and media URLs are derived from it. Default:
+`http://localhost:5071`.
+
+E2E variables: `E2E_BASE_URL` (browser origin, default `http://localhost:5173`) and
+`E2E_API_URL` (used to read OTPs from the Development-only test endpoint).
+
+## Structure
+
+| Path | Responsibility |
+| --- | --- |
+| `src/main.tsx`, `src/App.tsx` | Bootstrap, error boundary, providers, lazy routes |
+| `src/pages/` | Route pages; `ChatPage.tsx` coordinates most chat, group and channel UI |
+| `src/contexts/` | `AuthContext` (session restore via refresh cookie), `ChatContext` |
+| `src/hooks/` | `useChatActions` (sends, optimistic UI), `useSignalRChatEvents`, `useOfflineSync` |
+| `src/services/` | `api.ts` (axios + refresh interceptor), `signalr.ts`, `authToken.ts` (in-memory token), `offlineQueue.ts` + `indexedDB.ts`, `browserNotifications.ts` |
+| `src/stores/` | Zustand UI state |
+| `src/types/` | Shared TypeScript contracts mirroring API DTOs |
+| `public/service-worker.js` | Web Push display and notification click handling |
+| `e2e/` | Playwright specs and helpers |
+
+## Known limitations
+
+Tracked in `docs/modernization/AUDIT_FINDINGS.md`: the offline queue only engages when
+`navigator.onLine` is false and drops mentions (F-07); SignalR reconnect is a manual 5-second
+loop without `withAutomaticReconnect` (F-07); there are no unit/component tests (F-21); and
+production code contains many `console.*` calls (F-25).
+
+## Possible lint improvements
+
+The original Vite template suggested type-aware ESLint configs
+(`tseslint.configs.recommendedTypeChecked` or `strictTypeChecked`) and React-specific plugins
+(`eslint-plugin-react-x`, `eslint-plugin-react-dom`). These are not enabled; evaluate them as a
+separate tooling task.

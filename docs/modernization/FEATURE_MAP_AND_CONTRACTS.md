@@ -1,0 +1,106 @@
+# Feature Map and Contracts
+
+> Derived from code on `develop@8c6fe40` (2026-11-30). Code is the source of truth; where the
+> README or requirement documents differ, the gap is listed in section 5. These are the
+> contracts the modernization must preserve unless a decision record changes them.
+
+## 1. Feature map
+
+| Feature | Requirement source | Backend | Frontend | Tests | Status |
+| --- | --- | --- | --- | --- | --- |
+| Email OTP register/login | Phase 1 (doc 1) | `AuthController`, `AuthService`, `OtpService`, `BrevoEmailSender` | `LoginPage`, `RegisterPage`, `AuthContext` | Unit + integration + E2E | Working; see F-03, F-10 |
+| Session refresh / logout | Phase 1 | `refresh-token`, `logout`, HttpOnly cookie | `services/api.ts` interceptor, `authToken.ts` | Integration + E2E | Working; see F-10, F-11 |
+| Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Limited | Working; PII exposure F-09 |
+| One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
+| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04, F-07, F-08 |
+| Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Privacy bug F-06 |
+| Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 |
+| Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | None direct | Inconsistent, F-14 |
+| Media (image/video/audio/file), albums | Phase 2 | `MediaController`, `MediaService`, storage, scanner | `MediaPicker`, players, `ImageViewer` | Unit + integration + E2E | Working; F-01 |
+| Stickers, GIFs | Phase 2 | `StickersController`, `GifsController` | `StickerPicker`, `GifPicker` | Unit + integration + E2E | Working |
+| Search in conversation | Phase 2 | `MessagesController.SearchMessages` (regex) | `MessageSearch` | None direct | Working; scan cost |
+| Offline outgoing queue | Phase 2 | (client only) | `offlineQueue.ts`, `indexedDB.ts`, `useOfflineSync` | None | Partial; F-07 |
+| Browser notifications (Web Push + email fallback) | Phase 2-3 | `NotificationsController`, `PushNotificationService`, `WebPushSubscriptionService` | `browserNotifications.ts`, `service-worker.js`, `NotificationSettings` | Unit + integration + E2E | Working; channels F-17 |
+| Per-user conversation archive | Later work | `ConversationsController.Delete`, `AddConversationArchiving` migration | Sidebar | E2E | Working |
+| Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 |
+| Invite links | Phase 3 | `InviteController`, `GroupService` | `InviteJoinPage` | E2E partial | Working; max-use race unverified |
+| Pinned messages, mentions | Phase 3 | `GroupsController` pins, `ChatHub` mentions | `PinnedMessagesBanner` | E2E partial | Mentions F-04 |
+| Channels: discovery, subscribe, posts, views, scheduled posts | Phase 3 | `ChannelsController`, `ChannelService`, `ChannelPostSchedulerHostedService` | `ExploreChannelsModal`, `CreateChannelModal` | E2E (scheduled posts) | Working; F-16, F-17 |
+| Health/readiness | Ops | `/health`, `/health/ready` | n/a | Integration | Working |
+| Test-only OTP readout | E2E support | `GET /api/testing/last-otp` (Development/Testing only) | `web/e2e/support/auth.ts` | Unit + integration | Must stay environment-gated |
+
+## 2. REST API surface (all `[Authorize]` unless noted)
+
+| Area | Routes |
+| --- | --- |
+| Auth (anonymous) | `POST /api/auth/send-otp`, `verify-otp`, `register`, `login`, `refresh-token` (cookie), `logout` (cookie) |
+| Users | `GET /api/users/me`, `PUT /api/users/me`, `GET /api/users/search?q=`, `GET /api/users/{id}`, `POST /api/users/avatar`, `PUT /api/users/me/privacy` |
+| Conversations | `GET /api/conversations`, `GET /api/conversations/{id}`, `POST /api/conversations`, `DELETE /api/conversations/{id}` (archive for caller) |
+| Messages | `GET /api/messages/{conversationId}?skip&limit`, `GET /api/messages/{conversationId}/search`, `PUT /api/messages/{messageId}`, `DELETE /api/messages/{messageId}?deleteForEveryone`, `POST`/`DELETE /api/messages/{messageId}/react`, `POST /api/messages/{messageId}/forward` |
+| Groups | `POST /api/groups`; `GET`/`PUT`/`DELETE /api/groups/{id}`; members list/add/remove/role; `PUT owner`, `PUT settings`; mute/ban/unban; banned and pending members, approve/reject; invite-links create/delete; pins list/add/remove; `PUT notification-level` |
+| Invite | `GET /api/invite/{token}` (anonymous preview), `POST /api/invite/{token}/join` |
+| Channels | `POST /api/channels`, `GET /api/channels/{id}`, `GET explore`, `GET search`, `POST`/`DELETE {id}/subscribe`, `POST {id}/posts`, `POST {id}/posts/{postId}/view` |
+| Media | `POST /api/media/upload-image`, `upload-images`, `upload-video`, `upload-audio`, `upload-file`; anonymous `GET`/`HEAD` asset and thumbnail by UUID; `DELETE /api/media/assets/{assetId}`; `DELETE /api/media/{*mediaPath}` (legacy) |
+| Stickers | `GET packs`, `GET packs/{id}`, `GET packs/{packId}/stickers`, `GET my-packs`, `POST my-packs/add`, `DELETE my-packs/{packId}`, `PUT my-packs/reorder`, `POST packs` (Admin role), `POST stickers` (Admin role) |
+| GIFs | `GET /api/gifs/search`, `GET /api/gifs/trending` (Giphy proxy) |
+| Notifications | `GET /api/notifications/web-push/configuration`, `GET`/`POST`/`DELETE web-push/subscriptions` |
+| Testing | `GET /api/testing/last-otp` (404 outside Development/Testing) |
+| Health | `GET /health`, `GET /health/ready` (anonymous, rate-limit whitelisted) |
+
+Error shapes are mixed: `ProblemDetails` from the global handler and model validation, ad-hoc
+`{ message }` / `{ error }` bodies from controller catch blocks (R-18).
+
+## 3. SignalR contract (`/hubs/chat`, JWT via `access_token` query string)
+
+Client-to-server methods: `SendMessage(SendMessageRequest)`, `SendMediaMessage(...)`,
+`EditMessage`, `DeleteMessage`, `AddReaction`, `RemoveReaction`, `ForwardMessage`,
+`ForwardMessages`, `TypingIndicator`, `MessageRead`, `MarkConversationAsRead`, `JoinGroup`,
+`LeaveGroup`, `NotifyLogout`. All return `Task` with no payload; failures surface at most as a
+`MessageError` event; `MarkConversationAsRead`, `MessageRead`, `TypingIndicator` and a
+not-found `SendMessage` fail silently (F-07).
+
+Server-to-client events: `ReceiveMessage`, `MessageSent`, `MessageStatusUpdated`,
+`ConversationMarkedAsRead`, `MessageViewersUpdated`, `MessageEdited`, `MessageDeleted`,
+`ReactionUpdated`, `UserTyping`, `MentionReceived`, `MessageError`, `JoinedGroup`, `LeftGroup`,
+`GroupMessageSent`, `ChannelPostPublished`, `PostViewed`, `ChannelUpdated`, `ConversationAdded`,
+`GroupUpdated`, `GroupDeleted`, `GroupRemoved`, `GroupSettingsUpdated`, `GroupNotification`,
+`MemberAdded`, `MemberRemoved`, `MessagePinned`, `MessageUnpinned`.
+
+Delivery semantics today (facts, not intent):
+
+- **Ordering**: per conversation by Mongo `CreatedAt` on read; realtime events are sent in
+  handler order with no sequence number. Scheduled posts reset `CreatedAt` at publish.
+- **Delivery**: at-most-once realtime push; missed messages are re-sent on next connect from
+  `GetPendingMessagesForUserAsync` (last 30 days, max 500, by `DeliveredTo`/`ViewedBy`).
+- **Idempotency**: none server-side; client dedupes by message `id` and `tempId`.
+- **Read state**: per-user `ViewedBy` plus a global `Status` used for one-to-one ticks and,
+  incorrectly, for group unread selection (F-06).
+- **Reconnect**: client-side `onclose` retry every 5 s; groups rejoined in `OnConnectedAsync`.
+
+## 4. Data ownership and contracts
+
+| Store | Owns | Key invariants to preserve |
+| --- | --- | --- |
+| SQL Server (EF Core, 11 migrations) | Users, Conversations, UserConversations (unread, archive), Groups, UserGroups, GroupSettings, GroupInviteLinks, Channels, UserChannels, PinnedMessages, RefreshTokens, StickerPacks/Stickers/UserStickerPacks, MediaAssets, WebPushSubscriptions | Unique email (filtered), unique non-empty phone, one membership row per user/group/channel/conversation, unique invite token, unique storage key, unique push endpoint hash |
+| MongoDB `messages` | Message documents (content, type, media, reply, reactions, mentions, flags, `DeliveredTo`, `ViewedBy`, `DeletedForUsers`, scheduling) | GUIDs stored with `GuidRepresentation.Standard`; indexes created at startup in `MongoDbContext.CreateIndexesAsync` (differs from `scripts/mongo-init.js`) |
+| Redis (optional) | OTP codes (5 min), SignalR backplane | Single-instance fallback when absent |
+| Object storage (filesystem/S3) | Media objects under user/asset keys; legacy `/media/...` files | Stable `/api/media/assets/{uuid}` URLs are embedded in stored messages: any change to URL format is a data migration |
+
+Cross-store consistency boundaries are tabulated in `docs/ARCHITECTURE.md`.
+
+## 5. Documentation versus code gaps
+
+| Document claim | Code reality | Action |
+| --- | --- | --- |
+| README: ".NET SDK 8 or newer" | Test project needs the .NET 10 SDK; .NET 8 is out of support | README updated in this change to state the real requirement |
+| README badges: ".NET 8.0" | True for API target, not for tests | Leave until migration; noted |
+| README: "scalable realtime delivery", "Redis SignalR backplane for horizontal realtime fan-out" | Group fan-out scales; direct sends, presence and push suppression are process-local (F-08) | Qualified in README in this change |
+| README hub method list | Omits `ForwardMessage`, `NotifyLogout`; event list omits several events | Section 3 above is authoritative |
+| README verification commands | Omit tests and type-check that CI runs | README updated to point at the verification runbook |
+| `.github/copilot-instructions.md`: Clean Architecture + CQRS, feature-based frontend, Testcontainers | Layered single project, file-type frontend folders, EF InMemory tests | Not an error in code; `docs/ARCHITECTURE.md` already records the deviation. [ADR-0001](../adr/0001-incremental-modernization-not-rewrite.md) records the decision to keep the pragmatic structure |
+| `.github/copilot-instructions.md`: "do not create .md files unless asked" | This assessment was explicitly requested | Respected: docs created only under explicit request |
+| Requirement doc 3 line 314: channel posts push | Subscribers not targeted (F-17) | Fix after approval |
+| `docs/ARCHITECTURE.md` "Realtime message send" diagram | Forward paths differ (F-14); removed members stay in SignalR groups (F-05) | Added to ARCHITECTURE revalidation note |
+| `web/README.md` | Generic Vite template | Replaced with application-specific content in this change |
+| `scripts/mongo-init.js` | Older index set than runtime | Keep; reconcile in a later task |
+| `docs/PROJECT_REVIEW.md` §7 "NuGet audit: no known vulnerable packages" | True on 2026-08-15, false on 2026-11-30 | Superseded-by note added |

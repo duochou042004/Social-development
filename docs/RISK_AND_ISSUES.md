@@ -1,5 +1,11 @@
 # Risk and Issues Register
 
+> **Revalidated 2026-11-30** in [modernization/AUDIT_FINDINGS.md](modernization/AUDIT_FINDINGS.md):
+> R-01 to R-22 were re-confirmed in code; R-16 is outdated (NuGet now has High advisories; npm
+> has 10 High / 10 Moderate); R-09 is re-rated Medium; new findings F-01, F-02, F-05, F-13 to
+> F-17, F-19 and others are added there with evidence. This register remains the detailed
+> rationale for the R-items.
+
 > Assessed: 2026-08-15 against `develop@eb84105`
 > Scope: current source, configuration, tests, CI, dependencies, and deployment artifacts
 

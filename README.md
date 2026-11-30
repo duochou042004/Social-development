@@ -29,7 +29,10 @@ The repository currently implements the Phase 1, Phase 2, and Phase 3 messaging 
 - Channels with public discovery, subscriptions, one-way publishing, reactions, forwarding, and view tracking.
 - Standards-based VAPID Web Push for offline browser notifications, with
   explicit opt-in, expired-subscription cleanup, and email fallback.
-- Redis SignalR backplane for horizontal realtime fan-out.
+- Redis SignalR backplane for cross-instance group fan-out. Direct user routing,
+  presence and push suppression are still process-local and single-connection per
+  user, so multi-tab/multi-instance behavior is limited (see
+  `docs/modernization/AUDIT_FINDINGS.md`, F-08).
 
 ## Architecture
 
@@ -71,8 +74,10 @@ Social-development
 
 ## Requirements
 
-- .NET SDK 8 or newer. The project includes runtime roll-forward support for newer installed runtimes.
-- Node.js 20 or newer.
+- .NET SDK 10. The API still targets .NET 8 (out of support since 2026-11-10; migration to
+  .NET 10 LTS is planned in `docs/modernization/ROADMAP.md`), but the test project targets
+  .NET 10, so a full solution build and test run needs the .NET 10 SDK.
+- Node.js 24 LTS recommended (Node 20 reached end of life on 2026-04-30).
 - Docker and Docker Compose.
 - Git.
 
@@ -178,10 +183,15 @@ Run these commands before opening a pull request or merging into `develop`:
 
 ```bash
 dotnet build MessagingApp.sln
+dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj
 cd web
 npm run lint
+npx tsc -b
 npm run build
 ```
+
+The full sequence, including dependency audits and E2E, is in
+[`docs/runbooks/LOCAL_VERIFICATION.md`](docs/runbooks/LOCAL_VERIFICATION.md).
 
 GitHub Actions and GitLab CI run the same backend, frontend, and full-stack
 Playwright gates. GitLab's pipeline is defined in `.gitlab-ci.yml`.
@@ -355,6 +365,9 @@ docker compose up -d
 
 ## Documentation
 
+- [Modernization assessment (2026-11-30): baseline, findings, upgrade matrix, roadmap](docs/modernization/README.md)
+- [Architecture decision records](docs/adr/README.md)
+- [Agent and contributor rules](AGENTS.md)
 - [Current technical review](docs/PROJECT_REVIEW.md)
 - [Prioritized development plan](docs/DEVELOPMENT_PLAN.md)
 - [Risk and issues register](docs/RISK_AND_ISSUES.md)

@@ -1,6 +1,10 @@
 # Architecture
 
 > Current-state architecture for `develop@eb84105` (2026-08-15). This describes what exists, including important boundaries and limitations; it is not a target-state rewrite proposal.
+>
+> Revalidated 2026-11-30 against `develop@8c6fe40` (no code change). Corrections are in
+> "Revalidation notes" at the end. The proposed target state is in
+> [modernization/STRATEGY_AND_TARGET_ARCHITECTURE.md](modernization/STRATEGY_AND_TARGET_ARCHITECTURE.md).
 
 ## System context
 
@@ -304,3 +308,25 @@ Recommended target pattern: keep current stores, add idempotent commands, an out
 8. Run schema migration separately from application startup.
 9. Add modules incrementally behind tests; do not perform a framework-driven rewrite.
 10. Document privacy choices for profiles, media, notifications, retention, and future encryption.
+
+## Revalidation notes (2026-11-30)
+
+Facts confirmed in code that refine the sections above:
+
+- **Membership changes do not touch SignalR groups.** Connections join `conversation:{id}` only
+  in `ChatHub.OnConnectedAsync` and `JoinGroup`; remove/ban/unsubscribe change SQL rows only, so
+  a removed member's open connection keeps receiving group broadcasts until it reconnects
+  (`modernization/AUDIT_FINDINGS.md` F-05).
+- **Three forward paths.** REST `POST /api/messages/{id}/forward` creates messages without
+  realtime fan-out or unread updates; hub `ForwardMessage` reuses `SendMessage`; hub
+  `ForwardMessages` uses a separate delivery helper that increments unread only for online
+  recipients (F-14).
+- **Group messages are sent twice to online members** (group broadcast plus per-user
+  `ReceiveMessage`); the SPA dedupes by message ID (F-27).
+- **Hub commands bypass HTTP rate limiting and DataAnnotations validation** (F-13).
+- **Channel push recipients come from `UserGroups` only**, so subscribers in `UserChannels` are
+  not notified (F-17).
+- **Image uploads are decoded by content, not extension**, so any ImageSharp-supported format,
+  including TIFF, reaches the decoder (F-01).
+- **Runtime split.** The API targets .NET 8 (out of support since 2026-11-10) and runs on
+  `aspnet:8.0` in its image, while the test project runs it on .NET 10 (F-02).
