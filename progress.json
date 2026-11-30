@@ -590,6 +590,16 @@
           "corrections": "1 branch.uncommitted empty while files modified (resolved by the follow-up commit); 2-3 stale HANDOFF section 2 lines; 4 stale handoff string; 5 runbook wording (count, command-line claim, restore output); 6 H-4 status QA reference",
           "notVerifiedByQA": "curl to all hosts, local bind, Playwright CDN not re-run; fresh trivy DB and fresh NuGet download not observed (caches populated); who edited settings.json",
           "authorFollowUp": "2-6 applied; 1 resolved by committing, checker re-run after commit"
+        },
+        {
+          "task": "H-4 follow-up: widening verification and sandbox runbook notes",
+          "date": "2026-11-30",
+          "reviewer": "same verifier subagent resumed, pass 4",
+          "headSha": "a70f6609a14b936770014b7df19cceeffe4fb404",
+          "result": "accept",
+          "reRun": "check_handover 5/5; settings diff vs 91a4426 limited to section 3; no product/CI/dependency change 8c6fe40..a70f660; corrections 1-6 verified",
+          "corrections": "none",
+          "notVerifiedByQA": "curl to all hosts, local bind and Playwright CDN not re-run; fresh trivy DB and NuGet downloads not observed; who edited settings.json; D-15/D-17 still need gh read-back; nothing pushed"
         }
       ]
     }
