@@ -32,11 +32,10 @@ Handover checklist:
 
 ## 2. Current state (session 3, 2026-11-30)
 
-- Branch `docs/modernization-assessment` from `develop@8c6fe40`. Session 1-3 work
-  committed in session 3 (owner approved, D-08): `91a4426` plus a follow-up commit for the
-  widening verification. Topic-branch pushes need no owner confirmation by D-19; the owner applied the settings edit
-  (2026-11-30); push with an explicit remote and branch; edits after the last commit are listed in
-  `progress.json` `branch.uncommitted`.
+- Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
+  branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
+  by D-19 (settings edit applied 2026-11-30); push with an explicit remote and branch. Edits after
+  the last commit are listed in `progress.json` `branch.uncommitted`.
 - Gate G0 approved by the owner on 2026-11-30 (session 3): ADR-0001..0005 and D-06 accepted. ADR-0006 (harness) accepted by the
   owner on 2026-11-30, built, accepted and active (see H-2). Git rules: `docs/git-governance.md`
   (agents push only to topic branches, no `git merge`, topic-branch pushes, PRs into `develop` and Auto-fix without asking (D-19); agents merge
@@ -78,9 +77,10 @@ Verified environment facts (2026-11-30, session 2; details in
 | .NET SDK | 10.0.404 | No .NET 8 SDK/runtime on the host; the API image provides runtime 8.0.34 |
 | Node / npm | 26.13.1 / 11.20.0 | |
 
-## 3. Backlog for the next session (owner requests from 2026-11-30)
+## 3. Backlog (owner requests from 2026-11-30)
 
-Do these before any roadmap Phase 1 product-code task. Each item follows the task loop in
+All four items are done (H-1..H-4, session 2-3); kept for the record. Next task: T1.1 (section 4).
+They were to be done before any roadmap Phase 1 product-code task. Each item follows the task loop in
 `AGENTS.md` (plan, implement, independent QA, record).
 
 ### H-1 Environment and baseline update
