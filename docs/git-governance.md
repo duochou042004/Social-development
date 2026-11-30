@@ -35,6 +35,10 @@ heredoc (`<<'EOF'`), because the guard hook checks backticks and `$(...)` inside
 
 - One task, one pull request into `develop` (or `main` for release and hotfix branches), merged on
   GitHub only after every quality gate passes (see "Automated merge and cleanup" below).
+- Agents open the pull request from a topic branch into `develop` themselves once the task has an
+  independent QA accept, and turn on Auto-fix for it, without asking the owner (D-19). A pull
+  request into `main` (release or hotfix) still asks the owner. Issues, comments and pipelines
+  still need the owner's explicit approval.
 - Merge with a merge commit (the `--no-ff` equivalent), so a task can be reverted with one
   `git revert -m 1`. No squash or rebase merges into `develop` or `main`.
 - No local merges into `develop` or `main`, and agents do not run `git merge` at all. Agents
@@ -81,7 +85,7 @@ checks even if an agent's gate check is wrong; until then the merge-pr gates are
 | --- | --- |
 | Push only to topic branches: `feature/`, `fix/`, `docs/`, `chore/`, `qa/`, `release/`, `hotfix/` | `.claude/hooks/guard_bash.py` |
 | No push to `main`, `master` or `develop`, no tag push, no `--all`/`--mirror`, no force push | `.claude/hooks/guard_bash.py`; force push also `permissions.ask` |
-| Every `git push` asks the owner first | `.claude/settings.json` `permissions.ask` |
+| Pushes to topic branches need no owner confirmation (D-19); force pushes keep the template ask. Until the owner removes `Bash(git push)` and `Bash(git push *)` from `permissions.ask` and excludes `git push *` from the sandbox, a push still asks and cannot reach the `gh` credential helper from inside the sandbox | `.claude/settings.json` `permissions.ask` and `sandbox.excludedCommands` |
 | No `git merge` | `.claude/settings.json` `permissions.deny` and the hook |
 | No approvals by agents: `gh pr review --approve`, approving reviews through `gh api`, and `RELEASE-APPROVED` in anything a `gh` write command sends (arguments, field values, body or input files, stdin) are refused; a body file the hook cannot read is refused too (agents run `gh` as the owner's account) | `.claude/hooks/guard_bash.py` (D-13) |
 | Agents never print the owner's GitHub token: `gh auth token`, `gh auth status --show-token`, `gh auth git-credential`, `gh config get` of a token, `git credential fill` are refused | `.claude/hooks/guard_bash.py` (D-14) |

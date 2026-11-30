@@ -2,7 +2,7 @@
 
 START
 1. Read in order: AGENTS.md, progress.json, docs/modernization/HANDOFF.md, docs/modernization/README.md. Read other docs only when a task needs them.
-2. Run git status / branch / log. Branch <branch> (from <base>@<sha>). <Commit state: what is committed, what is uncommitted and listed in progress.json branch.uncommitted>. Do not reset, clean, stash-drop or overwrite it. Commit or push only if the owner asks.
+2. Run git status / branch / log. Branch <branch> (from <base>@<sha>). <Commit state: what is committed, what is uncommitted and listed in progress.json branch.uncommitted>. Do not reset, clean, stash-drop or overwrite it. Commit and push topic branches per D-19 (docs/git-governance.md).
 3. Verify the handover record first (docs/harness/README.md section 4): git status matches progress.json, named files exist, spot re-run one recorded check.
 
 GOAL
@@ -15,7 +15,7 @@ GUARDRAILS
 - <Gate status and what it forbids.>
 - No destructive DB/migration/volume commands. Never print secret values; report type and location only.
 - Never claim an unrun check passed. No emoji (repository rule).
-- No GitHub/GitLab issues, PRs, comments or pipelines without explicit owner approval.
+- No GitHub/GitLab issues, comments, pipelines or PRs into main without explicit owner approval.
 
 HANDOVER
 Watch context use. At 300K tokens stop starting new work; by 400K hand over with the handover skill (.claude/skills/handover/SKILL.md).

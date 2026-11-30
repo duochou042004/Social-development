@@ -34,11 +34,12 @@ Handover checklist:
 
 - Branch `docs/modernization-assessment` from `develop@8c6fe40`. Session 1-3 work
   committed in session 3 (owner approved, D-08): `91a4426` plus a follow-up commit for the
-  widening verification. Push asks the owner; edits after the last commit are listed in
+  widening verification. Topic-branch pushes need no owner confirmation by D-19; the permission prompt stays until the
+  owner applies the settings edit; edits after the last commit are listed in
   `progress.json` `branch.uncommitted`.
 - Gate G0 approved by the owner on 2026-11-30 (session 3): ADR-0001..0005 and D-06 accepted. ADR-0006 (harness) accepted by the
   owner on 2026-11-30, built, accepted and active (see H-2). Git rules: `docs/git-governance.md`
-  (agents push only to topic branches, no `git merge`, every push asks the owner; agents merge
+  (agents push only to topic branches, no `git merge`, topic-branch pushes, PRs into `develop` and Auto-fix without asking (D-19); agents merge
   verified pull requests and clean up branches with the `merge-pr` skill, D-12).
 - No product code, dependency, schema or CI file changed.
 - `.claude/settings.json` (project) is active: template deny/ask, deny `git merge`, ask every

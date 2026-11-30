@@ -16,8 +16,9 @@ process, this file wins because it reflects accepted decisions in `docs/adr/`.
 ## Hard guardrails
 
 - Never `git reset --hard`, `git clean`, force-push, rewrite published history, or discard work.
-- Commit or push only when the owner asks. Branch from `develop` (`feature/*`, `fix/*`,
-  `chore/*`, `docs/*`); Conventional Commits; PR into `develop`.
+- Commit and push your own verified work on topic branches without asking (D-19). Branch from
+  `develop` (`feature/*`, `fix/*`, `chore/*`, `docs/*`); Conventional Commits; PR into `develop`.
+  Stage explicit paths only and scan staged changes for secrets before each commit.
 - No destructive database, migration, deployment or data-changing commands. No
   `docker compose down -v` without explicit instruction.
 - Never print, copy or commit secret values. Refer to secret locations and types only.
@@ -55,8 +56,9 @@ Accepted in ADR-0006; details in `docs/harness/README.md`.
   for a second pass instead of creating a new one.
 - Git rules are in `docs/git-governance.md`. Push only to topic branches (`feature/`, `fix/`,
   `docs/`, `chore/`, `qa/`, `release/`, `hotfix/`); never to `main`, `master` or `develop`, never
-  tags; never run `git merge` (merges go through GitHub pull requests). Every `git push` asks the
-  owner first. Merge a pull request yourself, but only through the `merge-pr` skill once every
+  tags; never run `git merge` (merges go through GitHub pull requests). Pushes to topic branches,
+  pull requests from a topic branch into `develop` after an independent QA accept, and Auto-fix
+  on those pull requests need no owner confirmation (D-19); a pull request into `main` asks. Merge a pull request yourself, but only through the `merge-pr` skill once every
   gate holds (green CI, fresh independent QA accept, up to date, records updated); then clean up
   the branch and report the merge to the owner. Never approve a pull request and never write
   `RELEASE-APPROVED`: you act through the owner's GitHub account, and the hook refuses both. Never

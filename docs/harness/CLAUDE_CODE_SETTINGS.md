@@ -65,7 +65,9 @@ Template `sandbox`: `enabled: true`, `autoAllowBashIfSandboxed: true`,
   decisions of 2026-11-30 (`docs/git-governance.md` section 4): deny `Bash(git merge)` and
   `Bash(git merge *)`, and ask `Bash(git push)` and `Bash(git push *)` so every push needs the
   owner's confirmation. They are repeated at project level so the protection holds even before
-  the owner applies tier 1.
+  the owner applies tier 1. D-19 (2026-11-30, session 3): the owner decided to drop the two push
+  asks and to add `git push *` to `sandbox.excludedCommands`; the owner applies that edit (agents
+  cannot change their own permissions). The template asks for force push stay.
   `gh pr merge` is deliberately not denied (owner decision D-12): agents merge verified pull
   requests through `.claude/skills/merge-pr/SKILL.md`.
 - `sandbox`: `enabled`, `autoAllowBashIfSandboxed`, `allowUnsandboxedCommands: false` as in the
@@ -157,7 +159,7 @@ Impact: applies to every project on this machine, including ones with their own 
 ## 5. Project-specific denies: decided 2026-11-30
 
 Owner decision: option 3 in practice. The hook carries the full rule set (`docs/git-governance.md`
-section 4); `permissions.deny` adds `git merge` and `permissions.ask` covers every `git push`. The
+section 4); `permissions.deny` adds `git merge` and `permissions.ask` covered every `git push` until D-19. The
 original options are kept below for the record.
 
 The guide suggests project denies (push to `main`/`develop`, volume deletion). The H-4 rule
