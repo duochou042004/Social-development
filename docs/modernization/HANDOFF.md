@@ -34,8 +34,8 @@ Handover checklist:
 
 - Branch `docs/modernization-assessment` from `develop@8c6fe40`. Session 1-3 work
   committed in session 3 (owner approved, D-08): `91a4426` plus a follow-up commit for the
-  widening verification. Topic-branch pushes need no owner confirmation by D-19; the permission prompt stays until the
-  owner applies the settings edit; edits after the last commit are listed in
+  widening verification. Topic-branch pushes need no owner confirmation by D-19; the owner applied the settings edit
+  (2026-11-30); push with an explicit remote and branch; edits after the last commit are listed in
   `progress.json` `branch.uncommitted`.
 - Gate G0 approved by the owner on 2026-11-30 (session 3): ADR-0001..0005 and D-06 accepted. ADR-0006 (harness) accepted by the
   owner on 2026-11-30, built, accepted and active (see H-2). Git rules: `docs/git-governance.md`

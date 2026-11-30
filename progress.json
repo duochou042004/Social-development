@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "PR-47",
     "title": "Land PR 47 (docs/modernization-assessment into develop) and apply D-19",
-    "status": "in progress: 8900e21 pushed; push-note commit, then fresh QA on the PR head and merge-pr",
+    "status": "in progress: owner D-19 settings edit committed; fresh QA on the new PR head, green CI, then merge-pr; untracked .claude/settings.json.bak (owner backup) must be removed by the owner before merge-pr gate 8",
     "decisions": [
       "D-19 standing authorization for commit, topic push, PR into develop, Auto-fix (owner 2026-11-30)"
     ]
@@ -558,6 +558,11 @@
           "command": "git push origin docs/modernization-assessment",
           "result": "pass",
           "notes": "53aa176..8900e21; ran outside the sandbox"
+        },
+        {
+          "command": "python3 -I json check of .claude/settings.json after the owner's D-19 edit",
+          "result": "pass",
+          "notes": "valid; ask = 3 template entries; 34 deny unchanged; excludedCommands adds git push *; hook registered"
         }
       ],
       "independentQA": [
@@ -735,7 +740,7 @@
     {
       "id": "D-19",
       "summary": "Agents commit, push topic branches, open PRs into develop after QA accept, and enable Auto-fix without asking; owner removes the push asks and excludes git push * from the sandbox",
-      "status": "accepted by owner 2026-11-30 (session 3); docs updated; settings edit by the owner",
+      "status": "accepted by owner 2026-11-30 (session 3); docs updated; settings edit applied by the owner in .claude/settings.json 2026-11-30 and committed on the PR branch",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],

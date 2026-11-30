@@ -66,8 +66,9 @@ Template `sandbox`: `enabled: true`, `autoAllowBashIfSandboxed: true`,
   `Bash(git merge *)`, and ask `Bash(git push)` and `Bash(git push *)` so every push needs the
   owner's confirmation. They are repeated at project level so the protection holds even before
   the owner applies tier 1. D-19 (2026-11-30, session 3): the owner decided to drop the two push
-  asks and to add `git push *` to `sandbox.excludedCommands`; the owner applies that edit (agents
-  cannot change their own permissions). The template asks for force push stay.
+  asks and to add `git push *` to `sandbox.excludedCommands`, and applied that edit in
+  `.claude/settings.json` the same day (agents cannot change their own permissions). Since then
+  `permissions.ask` holds only the three template asks (force push twice, `git reset --hard`).
   `gh pr merge` is deliberately not denied (owner decision D-12): agents merge verified pull
   requests through `.claude/skills/merge-pr/SKILL.md`.
 - `sandbox`: `enabled`, `autoAllowBashIfSandboxed`, `allowUnsandboxedCommands: false` as in the
