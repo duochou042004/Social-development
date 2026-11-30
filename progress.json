@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "PR-47",
     "title": "Land PR 47 (docs/modernization-assessment into develop) and apply D-19",
-    "status": "in progress: CI green on 53aa176; D-19 docs change needs independent QA, the owner's settings edit, a push, then fresh QA on the PR head and merge-pr",
+    "status": "in progress: 8900e21 pushed; push-note commit, then fresh QA on the PR head and merge-pr",
     "decisions": [
       "D-19 standing authorization for commit, topic push, PR into develop, Auto-fix (owner 2026-11-30)"
     ]
@@ -548,6 +548,16 @@
           "command": "npx playwright install chromium",
           "result": "not-run",
           "notes": "browser already installed; CDN hosts reachable by curl only"
+        },
+        {
+          "command": "git push (bare, after the owner's D-19 settings edit)",
+          "result": "fail",
+          "notes": "ran inside the sandbox; gh credential helper could not read its config"
+        },
+        {
+          "command": "git push origin docs/modernization-assessment",
+          "result": "pass",
+          "notes": "53aa176..8900e21; ran outside the sandbox"
         }
       ],
       "independentQA": [
