@@ -992,6 +992,16 @@
           "corrections": "1 script robustness: non-object progress.json/nextTask/branch raised AttributeError; git failure blocked as 'no longer exists'; add both test cases. 2 Stop-hook semantics unsourced in the repository: cite or mark to be confirmed in rollout step 4",
           "notVerifiedByQA": "live Stop-hook behaviour; CI and GitHub state for PR 53 (gh denied); get_usage reading",
           "authorFollowUp": "1 and 2 applied; new cases smoke-tested by the author"
+        },
+        {
+          "task": "D-21-PROPOSAL",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+          "headSha": "8a7928df9ad01af5f9ff2c04e662cb6303d578e1",
+          "result": "accept",
+          "reRun": "diff eb286b2..8a7928d = proposal and progress.json; script compiles; 11 smoke cases incl. non-object shapes, non-git directory with fresh and stale prompts, incident, fresh, stop_hook_active, T1.30; corrections 1-2 applied; pass-1 entry faithful; JSON parses; check_handover 5/5",
+          "corrections": "none",
+          "notVerifiedByQA": "live Stop-hook semantics (rollout step 4); CI and GitHub state (gh denied)"
         }
       ]
     }
