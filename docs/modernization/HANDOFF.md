@@ -30,7 +30,7 @@ Handover checklist:
 6. Start the next session from that prompt in the same checkout (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 4, 2026-12-01)
+## 2. Current state (session 5, 2026-12-01)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -45,7 +45,13 @@ Handover checklist:
   license key for Release builds (D-20, exception E-01 until 2027-03-01, task T1.7). No product
   code, schema or CI file changed.
 - T1.2 merged through PR 51 (merge commit `cb166e6`, 2026-12-01): image uploads decode only
-  JPEG/PNG/GIF/WebP/BMP and must match their extension (interim mitigation for E-01). Next: T1.3.
+  JPEG/PNG/GIF/WebP/BMP and must match their extension (interim mitigation for E-01).
+- T1.3 merged through PR 55 (merge commit `44ecf05`, 2026-12-01): characterization tests in
+  `tests/MessagingApp.Tests/Characterization/` (in-memory Mongo fake, recording SignalR fakes).
+  12 skipped tests name their findings; the two F-05 tests must be rewired to the T3.3 SignalR
+  seam before un-skipping. 232 passed / 12 skipped. Next: T1.4.
+- Session 5 working note: `git push origin <branch>` runs outside the sandbox only as the first
+  word of the command (a `cd ... &&` prefix makes it fail on the gh credential config).
 - Session 4 working notes: `gh` runs outside the sandbox only as the first word of its own
   command (in a compound command it fails reading `~/.config/gh/hosts.yml`). GitHub event
   subscriptions (`gh event listen`) are not enabled for this account (HTTP 403); wait for CI with
@@ -176,9 +182,9 @@ and verified in session 3 (see `docs/runbooks/LOCAL_VERIFICATION.md` sandbox not
 ## 4. After the backlog
 
 Gate G0 approved (session 3). Done in session 4: T1.1 (PR 49, ImageSharp split to T1.7 by D-20)
-and T1.2 (PR 51). Next: roadmap task T1.3 (`docs/modernization/ROADMAP.md`, F-21), test-only.
-Then T1.4 and T1.5. Owner-only actions still pending: F-30 branch protection and security features
-(D-15, D-17; still off when read back on 2026-12-01; read them back with `gh`), and the T1.7
+and T1.2 (PR 51). Done in session 5: T1.3 (PR 55). Next: roadmap task T1.4
+(`docs/modernization/ROADMAP.md`, F-18, F-25, ADR-0005), then T1.5. Owner-only actions still pending: F-30 branch protection and security features
+(D-15, D-17; still off when read back on 2026-12-01 in sessions 4 and 5; read them back with `gh`), and the T1.7
 choice (Six Labors license key or library replacement) before exception E-01 expires on 2027-03-01.
 The owner also decides D-21 (handover enforcement, `docs/harness/HANDOVER_TRIGGER_PROPOSAL.md`):
 session 4 missed its handover until the owner asked; until D-21 is applied, call `get_usage`

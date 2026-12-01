@@ -5,47 +5,22 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1 and T1.2 done (PR 49, PR 51); T1.3 in progress (session 5)",
+    "status": "in progress: T1.1, T1.2, T1.3 done (PR 49, 51, 55); next task T1.4",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/t1-3-characterization-tests",
+    "working": "chore/handover-session-5",
     "base": "develop",
-    "baseCommit": "4f84850",
+    "baseCommit": "44ecf05",
     "committed": true,
-    "note": "T1.3 characterization tests (test-only).",
+    "note": "Records PR 55 (T1.3) merge and the session 5 handover.",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T1.3",
-    "title": "Characterization tests (test-only) for MessageService, ChatHub send/read/forward, GroupService remove/ban, using fakes; known defects as skipped tests with finding IDs",
-    "status": "QA pass 1 reject; corrections applied; awaiting QA pass 2",
-    "plan": {
-      "scope": "New files only under tests/MessagingApp.Tests/Characterization/; records (progress.json). No product code, dependency, CI, schema or formatter change.",
-      "files": [
-        "tests/MessagingApp.Tests/Characterization/InMemoryMongo.cs (fake IMongoCollection<Message> over BsonDocuments: renders driver filters, updates and sorts and evaluates the subset MessageService uses; MongoDbContext built without a MongoClient)",
-        "tests/MessagingApp.Tests/Characterization/RecordingHub.cs (recording IHubCallerClients, IGroupManager and HubCallerContext)",
-        "tests/MessagingApp.Tests/Characterization/CharacterizationData.cs (EF InMemory seeding helpers)",
-        "tests/MessagingApp.Tests/Characterization/MessageServiceCharacterizationTests.cs",
-        "tests/MessagingApp.Tests/Characterization/ChatHubCharacterizationTests.cs",
-        "tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs"
-      ],
-      "tests": [
-        "MessageService: send authorization (1:1, group, OnlyAdmins, mute, ban, channel), reply target rule, push recipients and levels, push failure tolerated, read/delivered/view bookkeeping incl. ShowReadReceipts, unread and pending queries, edit/delete windows, reaction toggle and limit",
-        "ChatHub: SendMessage fan-out (online/offline, group/channel events, unread bump, stale connection, mentions, error event), MessageRead, MarkConversationAsRead, ForwardMessage and ForwardMessages error and success paths",
-        "GroupService: RemoveMember (admin remove, self-leave, owner protected, role rules, system messages), BanMember (flags, conversation row, owner protected), Unban, system-message failure tolerated",
-        "Skipped with finding IDs: F-04 forged system message and non-member mentions, F-05 removed/banned connection stays in the SignalR group, F-06 MessageRead broadcast ignores result and per-user group unread, F-07 duplicate TempId and silent unknown conversation, F-13 hub content length, F-14 ForwardMessages unread/delivery for offline recipients, F-15 lost concurrent reaction"
-      ],
-      "acceptance": [
-        "New characterization tests pass; the 187 existing tests still pass",
-        "Every skipped test names its finding ID in Skip; each skipped body was checked to fail when un-skipped locally (evidence recorded), so it detects the defect",
-        "git diff develop --stat lists only tests/MessagingApp.Tests/Characterization/* and progress.json",
-        "verify skill minimum green (backend build and tests, web lint, type-check, build, both audits); E2E green in CI",
-        "Independent QA accept on the PR head (verifier agent, qa-review skill)"
-      ],
-      "rollback": "Delete the Characterization folder (ROADMAP T1.3 rollback: delete tests)."
-    }
+    "id": "HANDOVER-5",
+    "title": "Record PR 55 (T1.3) merge and hand session 5 over to session 6",
+    "status": "records written; independent QA, PR and merge-pr follow"
   },
   "completed": [
     {
@@ -95,6 +70,14 @@
         "tests/MessagingApp.Tests/MediaServiceTests.cs",
         "docs/modernization/AUDIT_FINDINGS.md (F-01 status)",
         "docs/modernization/RISK_DECISION_LOG.md (E-01 interim note)"
+      ]
+    },
+    {
+      "id": "T1.3",
+      "date": "2026-12-01",
+      "summary": "Characterization tests (test-only) under tests/MessagingApp.Tests/Characterization: in-memory Mongo fake, recording SignalR fakes, EF InMemory. 45 new passing tests for MessageService, ChatHub send/read/forward and GroupService remove/ban; 12 skipped tests name F-04, F-05, F-06, F-07, F-13, F-14, F-15 and fail when un-skipped (the two F-05 tests must be rewired to the T3.3 SignalR seam first). 232 passed / 12 skipped. Independent QA reject at 4b3e537, accept at 38fb7f4; CI incl. E2E green; merged as PR 55.",
+      "artifacts": [
+        "tests/MessagingApp.Tests/Characterization/"
       ]
     }
   ],
@@ -1098,6 +1081,24 @@
           "date": "2026-12-01",
           "result": "finding",
           "detail": "the two F-05 skipped tests do not discriminate defect from fix (they fail either way) until rewired to the T3.3 SignalR seam; stated in their Skip text"
+        },
+        {
+          "cmd": "gh pr checks 55",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "Frontend, Backend, E2E (Playwright) SUCCESS on head 8aae2ee"
+        },
+        {
+          "cmd": "merge-pr skill on PR 55",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "Merged PR #55 \"test(characterization): MessageService, ChatHub send/read/forward, GroupService remove/ban (T1.3)\" into develop (merge commit 44ecf05, https://github.com/duochou042004/Social-development/pull/55). Deleted branch chore/t1-3-characterization-tests on origin and locally; working copy on develop at 44ecf05. Gates: open, base develop, CI 3/3 pass, behind_by 0, verdict_only 38fb7f4..8aae2ee PASS"
+        },
+        {
+          "cmd": "git push (sandbox note)",
+          "date": "2026-12-01",
+          "result": "finding",
+          "detail": "git push runs outside the sandbox only as the first word of the command; 'cd ... && git push origin <branch>' fails reading the gh credential config"
         }
       ],
       "independentQA": [
@@ -1123,6 +1124,17 @@
           "scope": "none",
           "corrections": "1 (non-blocking) pass-1 entry is a condensed summary, not the verbatim JSON; nothing misstated. Left as is",
           "notVerifiedByQA": "GitHub and CI state; live MongoDB"
+        },
+        {
+          "task": "HANDOVER-5",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author)",
+          "headSha": "173c23b0fe1e3d546a88c2c0dc3d434c5c2b0d18",
+          "result": "accept",
+          "reRun": "44ecf05 merge of 4f84850 and 8aae2ee, tree equal to 8aae2ee; 38fb7f4..8aae2ee only the verdict entry; progress.json structural diff: appends and intended fields only; check_handover 5/5, prompt 3918; dotnet build 0 errors, test 232 passed / 12 skipped / 0 failed",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "GitHub state (PR 55 checks, merge-pr gates, remote deletion, D-15/D-17 read-back): gh denied"
         }
       ]
     }
@@ -1336,7 +1348,7 @@
       "id": "T1.3",
       "title": "Characterization tests for message/hub/group paths",
       "phase": "P1",
-      "status": "in progress (session 5, branch chore/t1-3-characterization-tests)",
+      "status": "done 2026-12-01 (PR 55, merge commit 44ecf05)",
       "findings": [
         "F-21"
       ]
@@ -1424,12 +1436,12 @@
     }
   ],
   "nextTask": {
-    "id": "T1.3",
-    "title": "Characterization tests (test-only) for MessageService, ChatHub send/read/forward, GroupService remove/ban, using fakes; known defects captured as skipped tests with finding IDs",
-    "precondition": "G0 (approved); test-only, no product code change",
-    "spec": "docs/modernization/ROADMAP.md Phase 1 table T1.3; docs/modernization/AUDIT_FINDINGS.md F-21; docs/modernization/TEST_STRATEGY_AND_QUALITY_GATES.md"
+    "id": "T1.4",
+    "title": "CI gates in report mode; pin toolchains (global.json SDK 10.0.1xx, .nvmrc 24, engines); GitHub Node 20 -> 24",
+    "precondition": "G0 (approved); CI and toolchain files only, no product code",
+    "spec": "docs/modernization/ROADMAP.md Phase 1 table T1.4; F-18, F-25 in docs/modernization/AUDIT_FINDINGS.md; ADR-0005; docs/modernization/TEST_STRATEGY_AND_QUALITY_GATES.md section 3"
   },
-  "handoff": "Session 4 merged T1.1 (PR 49; ImageSharp split to T1.7 under D-20/E-01) and T1.2 (PR 51, image decoder restriction). D-15/D-17 were still off on 2026-12-01 and T1.7 needs an owner choice. Next: T1.3 characterization tests (test-only). D-21 (handover enforcement) proposed for the owner.",
+  "handoff": "Session 5 merged T1.3 (PR 55): characterization tests with 12 skipped defect tests naming their findings. D-15/D-17 still off when read back on 2026-12-01. Next: T1.4 (CI report gates and toolchain pins). Owner decisions open: D-15/D-17, T1.7, D-21.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -1494,6 +1506,11 @@
     {
       "date": "2026-12-01",
       "from": "session 4",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-01",
+      "from": "session 5",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ]
