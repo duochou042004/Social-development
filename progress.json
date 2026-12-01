@@ -1111,6 +1111,18 @@
           "corrections": "1 F-05 x2 cannot pass under any fix (GroupService never sees the recording group manager): state the limit in Skip and comments. 2 plan.files lists RecordingHubClients.cs and omits CharacterizationData.cs. 3 (non-blocking) document null $addToSet/$inc and sort-tie limits of the fake. 4 (non-blocking) F-13 test pins MessageError as the remedy",
           "notVerifiedByQA": "GitHub and CI state (gh denied); live MongoDB",
           "authorFollowUp": "1-4 applied: F-05 Skip text, class header and ConnectMemberAsync comment state the rewire to the T3.3 seam; plan.files corrected; fake limits documented; F-13 asserts only that no message is created"
+        },
+        {
+          "task": "T1.3",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "38fb7f400b74cafbc2c51b4b44b7c3f438e4d499",
+          "result": "accept",
+          "reRun": "restore exit 0; build 0 errors, 6 ImageSharp NU190x warnings; test 232 passed / 12 skipped / 0 failed; un-skip in a fresh scratch copy 12/12 fail on own assertions (F-13 on Assert.Empty(_created)); diff 4f84850...38fb7f4 only Characterization files and progress.json; no non-ASCII in added lines; progress.json parses. Web checks from pass 1 stand (nothing under web/ changed)",
+          "criteria": "all verified; E2E in CI not verifiable (gh denied, no PR yet)",
+          "scope": "none",
+          "corrections": "1 (non-blocking) pass-1 entry is a condensed summary, not the verbatim JSON; nothing misstated. Left as is",
+          "notVerifiedByQA": "GitHub and CI state; live MongoDB"
         }
       ]
     }
