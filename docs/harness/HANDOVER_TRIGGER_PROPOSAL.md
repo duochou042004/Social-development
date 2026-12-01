@@ -45,7 +45,8 @@ normal task work:
 2. `progress.json` `branch.working` is not the current branch, and that branch no longer exists
    locally (it was merged and deleted).
 
-Exit code 2 blocks the stop and shows the reason to the agent. If the input has
+Exit code 2 blocks the stop and shows the reason to the agent (Claude Code hook behaviour; not
+documented in this repository, to be confirmed in rollout step 4). If the input has
 `stop_hook_active: true` (the agent was already blocked once in this stop sequence), the script
 exits 0, so the agent can never be trapped in a loop. Missing or unreadable files exit 0 with a
 warning: the hook must not block work in another checkout or before `progress.json` exists.
@@ -87,16 +88,22 @@ def main():
     except (OSError, ValueError) as error:
         print(f"handover_stop_check: skipped ({error})", file=sys.stderr)
         return 0
+    next_task = progress.get("nextTask") if isinstance(progress, dict) else None
+    branch = progress.get("branch") if isinstance(progress, dict) else None
+    if not isinstance(next_task, dict) or not isinstance(branch, dict):
+        print("handover_stop_check: skipped (progress.json has an unexpected shape)", file=sys.stderr)
+        return 0
     reasons = []
-    next_id = (progress.get("nextTask") or {}).get("id", "")
+    next_id = str(next_task.get("id", ""))
     if next_id and not re.search(rf"\b{re.escape(next_id)}\b", goal_section(prompt)):
         reasons.append(f"{PROMPT} GOAL does not name nextTask {next_id}")
-    working = (progress.get("branch") or {}).get("working", "")
-    current = subprocess.run(["git", "-C", repo, "branch", "--show-current"],
-                             capture_output=True, text=True).stdout.strip()
+    working = str(branch.get("working", ""))
+    head = subprocess.run(["git", "-C", repo, "branch", "--show-current"],
+                          capture_output=True, text=True)
+    current = head.stdout.strip()
     exists = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet",
                              f"refs/heads/{working}"], capture_output=True).returncode == 0
-    if working and working != current and not exists:
+    if head.returncode == 0 and working and working != current and not exists:
         reasons.append(f"progress.json branch.working={working} no longer exists (current: {current})")
     if reasons:
         print("Handover record is stale: " + "; ".join(reasons)
@@ -142,6 +149,8 @@ Each case builds a throwaway git repository under `$TMPDIR` and feeds the hook J
 | `stop_hook_active: true` with a stale record | exit 0 |
 | `progress.json` or the prompt missing, or invalid JSON | exit 0 with a warning |
 | T1.3 versus T1.30: ID matched as a whole word | correct result either way |
+| `progress.json` is a list, or `nextTask`/`branch` is not an object | exit 0 with a warning |
+| Directory is not a git repository (git fails) | branch check skipped; prompt check still applies |
 
 Smoke test of the draft (2026-12-01, throwaway repository under `$TMPDIR`): incident case exit 2
 with both reasons; `stop_hook_active` exit 0; fresh record exit 0; nextTask T1.30 against a T1.3

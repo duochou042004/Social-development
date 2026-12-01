@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "D-21-PROPOSAL",
     "title": "Proposal: enforce the session handover (skill trigger and Stop hook)",
-    "status": "in progress on docs/handover-trigger-proposal: proposal written; independent QA, PR into develop and merge-pr follow",
+    "status": "independent QA accept at eb286b2 (pass 1); corrections applied; committed-head re-check, PR, merge-pr follow",
     "decisions": [
       "D-21"
     ]
@@ -881,6 +881,11 @@
           "command": "smoke test of the draft Stop hook in a throwaway repository under $TMPDIR",
           "result": "pass",
           "notes": "incident case exit 2 with both reasons; stop_hook_active exit 0; fresh record exit 0; T1.30 vs T1.3 exit 2; missing progress.json exit 0 with warning; first regex draft ran past GOAL into OPEN OWNER DECISIONS, fixed to known section names"
+        },
+        {
+          "command": "smoke test of the corrected draft Stop hook (throwaway repository under $TMPDIR)",
+          "result": "pass",
+          "notes": "progress.json list and nextTask string: exit 0 with 'unexpected shape' warning; not a git repository: branch check skipped, exit 0; incident exit 2; fresh exit 0"
         }
       ],
       "independentQA": [
@@ -976,6 +981,17 @@
           "reRun": "diff ae9aa1f..861cf2b = NEXT_SESSION_GOAL.md (1 line) and progress.json; correction 1 applied; prompt 3754 chars; check_handover 5/5; pass-1 entry faithful; JSON parses; clean tree",
           "corrections": "none",
           "notVerifiedByQA": "CI and GitHub state for PR 52 and this branch's PR; D-15/D-17 read-back (gh denied in the verifier sandbox)"
+        },
+        {
+          "task": "D-21-PROPOSAL",
+          "date": "2026-12-01",
+          "reviewer": "verifier subagent resumed (not the author), pass 1",
+          "headSha": "eb286b2d277bba13d9cf94b6a21b828748353385",
+          "result": "accept",
+          "reRun": "diff 5 files, nothing under .claude/; check_handover 5/5, prompt 3902; a2652c1 parents 9ab7374 and 7a6258c, tree equal to 7a6258c; progress.json earlier evidence and QA unchanged; incident facts at 9ab7374 confirmed; script and registration extracted: JSON valid, 9 smoke cases as stated; GOAL section ends before OPEN OWNER DECISIONS on the real prompt",
+          "corrections": "1 script robustness: non-object progress.json/nextTask/branch raised AttributeError; git failure blocked as 'no longer exists'; add both test cases. 2 Stop-hook semantics unsourced in the repository: cite or mark to be confirmed in rollout step 4",
+          "notVerifiedByQA": "live Stop-hook behaviour; CI and GitHub state for PR 53 (gh denied); get_usage reading",
+          "authorFollowUp": "1 and 2 applied; new cases smoke-tested by the author"
         }
       ]
     }
