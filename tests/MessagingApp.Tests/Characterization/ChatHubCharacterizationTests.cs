@@ -460,8 +460,9 @@ public class ChatHubCharacterizationTests
 
         await Hub().SendMessage(new SendMessageRequest { ConversationId = conversation.Id, Content = new string('x', 5001) });
 
+        // Only the rejection is asserted; how the caller is told (MessageError,
+        // HubException or a hub filter) is a T3.6 decision.
         Assert.Empty(_created);
-        Assert.Single(_clients.Method("MessageError"));
     }
 
     [Fact(Skip = "F-14: ForwardMessages bumps unread only for online recipients and never calls MarkDeliveredAsync (T3.10)")]

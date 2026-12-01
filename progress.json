@@ -20,12 +20,13 @@
   "currentTask": {
     "id": "T1.3",
     "title": "Characterization tests (test-only) for MessageService, ChatHub send/read/forward, GroupService remove/ban, using fakes; known defects as skipped tests with finding IDs",
-    "status": "implemented; verify skill green; awaiting independent QA",
+    "status": "QA pass 1 reject; corrections applied; awaiting QA pass 2",
     "plan": {
       "scope": "New files only under tests/MessagingApp.Tests/Characterization/; records (progress.json). No product code, dependency, CI, schema or formatter change.",
       "files": [
         "tests/MessagingApp.Tests/Characterization/InMemoryMongo.cs (fake IMongoCollection<Message> over BsonDocuments: renders driver filters, updates and sorts and evaluates the subset MessageService uses; MongoDbContext built without a MongoClient)",
-        "tests/MessagingApp.Tests/Characterization/RecordingHubClients.cs (recording IHubCallerClients, IGroupManager and HubCallerContext)",
+        "tests/MessagingApp.Tests/Characterization/RecordingHub.cs (recording IHubCallerClients, IGroupManager and HubCallerContext)",
+        "tests/MessagingApp.Tests/Characterization/CharacterizationData.cs (EF InMemory seeding helpers)",
         "tests/MessagingApp.Tests/Characterization/MessageServiceCharacterizationTests.cs",
         "tests/MessagingApp.Tests/Characterization/ChatHubCharacterizationTests.cs",
         "tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs"
@@ -1091,6 +1092,25 @@
           "date": "2026-12-01",
           "result": "pass",
           "detail": "changes only in tests/MessagingApp.Tests/Characterization/ (new) and progress.json, plus sandbox masks"
+        },
+        {
+          "cmd": "note",
+          "date": "2026-12-01",
+          "result": "finding",
+          "detail": "the two F-05 skipped tests do not discriminate defect from fix (they fail either way) until rewired to the T3.3 SignalR seam; stated in their Skip text"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "T1.3",
+          "date": "2026-12-01",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "4b3e5379c9eeb27e3ea65762b47d43273578fa0b",
+          "result": "reject",
+          "reRun": "restore, build (0 errors, 6 ImageSharp NU190x warnings), test 232 passed / 12 skipped / 0 failed (187 existing + 45 new), per-project vulnerable listing (ImageSharp only), web ci/lint/tsc/build pass, npm audit --omit=dev 0; un-skip in a scratch copy: 12/12 fail on their own assertions",
+          "corrections": "1 F-05 x2 cannot pass under any fix (GroupService never sees the recording group manager): state the limit in Skip and comments. 2 plan.files lists RecordingHubClients.cs and omits CharacterizationData.cs. 3 (non-blocking) document null $addToSet/$inc and sort-tie limits of the fake. 4 (non-blocking) F-13 test pins MessageError as the remedy",
+          "notVerifiedByQA": "GitHub and CI state (gh denied); live MongoDB",
+          "authorFollowUp": "1-4 applied: F-05 Skip text, class header and ConnectMemberAsync comment state the rewire to the T3.3 seam; plan.files corrected; fake limits documented; F-13 asserts only that no message is created"
         }
       ]
     }

@@ -13,7 +13,8 @@ namespace MessagingApp.Tests.Characterization;
 
 // Characterization tests for GroupService remove and ban (T1.3, F-21). EF InMemory
 // plus a mocked IMessageService that records system messages. Known defects are
-// skipped tests whose Skip text names the finding.
+// skipped tests whose Skip text names the finding. Exception: the two F-05 tests
+// cannot pass by removing the Skip alone (see the comment above ConnectMemberAsync).
 public class GroupServiceCharacterizationTests
 {
     private readonly MessagingDbContext _db = CreateContext();
@@ -186,6 +187,12 @@ public class GroupServiceCharacterizationTests
 
     // ---- known defects (skipped; remove Skip when the finding is fixed) ----------
 
+    // F-05 tests document the defect but do not yet tell it apart from a fix:
+    // GroupService has no SignalR dependency today, so the recording group manager
+    // they assert on is reachable only through the ChatHub instance below and they
+    // fail whatever GroupService does. T3.3 must rewire them to the seam it
+    // introduces (for example an injected IHubContext<ChatHub> or group manager
+    // passed to GroupService) before removing the Skip.
     private async Task<(RecordingGroupManager Groups, string Connection)> ConnectMemberAsync()
     {
         var groups = new RecordingGroupManager();
@@ -212,7 +219,7 @@ public class GroupServiceCharacterizationTests
         return (groups, "conn-mia");
     }
 
-    [Fact(Skip = "F-05: removal does not take the member's open connections out of the SignalR group (T3.3)")]
+    [Fact(Skip = "F-05: removal does not take the member's open connections out of the SignalR group (T3.3); rewire to the T3.3 SignalR seam before un-skipping")]
     public async Task RemoveMember_TakesTheMembersOpenConnectionOutOfTheConversationGroup()
     {
         var (groups, connection) = await ConnectMemberAsync();
@@ -222,7 +229,7 @@ public class GroupServiceCharacterizationTests
         Assert.False(groups.Contains($"conversation:{_group.ConversationId}", connection));
     }
 
-    [Fact(Skip = "F-05: ban does not take the member's open connections out of the SignalR group (T3.3)")]
+    [Fact(Skip = "F-05: ban does not take the member's open connections out of the SignalR group (T3.3); rewire to the T3.3 SignalR seam before un-skipping")]
     public async Task BanMember_TakesTheMembersOpenConnectionOutOfTheConversationGroup()
     {
         var (groups, connection) = await ConnectMemberAsync();

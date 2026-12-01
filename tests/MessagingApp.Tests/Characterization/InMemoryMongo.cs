@@ -18,7 +18,10 @@ namespace MessagingApp.Tests.Characterization;
 // mismatch with MongoDB semantics cannot hide behind a passing test.
 //
 // Limits (documented, not hidden): no indexes, no unique constraints, no
-// transactions, single-document updates only, no projection. Provider-real
+// transactions, single-document updates only, no projection. $addToSet and $inc on
+// a field holding an explicit BSON null succeed here but fail in MongoDB (not
+// reachable today: the list fields are [BsonIgnoreIfNull], ViewCount is an int).
+// Sort ties keep insertion order here; MongoDB does not guarantee that. Provider-real
 // behaviour belongs to the Testcontainers work in Phase 4 (TEST_STRATEGY section 2).
 internal sealed class InMemoryMessageStore
 {
