@@ -821,6 +821,16 @@
           "corrections": "non-blocking: 1 transitive record missed the Msal move and showed the intermediate ImageSharp 3.2.1; 2 D-20 should mention 4.1.2+ (major) also fixes; 3 observation: SkipMetadata may already avoid ICC parsing (gwg2), 'stays reachable' kept as conservative",
           "notVerifiedByQA": "E2E (CI not run yet); 3.2.0 targets (not in cache); failed 3.2.1 Release build not reproduced; gh settings read-back (hosts.yml denied in the verifier sandbox)",
           "authorFollowUp": "1 and 2 applied (records only); 3 left for T1.2/T1.7"
+        },
+        {
+          "task": "T1.1",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2 on the committed head",
+          "headSha": "ca8a41776207412905843f735dde2e0c22e7d669",
+          "result": "accept",
+          "reRun": "diff 8abd830..ca8a417 = progress.json and RISK_DECISION_LOG.md only; corrections 1-2 verified; pass-1 record faithful; progress.json parses; no csproj/lockfile/product change so pass-1 build, test and audit results hold; ImageSharp 3.2.0 nupkg listed (not executed): targets byte-identical to 3.2.1",
+          "corrections": "none",
+          "notVerifiedByQA": "E2E (CI runs on the PR); failed 3.2.x Release build not reproduced; gh settings read-back (hosts.yml denied in the verifier sandbox)"
         }
       ]
     }
