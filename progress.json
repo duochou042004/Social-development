@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "HANDOVER-4",
     "title": "Session 4 handover (handover skill)",
-    "status": "in progress on chore/handover-session-4: records and goal prompt written; independent QA, PR into develop and merge-pr follow",
+    "status": "independent QA accept at ae9aa1f (pass 1); correction applied; committed-head re-check, PR, merge-pr follow",
     "decisions": []
   },
   "completed": [
@@ -938,6 +938,17 @@
           "reRun": "diff cb166e6..13e6a23 = 3 record files; clean tree; check_handover 5/5; cb166e6 parents 530b642 and 563c6a7, tree equal to 563c6a7, merge 12:21:44Z; branch absent locally and in remote-tracking refs; progress.json JSON comparison: one appended merge entry, earlier evidence and QA entries unchanged; T1.3 spec references exist; HANDOFF and README accurate",
           "corrections": "none",
           "notVerifiedByQA": "CI and GitHub PR state for PR 51 and PR 50 mergedAt (gh denied in the verifier sandbox; PR 50 commit date 12:08:10Z vs recorded 12:08:11Z, 1 s, not material); remote deletion checked against remote-tracking refs only"
+        },
+        {
+          "task": "HANDOVER-4",
+          "date": "2026-12-01",
+          "reviewer": "verifier subagent resumed (not the author), pass 1",
+          "headSha": "ae9aa1f9138fa01d72d2ca243465ec7a7c244b6a",
+          "result": "accept",
+          "reRun": "diff 3 files; clean tree; check_handover 5/5; prompt 3686 chars; test_guard_bash 307/307; 9ab7374 parents cb166e6 and 527aec1, tree equal to 527aec1, verdict_only 13e6a23..527aec1 PASS; progress.json JSON comparison: nextTask unchanged, one appended evidence entry, handoffHistory appended, QA entries unchanged; D-07 Proposed; T1.3 GOAL matches ROADMAP",
+          "corrections": "1 START step 2 should state base commit and commit state",
+          "notVerifiedByQA": "CI and GitHub state for PR 52 and the D-15/D-17 read-back (gh denied in the verifier sandbox); remote deletion against remote-tracking refs only",
+          "authorFollowUp": "1 applied"
         }
       ]
     }
