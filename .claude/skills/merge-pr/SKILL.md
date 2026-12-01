@@ -96,6 +96,13 @@ Record the merge commit: `gh pr view <n> --json mergeCommit,mergedAt`.
 
 ## 3. Clean up (finish whatever gh did not)
 
+Inside the Claude Code sandbox, `.claude/` settings, skills, hooks and agents are write-protected.
+If the local base branch predates them (as `develop@8c6fe40` did for PR 47; `main` until a release
+brings `.claude/` there), `git switch` and
+`git pull --ff-only` cannot replace them and abort; nothing is lost. Stop and give the owner the
+exact command to finish outside the sandbox (seen with PR 47, 2026-11-30); do not rerun it
+outside the sandbox yourself.
+
 1. If the current branch is not `<baseRefName>`: `git switch <baseRefName>`.
 2. `git pull --ff-only`. If it is not a fast-forward, stop and report; never merge locally.
 3. If `git branch --list <headRefName>` still shows the branch (gh skipped the local delete),

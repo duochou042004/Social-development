@@ -5,25 +5,23 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "ready; next task T1.1",
+    "status": "ready; next task T1.1 (assessment and harness merged into develop)",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "docs/modernization-assessment",
+    "working": "chore/record-pr-47-merge",
     "base": "develop",
-    "baseCommit": "8c6fe40",
+    "baseCommit": "190d8b1",
     "committed": true,
-    "note": "Session 1-3 work committed and pushed on this branch (PR 47 into develop), including the D-19 commit.",
+    "note": "Session 1-3 work merged into develop via PR 47 (190d8b1). This branch records the merge report.",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "PR-47",
-    "title": "Land PR 47 (docs/modernization-assessment into develop) and apply D-19",
-    "status": "in progress: owner D-19 settings edit committed; fresh QA on the new PR head, green CI, then merge-pr; untracked .claude/settings.json.bak (owner backup) must be removed by the owner before merge-pr gate 8",
-    "decisions": [
-      "D-19 standing authorization for commit, topic push, PR into develop, Auto-fix (owner 2026-11-30)"
-    ]
+    "id": "RECORD-PR-47",
+    "title": "Record the PR 47 merge report (merge-pr section 4)",
+    "status": "in progress on chore/record-pr-47-merge: merge report and session 3 handover written; independent QA, PR into develop and merge-pr follow",
+    "decisions": []
   },
   "completed": [
     {
@@ -563,6 +561,21 @@
           "command": "python3 -I json check of .claude/settings.json after the owner's D-19 edit",
           "result": "pass",
           "notes": "valid; ask = 3 template entries; 34 deny unchanged; excludedCommands adds git push *; hook registered"
+        },
+        {
+          "command": "merge-pr gates for PR 47 at 89c3538",
+          "result": "pass",
+          "notes": "open, base develop, docs-only, CI 3/3 SUCCESS, behind_by 0, MERGEABLE, verdict_only PASS (2e014e6..89c3538), progress.json in diff, clean tree, local head = PR head, 1 worktree"
+        },
+        {
+          "command": "gh pr merge 47 --merge --delete-branch --match-head-commit 89c3538",
+          "result": "pass",
+          "notes": "Merged PR #47 \"docs: modernization assessment, harness and owner decisions\" into develop (merge commit 190d8b1, https://github.com/duochou042004/Social-development/pull/47), 2026-11-30T16:52:27Z. Deleted branch docs/modernization-assessment on origin and locally; working copy on develop at 190d8b1."
+        },
+        {
+          "command": "merge-pr cleanup inside the sandbox",
+          "result": "fail-then-pass",
+          "notes": "git switch develop could not unlink read-only .claude files; pull --ff-only aborted; .git/config lock failed (stale branch section left, harmless). The 11 leftover files were byte-identical to 190d8b1; the owner ran the rm + git pull --ff-only outside the sandbox; develop = origin/develop = 190d8b1, tree clean, test_guard_bash 307/307"
         }
       ],
       "independentQA": [
@@ -645,6 +658,34 @@
           "reRun": "HEAD = PR head; clean tree; check_handover 5/5; settings diff limited to D-19; gitleaks clean; no product/CI change 8c6fe40..2e014e6",
           "corrections": "non-blocking: currentTask.status .bak note stale (update when the merge is recorded)",
           "notVerifiedByQA": "CI on 2e014e6 pending when read; recorded pushes not reproduced; who edited settings or removed the .bak"
+        },
+        {
+          "task": "RECORD-PR-47 + session 3 handover",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent resumed (not the author), pass 1",
+          "headSha": "not applicable (uncommitted on 190d8b1)",
+          "result": "reject",
+          "corrections": "DONE WHEN differed from ROADMAP T1.1 acceptance; merge-pr paragraph too broad",
+          "authorFollowUp": "both applied"
+        },
+        {
+          "task": "RECORD-PR-47 + session 3 handover",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent resumed (not the author), pass 2",
+          "headSha": "not applicable (uncommitted on 190d8b1)",
+          "result": "accept",
+          "corrections": "none",
+          "notVerifiedByQA": "sandbox cleanup failure and the owner's outside-sandbox fix are task input"
+        },
+        {
+          "task": "RECORD-PR-47 + session 3 handover",
+          "date": "2026-11-30",
+          "reviewer": "verifier subagent resumed (not the author), committed head",
+          "headSha": "bb9553145433ff6fc153d12be194e7779861a4ea",
+          "result": "accept",
+          "reRun": "diff 190d8b1..bb95531 = 4 reviewed files; progress.json key comparison; check_handover 5/5; local = pushed head",
+          "corrections": "none",
+          "notVerifiedByQA": "PR gates on the new PR; pass-1 task input"
         }
       ]
     }
@@ -926,10 +967,10 @@
   "nextTask": {
     "id": "T1.1",
     "title": "Patch-level dependency security update on .NET 8 (harness pilot)",
-    "precondition": "re-check branch protection and security features with gh; owner OK for the PR of docs/modernization-assessment into develop",
-    "spec": "docs/modernization/ROADMAP.md 'First safe task'; docs/harness/README.md"
+    "precondition": "gh read-back of branch protection and security features (D-15, D-17; still off when last read)",
+    "spec": "docs/modernization/ROADMAP.md 'First safe task'; docs/harness/README.md; docs/runbooks/LOCAL_VERIFICATION.md sandbox notes"
   },
-  "handoff": "Session 3 collected all owner decisions (D-15..D-18, G0 approved, D-10), deleted claude-setting-setup/, committed the branch, and verified the owner-applied section 3 widening. Next: gh read-back of protection and security features, owner OK for the PR into develop, then T1.1.",
+  "handoff": "Session 3: all owner decisions recorded, H-4 done, D-19 automation in place, PR 47 merged into develop (190d8b1). Next: T1.1 as the harness pilot, after reading back D-15/D-17.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -984,6 +1025,11 @@
     {
       "date": "2026-11-30",
       "from": "session 2",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-11-30",
+      "from": "session 3",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ]
