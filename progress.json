@@ -5,25 +5,46 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1 and T1.2 done (PR 49, PR 51); next task T1.3",
+    "status": "in progress: T1.1 and T1.2 done (PR 49, PR 51); T1.3 in progress (session 5)",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "docs/handover-trigger-proposal",
+    "working": "chore/t1-3-characterization-tests",
     "base": "develop",
-    "baseCommit": "a2652c1",
+    "baseCommit": "4f84850",
     "committed": true,
-    "note": "D-21 proposal: enforce the session handover (owner applies).",
+    "note": "T1.3 characterization tests (test-only).",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "D-21-PROPOSAL",
-    "title": "Proposal: enforce the session handover (skill trigger and Stop hook)",
-    "status": "independent QA accept at eb286b2 (pass 1); corrections applied; committed-head re-check, PR, merge-pr follow",
-    "decisions": [
-      "D-21"
-    ]
+    "id": "T1.3",
+    "title": "Characterization tests (test-only) for MessageService, ChatHub send/read/forward, GroupService remove/ban, using fakes; known defects as skipped tests with finding IDs",
+    "status": "implemented; verify skill green; awaiting independent QA",
+    "plan": {
+      "scope": "New files only under tests/MessagingApp.Tests/Characterization/; records (progress.json). No product code, dependency, CI, schema or formatter change.",
+      "files": [
+        "tests/MessagingApp.Tests/Characterization/InMemoryMongo.cs (fake IMongoCollection<Message> over BsonDocuments: renders driver filters, updates and sorts and evaluates the subset MessageService uses; MongoDbContext built without a MongoClient)",
+        "tests/MessagingApp.Tests/Characterization/RecordingHubClients.cs (recording IHubCallerClients, IGroupManager and HubCallerContext)",
+        "tests/MessagingApp.Tests/Characterization/MessageServiceCharacterizationTests.cs",
+        "tests/MessagingApp.Tests/Characterization/ChatHubCharacterizationTests.cs",
+        "tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs"
+      ],
+      "tests": [
+        "MessageService: send authorization (1:1, group, OnlyAdmins, mute, ban, channel), reply target rule, push recipients and levels, push failure tolerated, read/delivered/view bookkeeping incl. ShowReadReceipts, unread and pending queries, edit/delete windows, reaction toggle and limit",
+        "ChatHub: SendMessage fan-out (online/offline, group/channel events, unread bump, stale connection, mentions, error event), MessageRead, MarkConversationAsRead, ForwardMessage and ForwardMessages error and success paths",
+        "GroupService: RemoveMember (admin remove, self-leave, owner protected, role rules, system messages), BanMember (flags, conversation row, owner protected), Unban, system-message failure tolerated",
+        "Skipped with finding IDs: F-04 forged system message and non-member mentions, F-05 removed/banned connection stays in the SignalR group, F-06 MessageRead broadcast ignores result and per-user group unread, F-07 duplicate TempId and silent unknown conversation, F-13 hub content length, F-14 ForwardMessages unread/delivery for offline recipients, F-15 lost concurrent reaction"
+      ],
+      "acceptance": [
+        "New characterization tests pass; the 187 existing tests still pass",
+        "Every skipped test names its finding ID in Skip; each skipped body was checked to fail when un-skipped locally (evidence recorded), so it detects the defect",
+        "git diff develop --stat lists only tests/MessagingApp.Tests/Characterization/* and progress.json",
+        "verify skill minimum green (backend build and tests, web lint, type-check, build, both audits); E2E green in CI",
+        "Independent QA accept on the PR head (verifier agent, qa-review skill)"
+      ],
+      "rollback": "Delete the Characterization folder (ROADMAP T1.3 rollback: delete tests)."
+    }
   },
   "completed": [
     {
@@ -1004,10 +1025,78 @@
           "notVerifiedByQA": "live Stop-hook semantics (rollout step 4); CI and GitHub state (gh denied)"
         }
       ]
+    },
+    "session5": {
+      "date": "2026-12-01",
+      "checks": [
+        {
+          "command": "handover record verification (docs/harness/README.md section 4)",
+          "result": "pass",
+          "notes": "git status shows only sandbox masks; branch.uncommitted empty; files named in the goal prompt exist; PR 54 (D-21 proposal) already merged into develop as 4f84850"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py",
+          "result": "pass",
+          "notes": "307/307"
+        },
+        {
+          "command": "gh api repos/.../branches/{main,develop}/protection; rulesets; repo security_and_analysis",
+          "result": "findings",
+          "notes": "both branches 404 Branch not protected; rulesets []; allow_squash_merge and allow_rebase_merge true; dependabot_security_updates and secret_scanning disabled. K-13/K-15/K-16 stay open"
+        },
+        {
+          "cmd": "dotnet restore MessagingApp.sln -m:1",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "exit 0"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "exit 0; 0 errors, 6 warnings, all NU1902/NU1903 ImageSharp 3.1.12 (E-01); none from the new test files"
+        },
+        {
+          "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "exit 0; 232 passed, 12 skipped, 0 failed (244 total = 187 existing + 45 new passing + 12 new skipped)"
+        },
+        {
+          "cmd": "un-skip check: Skip replaced by Trait(\"Defect\") in a scratch edit, dotnet test --filter Defect~F-, files restored from a backup and diff-checked",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "all 12 skipped tests fail on their own assertions (no fake or setup error): F-04 x3, F-05 x2, F-06 x2, F-07 x2, F-13, F-14, F-15"
+        },
+        {
+          "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
+          "date": "2026-12-01",
+          "result": "findings",
+          "detail": "exit 0 each; only SixLabors.ImageSharp 3.1.12: 4 High, 2 Moderate (unchanged, E-01 until 2027-03-01, T1.7)"
+        },
+        {
+          "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "all exit 0; 290 packages; 1896 modules"
+        },
+        {
+          "cmd": "cd web && npm audit --omit=dev",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        },
+        {
+          "cmd": "git status (scope)",
+          "date": "2026-12-01",
+          "result": "pass",
+          "detail": "changes only in tests/MessagingApp.Tests/Characterization/ (new) and progress.json, plus sandbox masks"
+        }
+      ]
     }
   },
   "blockers": [
-    "K-13/K-15/K-16: branch protection and GitHub security features decided (D-15, D-17) but still disabled when read back on 2026-12-01 (session 4)",
+    "K-13/K-15/K-16: branch protection and GitHub security features decided (D-15, D-17) but still disabled when read back on 2026-12-01 (session 5: no protection on main or develop, no rulesets, squash and rebase merges allowed, Dependabot security updates and secret scanning disabled)",
     "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run"
   ],
   "decisions": [
@@ -1215,7 +1304,7 @@
       "id": "T1.3",
       "title": "Characterization tests for message/hub/group paths",
       "phase": "P1",
-      "status": "pending",
+      "status": "in progress (session 5, branch chore/t1-3-characterization-tests)",
       "findings": [
         "F-21"
       ]
