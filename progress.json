@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "T1.1",
     "title": "Patch-level dependency security update on the .NET 8 line (harness pilot)",
-    "status": "implemented and verified locally; awaiting independent QA",
+    "status": "independent QA accept at 8abd830 (pass 1); record corrections applied; PR into develop next",
     "plan": {
       "scope": [
         "src/MessagingApp.Api/MessagingApp.Api.csproj: Microsoft.* 8.0.29 -> 8.0.34 (ImageSharp stays 3.1.12, D-20)",
@@ -737,7 +737,7 @@
         {
           "command": "dotnet list <project> package --include-transitive (before/after the NuGet bump)",
           "result": "info",
-          "notes": "Microsoft.* 8.0.29 -> 8.0.34, EF Core 8.0.34, ImageSharp 3.2.1; MessagePack resolves 2.5.303 transitively (no direct pin needed); other transitive moves: Azure.Core 1.41.0, Azure.Identity 1.12.1, Microsoft.Data.SqlClient 5.1.9, Microsoft.Identity.Client 4.76.0, Microsoft.OpenApi 1.6.31, System.Text.Encodings.Web 6.0.1 -> 4.7.2 (shared-framework assembly on net8.0), System.Security.Cryptography.Cng dropped"
+          "notes": "Microsoft.* 8.0.29 -> 8.0.34, EF Core 8.0.34, ImageSharp 3.2.1 (intermediate; reverted to 3.1.12 per D-20); MessagePack resolves 2.5.303 transitively (no direct pin needed); other transitive moves: Azure.Core 1.41.0, Azure.Identity 1.12.1, Microsoft.Data.SqlClient 5.1.9, Microsoft.Identity.Client 4.76.0, Microsoft.Identity.Client.Extensions.Msal 4.65.0, Microsoft.OpenApi 1.6.31, System.Text.Encodings.Web 6.0.1 -> 4.7.2 (shared-framework assembly on net8.0), System.Security.Cryptography.Cng dropped"
         },
         {
           "command": "npm audit fix (no --force) in web/",
@@ -752,7 +752,7 @@
         {
           "command": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
           "result": "fail",
-          "notes": "exit 1, 1 error: ImageSharp 3.2.1 build/SixLabors.ImageSharp.targets runs a license validation task before CoreCompile and fails Release builds without SixLaborsLicenseKey/SixLaborsLicenseFile/sixlabors.lic (Debug continues on error). 3.2.0 ships the same targets. No 3.1.x release fixes the 2026-10-07 advisories (all patched from 3.2.0 or 4.1.2). Owner decision needed"
+          "notes": "exit 1, 1 error: ImageSharp 3.2.1 build/SixLabors.ImageSharp.targets runs a license validation task before CoreCompile and fails Release builds without SixLaborsLicenseKey/SixLaborsLicenseFile/sixlabors.lic (Debug continues on error). 3.2.0 ships the same targets. No 3.1.x release fixes the 2026-10-07 advisories (all patched from 3.2.0 or 4.1.2). Owner decision needed; 3.2.0 checked by listing its nupkg from api.nuget.org (not executed): build/SixLabors.ImageSharp.targets and SixLabors.Licensing.dll present"
         },
         {
           "command": "ImageSharp reverted to 3.1.12 (D-20); dotnet restore MessagingApp.sln -m:1",
@@ -810,7 +810,19 @@
           "notes": "acceptance requires E2E green in CI; CI runs it on the PR"
         }
       ],
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "T1.1",
+          "date": "2026-12-01",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "8abd8308e09c4073808c458f8c54819e7d741696",
+          "result": "accept",
+          "reRun": "diff limited to 6 files, no package.json/CI/Dockerfile/code change; restore exit 0; Release build 0 errors, 6 ImageSharp-only warnings; 175/175; per-project vulnerable listing: only ImageSharp 3.1.12 (E-01), no SignalR/MessagePack; npm ci, lint, tsc, build (1896 modules) exit 0; npm audit and --omit=dev 0 vulnerabilities; lockfile reviewed entry by entry (prod axios 1.21.1, follow-redirects 1.16.3, react-router(-dom) 7.18.7; 33 dev changes within declared ranges; all registry.npmjs.org with sha512; install-script set unchanged); transitive NuGet moves plausible; E-01 advisories checked against GitHub records; contracts unaffected",
+          "corrections": "non-blocking: 1 transitive record missed the Msal move and showed the intermediate ImageSharp 3.2.1; 2 D-20 should mention 4.1.2+ (major) also fixes; 3 observation: SkipMetadata may already avoid ICC parsing (gwg2), 'stays reachable' kept as conservative",
+          "notVerifiedByQA": "E2E (CI not run yet); 3.2.0 targets (not in cache); failed 3.2.1 Release build not reproduced; gh settings read-back (hosts.yml denied in the verifier sandbox)",
+          "authorFollowUp": "1 and 2 applied (records only); 3 left for T1.2/T1.7"
+        }
+      ]
     }
   },
   "blockers": [
