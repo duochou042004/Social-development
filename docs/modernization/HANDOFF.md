@@ -180,3 +180,6 @@ and T1.2 (PR 51). Next: roadmap task T1.3 (`docs/modernization/ROADMAP.md`, F-21
 Then T1.4 and T1.5. Owner-only actions still pending: F-30 branch protection and security features
 (D-15, D-17; still off when read back on 2026-12-01; read them back with `gh`), and the T1.7
 choice (Six Labors license key or library replacement) before exception E-01 expires on 2027-03-01.
+The owner also decides D-21 (handover enforcement, `docs/harness/HANDOVER_TRIGGER_PROPOSAL.md`):
+session 4 missed its handover until the owner asked; until D-21 is applied, call `get_usage`
+after every merge and hand over when the owner pauses.

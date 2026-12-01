@@ -10,18 +10,20 @@
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/handover-session-4",
+    "working": "docs/handover-trigger-proposal",
     "base": "develop",
-    "baseCommit": "9ab7374",
+    "baseCommit": "a2652c1",
     "committed": true,
-    "note": "Session 4 handover: goal prompt for session 5, HANDOFF.md, progress.json.",
+    "note": "D-21 proposal: enforce the session handover (owner applies).",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "HANDOVER-4",
-    "title": "Session 4 handover (handover skill)",
-    "status": "independent QA accept at ae9aa1f (pass 1); correction applied; committed-head re-check, PR, merge-pr follow",
-    "decisions": []
+    "id": "D-21-PROPOSAL",
+    "title": "Proposal: enforce the session handover (skill trigger and Stop hook)",
+    "status": "independent QA accept at eb286b2 (pass 1); corrections applied; committed-head re-check, PR, merge-pr follow",
+    "decisions": [
+      "D-21"
+    ]
   },
   "completed": [
     {
@@ -864,6 +866,26 @@
           "command": "gh pr merge 52 --merge --delete-branch --match-head-commit 527aec1",
           "result": "pass",
           "notes": "Merged PR #52 (record of PR 51) into develop as 9ab7374; CI 3/3 pass incl. E2E, behind_by 0, MERGEABLE, verdict_only PASS (13e6a23..527aec1); branch chore/record-pr-51-merge deleted on origin and locally; develop = origin/develop = 9ab7374"
+        },
+        {
+          "command": "mcp get_usage (owner asked for the handover)",
+          "result": "info",
+          "notes": "context 299,210 tokens at the owner's request; no earlier context check in session 4 (process gap recorded as D-21)"
+        },
+        {
+          "command": "gh pr merge 53 --merge --delete-branch --match-head-commit 7a6258c",
+          "result": "pass",
+          "notes": "Merged PR #53 (session 4 handover) into develop as a2652c1; CI 3/3 pass incl. E2E, behind_by 0, MERGEABLE, verdict_only PASS (861cf2b..7a6258c); branch chore/handover-session-4 deleted on origin and locally"
+        },
+        {
+          "command": "smoke test of the draft Stop hook in a throwaway repository under $TMPDIR",
+          "result": "pass",
+          "notes": "incident case exit 2 with both reasons; stop_hook_active exit 0; fresh record exit 0; T1.30 vs T1.3 exit 2; missing progress.json exit 0 with warning; first regex draft ran past GOAL into OPEN OWNER DECISIONS, fixed to known section names"
+        },
+        {
+          "command": "smoke test of the corrected draft Stop hook (throwaway repository under $TMPDIR)",
+          "result": "pass",
+          "notes": "progress.json list and nextTask string: exit 0 with 'unexpected shape' warning; not a git repository: branch check skipped, exit 0; incident exit 2; fresh exit 0"
         }
       ],
       "independentQA": [
@@ -959,6 +981,27 @@
           "reRun": "diff ae9aa1f..861cf2b = NEXT_SESSION_GOAL.md (1 line) and progress.json; correction 1 applied; prompt 3754 chars; check_handover 5/5; pass-1 entry faithful; JSON parses; clean tree",
           "corrections": "none",
           "notVerifiedByQA": "CI and GitHub state for PR 52 and this branch's PR; D-15/D-17 read-back (gh denied in the verifier sandbox)"
+        },
+        {
+          "task": "D-21-PROPOSAL",
+          "date": "2026-12-01",
+          "reviewer": "verifier subagent resumed (not the author), pass 1",
+          "headSha": "eb286b2d277bba13d9cf94b6a21b828748353385",
+          "result": "accept",
+          "reRun": "diff 5 files, nothing under .claude/; check_handover 5/5, prompt 3902; a2652c1 parents 9ab7374 and 7a6258c, tree equal to 7a6258c; progress.json earlier evidence and QA unchanged; incident facts at 9ab7374 confirmed; script and registration extracted: JSON valid, 9 smoke cases as stated; GOAL section ends before OPEN OWNER DECISIONS on the real prompt",
+          "corrections": "1 script robustness: non-object progress.json/nextTask/branch raised AttributeError; git failure blocked as 'no longer exists'; add both test cases. 2 Stop-hook semantics unsourced in the repository: cite or mark to be confirmed in rollout step 4",
+          "notVerifiedByQA": "live Stop-hook behaviour; CI and GitHub state for PR 53 (gh denied); get_usage reading",
+          "authorFollowUp": "1 and 2 applied; new cases smoke-tested by the author"
+        },
+        {
+          "task": "D-21-PROPOSAL",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+          "headSha": "8a7928df9ad01af5f9ff2c04e662cb6303d578e1",
+          "result": "accept",
+          "reRun": "diff eb286b2..8a7928d = proposal and progress.json; script compiles; 11 smoke cases incl. non-object shapes, non-git directory with fresh and stale prompts, incident, fresh, stop_hook_active, T1.30; corrections 1-2 applied; pass-1 entry faithful; JSON parses; check_handover 5/5",
+          "corrections": "none",
+          "notVerifiedByQA": "live Stop-hook semantics (rollout step 4); CI and GitHub state (gh denied)"
         }
       ]
     }
@@ -1081,6 +1124,12 @@
       "summary": "T1.1 ships without the ImageSharp bump (3.2.x requires a license key); exception E-01 until 2027-03-01; ImageSharp to T1.7",
       "status": "decided by owner 2026-12-01 (session 4)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-21",
+      "summary": "Enforce the session handover: wider handover skill trigger and a Stop hook that blocks a stale goal prompt or deleted branch.working",
+      "status": "proposed 2026-12-01 (session 4); owner decides and applies",
+      "ref": "docs/harness/HANDOVER_TRIGGER_PROPOSAL.md"
     }
   ],
   "risks": [
@@ -1259,7 +1308,7 @@
     "precondition": "G0 (approved); test-only, no product code change",
     "spec": "docs/modernization/ROADMAP.md Phase 1 table T1.3; docs/modernization/AUDIT_FINDINGS.md F-21; docs/modernization/TEST_STRATEGY_AND_QUALITY_GATES.md"
   },
-  "handoff": "Session 4 merged T1.1 (PR 49; ImageSharp split to T1.7 under D-20/E-01) and T1.2 (PR 51, image decoder restriction). D-15/D-17 were still off on 2026-12-01 and T1.7 needs an owner choice. Next: T1.3 characterization tests (test-only).",
+  "handoff": "Session 4 merged T1.1 (PR 49; ImageSharp split to T1.7 under D-20/E-01) and T1.2 (PR 51, image decoder restriction). D-15/D-17 were still off on 2026-12-01 and T1.7 needs an owner choice. Next: T1.3 characterization tests (test-only). D-21 (handover enforcement) proposed for the owner.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
