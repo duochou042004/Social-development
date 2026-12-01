@@ -46,6 +46,12 @@ Handover checklist:
   code, schema or CI file changed.
 - T1.2 merged through PR 51 (merge commit `cb166e6`, 2026-12-01): image uploads decode only
   JPEG/PNG/GIF/WebP/BMP and must match their extension (interim mitigation for E-01). Next: T1.3.
+- Session 4 working notes: `gh` runs outside the sandbox only as the first word of its own
+  command (in a compound command it fails reading `~/.config/gh/hosts.yml`). GitHub event
+  subscriptions (`gh event listen`) are not enabled for this account (HTTP 403); wait for CI with
+  `gh run watch <run-id> --exit-status` in the background. The verifier subagent cannot run `gh`
+  (CI facts rest on the author's evidence). `dotnet format` crashes opening the MSBuild workspace
+  inside the sandbox.
 - `.claude/settings.json` (project) is active: template deny/ask, deny `git merge`, ask every
   `git push`, the guard hook, and a sandbox with GitHub/npm plus the section 3 domains, local binding and cache paths. The owner excluded
   `gh`, `podman` and `podman-compose` from the sandbox (run them as the first word of a command,
@@ -84,7 +90,7 @@ Verified environment facts (2026-11-30, session 2; details in
 
 ## 3. Backlog (owner requests from 2026-11-30)
 
-All four items are done (H-1..H-4, session 2-3); kept for the record. Next task: T1.1 (section 4).
+All four items are done (H-1..H-4, session 2-3); kept for the record. Next task: T1.3 (section 4).
 They were to be done before any roadmap Phase 1 product-code task. Each item follows the task loop in
 `AGENTS.md` (plan, implement, independent QA, record).
 
@@ -169,7 +175,8 @@ and verified in session 3 (see `docs/runbooks/LOCAL_VERIFICATION.md` sandbox not
 
 ## 4. After the backlog
 
-Gate G0 approved (session 3). Next: roadmap task T1.1 (`docs/modernization/ROADMAP.md`). T1.1 needs the
-remaining sandbox widening (NuGet, scanners) and pilots the harness (verifier, qa-review, verify,
-guard hook). F-29 is closed by D-18 (key deleted, purge declined). Owner-only action still pending: F-30
-branch protection and security features (D-15, D-17); read them back with `gh`.
+Gate G0 approved (session 3). Done in session 4: T1.1 (PR 49, ImageSharp split to T1.7 by D-20)
+and T1.2 (PR 51). Next: roadmap task T1.3 (`docs/modernization/ROADMAP.md`, F-21), test-only.
+Then T1.4 and T1.5. Owner-only actions still pending: F-30 branch protection and security features
+(D-15, D-17; still off when read back on 2026-12-01; read them back with `gh`), and the T1.7
+choice (Six Labors license key or library replacement) before exception E-01 expires on 2027-03-01.
