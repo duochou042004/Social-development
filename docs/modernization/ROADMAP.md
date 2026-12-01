@@ -43,6 +43,7 @@ configuration; no product code.
 | T1.4 | CI gates in report mode; pin toolchains (`global.json` SDK 10.0.1xx, `.nvmrc` 24, `engines`); GitHub Node 20 -> 24 | F-18, F-25, ADR-0005 | S | G0 | Revert PR |
 | T1.5 | Bind Compose ports to `127.0.0.1` | F-22 | S | G0 | Revert PR |
 | T1.6 | Owner confirms Brevo key rotation status (historical exposure) | F-29, K-07 | S | none | n/a |
+| T1.7 | ImageSharp advisories (E-01, D-20): obtain a Six Labors license key and wire it into local, CI and image builds, or replace the library; then ImageSharp 3.2.x | F-01, K-02 | S-M | T1.2, owner | Revert PR |
 
 **Gate G1**: build, 175+ tests, lint, type-check, web build green; zero High/Critical advisories
 in production dependency trees (NuGet and npm) or documented exceptions; full E2E green in CI;
@@ -111,5 +112,8 @@ lucide 1.x evaluated one at a time; accessibility audit with axe/Lighthouse (F-2
   --vulnerable` shows no ImageSharp/SignalR advisories; `npm audit --omit=dev` shows no High;
   E2E green in CI; lockfile diff reviewed by a second person or agent.
 - Rollback: revert the PR; no data or schema impact.
+- Scope change 2026-12-01 (D-20): ImageSharp 3.2.x fails Release builds without a Six Labors
+  license key, so T1.1 keeps 3.1.12 under exception E-01 (expiry 2027-03-01) and the ImageSharp
+  bump moves to T1.7. The ImageSharp part of the acceptance moves with it.
 - Note: even after T1.1, .NET 8 remains unsupported. T1.1 reduces exposure while Phase 2 is done;
   it does not replace it.

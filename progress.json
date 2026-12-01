@@ -1,27 +1,44 @@
 {
   "schemaVersion": 1,
   "project": "Social-development messaging platform",
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "ready; next task T1.1 (assessment and harness merged into develop)",
+    "status": "in progress: T1.1 (harness pilot) on fix/deps-t1-1-2026-12",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/record-pr-47-merge",
+    "working": "fix/deps-t1-1-2026-12",
     "base": "develop",
-    "baseCommit": "190d8b1",
+    "baseCommit": "a03db9a",
     "committed": true,
-    "note": "Session 1-3 work merged into develop via PR 47 (190d8b1). This branch records the merge report.",
+    "note": "Session 4: T1.1 patch-level dependency update. PR 48 merged before session start (a03db9a).",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "RECORD-PR-47",
-    "title": "Record the PR 47 merge report (merge-pr section 4)",
-    "status": "in progress on chore/record-pr-47-merge: merge report and session 3 handover written; independent QA, PR into develop and merge-pr follow",
-    "decisions": []
+    "id": "T1.1",
+    "title": "Patch-level dependency security update on the .NET 8 line (harness pilot)",
+    "status": "implemented and verified locally; awaiting independent QA",
+    "plan": {
+      "scope": [
+        "src/MessagingApp.Api/MessagingApp.Api.csproj: Microsoft.* 8.0.29 -> 8.0.34 (ImageSharp stays 3.1.12, D-20)",
+        "tests/MessagingApp.Tests/MessagingApp.Tests.csproj: Microsoft.EntityFrameworkCore.InMemory 8.0.29 -> 8.0.34 (only 8.0.29 Microsoft package there)",
+        "MessagePack transitive: pin 2.5.303 directly only if 8.0.34 still resolves 2.5.302 (check --include-transitive first)",
+        "web/package.json + package-lock.json: axios -> 1.21.x and react-router-dom -> 7.18.7 within existing caret ranges; npm audit fix without --force for the rest; review the lockfile diff",
+        "Dockerfiles unchanged (aspnet:8.0/sdk:8.0 tags already resolve 8.0.34; image runtime confirmed 8.0.34 in session 2)"
+      ],
+      "outOfScope": ".NET 10, any major bump, code changes beyond compile fixes, formatter run, CI or Dockerfile changes",
+      "tests": "No new tests: no behaviour change intended; the 175 backend tests and 20 E2E tests are the safety net",
+      "acceptance": "ROADMAP 'First safe task': build, 175 tests, lint, type-check, web build green; dotnet list package --vulnerable (per project) shows no ImageSharp/SignalR advisories; npm audit --omit=dev shows no High; E2E green in CI; lockfile diff reviewed by a second agent",
+      "verification": "verify skill (sandbox variants -m:1, SourceLink off, per-project vulnerable listing); include-transitive diff before/after; independent QA by the verifier agent with qa-review, second pass after corrections",
+      "rollback": "Revert the PR; no data or schema impact",
+      "scopeChange": "2026-12-01 owner decision D-20: ImageSharp 3.2.x needs a Six Labors license key for Release builds; ImageSharp kept at 3.1.12 under exception E-01 (RISK_DECISION_LOG, expiry 2027-03-01) and moved to new task T1.7; acceptance for ImageSharp moves with it"
+    },
+    "decisions": [
+      "D-20"
+    ]
   },
   "completed": [
     {
@@ -688,10 +705,116 @@
           "notVerifiedByQA": "PR gates on the new PR; pass-1 task input"
         }
       ]
+    },
+    "session4": {
+      "date": "2026-12-01",
+      "checks": [
+        {
+          "command": "gh pr list --state all --limit 3",
+          "result": "info",
+          "notes": "PR 48 MERGED 2026-11-30T16:58:19Z (develop at a03db9a); nothing to finish"
+        },
+        {
+          "command": "python3 -I .claude/hooks/test_guard_bash.py",
+          "result": "pass",
+          "notes": "307/307 (handover spot re-run)"
+        },
+        {
+          "command": "python3 -I .claude/skills/handover/scripts/check_handover.py (on develop)",
+          "result": "info",
+          "notes": "4 PASS, 1 FAIL: branch.working named the merged and deleted chore/record-pr-47-merge; expected after the merge"
+        },
+        {
+          "command": "gh api repos/duochou042004/Social-development (security_and_analysis, merge settings); gh api .../branches/{main,develop}/protection; gh api .../vulnerability-alerts",
+          "result": "info",
+          "notes": "2026-12-01: main and develop 404 Branch not protected; merge, squash, rebase allowed; delete_branch_on_merge false; Dependabot security updates and all secret scanning settings disabled; vulnerability alerts disabled. K-13/K-15/K-16 stay open"
+        },
+        {
+          "command": "curl api.nuget.org flat container index for the target packages",
+          "result": "info",
+          "notes": "ImageSharp 3.2.1, Microsoft.* 8.0.34 and MessagePack 2.5.303 published"
+        },
+        {
+          "command": "dotnet list <project> package --include-transitive (before/after the NuGet bump)",
+          "result": "info",
+          "notes": "Microsoft.* 8.0.29 -> 8.0.34, EF Core 8.0.34, ImageSharp 3.2.1; MessagePack resolves 2.5.303 transitively (no direct pin needed); other transitive moves: Azure.Core 1.41.0, Azure.Identity 1.12.1, Microsoft.Data.SqlClient 5.1.9, Microsoft.Identity.Client 4.76.0, Microsoft.OpenApi 1.6.31, System.Text.Encodings.Web 6.0.1 -> 4.7.2 (shared-framework assembly on net8.0), System.Security.Cryptography.Cng dropped"
+        },
+        {
+          "command": "npm audit fix (no --force) in web/",
+          "result": "pass",
+          "notes": "lockfile only, package.json unchanged; prod: axios 1.18.1 -> 1.21.1, follow-redirects 1.16.0 -> 1.16.3, react-router(-dom) 7.18.1 -> 7.18.7; 33 dev entries changed (typescript-eslint 8.65 -> 8.74 brings nested minimatch 10 -> 11 by its own declared ^11.0.1 range; vite 7.3.6 -> 7.3.8); npm audit and npm audit --omit=dev: 0 vulnerabilities"
+        },
+        {
+          "command": "dotnet restore MessagingApp.sln -m:1",
+          "result": "pass",
+          "notes": "exit 0"
+        },
+        {
+          "command": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+          "result": "fail",
+          "notes": "exit 1, 1 error: ImageSharp 3.2.1 build/SixLabors.ImageSharp.targets runs a license validation task before CoreCompile and fails Release builds without SixLaborsLicenseKey/SixLaborsLicenseFile/sixlabors.lic (Debug continues on error). 3.2.0 ships the same targets. No 3.1.x release fixes the 2026-10-07 advisories (all patched from 3.2.0 or 4.1.2). Owner decision needed"
+        },
+        {
+          "command": "ImageSharp reverted to 3.1.12 (D-20); dotnet restore MessagingApp.sln -m:1",
+          "result": "pass",
+          "notes": "exit 0"
+        },
+        {
+          "command": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+          "result": "pass",
+          "notes": "exit 0; 0 errors, 6 warnings (all NU1902/NU1903 ImageSharp 3.1.12, E-01; the SignalR NU1903 of the baseline is gone; baseline had 7)"
+        },
+        {
+          "command": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+          "result": "pass",
+          "notes": "175/175, 0 skipped"
+        },
+        {
+          "command": "dotnet list <Api|Tests csproj> package --vulnerable --include-transitive (per project)",
+          "result": "findings",
+          "notes": "exit 0 both; only SixLabors.ImageSharp 3.1.12 (4 High, 2 Moderate) under E-01; no SignalR or MessagePack advisory"
+        },
+        {
+          "command": "npm ci",
+          "result": "pass",
+          "notes": "exit 0; 290 installed, 291 audited (lockfile 341 entries incl. 53 optional platform packages; was 340)"
+        },
+        {
+          "command": "npm run lint",
+          "result": "pass",
+          "notes": "exit 0"
+        },
+        {
+          "command": "npx tsc -b",
+          "result": "pass",
+          "notes": "exit 0"
+        },
+        {
+          "command": "npm run build",
+          "result": "pass",
+          "notes": "exit 0; 1896 modules"
+        },
+        {
+          "command": "npm audit --omit=dev; npm audit",
+          "result": "pass",
+          "notes": "0 vulnerabilities in both (baseline 4 High prod, 20 total)"
+        },
+        {
+          "command": "npx playwright test --list",
+          "result": "pass",
+          "notes": "20 tests in 12 files"
+        },
+        {
+          "command": "npx playwright test (local Podman E2E)",
+          "result": "not-run",
+          "notes": "acceptance requires E2E green in CI; CI runs it on the PR"
+        }
+      ],
+      "independentQA": []
     }
   },
   "blockers": [
-    "K-13/K-15: branch protection and GitHub security features decided (D-15, D-17) but still disabled when read back after the commit (session 3)",
+    "K-13/K-15/K-16: branch protection and GitHub security features decided (D-15, D-17) but still disabled when read back on 2026-12-01 (session 4)",
     "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run"
   ],
   "decisions": [
@@ -802,6 +925,12 @@
       "summary": "Agents commit, push topic branches, open PRs into develop after QA accept, and enable Auto-fix without asking; owner removes the push asks and excludes git push * from the sandbox",
       "status": "accepted by owner 2026-11-30 (session 3); docs updated; settings edit applied by the owner in .claude/settings.json 2026-11-30 and committed on the PR branch",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-20",
+      "summary": "T1.1 ships without the ImageSharp bump (3.2.x requires a license key); exception E-01 until 2027-03-01; ImageSharp to T1.7",
+      "status": "decided by owner 2026-12-01 (session 4)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -813,7 +942,8 @@
     {
       "id": "K-02",
       "summary": "ImageSharp advisories reachable via image upload",
-      "severity": "high"
+      "severity": "high",
+      "status": "open: exception E-01 until 2027-03-01; T1.2 then T1.7"
     },
     {
       "id": "K-03",
@@ -866,7 +996,7 @@
       "id": "T1.1",
       "title": "Patch-level dependency security update on .NET 8 line",
       "phase": "P1",
-      "status": "ready (G0 approved; NuGet reachable in the sandbox)",
+      "status": "in progress on fix/deps-t1-1-2026-12 (ImageSharp split to T1.7, D-20)",
       "findings": [
         "F-01",
         "F-02",
@@ -918,6 +1048,15 @@
       "findings": [
         "F-29",
         "K-07"
+      ]
+    },
+    {
+      "id": "T1.7",
+      "title": "ImageSharp advisories: license key or replacement, then 3.2.x (E-01, D-20)",
+      "phase": "P1",
+      "status": "pending (needs owner: license key or library choice)",
+      "findings": [
+        "F-01"
       ]
     },
     {

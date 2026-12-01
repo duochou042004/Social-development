@@ -25,6 +25,7 @@
 | D-17 | 2026-11-30 | Enable Dependabot alerts and security updates, secret scanning and push protection on the public repository (F-30) | Accepted by the owner 2026-11-30 (session 3); the owner enables them; agents re-check with `gh` | Repository owner | AUDIT_FINDINGS.md F-30 |
 | D-18 | 2026-11-30 | Leaked Brevo key (F-29, K-07): the owner reports the key was deleted earlier and the Brevo dashboard has zero active API keys; no Brevo log review and no GitHub Support purge of `refs/pull/2/head` will be done; residual exposure of a revoked value is accepted | Accepted by the owner 2026-11-30 (session 3); owner statement, not verifiable by agents | Repository owner | K-07, K-12, T1.6 |
 | D-19 | 2026-11-30 | Standing authorization for routine git work: agents commit their own verified work on topic branches, push topic branches, open pull requests from a topic branch into `develop` after an independent QA accept, and turn on Auto-fix for those pull requests, all without asking. Still ask: pull requests into `main`, issues, comments, pipelines. Still blocked: pushes to `main`/`master`/`develop`, tags, force push (template ask), `git merge`, approvals. Settings part: the owner removes `Bash(git push)` and `Bash(git push *)` from `permissions.ask` and adds `git push *` to `sandbox.excludedCommands` | Accepted by the owner 2026-11-30 (session 3); docs updated; settings edit applied by the owner in `.claude/settings.json` 2026-11-30 (agents cannot loosen their own permissions) and committed on the PR branch | Repository owner | AGENTS.md, docs/git-governance.md sections 3-4, CLAUDE_CODE_SETTINGS.md section 2 |
+| D-20 | 2026-12-01 | T1.1 ships without the ImageSharp bump: ImageSharp 3.2.0/3.2.1 (the only fixes for the 2026-10-07 advisories; no 3.1.x fix) add an MSBuild license check that fails Release builds without a Six Labors license key. T1.1 keeps 3.1.12 and ships Microsoft.* 8.0.34 and the npm fixes; ImageSharp gets its own task (license key or alternative, with T1.2 decoder restriction as interim mitigation) under the exception below | Decided by the owner 2026-12-01 (session 4) | Repository owner | T1.1, T1.2, K-02, F-01 |
 
 ## Open risks
 
@@ -49,4 +50,8 @@
 
 ## Accepted exceptions (dependency gates)
 
-None yet. Format: advisory ID, package, reason not exploitable, owner, expiry date (max 90 days).
+Format: advisory ID, package, reason not exploitable, owner, expiry date (max 90 days).
+
+| ID | Date | Advisories | Package | Reason and mitigation | Owner | Expiry |
+| --- | --- | --- | --- | --- | --- | --- |
+| E-01 | 2026-12-01 | GHSA-jjfr-hcj7-qf5w, GHSA-j9gm-c75j-xc9q, GHSA-j3p4-wp97-rph4, GHSA-v76p-62qx-wwq2 (High); GHSA-wmxv-xphr-5c9g, GHSA-gwg2-r3hj-4w44 (Moderate) | SixLabors.ImageSharp 3.1.12 | Not unreachable: image upload decodes with content sniffing (F-01, K-02). Fixed only in 3.2.0+, whose Release build requires a Six Labors license key (D-20). Interim: T1.2 restricts decoders to allowed formats, which removes the TIFF decoder paths (GHSA-v76p, GHSA-wmxv); the ICC CLUT advisory (GHSA-gwg2) stays reachable through embedded profiles in allowed formats; the TIFF encoder (GHSA-jjfr, GHSA-j9gm) and HistogramEqualization (GHSA-j3p4) advisories are not called by `MediaService` (JPEG encoder and resize only). Resolve with a key or an alternative library | Repository owner | 2027-03-01 |
