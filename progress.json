@@ -5,40 +5,23 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1 (harness pilot) on fix/deps-t1-1-2026-12",
+    "status": "in progress: T1.1 merged (PR 49); next task T1.2",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "fix/deps-t1-1-2026-12",
+    "working": "chore/record-pr-49-merge",
     "base": "develop",
-    "baseCommit": "a03db9a",
+    "baseCommit": "02d06d5",
     "committed": true,
-    "note": "Session 4: T1.1 patch-level dependency update. PR 48 merged before session start (a03db9a).",
+    "note": "Records the PR 49 (T1.1) merge report.",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T1.1",
-    "title": "Patch-level dependency security update on the .NET 8 line (harness pilot)",
-    "status": "independent QA accept at 8abd830 (pass 1); record corrections applied; PR into develop next",
-    "plan": {
-      "scope": [
-        "src/MessagingApp.Api/MessagingApp.Api.csproj: Microsoft.* 8.0.29 -> 8.0.34 (ImageSharp stays 3.1.12, D-20)",
-        "tests/MessagingApp.Tests/MessagingApp.Tests.csproj: Microsoft.EntityFrameworkCore.InMemory 8.0.29 -> 8.0.34 (only 8.0.29 Microsoft package there)",
-        "MessagePack transitive: pin 2.5.303 directly only if 8.0.34 still resolves 2.5.302 (check --include-transitive first)",
-        "web/package.json + package-lock.json: axios -> 1.21.x and react-router-dom -> 7.18.7 within existing caret ranges; npm audit fix without --force for the rest; review the lockfile diff",
-        "Dockerfiles unchanged (aspnet:8.0/sdk:8.0 tags already resolve 8.0.34; image runtime confirmed 8.0.34 in session 2)"
-      ],
-      "outOfScope": ".NET 10, any major bump, code changes beyond compile fixes, formatter run, CI or Dockerfile changes",
-      "tests": "No new tests: no behaviour change intended; the 175 backend tests and 20 E2E tests are the safety net",
-      "acceptance": "ROADMAP 'First safe task': build, 175 tests, lint, type-check, web build green; dotnet list package --vulnerable (per project) shows no ImageSharp/SignalR advisories; npm audit --omit=dev shows no High; E2E green in CI; lockfile diff reviewed by a second agent",
-      "verification": "verify skill (sandbox variants -m:1, SourceLink off, per-project vulnerable listing); include-transitive diff before/after; independent QA by the verifier agent with qa-review, second pass after corrections",
-      "rollback": "Revert the PR; no data or schema impact",
-      "scopeChange": "2026-12-01 owner decision D-20: ImageSharp 3.2.x needs a Six Labors license key for Release builds; ImageSharp kept at 3.1.12 under exception E-01 (RISK_DECISION_LOG, expiry 2027-03-01) and moved to new task T1.7; acceptance for ImageSharp moves with it"
-    },
-    "decisions": [
-      "D-20"
-    ]
+    "id": "RECORD-PR-49",
+    "title": "Record the PR 49 merge report (merge-pr section 4)",
+    "status": "committed on chore/record-pr-49-merge; committed-head QA, PR into develop and merge-pr follow",
+    "decisions": []
   },
   "completed": [
     {
@@ -65,6 +48,18 @@
         "CLAUDE.md",
         "web/README.md (replaced Vite template)",
         "Status banners in README.md, docs/ARCHITECTURE.md, docs/PROJECT_REVIEW.md, docs/DEVELOPMENT_PLAN.md, docs/RISK_AND_ISSUES.md"
+      ]
+    },
+    {
+      "id": "T1.1",
+      "date": "2026-12-01",
+      "summary": "Microsoft.* 8.0.29 -> 8.0.34 (SignalR Redis High closed, MessagePack 2.5.303 transitive); npm audit fix (axios 1.21.1, follow-redirects 1.16.3, react-router(-dom) 7.18.7), npm 0 vulnerabilities; ImageSharp kept at 3.1.12 under E-01 (D-20), moved to T1.7. Independent QA accept at 8abd830 and ca8a417; CI incl. E2E green; merged as PR 49.",
+      "artifacts": [
+        "src/MessagingApp.Api/MessagingApp.Api.csproj",
+        "tests/MessagingApp.Tests/MessagingApp.Tests.csproj",
+        "web/package-lock.json",
+        "docs/modernization/RISK_DECISION_LOG.md (D-20, E-01)",
+        "docs/modernization/ROADMAP.md (T1.7, scope note)"
       ]
     }
   ],
@@ -808,6 +803,16 @@
           "command": "npx playwright test (local Podman E2E)",
           "result": "not-run",
           "notes": "acceptance requires E2E green in CI; CI runs it on the PR"
+        },
+        {
+          "command": "gh event listen ... check_suite.status.changed; gh run watch 46641772578",
+          "result": "info",
+          "notes": "event subscriptions not enabled for this account (HTTP 403); first gh run watch exited 1 early (output not captured), second completed exit 0; PR checks 6/6 SUCCESS incl. E2E (Playwright) on 3bb8504; push run on 8abd830 also green incl. E2E"
+        },
+        {
+          "command": "gh pr merge 49 --merge --delete-branch --match-head-commit 3bb8504",
+          "result": "pass",
+          "notes": "Merged PR #49 \"fix(deps): patch .NET 8 packages to 8.0.34 and npm advisories (T1.1)\" into develop (merge commit 02d06d5, https://github.com/duochou042004/Social-development/pull/49), 2026-12-01T12:02:43Z. Gates: CI 6/6 pass incl. E2E (Playwright), behind_by 0, MERGEABLE, verdict_only PASS (ca8a417..3bb8504), records in diff, clean tree, local head = PR head, 1 worktree. Deleted branch fix/deps-t1-1-2026-12 on origin and locally; working copy on develop at 02d06d5 (= origin/develop)."
         }
       ],
       "independentQA": [
@@ -831,6 +836,26 @@
           "reRun": "diff 8abd830..ca8a417 = progress.json and RISK_DECISION_LOG.md only; corrections 1-2 verified; pass-1 record faithful; progress.json parses; no csproj/lockfile/product change so pass-1 build, test and audit results hold; ImageSharp 3.2.0 nupkg listed (not executed): targets byte-identical to 3.2.1",
           "corrections": "none",
           "notVerifiedByQA": "E2E (CI runs on the PR); failed 3.2.x Release build not reproduced; gh settings read-back (hosts.yml denied in the verifier sandbox)"
+        },
+        {
+          "task": "RECORD-PR-49",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author)",
+          "headSha": "not applicable (uncommitted on 02d06d5)",
+          "result": "accept",
+          "reRun": "3 files changed, all listed; check_handover 5/5; 02d06d5 = merge of 3bb8504 into develop, tree equal to PR head; branch gone locally and in remote-tracking refs; progress.json JSON comparison with 02d06d5: earlier evidence and QA entries unchanged; T1.2 spec references exist; HANDOFF/README consistent with D-20, E-01, T1.7",
+          "corrections": "none",
+          "notVerifiedByQA": "CI results and GitHub PR state (gh denied in the verifier sandbox); 2026-12-01 branch-protection read-back not re-run"
+        },
+        {
+          "task": "RECORD-PR-49",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), committed head",
+          "headSha": "f54a1e8e6c12fa9a0bd9d1f800866a2f636b07a6",
+          "result": "accept",
+          "reRun": "diff 02d06d5..f54a1e8 = 3 reviewed files; content equals the accepted version plus the verdict entry, branch.committed and currentTask.status; JSON parses; check_handover 5/5; clean tree",
+          "corrections": "none",
+          "notVerifiedByQA": "CI and GitHub PR state for PR 49 (gh denied in the verifier sandbox); remote branch state from remote-tracking refs only"
         }
       ]
     }
@@ -1018,7 +1043,7 @@
       "id": "T1.1",
       "title": "Patch-level dependency security update on .NET 8 line",
       "phase": "P1",
-      "status": "in progress on fix/deps-t1-1-2026-12 (ImageSharp split to T1.7, D-20)",
+      "status": "done 2026-12-01 (PR 49, merge commit 02d06d5); ImageSharp split to T1.7 (D-20)",
       "findings": [
         "F-01",
         "F-02",
@@ -1126,12 +1151,12 @@
     }
   ],
   "nextTask": {
-    "id": "T1.1",
-    "title": "Patch-level dependency security update on .NET 8 (harness pilot)",
-    "precondition": "gh read-back of branch protection and security features (D-15, D-17; still off when last read)",
-    "spec": "docs/modernization/ROADMAP.md 'First safe task'; docs/harness/README.md; docs/runbooks/LOCAL_VERIFICATION.md sandbox notes"
+    "id": "T1.2",
+    "title": "Restrict ImageSharp decoders to allowed formats and verify detected format matches extension; TIFF-as-PNG regression test",
+    "precondition": "none beyond G0; interim mitigation for E-01 (expiry 2027-03-01). T1.7 (license key or replacement) needs an owner decision first",
+    "spec": "docs/modernization/ROADMAP.md Phase 1 table T1.2; docs/modernization/AUDIT_FINDINGS.md F-01; docs/modernization/RISK_DECISION_LOG.md E-01"
   },
-  "handoff": "Session 3: all owner decisions recorded, H-4 done, D-19 automation in place, PR 47 merged into develop (190d8b1). Next: T1.1 as the harness pilot, after reading back D-15/D-17.",
+  "handoff": "Session 4: D-15/D-17 read back still off (K-13/K-15/K-16 open); T1.1 merged as PR 49 with ImageSharp split to T1.7 (D-20, E-01). Next: T1.2.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",

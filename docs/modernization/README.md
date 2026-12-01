@@ -1,7 +1,8 @@
 # Modernization Assessment (2026-11-30)
 
 > Baseline: `develop@8c6fe40`. Status: **Phase 0 complete; Gate G0 approved by the owner 2026-11-30 (ADR-0001..0005, D-06).**
-> No product code, dependency, schema or CI change has been made yet; Phase 1 starts with T1.1.
+> Phase 1 in progress: T1.1 (patch-level dependency update) merged 2026-12-01 as PR 49, with the
+> ImageSharp bump split to T1.7 (D-20, E-01). No product code, schema or CI change yet.
 
 ## 1. Summary
 

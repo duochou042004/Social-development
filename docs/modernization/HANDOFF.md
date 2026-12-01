@@ -30,7 +30,7 @@ Handover checklist:
 6. Start the next session from that prompt in the same checkout (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 3, 2026-11-30)
+## 2. Current state (session 4, 2026-12-01)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -40,7 +40,10 @@ Handover checklist:
   owner on 2026-11-30, built, accepted and active (see H-2). Git rules: `docs/git-governance.md`
   (agents push only to topic branches, no `git merge`, topic-branch pushes, PRs into `develop` and Auto-fix without asking (D-19); agents merge
   verified pull requests and clean up branches with the `merge-pr` skill, D-12).
-- No product code, dependency, schema or CI file changed.
+- T1.1 merged into `develop` through PR 49 (merge commit `02d06d5`, 2026-12-01): Microsoft.* 8.0.34 and
+  npm advisory fixes (lockfile only). ImageSharp stays 3.1.12 because 3.2.x needs a Six Labors
+  license key for Release builds (D-20, exception E-01 until 2027-03-01, task T1.7). No product
+  code, schema or CI file changed. Next: T1.2.
 - `.claude/settings.json` (project) is active: template deny/ask, deny `git merge`, ask every
   `git push`, the guard hook, and a sandbox with GitHub/npm plus the section 3 domains, local binding and cache paths. The owner excluded
   `gh`, `podman` and `podman-compose` from the sandbox (run them as the first word of a command,
@@ -48,7 +51,7 @@ Handover checklist:
   `docs/harness/CLAUDE_CODE_SETTINGS.md` on 2026-11-30 (session 3); NuGet, scanners and caches
   work, with the sandbox variants in `docs/runbooks/LOCAL_VERIFICATION.md` (`-m:1`, SourceLink
   off, per-project vulnerable listing). glab still fails in the sandbox (keyring over D-Bus).
-- GitHub branch protection on `main`/`develop`: not enabled when checked on 2026-11-30; the
+- GitHub branch protection on `main`/`develop`: not enabled when checked on 2026-11-30 and again on 2026-12-01; the
   owner decided to enable it with required checks and to disable squash/rebase merges (D-15), and
   to enable Dependabot and secret scanning (D-17). Read both back with `gh` before relying on them.
 - Owner-provided `claude-setting-setup/` deleted 2026-11-30 after owner confirmation (guidance kept
