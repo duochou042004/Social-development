@@ -5,34 +5,22 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.2 on fix/imagesharp-decoders-2026-12",
+    "status": "in progress: T1.1 and T1.2 merged (PR 49, PR 51); next task T1.3",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "fix/imagesharp-decoders-2026-12",
+    "working": "chore/record-pr-51-merge",
     "base": "develop",
-    "baseCommit": "530b642",
+    "baseCommit": "cb166e6",
     "committed": true,
-    "note": "Session 4: T1.2 restrict ImageSharp decoders (interim mitigation for E-01).",
+    "note": "Records the PR 51 (T1.2) merge report.",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T1.2",
-    "title": "Restrict ImageSharp decoders to allowed formats and verify detected format matches extension; TIFF-as-PNG regression test",
-    "status": "independent QA accept at a6987d9 (pass 1); record correction applied; committed-head re-check, PR, merge-pr follow",
-    "plan": {
-      "scope": [
-        "src/MessagingApp.Api/Services/MediaService.cs UploadImageAsync: decode (IdentifyAsync and LoadAsync) with a dedicated ImageSharp Configuration that registers only Jpeg, Png, Gif, Webp and Bmp configuration modules (matching ImageExtensions); reject when the detected format does not match the file extension (.jpg/.jpeg -> JPEG, .png -> PNG, .gif -> GIF, .webp -> WebP, .bmp -> BMP)",
-        "Rejections reuse the existing failure shape and message 'Image content does not match a supported image format' (UnknownImageFormatException path) so the API contract stays the same; nothing is stored",
-        "tests/MessagingApp.Tests/MediaServiceTests.cs: regression tests written first: TIFF bytes named .png rejected (and nothing stored); valid PNG named .jpg rejected; each allowed format with its matching extension accepted"
-      ],
-      "outOfScope": "ImageSharp version change (T1.7), ICC/metadata handling beyond the existing SkipMetadata, other upload kinds, client changes, formatter run",
-      "behaviourChange": "An allowed image whose content is a different allowed format than its extension (for example a JPEG named .png) was accepted before and is now rejected with the existing mismatch message. Avatar upload (UserService) uses the same path",
-      "acceptance": "New tests fail before the change and pass after; 175 existing tests still pass; build, lint, type-check, web build green; E2E green in CI; independent QA accept (second pass after corrections); FEATURE_MAP contracts unchanged",
-      "verification": "verify skill (sandbox variants); dotnet test before and after the source change",
-      "rollback": "Revert the PR; no data or schema impact"
-    },
+    "id": "RECORD-PR-51",
+    "title": "Record the PR 51 merge report (merge-pr section 4)",
+    "status": "committed on chore/record-pr-51-merge; independent QA, PR into develop and merge-pr follow",
     "decisions": []
   },
   "completed": [
@@ -72,6 +60,17 @@
         "web/package-lock.json",
         "docs/modernization/RISK_DECISION_LOG.md (D-20, E-01)",
         "docs/modernization/ROADMAP.md (T1.7, scope note)"
+      ]
+    },
+    {
+      "id": "T1.2",
+      "date": "2026-12-01",
+      "summary": "Image uploads (message, multi-image, avatar) decode with an ImageSharp Configuration limited to JPEG/PNG/GIF/WebP/BMP and reject content whose detected format differs from the extension (existing error message). TIFF-as-PNG and mismatch regression tests (12 new, 187 total). Interim mitigation for E-01; ICC advisory GHSA-gwg2 remains possible until T1.7. Independent QA accept at a6987d9 and dbe2705; CI incl. E2E green; merged as PR 51.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MediaService.cs",
+        "tests/MessagingApp.Tests/MediaServiceTests.cs",
+        "docs/modernization/AUDIT_FINDINGS.md (F-01 status)",
+        "docs/modernization/RISK_DECISION_LOG.md (E-01 interim note)"
       ]
     }
   ],
@@ -855,6 +854,11 @@
           "command": "dotnet list <Api|Tests csproj> package --vulnerable --include-transitive",
           "result": "findings",
           "notes": "only SixLabors.ImageSharp 3.1.12 (E-01), unchanged"
+        },
+        {
+          "command": "gh pr merge 51 --merge --delete-branch --match-head-commit 563c6a7",
+          "result": "pass",
+          "notes": "Merged PR #51 \"fix(media): restrict image decoders and require format to match extension (T1.2)\" into develop (merge commit cb166e6, https://github.com/duochou042004/Social-development/pull/51), 2026-12-01T12:21:44Z. Gates: CI 6/6 pass incl. E2E (Playwright), behind_by 0, MERGEABLE, verdict_only PASS (dbe2705..563c6a7), records in diff, clean tree, local head = PR head, 1 worktree. Deleted branch fix/imagesharp-decoders-2026-12 on origin and locally; working copy on develop at cb166e6 (= origin/develop). PR 50 (record of PR 49) merged earlier as 530b642, 2026-12-01T12:08:11Z."
         }
       ],
       "independentQA": [
@@ -1117,7 +1121,7 @@
       "id": "T1.2",
       "title": "Restrict ImageSharp decoders and verify format",
       "phase": "P1",
-      "status": "in progress on fix/imagesharp-decoders-2026-12",
+      "status": "done 2026-12-01 (PR 51, merge commit cb166e6)",
       "findings": [
         "F-01"
       ]
@@ -1214,12 +1218,12 @@
     }
   ],
   "nextTask": {
-    "id": "T1.2",
-    "title": "Restrict ImageSharp decoders to allowed formats and verify detected format matches extension; TIFF-as-PNG regression test",
-    "precondition": "none beyond G0; interim mitigation for E-01 (expiry 2027-03-01). T1.7 (license key or replacement) needs an owner decision first",
-    "spec": "docs/modernization/ROADMAP.md Phase 1 table T1.2; docs/modernization/AUDIT_FINDINGS.md F-01; docs/modernization/RISK_DECISION_LOG.md E-01"
+    "id": "T1.3",
+    "title": "Characterization tests (test-only) for MessageService, ChatHub send/read/forward, GroupService remove/ban, using fakes; known defects captured as skipped tests with finding IDs",
+    "precondition": "G0 (approved); test-only, no product code change",
+    "spec": "docs/modernization/ROADMAP.md Phase 1 table T1.3; docs/modernization/AUDIT_FINDINGS.md F-21; docs/modernization/TEST_STRATEGY_AND_QUALITY_GATES.md"
   },
-  "handoff": "Session 4: D-15/D-17 read back still off (K-13/K-15/K-16 open); T1.1 merged as PR 49 with ImageSharp split to T1.7 (D-20, E-01). Next: T1.2.",
+  "handoff": "Session 4: D-15/D-17 still off (K-13/K-15/K-16 open); T1.1 merged as PR 49 (ImageSharp split to T1.7, D-20, E-01); T1.2 merged as PR 51. Next: T1.3.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",

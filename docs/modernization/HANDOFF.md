@@ -43,7 +43,9 @@ Handover checklist:
 - T1.1 merged into `develop` through PR 49 (merge commit `02d06d5`, 2026-12-01): Microsoft.* 8.0.34 and
   npm advisory fixes (lockfile only). ImageSharp stays 3.1.12 because 3.2.x needs a Six Labors
   license key for Release builds (D-20, exception E-01 until 2027-03-01, task T1.7). No product
-  code, schema or CI file changed. Next: T1.2.
+  code, schema or CI file changed.
+- T1.2 merged through PR 51 (merge commit `cb166e6`, 2026-12-01): image uploads decode only
+  JPEG/PNG/GIF/WebP/BMP and must match their extension (interim mitigation for E-01). Next: T1.3.
 - `.claude/settings.json` (project) is active: template deny/ask, deny `git merge`, ask every
   `git push`, the guard hook, and a sandbox with GitHub/npm plus the section 3 domains, local binding and cache paths. The owner excluded
   `gh`, `podman` and `podman-compose` from the sandbox (run them as the first word of a command,
