@@ -923,6 +923,16 @@
           "reRun": "diff a6987d9..dbe2705 = AUDIT_FINDINGS.md (1 line) and progress.json only; correction 1 applied; pass-1 entry faithful; progress.json parses; check_handover 5/5; no code or test change so pass-1 results hold",
           "corrections": "none",
           "notVerifiedByQA": "E2E/CI (gh denied in the verifier sandbox); PR description not readable; dotnet format not re-run"
+        },
+        {
+          "task": "RECORD-PR-51",
+          "date": "2026-12-01",
+          "reviewer": "verifier subagent resumed (not the author), committed head",
+          "headSha": "13e6a238bac674eb7f29c131aa0300e1e331a82b",
+          "result": "accept",
+          "reRun": "diff cb166e6..13e6a23 = 3 record files; clean tree; check_handover 5/5; cb166e6 parents 530b642 and 563c6a7, tree equal to 563c6a7, merge 12:21:44Z; branch absent locally and in remote-tracking refs; progress.json JSON comparison: one appended merge entry, earlier evidence and QA entries unchanged; T1.3 spec references exist; HANDOFF and README accurate",
+          "corrections": "none",
+          "notVerifiedByQA": "CI and GitHub PR state for PR 51 and PR 50 mergedAt (gh denied in the verifier sandbox; PR 50 commit date 12:08:10Z vs recorded 12:08:11Z, 1 s, not material); remote deletion checked against remote-tracking refs only"
         }
       ]
     }
