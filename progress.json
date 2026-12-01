@@ -909,6 +909,16 @@
           "corrections": "1 F-01 status should say step 4 (license terms) is open and moves with T1.7; 2 observation: extension match will reject real-world mismatches (for example WebP saved as .jpg), mention in the PR",
           "notVerifiedByQA": "E2E (CI not run yet); dotnet format not re-run; concurrency by reasoning only",
           "authorFollowUp": "1 applied; 2 stated in the PR description"
+        },
+        {
+          "task": "T1.2",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+          "headSha": "dbe2705d7b90267aa83946c2cb424931078b4d69",
+          "result": "accept",
+          "reRun": "diff a6987d9..dbe2705 = AUDIT_FINDINGS.md (1 line) and progress.json only; correction 1 applied; pass-1 entry faithful; progress.json parses; check_handover 5/5; no code or test change so pass-1 results hold",
+          "corrections": "none",
+          "notVerifiedByQA": "E2E/CI (gh denied in the verifier sandbox); PR description not readable; dotnet format not re-run"
         }
       ]
     }
