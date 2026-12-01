@@ -949,6 +949,16 @@
           "corrections": "1 START step 2 should state base commit and commit state",
           "notVerifiedByQA": "CI and GitHub state for PR 52 and the D-15/D-17 read-back (gh denied in the verifier sandbox); remote deletion against remote-tracking refs only",
           "authorFollowUp": "1 applied"
+        },
+        {
+          "task": "HANDOVER-4",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+          "headSha": "861cf2b18fab0af6a9e4ea539bdbac0eb98b3198",
+          "result": "accept",
+          "reRun": "diff ae9aa1f..861cf2b = NEXT_SESSION_GOAL.md (1 line) and progress.json; correction 1 applied; prompt 3754 chars; check_handover 5/5; pass-1 entry faithful; JSON parses; clean tree",
+          "corrections": "none",
+          "notVerifiedByQA": "CI and GitHub state for PR 52 and this branch's PR; D-15/D-17 read-back (gh denied in the verifier sandbox)"
         }
       ]
     }
