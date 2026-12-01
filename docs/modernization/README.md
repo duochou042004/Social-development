@@ -2,7 +2,8 @@
 
 > Baseline: `develop@8c6fe40`. Status: **Phase 0 complete; Gate G0 approved by the owner 2026-11-30 (ADR-0001..0005, D-06).**
 > Phase 1 in progress: T1.1 (patch-level dependency update) merged 2026-12-01 as PR 49, with the
-> ImageSharp bump split to T1.7 (D-20, E-01). No product code, schema or CI change yet.
+> ImageSharp bump split to T1.7 (D-20, E-01); T1.2 (image decoder restriction) merged 2026-12-01
+> as PR 51. No schema or CI change yet.
 
 ## 1. Summary
 
