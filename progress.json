@@ -5,22 +5,34 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1 merged (PR 49); next task T1.2",
+    "status": "in progress: T1.2 on fix/imagesharp-decoders-2026-12",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/record-pr-49-merge",
+    "working": "fix/imagesharp-decoders-2026-12",
     "base": "develop",
-    "baseCommit": "02d06d5",
+    "baseCommit": "530b642",
     "committed": true,
-    "note": "Records the PR 49 (T1.1) merge report.",
+    "note": "Session 4: T1.2 restrict ImageSharp decoders (interim mitigation for E-01).",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "RECORD-PR-49",
-    "title": "Record the PR 49 merge report (merge-pr section 4)",
-    "status": "committed on chore/record-pr-49-merge; committed-head QA, PR into develop and merge-pr follow",
+    "id": "T1.2",
+    "title": "Restrict ImageSharp decoders to allowed formats and verify detected format matches extension; TIFF-as-PNG regression test",
+    "status": "independent QA accept at a6987d9 (pass 1); record correction applied; committed-head re-check, PR, merge-pr follow",
+    "plan": {
+      "scope": [
+        "src/MessagingApp.Api/Services/MediaService.cs UploadImageAsync: decode (IdentifyAsync and LoadAsync) with a dedicated ImageSharp Configuration that registers only Jpeg, Png, Gif, Webp and Bmp configuration modules (matching ImageExtensions); reject when the detected format does not match the file extension (.jpg/.jpeg -> JPEG, .png -> PNG, .gif -> GIF, .webp -> WebP, .bmp -> BMP)",
+        "Rejections reuse the existing failure shape and message 'Image content does not match a supported image format' (UnknownImageFormatException path) so the API contract stays the same; nothing is stored",
+        "tests/MessagingApp.Tests/MediaServiceTests.cs: regression tests written first: TIFF bytes named .png rejected (and nothing stored); valid PNG named .jpg rejected; each allowed format with its matching extension accepted"
+      ],
+      "outOfScope": "ImageSharp version change (T1.7), ICC/metadata handling beyond the existing SkipMetadata, other upload kinds, client changes, formatter run",
+      "behaviourChange": "An allowed image whose content is a different allowed format than its extension (for example a JPEG named .png) was accepted before and is now rejected with the existing mismatch message. Avatar upload (UserService) uses the same path",
+      "acceptance": "New tests fail before the change and pass after; 175 existing tests still pass; build, lint, type-check, web build green; E2E green in CI; independent QA accept (second pass after corrections); FEATURE_MAP contracts unchanged",
+      "verification": "verify skill (sandbox variants); dotnet test before and after the source change",
+      "rollback": "Revert the PR; no data or schema impact"
+    },
     "decisions": []
   },
   "completed": [
@@ -813,6 +825,36 @@
           "command": "gh pr merge 49 --merge --delete-branch --match-head-commit 3bb8504",
           "result": "pass",
           "notes": "Merged PR #49 \"fix(deps): patch .NET 8 packages to 8.0.34 and npm advisories (T1.1)\" into develop (merge commit 02d06d5, https://github.com/duochou042004/Social-development/pull/49), 2026-12-01T12:02:43Z. Gates: CI 6/6 pass incl. E2E (Playwright), behind_by 0, MERGEABLE, verdict_only PASS (ca8a417..3bb8504), records in diff, clean tree, local head = PR head, 1 worktree. Deleted branch fix/deps-t1-1-2026-12 on origin and locally; working copy on develop at 02d06d5 (= origin/develop)."
+        },
+        {
+          "command": "dotnet test --filter MediaServiceTests.UploadImage (new tests before the source change)",
+          "result": "fail (expected)",
+          "notes": "6 new reject tests failed (TIFF named .png and 5 format/extension mismatches were accepted); 6 new accept tests and 3 existing image tests passed; 9 passed of 15"
+        },
+        {
+          "command": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false (after the change)",
+          "result": "pass",
+          "notes": "first attempt CS0118 ('Configuration' resolves to the MessagingApp.Api.Configuration namespace), fixed by qualifying SixLabors.ImageSharp.Configuration; then 0 errors, 6 warnings (ImageSharp NU190x, E-01)"
+        },
+        {
+          "command": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+          "result": "pass",
+          "notes": "187/187 (175 existing + 12 new)"
+        },
+        {
+          "command": "dotnet format whitespace MessagingApp.sln --verify-no-changes --include <2 changed files>",
+          "result": "not-run",
+          "notes": "crashed opening the MSBuild workspace inside the sandbox (exit 1, stack trace); not part of the verification minimum"
+        },
+        {
+          "command": "web: npm ci, npm run lint, npx tsc -b, npm run build, npm audit --omit=dev",
+          "result": "pass",
+          "notes": "all exit 0; 1896 modules; 0 vulnerabilities (web unchanged)"
+        },
+        {
+          "command": "dotnet list <Api|Tests csproj> package --vulnerable --include-transitive",
+          "result": "findings",
+          "notes": "only SixLabors.ImageSharp 3.1.12 (E-01), unchanged"
         }
       ],
       "independentQA": [
@@ -856,6 +898,27 @@
           "reRun": "diff 02d06d5..f54a1e8 = 3 reviewed files; content equals the accepted version plus the verdict entry, branch.committed and currentTask.status; JSON parses; check_handover 5/5; clean tree",
           "corrections": "none",
           "notVerifiedByQA": "CI and GitHub PR state for PR 49 (gh denied in the verifier sandbox); remote branch state from remote-tracking refs only"
+        },
+        {
+          "task": "T1.2",
+          "date": "2026-12-01",
+          "reviewer": "verifier subagent resumed (not the author), pass 1",
+          "headSha": "a6987d910b7298da5aa21d1c45125e35a48032a4",
+          "result": "accept",
+          "reRun": "diff 5 files; restore exit 0; Release build 0 errors, 6 ImageSharp warnings; 187/187; per-project vulnerable listing only ImageSharp (E-01); negative control in $TMPDIR copy with the 530b642 MediaService: 6 new reject tests fail, 9 of 15 pass; probe: restricted Configuration has 5 formats, TIFF/TGA/PBM/QOI throw UnknownImageFormatException for Identify and Load, DecodedImageFormat is the PngFormat.Instance singleton; only decode calls in src use the restricted configuration (message, multi and avatar paths); web npm ci/lint/tsc/build/audit pass",
+          "corrections": "1 F-01 status should say step 4 (license terms) is open and moves with T1.7; 2 observation: extension match will reject real-world mismatches (for example WebP saved as .jpg), mention in the PR",
+          "notVerifiedByQA": "E2E (CI not run yet); dotnet format not re-run; concurrency by reasoning only",
+          "authorFollowUp": "1 applied; 2 stated in the PR description"
+        },
+        {
+          "task": "T1.2",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+          "headSha": "dbe2705d7b90267aa83946c2cb424931078b4d69",
+          "result": "accept",
+          "reRun": "diff a6987d9..dbe2705 = AUDIT_FINDINGS.md (1 line) and progress.json only; correction 1 applied; pass-1 entry faithful; progress.json parses; check_handover 5/5; no code or test change so pass-1 results hold",
+          "corrections": "none",
+          "notVerifiedByQA": "E2E/CI (gh denied in the verifier sandbox); PR description not readable; dotnet format not re-run"
         }
       ]
     }
@@ -990,7 +1053,7 @@
       "id": "K-02",
       "summary": "ImageSharp advisories reachable via image upload",
       "severity": "high",
-      "status": "open: exception E-01 until 2027-03-01; T1.2 then T1.7"
+      "status": "open, reduced: T1.2 limits decoders and enforces extension match (2026-12-01); exception E-01 until 2027-03-01; T1.7"
     },
     {
       "id": "K-03",
@@ -1054,7 +1117,7 @@
       "id": "T1.2",
       "title": "Restrict ImageSharp decoders and verify format",
       "phase": "P1",
-      "status": "pending",
+      "status": "in progress on fix/imagesharp-decoders-2026-12",
       "findings": [
         "F-01"
       ]

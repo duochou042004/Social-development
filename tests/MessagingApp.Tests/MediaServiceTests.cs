@@ -121,6 +121,101 @@ public class MediaServiceTests
         Assert.Equal(200, thumbnailInfo.Height);
     }
 
+    // F-01 / T1.2: a TIFF payload named .png must not reach the TIFF decoder.
+    [Fact]
+    public async Task UploadImage_RejectsTiffRenamedAsPng()
+    {
+        using var harness = new TestHarness();
+
+        var result = await harness.Service.UploadImageAsync(
+            CreateFile("photo.png", await EncodeImageAsync(".tiff")),
+            Guid.NewGuid());
+
+        Assert.False(result.Success);
+        Assert.Equal(
+            "Image content does not match a supported image format",
+            result.Error);
+        Assert.Empty(harness.DbContext.MediaAssets);
+    }
+
+    // F-01 / T1.2: the detected format must match the file extension.
+    [Theory]
+    [InlineData("photo.jpg", ".png")]
+    [InlineData("photo.png", ".jpg")]
+    [InlineData("photo.gif", ".bmp")]
+    [InlineData("photo.webp", ".gif")]
+    [InlineData("photo.bmp", ".webp")]
+    public async Task UploadImage_RejectsContentThatDoesNotMatchExtension(
+        string fileName,
+        string actualFormat)
+    {
+        using var harness = new TestHarness();
+
+        var result = await harness.Service.UploadImageAsync(
+            CreateFile(fileName, await EncodeImageAsync(actualFormat)),
+            Guid.NewGuid());
+
+        Assert.False(result.Success);
+        Assert.Equal(
+            "Image content does not match a supported image format",
+            result.Error);
+        Assert.Empty(harness.DbContext.MediaAssets);
+    }
+
+    [Theory]
+    [InlineData("photo.jpg", "image/jpeg")]
+    [InlineData("photo.jpeg", "image/jpeg")]
+    [InlineData("photo.PNG", "image/png")]
+    [InlineData("photo.gif", "image/gif")]
+    [InlineData("photo.webp", "image/webp")]
+    [InlineData("photo.bmp", "image/bmp")]
+    public async Task UploadImage_AcceptsEachAllowedFormatWithMatchingExtension(
+        string fileName,
+        string expectedMimeType)
+    {
+        using var harness = new TestHarness();
+
+        var result = await harness.Service.UploadImageAsync(
+            CreateFile(fileName, await EncodeImageAsync(Path.GetExtension(fileName))),
+            Guid.NewGuid());
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(expectedMimeType, result.MimeType);
+        Assert.Single(harness.DbContext.MediaAssets);
+    }
+
+    private static async Task<byte[]> EncodeImageAsync(string format)
+    {
+        using var image = new Image<Rgba32>(16, 12);
+        await using var encoded = new MemoryStream();
+        switch (format.ToLowerInvariant())
+        {
+            case ".jpg":
+            case ".jpeg":
+                await image.SaveAsJpegAsync(encoded);
+                break;
+            case ".png":
+                await image.SaveAsPngAsync(encoded);
+                break;
+            case ".gif":
+                await image.SaveAsGifAsync(encoded);
+                break;
+            case ".webp":
+                await image.SaveAsWebpAsync(encoded);
+                break;
+            case ".bmp":
+                await image.SaveAsBmpAsync(encoded);
+                break;
+            case ".tiff":
+                await image.SaveAsTiffAsync(encoded);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(format), format, null);
+        }
+
+        return encoded.ToArray();
+    }
+
     [Theory]
     [InlineData("report.pdf")]
     [InlineData("archive.zip")]

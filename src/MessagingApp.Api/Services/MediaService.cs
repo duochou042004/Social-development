@@ -4,7 +4,11 @@ using MessagingApp.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Bmp;
+using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Processing;
 
 namespace MessagingApp.Api.Services;
@@ -21,6 +25,26 @@ public sealed class MediaService : IMediaService
     private static readonly HashSet<string> ImageExtensions = new(
         [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"],
         StringComparer.OrdinalIgnoreCase);
+
+    // Only the decoders for the allowed image extensions are registered, so content of
+    // any other format (for example TIFF) is rejected before a decoder runs (F-01).
+    private static readonly SixLabors.ImageSharp.Configuration ImageDecoderConfiguration = new(
+        new JpegConfigurationModule(),
+        new PngConfigurationModule(),
+        new GifConfigurationModule(),
+        new WebpConfigurationModule(),
+        new BmpConfigurationModule());
+
+    private static readonly IReadOnlyDictionary<string, IImageFormat> ImageFormatsByExtension =
+        new Dictionary<string, IImageFormat>(StringComparer.OrdinalIgnoreCase)
+        {
+            [".jpg"] = JpegFormat.Instance,
+            [".jpeg"] = JpegFormat.Instance,
+            [".png"] = PngFormat.Instance,
+            [".gif"] = GifFormat.Instance,
+            [".webp"] = WebpFormat.Instance,
+            [".bmp"] = BmpFormat.Instance,
+        };
 
     private static readonly HashSet<string> VideoExtensions = new(
         [".mp4", ".mov", ".avi", ".mkv", ".webm"],
@@ -133,11 +157,18 @@ public sealed class MediaService : IMediaService
             var imageInfo = await Image.IdentifyAsync(
                 new DecoderOptions
                 {
+                    Configuration = ImageDecoderConfiguration,
                     MaxFrames = 1,
                     SkipMetadata = true,
                 },
                 inspectionStream,
                 cancellationToken);
+            if (!ImageFormatsByExtension.TryGetValue(extension, out var expectedFormat)
+                || imageInfo.Metadata.DecodedImageFormat != expectedFormat)
+            {
+                return UnsupportedImageContent();
+            }
+
             width = imageInfo.Width;
             height = imageInfo.Height;
             if (width > MaxImageDimension
@@ -154,6 +185,7 @@ public sealed class MediaService : IMediaService
             using var image = await Image.LoadAsync(
                 new DecoderOptions
                 {
+                    Configuration = ImageDecoderConfiguration,
                     MaxFrames = 1,
                     SkipMetadata = true,
                     TargetSize = new Size(300, 300),
@@ -193,11 +225,7 @@ public sealed class MediaService : IMediaService
         }
         catch (UnknownImageFormatException)
         {
-            return new MediaUploadResult
-            {
-                Success = false,
-                Error = "Image content does not match a supported image format",
-            };
+            return UnsupportedImageContent();
         }
         catch (InvalidImageContentException)
         {
@@ -722,6 +750,13 @@ public sealed class MediaService : IMediaService
             Success = false,
             Error = error,
             Retryable = retryable,
+        };
+
+    private static MediaUploadResult UnsupportedImageContent()
+        => new()
+        {
+            Success = false,
+            Error = "Image content does not match a supported image format",
         };
 
     private static string NormalizeOriginalFileName(string fileName)

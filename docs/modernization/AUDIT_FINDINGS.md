@@ -92,6 +92,11 @@ Critical once the deployment shape is known (public exposure, proxy behavior).
 4. Confirm the Six Labors license terms that apply to the project's use (license file linked
    from NuGet; not verified here).
 
+**Status (2026-12-01)**: steps 2 and 3 done in T1.2 (decoder set limited to the five allowed
+formats, extension match enforced, TIFF-as-PNG and mismatch regression tests). Step 1 is blocked:
+3.2.x requires a Six Labors license key for Release builds (D-20); the remaining advisories are
+under exception E-01 until T1.7. Step 4 (license terms) is open and moves with T1.7.
+
 ### F-02 .NET 8 end of support and runtime mismatch (New)
 
 **Fact**
