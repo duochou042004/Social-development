@@ -846,6 +846,16 @@
           "reRun": "3 files changed, all listed; check_handover 5/5; 02d06d5 = merge of 3bb8504 into develop, tree equal to PR head; branch gone locally and in remote-tracking refs; progress.json JSON comparison with 02d06d5: earlier evidence and QA entries unchanged; T1.2 spec references exist; HANDOFF/README consistent with D-20, E-01, T1.7",
           "corrections": "none",
           "notVerifiedByQA": "CI results and GitHub PR state (gh denied in the verifier sandbox); 2026-12-01 branch-protection read-back not re-run"
+        },
+        {
+          "task": "RECORD-PR-49",
+          "date": "2026-12-01",
+          "reviewer": "same verifier subagent resumed (not the author), committed head",
+          "headSha": "f54a1e8e6c12fa9a0bd9d1f800866a2f636b07a6",
+          "result": "accept",
+          "reRun": "diff 02d06d5..f54a1e8 = 3 reviewed files; content equals the accepted version plus the verdict entry, branch.committed and currentTask.status; JSON parses; check_handover 5/5; clean tree",
+          "corrections": "none",
+          "notVerifiedByQA": "CI and GitHub PR state for PR 49 (gh denied in the verifier sandbox); remote branch state from remote-tracking refs only"
         }
       ]
     }
