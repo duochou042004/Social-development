@@ -1248,6 +1248,20 @@
           "corrections": "1 HANDOFF section 1 described the hook as active. 2 RISK_DECISION_LOG D-21 'then committed' ambiguous. 3 progress.json handoff stale. 4 staged merge-pr gate 5 sent BLOCKED to update-branch. 5 (reminder) the merge record must set nextTask.id to one ID and rewrite GOAL/DONE WHEN; prompt HANDOVER should name the 250K rule. All non-blocking",
           "notVerifiedByQA": "ruleset contents and PR/CI state (gh denied); Stop hook exit-2 behaviour live (needs D-21-APPLY); D-21-APPLY",
           "authorFollowUp": "1-4 applied; 5 goes into the PR 58 merge record"
+        },
+        {
+          "task": "D-21-IMPLEMENT",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "6660f9c73dc04b07f945d7b6cf86c764af95f114",
+          "result": "accept",
+          "reRun": "81acbde..6660f9c one commit, four planned files; diff --check clean; staged hook tests 21/21; hook on the repo exit 0; settings diff only the Stop entry; no emoji",
+          "scope": "none",
+          "corrections": [
+            "1 (cosmetic) HANDOFF section 1 two lines past wrap width",
+            "2 (cosmetic) pass-1 corrections stored as one string"
+          ],
+          "notVerifiedByQA": "ruleset contents, PR 58 CI and mergeability (gh denied); live Stop hook behaviour (needs D-21-APPLY); correction 5 (merge record)"
         }
       ]
     }
