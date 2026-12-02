@@ -82,8 +82,8 @@ cd web && npx playwright test --list
 
 ## Full-stack E2E with Podman
 
-The Compose file publishes database ports on all interfaces with known passwords (F-22) and uses
-short image names that Podman cannot resolve (F-32). Until T1.5 fixes the file, start the three
+The Compose file binds every published port to `127.0.0.1` (F-22, fixed in T1.5), but still uses
+short image names that Podman cannot resolve (F-32). Until F-32 is fixed, start the three
 services the E2E suite needs directly, bound to loopback. Use the credentials from the `env`
 block of the `e2e` job in `.github/workflows/ci.yml` (documented local defaults); export them as
 shell variables rather than typing them into notes.
@@ -149,7 +149,7 @@ Do not run `podman compose down -v`, `podman volume rm` or `podman volume prune`
 Compose volumes (`sqlserver_data`, `mongodb_data`, ...) unless you intend to delete local data.
 
 `podman compose up -d` (podman-compose 1.3.0) is the Compose equivalent once the images are
-fully qualified (F-32) and ports are bound to loopback (F-22); until then prefer the steps above.
+fully qualified (F-32; ports are already loopback-bound since T1.5); until then prefer the steps above.
 
 ## Images and scanners (read-only)
 

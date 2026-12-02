@@ -10,7 +10,7 @@
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/t1-5-compose-loopback",
     "base": "develop",
     "baseCommit": "6cceab1",
     "committed": true,
@@ -18,9 +18,84 @@
     "uncommitted": []
   },
   "currentTask": {
-    "id": "HANDOVER-6",
-    "title": "Hand session 6 over to session 7",
-    "status": "done: PR 70 merged (6cceab1); merge record on chore/record-pr-70-merge"
+    "id": "T1.5",
+    "title": "Bind Compose ports to loopback (F-22)",
+    "status": "in progress (session 7)",
+    "branch": "fix/t1-5-compose-loopback",
+    "plan": {
+      "scope": "docker-compose.yml ports for sqlserver, mongodb, redis, minio (9000, 9001) prefixed with 127.0.0.1 (clamav already bound); docs: README.md infrastructure section, docs/runbooks/LOCAL_VERIFICATION.md F-22 wording, docs/modernization/AUDIT_FINDINGS.md F-22 status. No product code, CI, dependency or schema change.",
+      "acceptance": [
+        "Every published port in docker-compose.yml has a 127.0.0.1 host IP (grep finds no unbound mapping)",
+        "podman compose config parses the file and shows host_ip 127.0.0.1 for every port, or not run with reason",
+        "README and runbook state loopback binding; F-22 status recorded",
+        "Verify-skill minimum green: backend build + 232 passed / 12 skipped, lint, type-check, web build, audits recorded",
+        "CI on the PR head green (three required checks, E2E and report job)"
+      ],
+      "tests": "No unit test: configuration-only change; evidence is podman compose config output and grep",
+      "rollback": "Revert the PR (merge commit)"
+    },
+    "evidence": [
+      {
+        "cmd": "git status / handover record check (docs/harness/README.md section 4)",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "develop at 1e1aef7 (PR 71 merged per gh pr list); only sandbox masks in git status; branch.uncommitted was empty; spot re-run dotnet test 232 passed / 12 skipped"
+      },
+      {
+        "cmd": "podman-compose -f docker-compose.yml config",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "parses; ports for sqlserver 1433, mongodb 27017, redis 6379, minio 9000/9001 rendered as 127.0.0.1:<port>:<port>; clamav (profile media-security) already 127.0.0.1:3310"
+      },
+      {
+        "cmd": "grep published port entries in docker-compose.yml",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "6 port entries, all prefixed 127.0.0.1; CRLF line endings of the file preserved"
+      },
+      {
+        "cmd": "dotnet restore MessagingApp.sln -m:1",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "exit 0"
+      },
+      {
+        "cmd": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "exit 0; 0 errors, 6 warnings (same count as session 6, ImageSharp E-01)"
+      },
+      {
+        "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "exit 0; 232 passed, 12 skipped, 0 failed"
+      },
+      {
+        "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
+        "date": "2026-12-02",
+        "result": "findings",
+        "detail": "only SixLabors.ImageSharp 3.1.12 High (E-01, T1.7); unchanged"
+      },
+      {
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "all exit 0"
+      },
+      {
+        "cmd": "cd web && npm audit --omit=dev",
+        "date": "2026-12-02",
+        "result": "findings",
+        "detail": "1 High ws GHSA-37g9-w4hg-h9qr (NPM-WS-2026-12, owner decision open); unchanged, T1.5 touches no dependency"
+      },
+      {
+        "cmd": "Podman E2E with compose up",
+        "date": "2026-12-02",
+        "result": "not-run",
+        "detail": "compose still uses short image names (F-32) that Podman cannot resolve; E2E runs in CI, which does not use docker-compose.yml"
+      }
+    ]
   },
   "completed": [
     {
@@ -1657,7 +1732,7 @@
       "id": "T1.5",
       "title": "Bind Compose ports to loopback",
       "phase": "P1",
-      "status": "pending",
+      "status": "in progress (session 7)",
       "findings": [
         "F-22"
       ]

@@ -343,6 +343,11 @@ Note on F-22: the earlier register rated R-09 High. This assessment rates it Med
 affects developer machines only and the credentials are documented local defaults; the fix is
 still trivial and should be done early.
 
+**Status (2026-12-02)**: fixed in T1.5. `docker-compose.yml` binds SQL Server `1433`, MongoDB
+`27017`, Redis `6379` and MinIO `9000`/`9001` to `127.0.0.1` (ClamAV `3310` already was);
+`podman-compose config` parses the file. The documented local default credentials remain and are
+now reachable from the host only.
+
 ## Low
 
 - **F-24** accessibility: `grep` finds ARIA/`role` usage in 5 of 42 component/page files. This is
