@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "T1.4",
     "title": "CI gates in report mode; pin toolchains; GitHub Node 20 -> 24",
-    "status": "implemented and verified locally; CI on the PR head and independent QA next",
+    "status": "CI green on 0efa773; QA pass 1 accept with 3 doc corrections applied; QA pass 2 next",
     "plan": {
       "scope": "CI and toolchain files only (ROADMAP T1.4, ADR-0005 step 1, F-18, F-25): global.json, .nvmrc, web engines (and its lockfile root entry), GitHub CI Node 24 and SDK 10 where global.json needs it, upload-artifact v4 -> v6 (node24 runtime), a new non-blocking report job, GitLab E2E SDK 10 install; docs README.md and LOCAL_VERIFICATION.md. No product code, no package version change, no schema change, no formatter run.",
       "files": [
@@ -1305,6 +1305,12 @@
           "date": "2026-12-02",
           "result": "pass",
           "detail": "lockfile identical to the hand edit (root engines only)"
+        },
+        {
+          "cmd": "GitHub CI run 46886593953 on 0efa773 (PR 69)",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "Backend (build + test), Frontend (lint + typecheck + build), E2E (Playwright), Report gates (non-blocking): all success. Log: .nvmrc resolved to Node 24.22.3; gitleaks tarball sha256 OK; report-gates artifact uploaded (466953 bytes). Runner image ubuntu-26.04. Per-check exit codes are in the job summary, not read (no API for summaries)"
         }
       ],
       "independentQA": [
@@ -1333,6 +1339,22 @@
             "2 (cosmetic) pass-1 corrections stored as one string"
           ],
           "notVerifiedByQA": "ruleset contents, PR 58 CI and mergeability (gh denied); live Stop hook behaviour (needs D-21-APPLY); correction 5 (merge record)"
+        },
+        {
+          "task": "T1.4",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (qa-review skill, separate context; not the author), pass 1",
+          "headSha": "0efa773cd706d0418af0f2640f81153e17836176",
+          "result": "accept",
+          "reRun": "scope 10 files in plan; lockfile root engines only; SDK 10.0.404 under global.json; restore/build 0 errors; tests 232/12; npm ci (Node 26, no EBADENGINE), lint, tsc, build pass; npm audit 1 High ws 7.5.13 on both 0b5876a and HEAD; report-job commands run locally (vulnerable count 2, coverage line-rate produced, gitleaks 0 findings); gitleaks checksum re-fetched and matches; YAML parses; required job names and triggers unchanged; no node20 action left; check_handover and staged hook exit 0",
+          "scope": "none (deviations documented in plan.design)",
+          "corrections": [
+            "1 LOCAL_VERIFICATION report-gates paragraph split the Prerequisites list",
+            "2 LOCAL_VERIFICATION 'GitHub and GitLab CI both use Node 24' not true for GitLab E2E (Playwright image Node)",
+            "3 record the coverage tool deviation from ADR-0005 (Coverlet)"
+          ],
+          "notVerifiedByQA": "GitHub Actions results (no gh); GitLab pipeline; dotnet format (sandbox pipe refused); 'SDK 8 or 9 alone fails' wording (only SDK 10 installed); local E2E",
+          "authorFollowUp": "1-3 applied (3: LOCAL_VERIFICATION note and RISK_DECISION_LOG D-23)"
         }
       ]
     }
