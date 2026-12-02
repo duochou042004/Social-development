@@ -1355,6 +1355,20 @@
             "1 (records only) the pass-1 entry above should say the GitLab E2E Node 24 claim was 'not verifiable' (Playwright image Node unconfirmed), not 'not true'; pass-1 criteria object not copied. Recorded here instead of editing the pass-1 entry, so gate 6 (verdict-only diff) still holds"
           ],
           "notVerifiedByQA": "GitHub Actions results (no gh); GitLab pipeline; dotnet format (sandbox pipe refused); local E2E; 'SDK 8 or 9 alone fails' wording"
+        },
+        {
+          "task": "HANDOVER-6 + D-21-APPLY",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (qa-review skill, separate context; not the author)",
+          "headSha": "13cfb8543c04cb41dec0221a220fa6f98068ce22",
+          "result": "accept",
+          "reRun": "14 files in scope; five .claude/ blobs identical to b968681:docs/harness/d21-staging/ (hooks are R100 renames); no other .claude/ change; hook tests 21/21; guard tests 307/307; Stop hook exit 0 on the repo, exit 2 with both reasons on a stale scratch repo, exit 0 with stop_hook_active and on non-JSON stdin; check_handover 5/5 (3782 chars); no d21-staging references outside progress.json evidence; no emoji or secrets; no product, CI or dependency change",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking) progress.json completed[] lacks a T1.4 entry"
+          ],
+          "notVerifiedByQA": "GitHub state (PR 70 CI, PR 69 merge on origin, Dependabot PRs, ruleset); the owner's copy procedure (result checked by blob equality); context.tokensUsed; live loading of the Stop hook (session 7)",
+          "authorFollowUp": "1 deferred to the next merge record (session 7), because gate 6 allows only verdict entries after the reviewed head"
         }
       ]
     }
