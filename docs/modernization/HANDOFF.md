@@ -50,6 +50,16 @@ Handover checklist:
   `tests/MessagingApp.Tests/Characterization/` (in-memory Mongo fake, recording SignalR fakes).
   12 skipped tests name their findings; the two F-05 tests must be rewired to the T3.3 SignalR
   seam before un-skipping. 232 passed / 12 skipped. Next: T1.4.
+- 2026-12-02 (owner instruction): D-15/D-17 applied and read back with `gh`: ruleset
+  `protect-main-develop` (id 28564515) on `main` and `develop`, merge commits only, Dependabot
+  alerts and security updates, secret scanning and push protection on. K-13/K-15/K-16 closed.
+  Non-provider patterns and validity checks stay disabled (not available for this user-owned
+  repository). merge-pr gate 5 still says protection is off; update it with D-21.
+- Owner decisions 2026-12-02: D-21 accepted and the agent implements it; T1.7 path is the license
+  key (D-22), which the owner obtains and stores as a CI secret.
+- Session 5 working note: `gh` runs outside the sandbox only when the whole command is a plain
+  `gh ...` call; with a heredoc (`--input -`) or a pipe (`| head`) it ran inside the sandbox and
+  failed reading `~/.config/gh/hosts.yml` (2026-12-02). Use `-f`/`--input <file>` and `--jq`.
 - Session 5 working note: `git push origin <branch>` runs outside the sandbox only as the first
   word of the command (a `cd ... &&` prefix makes it fail on the gh credential config).
 - Session 4 working notes: `gh` runs outside the sandbox only as the first word of its own
@@ -65,9 +75,9 @@ Handover checklist:
   `docs/harness/CLAUDE_CODE_SETTINGS.md` on 2026-11-30 (session 3); NuGet, scanners and caches
   work, with the sandbox variants in `docs/runbooks/LOCAL_VERIFICATION.md` (`-m:1`, SourceLink
   off, per-project vulnerable listing). glab still fails in the sandbox (keyring over D-Bus).
-- GitHub branch protection on `main`/`develop`: not enabled when checked on 2026-11-30 and again on 2026-12-01; the
-  owner decided to enable it with required checks and to disable squash/rebase merges (D-15), and
-  to enable Dependabot and secret scanning (D-17). Read both back with `gh` before relying on them.
+- GitHub branch protection on `main`/`develop` (historical): not enabled when checked on 2026-11-30
+  and 2026-12-01; D-15/D-17 were applied and read back on 2026-12-02 (ruleset 28564515, see the
+  2026-12-02 bullet below).
 - Owner-provided `claude-setting-setup/` deleted 2026-11-30 after owner confirmation (guidance kept
   in `docs/harness/CLAUDE_CODE_SETTINGS.md`). Section 3 widening approved and applied by the owner (session 3).
   User tier not changed (D-10).
@@ -182,10 +192,10 @@ and verified in session 3 (see `docs/runbooks/LOCAL_VERIFICATION.md` sandbox not
 ## 4. After the backlog
 
 Gate G0 approved (session 3). Done in session 4: T1.1 (PR 49, ImageSharp split to T1.7 by D-20)
-and T1.2 (PR 51). Done in session 5: T1.3 (PR 55). Next: roadmap task T1.4
-(`docs/modernization/ROADMAP.md`, F-18, F-25, ADR-0005), then T1.5. Owner-only actions still pending: F-30 branch protection and security features
-(D-15, D-17; still off when read back on 2026-12-01 in sessions 4 and 5; read them back with `gh`), and the T1.7
-choice (Six Labors license key or library replacement) before exception E-01 expires on 2027-03-01.
-The owner also decides D-21 (handover enforcement, `docs/harness/HANDOVER_TRIGGER_PROPOSAL.md`):
-session 4 missed its handover until the owner asked; until D-21 is applied, call `get_usage`
+and T1.2 (PR 51). Done in session 5: T1.3 (PR 55); D-15/D-17 applied and read back on 2026-12-02
+(ruleset 28564515; K-13/K-15/K-16 closed). Next: implement D-21 (accepted 2026-12-02, the agent
+implements `docs/harness/HANDOVER_TRIGGER_PROPOSAL.md`), then roadmap task T1.4
+(`docs/modernization/ROADMAP.md`, F-18, F-25, ADR-0005), then T1.5. Owner-only action still
+pending: T1.7 path is decided (D-22, license key); the owner obtains the Six Labors key and adds it
+as a CI secret before exception E-01 expires on 2027-03-01. Until D-21 lands, call `get_usage`
 after every merge and hand over when the owner pauses.
