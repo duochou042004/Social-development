@@ -34,7 +34,7 @@ Handover checklist:
 6. Start the next session from that prompt in the same checkout (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 5, 2026-12-01)
+## 2. Current state (session 6, 2026-12-02)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -54,6 +54,18 @@ Handover checklist:
   `tests/MessagingApp.Tests/Characterization/` (in-memory Mongo fake, recording SignalR fakes).
   12 skipped tests name their findings; the two F-05 tests must be rewired to the T3.3 SignalR
   seam before un-skipping. 232 passed / 12 skipped. Next: T1.4.
+- Session 6 (2026-12-02): D-21 merged in staged form through PR 58 (merge commit `0b5876a`):
+  Stop hook, its 21 tests and the skill/settings changes are in `docs/harness/d21-staging/`,
+  because `.claude/` is read-only inside the sandbox. The owner copy was requested four times and
+  had not landed; D-21-APPLY (copy, test from `.claude/hooks`, commit, remove staging) is open.
+  T1.4 merged through PR 69 (merge commit `b968681`): `global.json` (10.0.100, latestFeature),
+  `.nvmrc` 24, `engines`, GitHub Node 24, upload-artifact v6, new job "Report gates
+  (non-blocking)", GitLab E2E SDK 10; choices in D-23. Context reached 249.6K after PR 69, so
+  the session handed over (D-21 250K rule).
+- Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
+  GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
+  updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
+  Agents did not touch them.
 - 2026-12-02 (owner instruction): D-15/D-17 applied and read back with `gh`: ruleset
   `protect-main-develop` (id 28564515) on `main` and `develop`, merge commits only, Dependabot
   alerts and security updates, secret scanning and push protection on. K-13/K-15/K-16 closed.
@@ -195,11 +207,10 @@ and verified in session 3 (see `docs/runbooks/LOCAL_VERIFICATION.md` sandbox not
 
 ## 4. After the backlog
 
-Gate G0 approved (session 3). Done in session 4: T1.1 (PR 49, ImageSharp split to T1.7 by D-20)
-and T1.2 (PR 51). Done in session 5: T1.3 (PR 55); D-15/D-17 applied and read back on 2026-12-02
-(ruleset 28564515; K-13/K-15/K-16 closed). Next: implement D-21 (accepted 2026-12-02, the agent
-implements `docs/harness/HANDOVER_TRIGGER_PROPOSAL.md`), then roadmap task T1.4
-(`docs/modernization/ROADMAP.md`, F-18, F-25, ADR-0005), then T1.5. Owner-only action still
-pending: T1.7 path is decided (D-22, license key); the owner obtains the Six Labors key and adds it
-as a CI secret before exception E-01 expires on 2027-03-01. Until D-21 lands, call `get_usage`
-after every merge and hand over when the owner pauses.
+Gate G0 approved (session 3). Done: T1.1 (PR 49), T1.2 (PR 51), T1.3 (PR 55), D-15/D-17
+(2026-12-02), D-21 staged (PR 58), T1.4 (PR 69). Next roadmap task: T1.5 (bind Compose ports to
+loopback, F-22). Open owner items: D-21-APPLY copy (`docs/harness/d21-staging/README.md`); the
+`ws` High advisory and the Dependabot PRs 59-68 that target `main` (owner decides retarget,
+close, or a lockfile patch task into `develop`; G1 needs zero High or a documented exception);
+T1.7 key (D-22) before E-01 expires on 2027-03-01. Until D-21-APPLY lands, the hook is not
+active: call `get_usage` after every merge and hand over at 250K or when the owner pauses.
