@@ -5,124 +5,53 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1-T1.6 done (PR 49, 51, 55, 69, 72; T1.6 by owner); remaining T1.7 and NPM-WS-2026-12 wait on owner decisions; then Gate G1",
+    "status": "in progress: T1.1-T1.7 done (PR 49, 51, 55, 69, 72, 74; T1.6 by owner); remaining for G1: ws High advisory NPM-WS-2026-12 (owner decision), then the G1 evidence check",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "fix/t1-7-imagesharp-3-2",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "ed94ef8",
+    "baseCommit": "ac10b4a",
     "committed": true,
-    "note": "Session 8 starts on develop after the PR for chore/record-pr-72-merge-handover-7 is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
+    "note": "Session 8 starts on develop after the PR for chore/record-pr-74-merge-handover is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T1.7",
-    "title": "ImageSharp 3.2.x with Six Labors license key (D-22, E-01)",
-    "status": "in progress (session 7)",
-    "branch": "fix/t1-7-imagesharp-3-2",
-    "ownerInput": "2026-12-02: owner stored the key as a GitLab CI variable and a GitHub Actions secret, both named SIXLABORS_LICENSE_KEY (name chosen by the owner on the agent suggestion); agents never read the value. gh secret list showed 0 repository secrets at plan time; to be re-checked before the PR",
-    "plan": {
-      "scope": "src/MessagingApp.Api/MessagingApp.Api.csproj: ImageSharp 3.1.12 -> 3.2.1 (latest 3.x) and SixLaborsLicenseKey property mapped from env SIXLABORS_LICENSE_KEY; .github/workflows/ci.yml: env from secrets.SIXLABORS_LICENSE_KEY on backend and report jobs (Release builds; e2e uses dotnet run, Debug, license check only warns); src/MessagingApp.Api/Dockerfile: key through a build secret mount, not a build arg or layer; .gitignore: sixlabors.lic; docs: LOCAL_VERIFICATION, RISK_DECISION_LOG E-01, AUDIT_FINDINGS F-01. No .gitlab-ci.yml change (GitLab exposes CI variables as env vars). No other package, no product code change unless 3.2.1 breaks the build",
-      "design": "ImageSharp 3.2.1 build/SixLabors.ImageSharp.targets (read from the nupkg): target SixLabors_ValidateLicense before CoreCompile reads MSBuild property SixLaborsLicenseKey, else SixLaborsLicenseFile or **/sixlabors.lic; ContinueOnError only for Debug configurations, so Release fails without a key",
-      "acceptance": [
-        "dotnet list --vulnerable shows no ImageSharp advisory (E-01 closed)",
-        "Release build with a deliberately invalid placeholder key fails in the license task (mapping reaches the validator); without a key the error names the missing license",
-        "Debug build and 232 passed / 12 skipped locally; T1.2 decoder tests still pass",
-        "CI on the PR head green with the secret (Backend Release build, report job, E2E)",
-        "Docker/Podman build takes the key only via secret mount (no ARG/ENV holding it)",
-        "Docs and E-01/F-01 status updated"
-      ],
-      "tests": "existing T1.2 decoder and media tests; no new test (build-configuration change)",
-      "rollback": "Revert PR (ImageSharp back to 3.1.12 under E-01 until 2027-03-01)",
-      "limits": "Local and verifier Release builds cannot pass without the key (agents never handle it); Release evidence comes from CI"
-    },
+    "id": "HANDOVER-7B",
+    "title": "Record PR 74 (T1.7) merge; hand session 7 over to session 8",
+    "status": "done on branch chore/record-pr-74-merge-handover (PR into develop)",
     "evidence": [
-      {
-        "cmd": "read build/SixLabors.ImageSharp.targets from the 3.2.1 nupkg (api.nuget.org)",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "license target before CoreCompile reads $(SixLaborsLicenseKey), else SixLaborsLicenseFile or **/sixlabors.lic; ContinueOnError only for Debug"
-      },
-      {
-        "cmd": "dotnet restore MessagingApp.sln -m:1",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "exit 0"
-      },
-      {
-        "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "both: no vulnerable packages (was ImageSharp 3.1.12 High, E-01)"
-      },
-      {
-        "cmd": "dotnet build MessagingApp.sln --configuration Debug --no-restore -m:1 -p:EnableSourceControlManagerQueries=false (no key)",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "exit 0; 0 errors, 1 warning (No Six Labors license found, Debug continues); the 6 ImageSharp NU1902/NU1903 warnings are gone"
-      },
-      {
-        "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Debug --no-build",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "exit 0; 232 passed, 12 skipped, 0 failed (includes T1.2 decoder tests)"
-      },
-      {
-        "cmd": "dotnet build src/MessagingApp.Api/MessagingApp.Api.csproj --configuration Release (no key)",
-        "date": "2026-12-02",
-        "result": "pass (expected failure)",
-        "detail": "exit 1; error No Six Labors license found: Release refuses to build without a key"
-      },
-      {
-        "cmd": "SIXLABORS_LICENSE_KEY=<deliberately invalid placeholder, not the key> dotnet build ... --configuration Release",
-        "date": "2026-12-02",
-        "result": "pass (expected failure)",
-        "detail": "exit 1; error changes to a license parse exception: the env var reaches the validator through the csproj mapping"
-      },
-      {
-        "cmd": "podman build --secret id=sixlabors_license_key,src=<placeholder file> -f src/MessagingApp.Api/Dockerfile",
-        "date": "2026-12-02",
-        "result": "pass (expected failure)",
-        "detail": "restore ok; publish step fails with the same license parse exception: the secret mount reaches the validator; no ARG/ENV holds the key; placeholder file deleted"
-      },
-      {
-        "cmd": "Release build and Release tests with the real key",
-        "date": "2026-12-02",
-        "result": "not-run",
-        "detail": "agents never handle the key; evidence comes from CI on the PR head"
-      },
-      {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "all exit 0 (web unchanged)"
-      },
-      {
-        "cmd": "cd web && npm audit --omit=dev",
-        "date": "2026-12-02",
-        "result": "findings",
-        "detail": "1 High ws GHSA-37g9-w4hg-h9qr (NPM-WS-2026-12, owner decision open); unchanged"
-      },
       {
         "cmd": "gh secret list",
         "date": "2026-12-02",
-        "result": "findings",
-        "detail": "no repository secrets listed yet; push held until SIXLABORS_LICENSE_KEY appears, otherwise the required Backend Release build fails"
-      }
-    ],
-    "qa": [
+        "result": "pass",
+        "detail": "SIXLABORS_LICENSE_KEY listed (name and date only; value never read)"
+      },
       {
-        "pass": 1,
-        "head": "d4f1c8f",
-        "reviewer": "verifier subagent",
-        "result": "accept (conditional on green CI with the secret)",
-        "corrections": "1 runbook E2E podman build needs --secret (applied); 2 GitLab protected-variable caveat (applied in the runbook); 3 owner proposal: .claude/skills/verify steps 2-3 need a Debug fallback note when the key is absent (agents cannot edit .claude/; recorded under proposals)"
+        "cmd": "CI run 46905356656 (pull_request) on de45692",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "all four jobs success; Backend Build and Test steps (Release, with the secret) success; report artifact build.txt: Build succeeded, 0 warnings, 0 errors, no license lines; tests 232 passed / 12 skipped; nuget-vulnerable: no vulnerable packages (API, Tests); gitleaks no leaks; no SIXLABORS name or key text in the artifact; local copy deleted"
+      },
+      {
+        "cmd": "merge-pr gates for PR 74",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "open, base develop, Phase 1 task, 8 checks pass, behind_by 0, CLEAN/MERGEABLE, verdict_only.py PASS 6e2f0e6..de45692, records in diff, clean tree; QA condition (green CI with the secret) met"
+      },
+      {
+        "cmd": "gh pr merge 74 --merge --delete-branch --match-head-commit de45692",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "Merged PR #74 \"fix(deps): ImageSharp 3.2.1 with Six Labors license key from CI secret (T1.7, E-01)\" into develop (merge commit ac10b4a, https://github.com/duochou042004/Social-development/pull/74). Deleted branch fix/t1-7-imagesharp-3-2 on origin and locally; working copy on develop at ac10b4a"
+      },
+      {
+        "cmd": "get_usage after merge",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "context.tokensUsed 221513 of 1M; near 250K, so this merge record is also the handover (D-21)"
       }
-    ],
-    "ownerProposals": [
-      "Add to .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (as docs/runbooks/LOCAL_VERIFICATION.md says); Release evidence then comes from CI"
     ]
   },
   "completed": [
@@ -217,6 +146,17 @@
         "README.md",
         "docs/runbooks/LOCAL_VERIFICATION.md",
         "docs/modernization/AUDIT_FINDINGS.md"
+      ]
+    },
+    {
+      "id": "T1.7",
+      "date": "2026-12-02",
+      "summary": "ImageSharp 3.1.12 -> 3.2.1 (E-01 closed, no NuGet advisories); license key from SIXLABORS_LICENSE_KEY (GitHub Actions secret on backend and report jobs, GitLab CI variable, Dockerfile build secret mount); sixlabors.lic ignored. PR 74, merge commit ac10b4a; QA accept pass 2 at 6e2f0e6; CI Release build with the real key green.",
+      "artifacts": [
+        "src/MessagingApp.Api/MessagingApp.Api.csproj",
+        ".github/workflows/ci.yml",
+        "src/MessagingApp.Api/Dockerfile",
+        ".gitignore"
       ]
     }
   ],
@@ -1863,7 +1803,7 @@
       "id": "T1.7",
       "title": "ImageSharp advisories: license key or replacement, then 3.2.x (E-01, D-20)",
       "phase": "P1",
-      "status": "in progress (session 7); key stored by the owner as SIXLABORS_LICENSE_KEY",
+      "status": "done 2026-12-02: PR 74 (merge commit ac10b4a); QA accept pass 2 at 6e2f0e6; CI Release build with the real key green",
       "findings": [
         "F-01"
       ]
@@ -1913,12 +1853,12 @@
     }
   ],
   "nextTask": {
-    "id": "T1.7",
-    "title": "ImageSharp 3.2.x with Six Labors license key (D-22, E-01)",
-    "spec": "docs/modernization/ROADMAP.md T1.7",
-    "precondition": "owner confirms the license key is stored as a CI secret (name only); until then ask the owner about NPM-WS-2026-12 and Dependabot PRs 59-68 and do no product work"
+    "id": "NPM-WS-2026-12",
+    "title": "ws High advisory GHSA-37g9-w4hg-h9qr in the web production tree",
+    "spec": "progress.json backlog NPM-WS-2026-12",
+    "precondition": "owner decides: lockfile patch task into develop (same loop as T1.1), retarget or close Dependabot PR 60 and PRs 59/61-68, or a documented exception; G1 needs zero High or an exception"
   },
-  "handoff": "Session 7 merged T1.5 (PR 72, ed94ef8: Compose ports on loopback) at 139.6K context. All remaining Phase 1 work waits on the owner: the Six Labors key for T1.7 and a decision on the ws High advisory (NPM-WS-2026-12) and Dependabot PRs 59-68. Next: T1.7 once the key secret exists.",
+  "handoff": "Session 7 merged T1.5 (PR 72, Compose loopback) and T1.7 (PR 74, ImageSharp 3.2.1 with the license key from SIXLABORS_LICENSE_KEY; E-01 closed) and handed over at 221.5K context. Only the ws High advisory (NPM-WS-2026-12) blocks G1; it needs an owner decision. Owner proposal open: Debug fallback note in .claude/skills/verify (agents have no license key).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -1967,6 +1907,11 @@
       "id": "NPM-WS-2026-12",
       "title": "ws 7.x High advisory GHSA-37g9-w4hg-h9qr in the web production tree (found 2026-12-02 during T1.4 verify): lockfile-only patch to a fixed ws 7.x, same loop as T1.1",
       "status": "proposed; needs a task ID and owner go-ahead (G1 requires zero High or a documented exception)"
+    },
+    {
+      "id": "VERIFY-DEBUG-FALLBACK",
+      "title": "Owner edits .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (LOCAL_VERIFICATION already says so); Release evidence from CI",
+      "status": "proposed to the owner 2026-12-02 (T1.7 QA correction 3); agents cannot write .claude/"
     }
   ],
   "handoffHistory": [
@@ -2004,12 +1949,17 @@
       "date": "2026-12-02",
       "from": "session 7",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-02",
+      "from": "session 7 (second handover)",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 139623,
+    "tokensUsed": 221513,
     "date": "2026-12-02",
     "session": "session 7",
-    "note": "recorded after PR 72 merge"
+    "note": "recorded after PR 74 merge"
   }
 }
