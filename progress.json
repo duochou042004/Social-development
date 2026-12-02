@@ -12,9 +12,9 @@
   "branch": {
     "working": "develop",
     "base": "develop",
-    "baseCommit": "82567f8",
+    "baseCommit": "1d93e13",
     "committed": true,
-    "note": "Session 8 starts on develop after the PR for docs/owner-decisions-2026-12-02 is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
+    "note": "Session 8 starts on develop (PR 78 merged as 1d93e13; this prompt fix follows in its own PR)",
     "uncommitted": []
   },
   "currentTask": {
