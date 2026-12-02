@@ -10,7 +10,7 @@
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/t1-7-imagesharp-3-2",
     "base": "develop",
     "baseCommit": "ed94ef8",
     "committed": true,
@@ -18,27 +18,98 @@
     "uncommitted": []
   },
   "currentTask": {
-    "id": "HANDOVER-7",
-    "title": "Record PR 72 (T1.5) merge; hand session 7 over to session 8",
-    "status": "done on branch chore/record-pr-72-merge-handover-7 (PR into develop)",
+    "id": "T1.7",
+    "title": "ImageSharp 3.2.x with Six Labors license key (D-22, E-01)",
+    "status": "in progress (session 7)",
+    "branch": "fix/t1-7-imagesharp-3-2",
+    "ownerInput": "2026-12-02: owner stored the key as a GitLab CI variable and a GitHub Actions secret, both named SIXLABORS_LICENSE_KEY (name chosen by the owner on the agent suggestion); agents never read the value. gh secret list showed 0 repository secrets at plan time; to be re-checked before the PR",
+    "plan": {
+      "scope": "src/MessagingApp.Api/MessagingApp.Api.csproj: ImageSharp 3.1.12 -> 3.2.1 (latest 3.x) and SixLaborsLicenseKey property mapped from env SIXLABORS_LICENSE_KEY; .github/workflows/ci.yml: env from secrets.SIXLABORS_LICENSE_KEY on backend and report jobs (Release builds; e2e uses dotnet run, Debug, license check only warns); src/MessagingApp.Api/Dockerfile: key through a build secret mount, not a build arg or layer; .gitignore: sixlabors.lic; docs: LOCAL_VERIFICATION, RISK_DECISION_LOG E-01, AUDIT_FINDINGS F-01. No .gitlab-ci.yml change (GitLab exposes CI variables as env vars). No other package, no product code change unless 3.2.1 breaks the build",
+      "design": "ImageSharp 3.2.1 build/SixLabors.ImageSharp.targets (read from the nupkg): target SixLabors_ValidateLicense before CoreCompile reads MSBuild property SixLaborsLicenseKey, else SixLaborsLicenseFile or **/sixlabors.lic; ContinueOnError only for Debug configurations, so Release fails without a key",
+      "acceptance": [
+        "dotnet list --vulnerable shows no ImageSharp advisory (E-01 closed)",
+        "Release build with a deliberately invalid placeholder key fails in the license task (mapping reaches the validator); without a key the error names the missing license",
+        "Debug build and 232 passed / 12 skipped locally; T1.2 decoder tests still pass",
+        "CI on the PR head green with the secret (Backend Release build, report job, E2E)",
+        "Docker/Podman build takes the key only via secret mount (no ARG/ENV holding it)",
+        "Docs and E-01/F-01 status updated"
+      ],
+      "tests": "existing T1.2 decoder and media tests; no new test (build-configuration change)",
+      "rollback": "Revert PR (ImageSharp back to 3.1.12 under E-01 until 2027-03-01)",
+      "limits": "Local and verifier Release builds cannot pass without the key (agents never handle it); Release evidence comes from CI"
+    },
     "evidence": [
       {
-        "cmd": "merge-pr gates for PR 72",
+        "cmd": "read build/SixLabors.ImageSharp.targets from the 3.2.1 nupkg (api.nuget.org)",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "open, base develop, Phase 1 task, 8 checks pass (Backend, Frontend, E2E, Report gates, push and pull_request) on e4dc503, behind_by 0, CLEAN/MERGEABLE, verdict_only.py PASS f6d9665..e4dc503, records in diff, clean tree"
+        "detail": "license target before CoreCompile reads $(SixLaborsLicenseKey), else SixLaborsLicenseFile or **/sixlabors.lic; ContinueOnError only for Debug"
       },
       {
-        "cmd": "gh pr merge 72 --merge --delete-branch --match-head-commit e4dc503",
+        "cmd": "dotnet restore MessagingApp.sln -m:1",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "Merged PR #72 \"fix(compose): bind published ports to loopback (T1.5, F-22)\" into develop (merge commit ed94ef8, https://github.com/duochou042004/Social-development/pull/72). Deleted branch fix/t1-5-compose-loopback on origin and locally; working copy on develop at ed94ef8"
+        "detail": "exit 0"
       },
       {
-        "cmd": "get_usage after merge",
+        "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "context.tokensUsed 139623 of 1M"
+        "detail": "both: no vulnerable packages (was ImageSharp 3.1.12 High, E-01)"
+      },
+      {
+        "cmd": "dotnet build MessagingApp.sln --configuration Debug --no-restore -m:1 -p:EnableSourceControlManagerQueries=false (no key)",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "exit 0; 0 errors, 1 warning (No Six Labors license found, Debug continues); the 6 ImageSharp NU1902/NU1903 warnings are gone"
+      },
+      {
+        "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Debug --no-build",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "exit 0; 232 passed, 12 skipped, 0 failed (includes T1.2 decoder tests)"
+      },
+      {
+        "cmd": "dotnet build src/MessagingApp.Api/MessagingApp.Api.csproj --configuration Release (no key)",
+        "date": "2026-12-02",
+        "result": "pass (expected failure)",
+        "detail": "exit 1; error No Six Labors license found: Release refuses to build without a key"
+      },
+      {
+        "cmd": "SIXLABORS_LICENSE_KEY=<deliberately invalid placeholder, not the key> dotnet build ... --configuration Release",
+        "date": "2026-12-02",
+        "result": "pass (expected failure)",
+        "detail": "exit 1; error changes to a license parse exception: the env var reaches the validator through the csproj mapping"
+      },
+      {
+        "cmd": "podman build --secret id=sixlabors_license_key,src=<placeholder file> -f src/MessagingApp.Api/Dockerfile",
+        "date": "2026-12-02",
+        "result": "pass (expected failure)",
+        "detail": "restore ok; publish step fails with the same license parse exception: the secret mount reaches the validator; no ARG/ENV holds the key; placeholder file deleted"
+      },
+      {
+        "cmd": "Release build and Release tests with the real key",
+        "date": "2026-12-02",
+        "result": "not-run",
+        "detail": "agents never handle the key; evidence comes from CI on the PR head"
+      },
+      {
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "all exit 0 (web unchanged)"
+      },
+      {
+        "cmd": "cd web && npm audit --omit=dev",
+        "date": "2026-12-02",
+        "result": "findings",
+        "detail": "1 High ws GHSA-37g9-w4hg-h9qr (NPM-WS-2026-12, owner decision open); unchanged"
+      },
+      {
+        "cmd": "gh secret list",
+        "date": "2026-12-02",
+        "result": "findings",
+        "detail": "no repository secrets listed yet; push held until SIXLABORS_LICENSE_KEY appears, otherwise the required Backend Release build fails"
       }
     ]
   },
@@ -1752,7 +1823,7 @@
       "id": "T1.7",
       "title": "ImageSharp advisories: license key or replacement, then 3.2.x (E-01, D-20)",
       "phase": "P1",
-      "status": "pending: path decided (D-22, license key); needs the owner to obtain the key and add it as a CI secret",
+      "status": "in progress (session 7); key stored by the owner as SIXLABORS_LICENSE_KEY",
       "findings": [
         "F-01"
       ]

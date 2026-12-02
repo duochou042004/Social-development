@@ -14,6 +14,12 @@ data or remote state. Run from the repository root.
   Node bundled in the `mcr.microsoft.com/playwright` image, which this pin does not control.
 - Podman 5.x (rootless) for E2E, image builds and provider-backed checks. Docker is not
   installed on the reference workstation; `docker` commands below have Podman equivalents.
+- A Six Labors license key for Release builds (ImageSharp 3.2+, D-22): export it as
+  `SIXLABORS_LICENSE_KEY` (never commit it, nor a `sixlabors.lic` file). Without it a Release
+  build fails with "No Six Labors license found"; a Debug build only warns, so without the key
+  run the backend steps below with `--configuration Debug`. CI reads the GitHub Actions secret
+  or GitLab CI variable of the same name; image builds take it as a build secret (see the
+  comment at the top of `src/MessagingApp.Api/Dockerfile`).
 - Optional scanners: gitleaks, trivy, semgrep, osv-scanner (versions in
   `docs/modernization/BASELINE_2026-11-30.md`, "Environment update").
 
