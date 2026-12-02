@@ -15,9 +15,9 @@ Thresholds (context window 1M tokens per session):
 | 400K (hard limit) | Handover must be complete. Do no further work in this session. |
 
 Also hand over in the same turn when the owner declines or pauses the next task, or the session
-ends with no task in progress (D-21). After D-21-APPLY (staged in `docs/harness/d21-staging/` until the owner
-copies it), the `Stop` hook `.claude/hooks/handover_stop_check.py` blocks once when the goal prompt's GOAL does not name `nextTask.id` or `branch.working` was
-deleted. Check usage regularly (for example with the session usage tool if available, or by estimating
+ends with no task in progress (D-21). The `Stop` hook `.claude/hooks/handover_stop_check.py`
+(active since D-21-APPLY, 2026-12-02) blocks once when the goal prompt's GOAL does not name
+`nextTask.id` or `branch.working` was deleted. Check usage regularly (for example with the session usage tool if available, or by estimating
 from tool output volume). When unsure, hand over early.
 
 Handover checklist:
@@ -55,9 +55,11 @@ Handover checklist:
   12 skipped tests name their findings; the two F-05 tests must be rewired to the T3.3 SignalR
   seam before un-skipping. 232 passed / 12 skipped. Next: T1.4.
 - Session 6 (2026-12-02): D-21 merged in staged form through PR 58 (merge commit `0b5876a`):
-  Stop hook, its 21 tests and the skill/settings changes are in `docs/harness/d21-staging/`,
-  because `.claude/` is read-only inside the sandbox. The owner copy was requested four times and
-  had not landed; D-21-APPLY (copy, test from `.claude/hooks`, commit, remove staging) is open.
+  the files were staged because `.claude/` is read-only inside the sandbox. D-21-APPLY: after
+  several copies that did not reach this checkout, the owner had the agent type the exact `cp` into
+  the owner's Terminal panel tab (owner's choice, outside the sandbox); the five `.claude/` targets
+  match the staged files, hook tests 21/21 and guard tests 307/307 from `.claude/hooks`; committed
+  with the handover PR 70 and the staging folder removed. The hook is active from the next session.
   T1.4 merged through PR 69 (merge commit `b968681`): `global.json` (10.0.100, latestFeature),
   `.nvmrc` 24, `engines`, GitHub Node 24, upload-artifact v6, new job "Report gates
   (non-blocking)", GitLab E2E SDK 10; choices in D-23. Context reached 249.6K after PR 69, so
@@ -209,8 +211,8 @@ and verified in session 3 (see `docs/runbooks/LOCAL_VERIFICATION.md` sandbox not
 
 Gate G0 approved (session 3). Done: T1.1 (PR 49), T1.2 (PR 51), T1.3 (PR 55), D-15/D-17
 (2026-12-02), D-21 staged (PR 58), T1.4 (PR 69). Next roadmap task: T1.5 (bind Compose ports to
-loopback, F-22). Open owner items: D-21-APPLY copy (`docs/harness/d21-staging/README.md`); the
+loopback, F-22). D-21 applied (handover PR 70). Open owner items: the
 `ws` High advisory and the Dependabot PRs 59-68 that target `main` (owner decides retarget,
 close, or a lockfile patch task into `develop`; G1 needs zero High or a documented exception);
-T1.7 key (D-22) before E-01 expires on 2027-03-01. Until D-21-APPLY lands, the hook is not
-active: call `get_usage` after every merge and hand over at 250K or when the owner pauses.
+T1.7 key (D-22) before E-01 expires on 2027-03-01. The Stop hook cannot read context use: call
+`get_usage` after every merge and hand over at 250K or when the owner pauses.

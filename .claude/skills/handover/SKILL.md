@@ -1,6 +1,6 @@
 ---
 name: handover
-description: Hand this session over to the next one for the Social-development repository. Use when context use reaches the 300K soft limit, when the owner asks to end or hand over the session, or before stopping with unfinished work. Updates progress.json and HANDOFF.md, writes a goal-mode prompt under 4,000 characters to docs/modernization/handoff/NEXT_SESSION_GOAL.md, and validates it with a script.
+description: Hand this session over to the next one for the Social-development repository. Use when context use reaches 250K (finish the task loop first) or the 300K soft limit, when the owner asks to end or hand over the session or declines or pauses the next task, when the Stop hook reports a stale handover record, or before stopping with unfinished work. Updates progress.json and HANDOFF.md, writes a goal-mode prompt under 4,000 characters to docs/modernization/handoff/NEXT_SESSION_GOAL.md, and validates it with a script.
 ---
 
 # Session handover
@@ -12,17 +12,32 @@ the handover record before starting new work.
 
 ## When
 
-| Context used (1M window) | Action |
+| Situation (1M context window) | Action |
 | --- | --- |
-| < 300K | Normal work. Update `progress.json` after each task loop. |
+| < 250K and work continues | Normal work. After each merge-pr, call `get_usage` and record `context.tokensUsed` in the merge evidence. |
+| 250K to 300K | Finish the current task loop, then hand over; start no new task loop. |
 | 300K soft limit | Start no new task. Finish or park the current step, then run this skill. |
 | 400K hard limit | Handover must already be complete. Do no further work. |
+| Owner declines or pauses the next task ("not now", "stop", "later"), or the session ends with no task in progress | Run this skill in the same turn, before the final reply. |
 
 Measure context with the session usage tool when available (`get_usage`, field
 `context.tokensUsed`); otherwise estimate from tool output volume and hand over early when
 unsure. Also run this skill when the owner asks to stop.
 
+Enforcement (D-21): the `Stop` hook `.claude/hooks/handover_stop_check.py` blocks ending a turn
+once, with the reason, when the GOAL section of `NEXT_SESSION_GOAL.md` does not name
+`progress.json` `nextTask.id` as a whole word, or when `branch.working` is neither the current
+branch nor an existing local branch. Keep `nextTask.id` a single task ID exactly as the prompt
+writes it (for example `T1.4`, not `D-21 then T1.4`). The hook cannot read the context counter;
+the thresholds above stay your responsibility.
+
 ## Steps
+
+Between handovers: every merge record (the commit that records a merge-pr result, for example
+`chore/record-pr-<n>-merge`) also rewrites the GOAL and DONE WHEN sections of
+`NEXT_SESSION_GOAL.md` for the new `nextTask` and sets `branch.working` to the branch the work
+continues on. The prompt then never lags behind `progress.json`, and a full handover only adds
+the session summary.
 
 1. **Freeze the working tree.** Run `git status --porcelain`, `git branch --show-current`,
    `git log --oneline -5`. Do not reset, clean, stash or discard anything. Commit only if the

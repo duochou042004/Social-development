@@ -19,8 +19,8 @@
   },
   "currentTask": {
     "id": "HANDOVER-6",
-    "title": "Hand session 6 over to session 7",
-    "status": "records written on chore/handover-session-6; PR, independent QA and merge by the next session or this one if context allows"
+    "title": "Hand session 6 over to session 7; D-21-APPLY committed in the same PR",
+    "status": "D-21 files committed from .claude/, staging folder removed; independent QA and merge of PR 70 next"
   },
   "completed": [
     {
@@ -1286,6 +1286,18 @@
           "date": "2026-12-02",
           "result": "findings",
           "detail": "Dependabot PRs 59-68 (npm, /web) opened 2026-12-02 against main, not develop; PR 60 bumps ws 7.5.10 -> 7.5.14 (lockfile resolves 7.5.13 locally per npm audit). Not touched: owner decision"
+        },
+        {
+          "cmd": "D-21-APPLY copy",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "Owner's own copies did not reach this checkout (five checks, including a read outside the sandbox). On the owner's explicit choice the agent typed the exact cp command into the owner's Terminal panel tab c1 (cwd this repository, runs as the owner outside the sandbox). cmp: all five .claude/ targets equal the staged files"
+        },
+        {
+          "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; python3 -I .claude/hooks/test_guard_bash.py; Stop hook on this repo",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "21/21; 307/307; exit 0"
         }
       ],
       "independentQA": [
@@ -1348,8 +1360,7 @@
     }
   },
   "blockers": [
-    "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run",
-    "D-21-APPLY waits for the owner to copy docs/harness/d21-staging/ into .claude/ (sandbox write protection)"
+    "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run"
   ],
   "decisions": [
     {
@@ -1651,10 +1662,10 @@
   ],
   "nextTask": {
     "id": "T1.5",
-    "title": "Bind Compose ports to loopback (F-22); before it: merge the handover PR if still open; D-21-APPLY when the owner has copied the staged files",
-    "spec": "docs/modernization/ROADMAP.md T1.5; docs/harness/d21-staging/README.md"
+    "title": "Bind Compose ports to loopback (F-22); before it: merge the handover PR 70 if still open",
+    "spec": "docs/modernization/ROADMAP.md T1.5"
   },
-  "handoff": "Session 6 merged D-21 in staged form (PR 58) and T1.4 (PR 69, CI report gates and toolchain pins), then handed over at 249.6K context. Next: T1.5; D-21-APPLY when the owner has copied the staged files. Owner decisions: ws High advisory and Dependabot PRs 59-68 targeting main.",
+  "handoff": "Session 6 merged D-21 (PR 58 staged, applied into .claude/ with PR 70) and T1.4 (PR 69, CI report gates and toolchain pins), then handed over at about 250K context. Next: T1.5. Owner decisions: ws High advisory and Dependabot PRs 59-68 targeting main.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
