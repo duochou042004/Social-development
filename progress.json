@@ -5,72 +5,46 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1-T1.7 done (PR 49, 51, 55, 69, 72, 74; T1.6 by owner); remaining for G1: ws High advisory NPM-WS-2026-12 (owner decision), then the G1 evidence check",
+    "status": "in progress: T1.1-T1.7 and NPM-WS-2026-12 done (PR 49, 51, 55, 69, 72, 74, 76; T1.6 by owner); next: Gate G1 evidence and owner approval",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "fix/deps-ws-2026-12",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "ac10b4a",
+    "baseCommit": "82567f8",
     "committed": true,
-    "note": "Session 8 starts on develop after the PR for chore/record-pr-74-merge-handover is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
+    "note": "Session 8 starts on develop after the PR for chore/record-pr-76-merge-handover is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "NPM-WS-2026-12",
-    "title": "ws High advisory GHSA-37g9-w4hg-h9qr: lockfile-only patch",
-    "status": "in progress (session 7)",
-    "branch": "fix/deps-ws-2026-12",
-    "ownerInput": "2026-12-02: owner chose a lockfile-only patch into develop (not the Dependabot PRs, which stay untouched)",
-    "plan": {
-      "scope": "web/package-lock.json only: ws 7.5.13 -> 7.5.14 via npm update ws (inside @microsoft/signalr 9.0.6 range ^7.5.10). No package.json, code, CI or other package change",
-      "advisory": "GHSA-37g9-w4hg-h9qr (npm audit 2026-12-02): ws 7.0.0-7.5.13 memory exhaustion via unbounded automatic pong responses; fix in 7.5.14",
-      "reachability": "ws is a dependency of @microsoft/signalr for Node.js clients; in the browser SPA the client uses the native WebSocket, so the path is likely not reachable at runtime. Patched anyway: G1 needs zero High",
-      "acceptance": [
-        "lockfile diff limited to the ws entry (version, resolved, integrity)",
-        "npm audit --omit=dev: 0 vulnerabilities",
-        "npm ci, lint, tsc -b, web build pass; Playwright list unchanged (20 tests)",
-        "CI green on the PR head including E2E (SignalR realtime path)"
-      ],
-      "rollback": "Revert PR"
-    },
+    "id": "HANDOVER-7C",
+    "title": "Record PR 76 (NPM-WS-2026-12) merge; hand session 7 over to session 8",
+    "status": "done on branch chore/record-pr-76-merge-handover (PR into develop)",
     "evidence": [
       {
-        "cmd": "npm ls ws --all",
+        "cmd": "CI on PR 76 head c2c64aa (push and pull_request runs)",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "single path @microsoft/signalr@9.0.6 > ws; 7.5.13 before, 7.5.14 after"
+        "detail": "8 checks pass: Backend (Release with the key), Frontend, E2E (Playwright), Report gates; QA correction 2 (CI evidence) recorded here"
       },
       {
-        "cmd": "cd web && npm update ws",
+        "cmd": "merge-pr gates for PR 76",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "exit 0; git diff: web/package-lock.json only, 3 lines (ws version, resolved, integrity)"
+        "detail": "open, base develop, Phase 1 security patch, 8 checks pass, behind_by 0, CLEAN/MERGEABLE, verdict_only.py PASS e926abd..c2c64aa, records in diff, clean tree"
       },
       {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+        "cmd": "gh pr merge 76 --merge --delete-branch --match-head-commit c2c64aa",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "all exit 0"
+        "detail": "Merged PR #76 \"fix(deps): ws 7.5.14 in the web lockfile (GHSA-37g9-w4hg-h9qr)\" into develop (merge commit 82567f8, https://github.com/duochou042004/Social-development/pull/76). Deleted branch fix/deps-ws-2026-12 on origin and locally; working copy on develop at 82567f8"
       },
       {
-        "cmd": "cd web && npm audit --omit=dev; npm audit",
+        "cmd": "get_usage after merge",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "both: found 0 vulnerabilities (was 1 High ws)"
-      },
-      {
-        "cmd": "cd web && npx playwright test --list",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "20 tests in 12 files"
-      },
-      {
-        "cmd": "dotnet build MessagingApp.sln --configuration Debug -m:1 -p:EnableSourceControlManagerQueries=false; dotnet test ... --configuration Debug --no-build",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "0 errors, 1 warning (Six Labors Debug license notice); 232 passed / 12 skipped (backend unchanged; Release needs the key, CI)"
+        "detail": "context.tokensUsed 253765 of 1M; over 250K, so the session hands over (D-21)"
       }
     ]
   },
@@ -177,6 +151,14 @@
         ".github/workflows/ci.yml",
         "src/MessagingApp.Api/Dockerfile",
         ".gitignore"
+      ]
+    },
+    {
+      "id": "NPM-WS-2026-12",
+      "date": "2026-12-02",
+      "summary": "ws 7.5.13 -> 7.5.14 in web/package-lock.json only (GHSA-37g9-w4hg-h9qr); npm audit --omit=dev and full audit 0 vulnerabilities. Owner chose the lockfile patch; Dependabot PRs 59-68 untouched. PR 76, merge commit 82567f8; QA accept at e926abd; CI green on c2c64aa.",
+      "artifacts": [
+        "web/package-lock.json"
       ]
     }
   ],
@@ -1592,6 +1574,19 @@
             "2 CI run ID and result for the PR head: recorded in the merge record (merge-pr gate 4 reads CI directly)"
           ],
           "notVerifiedByQA": "CI and E2E on the PR head (no gh); backend not re-run (unchanged); advisory text not fetched"
+        },
+        {
+          "task": "HANDOVER-7C",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent resumed (not the author)",
+          "headSha": "13be7479d9672da76c3339dc21141c1d817d445d",
+          "result": "accept",
+          "reRun": "3 files in 82567f8..13be747; progress.json valid; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3723 bytes, 15 paths exist; develop at 82567f8; G1 whole word in GOAL; corrections 1-2 of the ws review applied; no emoji or secrets",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, for session 8) in the G1 evidence cite the ROADMAP threshold (175+ tests) next to the actual count (232)"
+          ],
+          "notVerifiedByQA": "CI on c2c64aa, PR 76 merge and the get_usage value (no gh)"
         }
       ]
     }
@@ -1898,12 +1893,12 @@
     }
   ],
   "nextTask": {
-    "id": "NPM-WS-2026-12",
-    "title": "ws High advisory GHSA-37g9-w4hg-h9qr in the web production tree",
-    "spec": "progress.json backlog NPM-WS-2026-12",
-    "precondition": "owner decides: lockfile patch task into develop (same loop as T1.1), retarget or close Dependabot PR 60 and PRs 59/61-68, or a documented exception; G1 needs zero High or an exception"
+    "id": "G1",
+    "title": "Gate G1 evidence check and owner approval",
+    "spec": "docs/modernization/ROADMAP.md Gate G1",
+    "precondition": "none for the evidence check; G1 approval is the owner's"
   },
-  "handoff": "Session 7 merged T1.5 (PR 72, Compose loopback) and T1.7 (PR 74, ImageSharp 3.2.1 with the license key from SIXLABORS_LICENSE_KEY; E-01 closed) and handed over at 221.5K context. Only the ws High advisory (NPM-WS-2026-12) blocks G1; it needs an owner decision. Owner proposal open: Debug fallback note in .claude/skills/verify (agents have no license key).",
+  "handoff": "Session 7 merged T1.5 (PR 72), T1.7 (PR 74, ImageSharp 3.2.1 with SIXLABORS_LICENSE_KEY) and NPM-WS-2026-12 (PR 76, ws 7.5.14) and handed over at 253.8K context. All Phase 1 tasks are done; next is the Gate G1 evidence check for owner approval. Open owner items: Dependabot PRs 59-68 (likely superseded), VERIFY-DEBUG-FALLBACK.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -1951,7 +1946,7 @@
     {
       "id": "NPM-WS-2026-12",
       "title": "ws 7.x High advisory GHSA-37g9-w4hg-h9qr in the web production tree (found 2026-12-02 during T1.4 verify): lockfile-only patch to a fixed ws 7.x, same loop as T1.1",
-      "status": "in progress (session 7): owner chose lockfile patch 2026-12-02"
+      "status": "done 2026-12-02: PR 76 (merge commit 82567f8), ws 7.5.14 lockfile-only; npm audit 0 vulnerabilities"
     },
     {
       "id": "VERIFY-DEBUG-FALLBACK",
@@ -1999,12 +1994,17 @@
       "date": "2026-12-02",
       "from": "session 7 (second handover)",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-02",
+      "from": "session 7 (third handover)",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 221513,
+    "tokensUsed": 253765,
     "date": "2026-12-02",
     "session": "session 7",
-    "note": "recorded after PR 74 merge"
+    "note": "recorded after PR 76 merge"
   }
 }
