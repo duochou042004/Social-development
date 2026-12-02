@@ -1579,6 +1579,34 @@
             "2 (non-blocking) prompt is 4 bytes under the limit; shorten before any future edit"
           ],
           "notVerifiedByQA": "gh facts (PR 72 merge, CI on e4dc503) and the get_usage value"
+        },
+        {
+          "task": "T1.7",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (independent, not the author), pass 1",
+          "headSha": "d4f1c8f543fd020137da58725f82389b502702a3",
+          "result": "accept",
+          "condition": "GitHub CI green on the PR head with the SIXLABORS_LICENSE_KEY secret",
+          "reRun": "9 files, no .cs; vulnerable list clean for API and Tests; Debug build 0 errors 1 license warning; tests 232/12/0; Release no key fails (No Six Labors license found); Release with fake placeholder reaches the license parser; placeholder not echoed in build output; -p override wins; targets file read (build/, not buildTransitive); podman/docker secret syntax checked in man pages",
+          "scope": "none outside plan",
+          "corrections": [
+            "1 runbook E2E podman build needs --secret (applied 6e2f0e6)",
+            "2 GitLab protected-variable caveat (applied 6e2f0e6)",
+            "3 owner proposal: verify skill Debug fallback (recorded in currentTask.ownerProposals)"
+          ],
+          "notVerifiedByQA": "CI runs (no gh); Release with the real key; podman build (sandbox blocks podman); web steps (web unchanged)"
+        },
+        {
+          "task": "T1.7",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "6e2f0e6a3a5bb99e193863c1abc25d7f472bdb4b",
+          "result": "accept",
+          "condition": "GitHub CI green on the PR head with the secret",
+          "reRun": "d4f1c8f..6e2f0e6 two files (LOCAL_VERIFICATION, progress.json); no code, csproj, CI or Dockerfile change; progress.json parses; corrections 1-3 verified",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "CI runs on 6e2f0e6; Release and image build with the real key"
         }
       ]
     }
