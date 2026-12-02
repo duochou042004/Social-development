@@ -71,6 +71,14 @@ Handover checklist:
   ws advisory NPM-WS-2026-12 and Dependabot PRs 59-68), so the session handed over (D-21).
   Working note: `podman-compose` runs outside the sandbox as the first word of a command; the
   verifier sandbox has no podman (it parsed the Compose file with PyYAML instead).
+- Session 7, continued: the owner stored the Six Labors key as GitHub Actions secret and GitLab
+  CI variable `SIXLABORS_LICENSE_KEY` (D-22). T1.7 merged through PR 74 (merge commit
+  `ac10b4a`): ImageSharp 3.2.1, E-01 closed, no NuGet advisories; key mapped to
+  `SixLaborsLicenseKey` in the API csproj, passed to the backend and report jobs and as a
+  Dockerfile build secret; QA accept pass 2 at `6e2f0e6`; CI Release build with the real key
+  green. Agents never handle the key, so local Release builds fail; use Debug locally (owner
+  proposal VERIFY-DEBUG-FALLBACK for the verify skill). Context 221.5K, so the session handed
+  over. Only the `ws` advisory (NPM-WS-2026-12) blocks G1; it needs an owner decision.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
