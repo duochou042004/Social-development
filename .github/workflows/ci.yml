@@ -17,7 +17,8 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           # 8.0 targeting pack for the API, 10.0 runtime/SDK for the integration
-          # test project (WebApplicationFactory + TestHost).
+          # test project (WebApplicationFactory + TestHost). global.json pins the
+          # SDK to 10.0 (10.0.100 or a later 10.0 feature band); 10.0.x satisfies it.
           dotnet-version: |
             8.0.x
             10.0.x
@@ -43,7 +44,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -112,12 +113,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          # SDK 10 for global.json; 8.0 runtime for the net8.0 API.
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -162,7 +166,7 @@ jobs:
 
       - name: Upload Playwright report
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-report
           path: |
@@ -170,3 +174,98 @@ jobs:
             web/test-results
             api.log
           retention-days: 7
+
+  # ADR-0005 step 1: report mode. Every check runs and is reported in the job
+  # summary and the "report-gates" artifact, but no finding fails the job; only
+  # an infrastructure error (setup, restore) can. Not a required check.
+  report:
+    name: Report gates (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REPORTS: ${{ github.workspace }}/reports
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Prepare
+        run: |
+          mkdir -p "$REPORTS"
+          echo "## Report gates (non-blocking, ADR-0005)" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Check | Exit code |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore
+        run: dotnet restore MessagingApp.sln
+
+      - name: Format drift (dotnet format --verify-no-changes)
+        run: |
+          set +e
+          dotnet format MessagingApp.sln --verify-no-changes --no-restore --report "$REPORTS" > "$REPORTS/dotnet-format.txt" 2>&1
+          echo "| dotnet format --verify-no-changes | $? |" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: NuGet vulnerable packages
+        run: |
+          set +e
+          for project in src/MessagingApp.Api/MessagingApp.Api.csproj tests/MessagingApp.Tests/MessagingApp.Tests.csproj; do
+            dotnet list "$project" package --vulnerable --include-transitive >> "$REPORTS/nuget-vulnerable.txt" 2>&1
+            echo "| dotnet list $project package --vulnerable | $? |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "| NuGet packages with advisories (lines) | $(grep -c '^   >' "$REPORTS/nuget-vulnerable.txt") |" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: npm audit (production tree)
+        working-directory: web
+        run: |
+          set +e
+          npm ci --ignore-scripts > "$REPORTS/npm-ci.txt" 2>&1
+          echo "| npm ci --ignore-scripts | $? |" >> "$GITHUB_STEP_SUMMARY"
+          npm audit --omit=dev > "$REPORTS/npm-audit.txt" 2>&1
+          echo "| npm audit --omit=dev | $? |" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Secret scan (gitleaks, working tree, redacted)
+        run: |
+          set +e
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c - || { echo "| gitleaks download or checksum | failed |" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir . --no-banner --redact --report-format json --report-path "$REPORTS/gitleaks.json" > "$REPORTS/gitleaks.txt" 2>&1
+          echo "| gitleaks dir (redacted) | $? |" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Tests with coverage (Microsoft Code Coverage, cobertura)
+        run: |
+          set +e
+          dotnet build MessagingApp.sln --configuration Release --no-restore > "$REPORTS/build.txt" 2>&1
+          dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build --collect "Code Coverage;Format=cobertura" --results-directory "$REPORTS/coverage" > "$REPORTS/coverage-test.txt" 2>&1
+          code=$?
+          rate=$(find "$REPORTS/coverage" -name '*.cobertura.xml' -exec grep -o -m1 'line-rate="[0-9.]*"' {} \; | head -n1)
+          echo "| dotnet test with coverage | $code |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Line coverage (cobertura) | ${rate:-not produced} |" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Upload reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: report-gates
+          path: reports
+          retention-days: 14
