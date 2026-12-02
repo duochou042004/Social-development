@@ -1598,6 +1598,28 @@
             "1 (non-blocking, for session 8) align progress.json decisions D-26 summary with the narrower RISK_DECISION_LOG wording"
           ],
           "notVerifiedByQA": "owner chat answers"
+        },
+        {
+          "task": "HANDOVER-PROMPT-FIX",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (not the author)",
+          "headSha": "3f9def65bd6efa39a248708320884adcecefc8fb",
+          "result": "accept",
+          "reRun": "2 files (prompt START step 2; progress.json baseCommit 1d93e13 and note); check_handover 5 PASS and only the expected branch.working FAIL; prompt 3851 bytes, 15 paths; G1 in GOAL; progress.json valid",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking) moot: the prompt-fix PR 79 is merged in session 7, before session 8 starts",
+            "2 (non-blocking) evidence recorded below in evidence.session7.checks"
+          ],
+          "notVerifiedByQA": "PR 77/78 merge state on GitHub (no gh)"
+        }
+      ],
+      "checks": [
+        {
+          "cmd": "python3 -I .claude/skills/handover/scripts/check_handover.py on develop",
+          "date": "2026-12-02",
+          "result": "fail then pass",
+          "detail": "after PR 78 (1d93e13): 1 FAIL, prompt named the deleted branch docs/owner-decisions-2026-12-02 as a path; fixed in PR 79 (3f9def6): only the expected branch.working FAIL while the branch is open, 0 FAIL on develop after merge"
         }
       ]
     }
