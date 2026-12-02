@@ -14,37 +14,19 @@
     "base": "develop",
     "baseCommit": "82567f8",
     "committed": true,
-    "note": "Session 8 starts on develop after the PR for chore/record-pr-76-merge-handover is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
+    "note": "Session 8 starts on develop after the PR for docs/owner-decisions-2026-12-02 is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "HANDOVER-7C",
-    "title": "Record PR 76 (NPM-WS-2026-12) merge; hand session 7 over to session 8",
-    "status": "done on branch chore/record-pr-76-merge-handover (PR into develop)",
+    "id": "OWNER-DECISIONS-7",
+    "title": "Record owner decisions D-07, D-24, D-25, D-26",
+    "status": "done on branch docs/owner-decisions-2026-12-02 (PR into develop)",
     "evidence": [
       {
-        "cmd": "CI on PR 76 head c2c64aa (push and pull_request runs)",
+        "cmd": "owner answers in chat 2026-12-02",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "8 checks pass: Backend (Release with the key), Frontend, E2E (Playwright), Report gates; QA correction 2 (CI evidence) recorded here"
-      },
-      {
-        "cmd": "merge-pr gates for PR 76",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "open, base develop, Phase 1 security patch, 8 checks pass, behind_by 0, CLEAN/MERGEABLE, verdict_only.py PASS e926abd..c2c64aa, records in diff, clean tree"
-      },
-      {
-        "cmd": "gh pr merge 76 --merge --delete-branch --match-head-commit c2c64aa",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "Merged PR #76 \"fix(deps): ws 7.5.14 in the web lockfile (GHSA-37g9-w4hg-h9qr)\" into develop (merge commit 82567f8, https://github.com/duochou042004/Social-development/pull/76). Deleted branch fix/deps-ws-2026-12 on origin and locally; working copy on develop at 82567f8"
-      },
-      {
-        "cmd": "get_usage after merge",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "context.tokensUsed 253765 of 1M; over 250K, so the session hands over (D-21)"
+        "detail": "G1 approve once evidence is recorded; Dependabot up to the agent; .claude edits permitted; D-07 accepted after explanation"
       }
     ]
   },
@@ -1587,6 +1569,35 @@
             "1 (non-blocking, for session 8) in the G1 evidence cite the ROADMAP threshold (175+ tests) next to the actual count (232)"
           ],
           "notVerifiedByQA": "CI on c2c64aa, PR 76 merge and the get_usage value (no gh)"
+        },
+        {
+          "task": "OWNER-DECISIONS-7",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "de5457aad2a1dbc187da52aeffaae82351655593",
+          "result": "accept",
+          "reRun": "3 files; check_handover 5 PASS and the expected branch.working FAIL; prompt 3962 bytes, 16 paths; decision rows 6 columns; progress.json valid; G1 whole word in GOAL; no emoji or secrets",
+          "scope": "none",
+          "corrections": [
+            "1 nextTask.precondition cites D-24 (applied 139657a)",
+            "2 stale open-items clause in handoff (applied 139657a)",
+            "3 D-26 excludes skill scripts and QA independence rules; independent QA for every .claude/ edit (applied 139657a)",
+            "4 note: prompt at 3962 of 4000 bytes; .claude/skills likely write-denied in the sandbox"
+          ],
+          "notVerifiedByQA": "owner chat answers"
+        },
+        {
+          "task": "OWNER-DECISIONS-7",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "139657aaf357cbd3a25eb72ac136d59947ddc069",
+          "result": "accept",
+          "reRun": "2 files (RISK_DECISION_LOG 1 line, progress.json 2 lines); prompt unchanged; progress.json valid; D-26 row 6 columns; check_handover only the expected FAIL",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, for session 8) align progress.json decisions D-26 summary with the narrower RISK_DECISION_LOG wording"
+          ],
+          "notVerifiedByQA": "owner chat answers"
         }
       ]
     }
@@ -1719,6 +1730,30 @@
       "id": "D-22",
       "summary": "T1.7: Six Labors license key and ImageSharp 3.2.x, not library replacement; owner obtains the key and stores it as a CI secret; fallback replacement if the license terms do not fit",
       "status": "chosen by the agent at the owner's request 2026-12-02",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-07",
+      "summary": "Keep SQL Server + MongoDB + Redis; no data store consolidation",
+      "status": "accepted by the owner 2026-12-02 (session 7)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-24",
+      "summary": "Gate G1 approved in advance on condition that the session 8 evidence meets every G1 criterion; a failed criterion returns to the owner",
+      "status": "approved by the owner 2026-12-02 (session 7)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-25",
+      "summary": "Dependabot PRs 59-68 handling delegated to the agent: close those covered on develop, lockfile tasks into develop for the rest, no merges into main",
+      "status": "delegated by the owner 2026-12-02 (session 7)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-26",
+      "summary": "Agents may edit .claude/ skill and documentation text; never hooks, permission settings or sandbox",
+      "status": "granted by the owner 2026-12-02 (session 7)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
@@ -1896,9 +1931,9 @@
     "id": "G1",
     "title": "Gate G1 evidence check and owner approval",
     "spec": "docs/modernization/ROADMAP.md Gate G1",
-    "precondition": "none for the evidence check; G1 approval is the owner's"
+    "precondition": "none; G1 pre-approved by the owner if every criterion holds (D-24)"
   },
-  "handoff": "Session 7 merged T1.5 (PR 72), T1.7 (PR 74, ImageSharp 3.2.1 with SIXLABORS_LICENSE_KEY) and NPM-WS-2026-12 (PR 76, ws 7.5.14) and handed over at 253.8K context. All Phase 1 tasks are done; next is the Gate G1 evidence check for owner approval. Open owner items: Dependabot PRs 59-68 (likely superseded), VERIFY-DEBUG-FALLBACK.",
+  "handoff": "Session 7 merged T1.5 (PR 72), T1.7 (PR 74, ImageSharp 3.2.1 with SIXLABORS_LICENSE_KEY) and NPM-WS-2026-12 (PR 76, ws 7.5.14) and handed over at 253.8K context. All Phase 1 tasks are done; next is the Gate G1 evidence check. Owner decisions recorded after the handover: D-07 accepted, D-24 (G1 pre-approved on evidence), D-25 (Dependabot delegated), D-26 (.claude skill text edits).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -1951,7 +1986,7 @@
     {
       "id": "VERIFY-DEBUG-FALLBACK",
       "title": "Owner edits .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (LOCAL_VERIFICATION already says so); Release evidence from CI",
-      "status": "proposed to the owner 2026-12-02 (T1.7 QA correction 3); agents cannot write .claude/"
+      "status": "approved 2026-12-02 (D-26); session 8 applies it"
     }
   ],
   "handoffHistory": [
