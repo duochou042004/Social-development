@@ -5,104 +5,40 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1, T1.2, T1.3, T1.4 done (PR 49, 51, 55, 69); next task T1.5",
+    "status": "in progress: T1.1-T1.6 done (PR 49, 51, 55, 69, 72; T1.6 by owner); remaining T1.7 and NPM-WS-2026-12 wait on owner decisions; then Gate G1",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "fix/t1-5-compose-loopback",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "1e1aef7",
+    "baseCommit": "ed94ef8",
     "committed": true,
-    "note": "Session 7 starts on develop after this merge record (PR for chore/record-pr-70-merge) is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
+    "note": "Session 8 starts on develop after the PR for chore/record-pr-72-merge-handover-7 is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T1.5",
-    "title": "Bind Compose ports to loopback (F-22)",
-    "status": "in progress (session 7)",
-    "branch": "fix/t1-5-compose-loopback",
-    "plan": {
-      "scope": "docker-compose.yml ports for sqlserver, mongodb, redis, minio (9000, 9001) prefixed with 127.0.0.1 (clamav already bound); docs: README.md infrastructure section, docs/runbooks/LOCAL_VERIFICATION.md F-22 wording, docs/modernization/AUDIT_FINDINGS.md F-22 status. No product code, CI, dependency or schema change.",
-      "acceptance": [
-        "Every published port in docker-compose.yml has a 127.0.0.1 host IP (grep finds no unbound mapping)",
-        "podman compose config parses the file and shows host_ip 127.0.0.1 for every port, or not run with reason",
-        "README and runbook state loopback binding; F-22 status recorded",
-        "Verify-skill minimum green: backend build + 232 passed / 12 skipped, lint, type-check, web build, audits recorded",
-        "CI on the PR head green (three required checks, E2E and report job)"
-      ],
-      "tests": "No unit test: configuration-only change; evidence is podman compose config output and grep",
-      "rollback": "Revert the PR (merge commit)"
-    },
+    "id": "HANDOVER-7",
+    "title": "Record PR 72 (T1.5) merge; hand session 7 over to session 8",
+    "status": "done on branch chore/record-pr-72-merge-handover-7 (PR into develop)",
     "evidence": [
       {
-        "cmd": "git status / handover record check (docs/harness/README.md section 4)",
+        "cmd": "merge-pr gates for PR 72",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "develop at 1e1aef7 (PR 71 merged per gh pr list); only sandbox masks in git status; branch.uncommitted was empty; spot re-run dotnet test 232 passed / 12 skipped"
+        "detail": "open, base develop, Phase 1 task, 8 checks pass (Backend, Frontend, E2E, Report gates, push and pull_request) on e4dc503, behind_by 0, CLEAN/MERGEABLE, verdict_only.py PASS f6d9665..e4dc503, records in diff, clean tree"
       },
       {
-        "cmd": "podman-compose -f docker-compose.yml config",
+        "cmd": "gh pr merge 72 --merge --delete-branch --match-head-commit e4dc503",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "parses; ports for sqlserver 1433, mongodb 27017, redis 6379, minio 9000/9001 rendered as 127.0.0.1:<port>:<port>; clamav (profile media-security) already 127.0.0.1:3310"
+        "detail": "Merged PR #72 \"fix(compose): bind published ports to loopback (T1.5, F-22)\" into develop (merge commit ed94ef8, https://github.com/duochou042004/Social-development/pull/72). Deleted branch fix/t1-5-compose-loopback on origin and locally; working copy on develop at ed94ef8"
       },
       {
-        "cmd": "grep published port entries in docker-compose.yml",
+        "cmd": "get_usage after merge",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "6 port entries, all prefixed 127.0.0.1; CRLF line endings of the file preserved"
-      },
-      {
-        "cmd": "dotnet restore MessagingApp.sln -m:1",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "exit 0"
-      },
-      {
-        "cmd": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "exit 0; 0 errors, 6 warnings (same count as session 6, ImageSharp E-01)"
-      },
-      {
-        "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "exit 0; 232 passed, 12 skipped, 0 failed"
-      },
-      {
-        "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
-        "date": "2026-12-02",
-        "result": "findings",
-        "detail": "only SixLabors.ImageSharp 3.1.12 High (E-01, T1.7); unchanged"
-      },
-      {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
-        "date": "2026-12-02",
-        "result": "pass",
-        "detail": "all exit 0"
-      },
-      {
-        "cmd": "cd web && npm audit --omit=dev",
-        "date": "2026-12-02",
-        "result": "findings",
-        "detail": "1 High ws GHSA-37g9-w4hg-h9qr (NPM-WS-2026-12, owner decision open); unchanged, T1.5 touches no dependency"
-      },
-      {
-        "cmd": "Podman E2E with compose up",
-        "date": "2026-12-02",
-        "result": "not-run",
-        "detail": "compose still uses short image names (F-32) that Podman cannot resolve; E2E runs in CI, which does not use docker-compose.yml"
-      }
-    ],
-    "qa": [
-      {
-        "pass": 1,
-        "head": "f7a8f5f",
-        "reviewer": "verifier subagent",
-        "result": "accept",
-        "corrections": "3 non-blocking: baseCommit 1e1aef7; R-09 and PROJECT_REVIEW status notes; F-22 table row (fixed T1.5). All applied in the next commit; second pass requested"
+        "detail": "context.tokensUsed 139623 of 1M"
       }
     ]
   },
@@ -187,6 +123,17 @@
         ".claude/skills/handover/SKILL.md",
         ".claude/skills/merge-pr/SKILL.md",
         ".claude/settings.json"
+      ]
+    },
+    {
+      "id": "T1.5",
+      "date": "2026-12-02",
+      "summary": "Compose ports for SQL Server, MongoDB, Redis and MinIO bound to 127.0.0.1 (F-22); README, runbook, AUDIT_FINDINGS, RISK_AND_ISSUES R-09 and PROJECT_REVIEW notes. PR 72, merge commit ed94ef8; independent QA accept pass 2 at f6d9665; CI green on e4dc503.",
+      "artifacts": [
+        "docker-compose.yml",
+        "README.md",
+        "docs/runbooks/LOCAL_VERIFICATION.md",
+        "docs/modernization/AUDIT_FINDINGS.md"
       ]
     }
   ],
@@ -1535,6 +1482,20 @@
           "scope": "none outside plan",
           "corrections": [],
           "notVerifiedByQA": "CI on f6d9665 (no gh); podman-compose config; live remote reachability; build and audits not re-run"
+        },
+        {
+          "task": "HANDOVER-7",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent resumed (not the author)",
+          "headSha": "5ac729e5288dea353c50c6650925f57408b04a98",
+          "result": "accept",
+          "reRun": "3 files in ed94ef8..5ac729e; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3996 bytes; 13 prompt paths exist; develop = ed94ef8; dotnet test 232/12/0; progress.json valid; no emoji",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, no change) T1.5 QA verdicts: kept in evidence.session7.independentQA entries 1-2",
+            "2 (non-blocking) prompt is 4 bytes under the limit; shorten before any future edit"
+          ],
+          "notVerifiedByQA": "gh facts (PR 72 merge, CI on e4dc503) and the get_usage value"
         }
       ]
     }
@@ -1772,7 +1733,7 @@
       "id": "T1.5",
       "title": "Bind Compose ports to loopback",
       "phase": "P1",
-      "status": "in progress (session 7)",
+      "status": "done 2026-12-02: PR 72 (merge commit ed94ef8); QA accept pass 2 at f6d9665",
       "findings": [
         "F-22"
       ]
@@ -1841,11 +1802,12 @@
     }
   ],
   "nextTask": {
-    "id": "T1.5",
-    "title": "Bind Compose ports to loopback (F-22)",
-    "spec": "docs/modernization/ROADMAP.md T1.5"
+    "id": "T1.7",
+    "title": "ImageSharp 3.2.x with Six Labors license key (D-22, E-01)",
+    "spec": "docs/modernization/ROADMAP.md T1.7",
+    "precondition": "owner confirms the license key is stored as a CI secret (name only); until then ask the owner about NPM-WS-2026-12 and Dependabot PRs 59-68 and do no product work"
   },
-  "handoff": "Session 6 merged D-21 (PR 58 staged, applied into .claude/ with PR 70) and T1.4 (PR 69, CI report gates and toolchain pins), then handed over at about 250K context. Next: T1.5. Owner decisions: ws High advisory and Dependabot PRs 59-68 targeting main.",
+  "handoff": "Session 7 merged T1.5 (PR 72, ed94ef8: Compose ports on loopback) at 139.6K context. All remaining Phase 1 work waits on the owner: the Six Labors key for T1.7 and a decision on the ws High advisory (NPM-WS-2026-12) and Dependabot PRs 59-68. Next: T1.7 once the key secret exists.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -1926,6 +1888,17 @@
       "date": "2026-12-02",
       "from": "session 6",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-02",
+      "from": "session 7",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
-  ]
+  ],
+  "context": {
+    "tokensUsed": 139623,
+    "date": "2026-12-02",
+    "session": "session 7",
+    "note": "recorded after PR 72 merge"
+  }
 }
