@@ -9,11 +9,15 @@ Thresholds (context window 1M tokens per session):
 
 | Context used | Action |
 | --- | --- |
-| < 300K | Normal work. Update `progress.json` after each task loop. |
+| < 250K | Normal work. Update `progress.json` after each task loop; after each merge, record `context.tokensUsed` (`get_usage`) and refresh the goal prompt's GOAL and DONE WHEN (D-21). |
+| 250K to 300K | Finish the current task loop, then hand over; start no new task loop (D-21). |
 | 300K (soft limit) | Stop starting new tasks. Finish or park the current step, then run the handover checklist. |
 | 400K (hard limit) | Handover must be complete. Do no further work in this session. |
 
-Check usage regularly (for example with the session usage tool if available, or by estimating
+Also hand over in the same turn when the owner declines or pauses the next task, or the session
+ends with no task in progress (D-21). After D-21-APPLY (staged in `docs/harness/d21-staging/` until the owner
+copies it), the `Stop` hook `.claude/hooks/handover_stop_check.py` blocks once when the goal prompt's GOAL does not name `nextTask.id` or `branch.working` was
+deleted. Check usage regularly (for example with the session usage tool if available, or by estimating
 from tool output volume). When unsure, hand over early.
 
 Handover checklist:

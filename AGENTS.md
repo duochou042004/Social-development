@@ -74,7 +74,8 @@ Accepted in ADR-0006; details in `docs/harness/README.md`.
 - Prefer the curated docs: `docs/modernization/*`, `docs/ARCHITECTURE.md`,
   `docs/RISK_AND_ISSUES.md`, `docs/DEVELOPMENT_PLAN.md`.
 - Never rely on chat history or session memory across sessions; the repository is the record.
-- At 300K context tokens stop starting new work and hand over; by 400K the handover must be
+- At 250K finish the current task loop and hand over (D-21); at 300K context tokens stop starting
+  new work and hand over; by 400K the handover must be
   complete. Follow the checklist in `docs/modernization/HANDOFF.md` section 1, which ends with a
   goal-mode prompt under 4,000 characters in `docs/modernization/handoff/NEXT_SESSION_GOAL.md`.
 - Agents must not loosen their own sandbox, permissions or hooks; propose such changes to the
