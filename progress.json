@@ -1506,6 +1506,37 @@
           "authorFollowUp": "1: context.tokensUsed 323500 measured with get_usage after the QA verdict (the value at the PR 70 merge was not taken); past the 300K soft limit, so session 6 starts no new work after this merge record"
         }
       ]
+    },
+    "session7": {
+      "independentQA": [
+        {
+          "task": "T1.5",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (independent qa-review session; not the author), pass 1",
+          "headSha": "f7a8f5fb108ca3a3b422dfe27d4ecdb29a3b5e84",
+          "result": "accept",
+          "reRun": "5 files in diff; PyYAML parse: 6 port entries in 5 services all 127.0.0.1; CRLF lines 68/110 unchanged, edited lines kept their endings; dotnet test 232/12/0; web lint and tsc -b exit 0; progress.json valid; no emoji",
+          "scope": "none outside plan; ci.yml service ports are Actions service containers, correctly untouched",
+          "corrections": [
+            "1 (non-blocking) branch.baseCommit should be 1e1aef7",
+            "2 (non-blocking) status notes for R-09 in docs/RISK_AND_ISSUES.md and docs/PROJECT_REVIEW.md:310",
+            "3 (non-blocking) F-22 table row should say fixed T1.5"
+          ],
+          "notVerifiedByQA": "podman-compose config (podman missing in reviewer sandbox; PyYAML used); dotnet build, web build, audits not re-run (no code or dependency change); CI (no gh); live remote reachability",
+          "authorFollowUp": "1-3 applied in f6d9665"
+        },
+        {
+          "task": "T1.5",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "f6d966547d36c0cea2bf8740e1a19eebda0c6988",
+          "result": "accept",
+          "reRun": "f7a8f5f..f6d9665 four files (PROJECT_REVIEW, RISK_AND_ISSUES, AUDIT_FINDINGS, progress.json); docker-compose.yml unchanged; progress.json valid; git diff --check clean; corrections 1-3 verified; pass-1 checks still hold (no code change)",
+          "scope": "none outside plan",
+          "corrections": [],
+          "notVerifiedByQA": "CI on f6d9665 (no gh); podman-compose config; live remote reachability; build and audits not re-run"
+        }
+      ]
     }
   },
   "blockers": [
