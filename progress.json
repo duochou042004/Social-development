@@ -5,59 +5,22 @@
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1, T1.2, T1.3 done (PR 49, 51, 55); next task T1.4",
+    "status": "in progress: T1.1, T1.2, T1.3, T1.4 done (PR 49, 51, 55, 69); next task T1.5",
     "exitGate": "G1 (docs/modernization/ROADMAP.md)",
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/t1-4-ci-report-gates",
+    "working": "chore/handover-session-6",
     "base": "develop",
-    "baseCommit": "0b5876a",
+    "baseCommit": "b968681",
     "committed": true,
-    "note": "T1.4; first commit is the PR 58 merge record",
+    "note": "handover records",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T1.4",
-    "title": "CI gates in report mode; pin toolchains; GitHub Node 20 -> 24",
-    "status": "CI green on 0efa773; QA pass 1 accept with 3 doc corrections applied; QA pass 2 next",
-    "plan": {
-      "scope": "CI and toolchain files only (ROADMAP T1.4, ADR-0005 step 1, F-18, F-25): global.json, .nvmrc, web engines (and its lockfile root entry), GitHub CI Node 24 and SDK 10 where global.json needs it, upload-artifact v4 -> v6 (node24 runtime), a new non-blocking report job, GitLab E2E SDK 10 install; docs README.md and LOCAL_VERIFICATION.md. No product code, no package version change, no schema change, no formatter run.",
-      "files": [
-        "global.json",
-        ".nvmrc",
-        "web/package.json",
-        "web/package-lock.json (root engines only; identical to npm install --package-lock-only output)",
-        ".github/workflows/ci.yml",
-        ".gitlab-ci.yml",
-        "README.md",
-        "docs/runbooks/LOCAL_VERIFICATION.md",
-        "progress.json",
-        "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
-      ],
-      "design": [
-        "global.json 10.0.100 with rollForward latestFeature: the ROADMAP asks for 10.0.1xx, but the reference workstation has SDK 10.0.404 (4xx band); latestPatch would fail locally, latestFeature accepts 10.0.100 and later 10.0 bands and still refuses SDK 8/9/11",
-        "CI keeps dotnet-version 10.0.x (satisfies global.json) instead of global-json-file, so setup-dotnet behaviour with latestFeature does not matter",
-        "report job never fails on a finding: each step runs with set +e, writes its exit code to the job summary and its output to the report-gates artifact, and exits 0; it is not a required check, the three required check names are unchanged",
-        "coverage uses the Code Coverage collector bundled with Microsoft.NET.Test.Sdk 17.11.1 (no new package)",
-        "gitleaks 8.30.1 downloaded with a pinned sha256 (from the release checksums file), dir scan of the checkout, redacted; checkout depth 1, no PR refs (F-29 not fetched)"
-      ],
-      "deferred": [
-        "GitLab report job: GitLab pipelines cannot be run or observed by agents (glab blocked in the sandbox, no pipelines without owner approval); ADR-0005 asks for equivalent checks in both CIs, so this is a follow-up",
-        "web/Dockerfile node:20-alpine and nginx:1.27 (F-18, F-31): image change, not CI; belongs with the T2.2 Dockerfile work or a separate task",
-        "F-33 action SHA pinning: separate finding"
-      ],
-      "tests": "local: dotnet build/test with global.json; npm ci, lint, tsc, build with engines; coverage collector, gitleaks dir and vulnerable listing as the report job runs them; YAML parse. CI: the three required jobs plus the report job on the PR head",
-      "acceptance": [
-        "global.json, .nvmrc and engines exist and local verify passes with them",
-        "GitHub frontend and e2e use Node 24 from .nvmrc; no node20 action runtime left in ci.yml",
-        "report job runs and is green with findings reported (format drift, ImageSharp advisories, coverage)",
-        "required checks Backend (build + test), Frontend (lint + typecheck + build), E2E (Playwright) green on the head",
-        "GitLab E2E installs SDK 10 (not verifiable: no GitLab pipeline run)",
-        "independent QA accept on the PR head"
-      ],
-      "rollback": "revert the PR"
-    }
+    "id": "HANDOVER-6",
+    "title": "Hand session 6 over to session 7; D-21-APPLY committed in the same PR",
+    "status": "D-21 files committed from .claude/, staging folder removed; independent QA and merge of PR 70 next"
   },
   "completed": [
     {
@@ -1311,6 +1274,30 @@
           "date": "2026-12-02",
           "result": "pass",
           "detail": "Backend (build + test), Frontend (lint + typecheck + build), E2E (Playwright), Report gates (non-blocking): all success. Log: .nvmrc resolved to Node 24.22.3; gitleaks tarball sha256 OK; report-gates artifact uploaded (466953 bytes). Runner image ubuntu-26.04. Per-check exit codes are in the job summary, not read (no API for summaries)"
+        },
+        {
+          "cmd": "merge-pr PR 69",
+          "date": "2026-12-02",
+          "result": "merged",
+          "detail": "Merged PR #69 \"ci(t1.4): report-mode gates, pinned toolchains, GitHub Node 24\" into develop (merge commit b968681, https://github.com/duochou042004/Social-development/pull/69). Deleted branch chore/t1-4-ci-report-gates on origin and locally; working copy on develop at b968681. Gates: 4/4 checks pass on e3651a3 (run 46887655099), behind_by 0, CLEAN, verdict_only PASS (ea53fd4..e3651a3). context.tokensUsed 249613 after the merge: handover (250K rule)"
+        },
+        {
+          "cmd": "gh pr list --state open",
+          "date": "2026-12-02",
+          "result": "findings",
+          "detail": "Dependabot PRs 59-68 (npm, /web) opened 2026-12-02 against main, not develop; PR 60 bumps ws 7.5.10 -> 7.5.14 (lockfile resolves 7.5.13 locally per npm audit). Not touched: owner decision"
+        },
+        {
+          "cmd": "D-21-APPLY copy",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "Owner's own copies did not reach this checkout (five checks, including a read outside the sandbox). On the owner's explicit choice the agent typed the exact cp command into the owner's Terminal panel tab c1 (cwd this repository, runs as the owner outside the sandbox). cmp: all five .claude/ targets equal the staged files"
+        },
+        {
+          "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; python3 -I .claude/hooks/test_guard_bash.py; Stop hook on this repo",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "21/21; 307/307; exit 0"
         }
       ],
       "independentQA": [
@@ -1368,6 +1355,20 @@
             "1 (records only) the pass-1 entry above should say the GitLab E2E Node 24 claim was 'not verifiable' (Playwright image Node unconfirmed), not 'not true'; pass-1 criteria object not copied. Recorded here instead of editing the pass-1 entry, so gate 6 (verdict-only diff) still holds"
           ],
           "notVerifiedByQA": "GitHub Actions results (no gh); GitLab pipeline; dotnet format (sandbox pipe refused); local E2E; 'SDK 8 or 9 alone fails' wording"
+        },
+        {
+          "task": "HANDOVER-6 + D-21-APPLY",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (qa-review skill, separate context; not the author)",
+          "headSha": "13cfb8543c04cb41dec0221a220fa6f98068ce22",
+          "result": "accept",
+          "reRun": "14 files in scope; five .claude/ blobs identical to b968681:docs/harness/d21-staging/ (hooks are R100 renames); no other .claude/ change; hook tests 21/21; guard tests 307/307; Stop hook exit 0 on the repo, exit 2 with both reasons on a stale scratch repo, exit 0 with stop_hook_active and on non-JSON stdin; check_handover 5/5 (3782 chars); no d21-staging references outside progress.json evidence; no emoji or secrets; no product, CI or dependency change",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking) progress.json completed[] lacks a T1.4 entry"
+          ],
+          "notVerifiedByQA": "GitHub state (PR 70 CI, PR 69 merge on origin, Dependabot PRs, ruleset); the owner's copy procedure (result checked by blob equality); context.tokensUsed; live loading of the Stop hook (session 7)",
+          "authorFollowUp": "1 deferred to the next merge record (session 7), because gate 6 allows only verdict entries after the reviewed head"
         }
       ]
     }
@@ -1595,7 +1596,7 @@
       "id": "T1.4",
       "title": "CI gates in report mode; pin toolchains; Node 24",
       "phase": "P1",
-      "status": "in progress (session 6)",
+      "status": "done 2026-12-02: PR 69 (merge commit b968681); report job non-blocking; D-23",
       "findings": [
         "F-18",
         "F-25"
@@ -1674,11 +1675,11 @@
     }
   ],
   "nextTask": {
-    "id": "T1.4",
-    "title": "CI report gates and toolchain pins; then D-21-APPLY when the owner has copied the staged files",
-    "spec": "docs/modernization/ROADMAP.md T1.4; docs/adr/0005-quality-and-security-gates.md; docs/harness/d21-staging/README.md"
+    "id": "T1.5",
+    "title": "Bind Compose ports to loopback (F-22); before it: merge the handover PR 70 if still open",
+    "spec": "docs/modernization/ROADMAP.md T1.5"
   },
-  "handoff": "Session 6 merged D-21 in staged form (PR 58, 0b5876a); the owner copy into .claude/ is pending (D-21-APPLY). T1.4 in progress on chore/t1-4-ci-report-gates.",
+  "handoff": "Session 6 merged D-21 (PR 58 staged, applied into .claude/ with PR 70) and T1.4 (PR 69, CI report gates and toolchain pins), then handed over at about 250K context. Next: T1.5. Owner decisions: ws High advisory and Dependabot PRs 59-68 targeting main.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -1753,6 +1754,11 @@
     {
       "date": "2026-12-01",
       "from": "session 5",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-02",
+      "from": "session 6",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ]

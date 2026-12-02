@@ -1,7 +1,9 @@
 # Proposal: enforce the session handover (owner decision needed)
 
-> Status: accepted by the owner 2026-12-02 (D-21); implemented in session 6 (2026-12-02) with
-> the staged files in `docs/harness/d21-staging/` (differences from the draft listed there).
+> Status: accepted by the owner 2026-12-02 (D-21); implemented in session 6 (2026-12-02): staged
+> (PR 58), then copied into `.claude/` by the owner and committed with the session 6 handover
+> (PR 70). Differences from the draft: the GOAL section also ends at OPEN OWNER ITEMS, and the ID
+> match also rejects `T1.3` inside `T1.3.1` or `D-21` inside `D-21-IMPLEMENT`.
 > Originally proposed 2026-12-01 (session 4). The owner applies it: agents cannot edit
 > `.claude/skills/`, `.claude/hooks/` or `.claude/settings.json` (sandbox write protection and the
 > AGENTS.md rule that agents never change their own guards).

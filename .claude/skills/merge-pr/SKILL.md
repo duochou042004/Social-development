@@ -39,16 +39,26 @@ gh pr view <n> --json number,title,url,state,isDraft,baseRefName,headRefName,hea
    A nonzero exit code (8 means checks are pending) means "not green": stop or wait, do not
    treat it as a tool error.
 5. **Up to date and mergeable**: `mergeable` is `MERGEABLE` (`CONFLICTING`: stop; `UNKNOWN`,
-   common right after a push: wait about 10 seconds and read once more, then stop). Do not rely
-   on `mergeStateStatus` for this: GitHub reports `BEHIND` only when branch protection requires
-   up-to-date branches, and protection is off (F-30). Check directly:
+   common right after a push: wait about 10 seconds and read once more, then stop). Since
+   2026-12-02, ruleset `protect-main-develop` (id 28564515, D-15) protects `main` and `develop`:
+   changes only through a pull request, merge commits only, no deletion or force push, and the
+   required checks `Backend (build + test)`, `Frontend (lint + typecheck + build)` and
+   `E2E (Playwright)` with strict mode (the branch must be up to date). GitHub therefore reports
+   `mergeStateStatus` `BEHIND` and refuses the merge of a branch that is behind. Still check
+   directly, because the agent must not rely on the server alone and the ruleset can change:
 
    ```bash
    gh api repos/duochou042004/Social-development/compare/<baseRefName>...<headRefOid> --jq .behind_by
    ```
 
-   It must print `0`. Otherwise run `gh pr update-branch <n>`; that creates a new head, so CI
-   (gate 4) and QA (gate 6) must pass again before merging.
+   It must print `0`, and `mergeStateStatus` must not be `BEHIND`. Otherwise run
+   `gh pr update-branch <n>` (it creates a merge commit on the topic branch); that creates a new
+   head, so CI (gate 4) and QA (gate 6) must pass again before merging. `BLOCKED` usually means
+   required checks are pending or failed, which `update-branch` does not fix: go back to gate 4,
+   or stop and report. If one of the three
+   required check names does not appear in gate 4 for this head, stop and report: a CI change
+   renamed or removed a required job, and the owner must update the ruleset or the job name must
+   be restored (`gh api repos/duochou042004/Social-development/rulesets/28564515` shows the list).
 6. **Fresh independent verdict**: `progress.json` on the pull request head has an `independentQA`
    entry for this task with `result` `accept`, a `reviewer` that is not the author, and `headSha`
    equal to a commit of this pull request that the reviewer checked (not
@@ -118,6 +128,11 @@ One short message, also appended to `progress.json` evidence of the task:
 Merged PR #<n> "<title>" into <base> (merge commit <sha>, <url>).
 Deleted branch <headRefName> on origin and locally; working copy is on <base> at <sha>.
 ```
+
+With the merge record (D-21, `.claude/skills/handover/SKILL.md` "When" and "Steps"): call
+`get_usage` and record `context.tokensUsed` in the merge evidence, and rewrite the GOAL and DONE
+WHEN sections of `docs/modernization/handoff/NEXT_SESSION_GOAL.md` for the new `nextTask`. At
+250K or more, finish the current task loop and hand over instead of starting the next one.
 
 If a gate failed, report instead: the pull request, the gate that failed, and what is needed.
 For a release merged into `main`, remind the owner that tagging and the back-merge into
