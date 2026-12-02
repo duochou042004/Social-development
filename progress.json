@@ -1547,6 +1547,17 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "CI runs on 6e2f0e6; Release and image build with the real key"
+        },
+        {
+          "task": "HANDOVER-7B",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent resumed (not the author)",
+          "headSha": "03d97840f4a789c47e5199f4e5c3bc8b4a122b3a",
+          "result": "accept",
+          "reRun": "3 files in ac10b4a..03d9784; progress.json valid; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3817 bytes, 16 paths exist; develop at ac10b4a; Debug build 0 errors 1 license warning; Debug tests 232/12/0; no emoji, key referenced by name only",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "gh facts (CI run 46905356656, secret list, PR 74 state) and the get_usage value"
         }
       ]
     }
