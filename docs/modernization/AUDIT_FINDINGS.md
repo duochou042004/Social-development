@@ -42,7 +42,7 @@
 | F-19 | Medium | High | Maintainability | Deprecated/unmaintained packages: FluentValidation.AspNetCore (deprecated), AspNetCoreRateLimit (last release 2022), xunit v2 (legacy) | **New** |
 | F-20 | Medium | High | Operations | Migrations/index creation at startup; no backup/restore/rollback runbook | R-10 |
 | F-21 | Medium | High | Testing | No direct tests for MessageService, ChatHub, GroupService, ChannelService; EF InMemory; no frontend unit tests | R-17 |
-| F-22 | Medium | High | Local security | Compose publishes SQL/Mongo/Redis/MinIO on all interfaces with known defaults | R-09 (re-rated, see note) |
+| F-22 | Medium | High | Local security | Compose publishes SQL/Mongo/Redis/MinIO on all interfaces with known defaults (fixed T1.5) | R-09 (re-rated, see note) |
 | F-23 | Medium | High | Lifecycle | Media/token/invite cleanup, anonymous media URLs, N+1 queries, no outbox, no telemetry, container hardening | R-11..R-15, R-18..R-21 (unchanged) |
 | F-24 | Low | Medium | Accessibility | Only 5 of 42 component/page files use any ARIA/role attribute; no automated a11y check | **New** |
 | F-25 | Low | High | Hygiene | `dotnet format` 36 diagnostics; 87 `console.*` calls in SPA; emoji in logs contrary to repository rules | R-22 (updated) |
@@ -342,6 +342,11 @@ files; integration factory uses EF InMemory), R-09 (Compose ports `1433`, `27017
 Note on F-22: the earlier register rated R-09 High. This assessment rates it Medium because it
 affects developer machines only and the credentials are documented local defaults; the fix is
 still trivial and should be done early.
+
+**Status (2026-12-02)**: fixed in T1.5. `docker-compose.yml` binds SQL Server `1433`, MongoDB
+`27017`, Redis `6379` and MinIO `9000`/`9001` to `127.0.0.1` (ClamAV `3310` already was);
+`podman-compose config` parses the file. The documented local default credentials remain and are
+now reachable from the host only.
 
 ## Low
 

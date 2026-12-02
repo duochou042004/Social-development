@@ -108,6 +108,10 @@ The compose stack starts:
 - Redis on `localhost:6379`.
 - MinIO S3 API on `localhost:9000` and console on `localhost:9001`.
 
+All published ports are bound to `127.0.0.1` (loopback), so the stack is not reachable from
+other machines. Remote access needs an explicit change to the `ports` entries plus a firewall,
+TLS and non-default credentials; do not commit such a change.
+
 ClamAV is intentionally an opt-in local profile because loading its signature
 database requires substantial memory. To exercise the Production upload
 security path locally:

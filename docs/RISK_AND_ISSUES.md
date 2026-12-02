@@ -287,6 +287,9 @@ Acceptance:
 - Default Compose listeners are loopback-only.
 - A remote-host port scan cannot reach the services.
 
+Status (2026-12-02): Compose listeners bound to `127.0.0.1` in T1.5 (F-22); see
+`docs/modernization/AUDIT_FINDINGS.md`. A remote port scan was not run.
+
 ### R-10 — Unsafe production data-change/recovery posture
 
 Evidence:
