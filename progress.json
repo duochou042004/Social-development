@@ -1355,6 +1355,19 @@
           ],
           "notVerifiedByQA": "GitHub Actions results (no gh); GitLab pipeline; dotnet format (sandbox pipe refused); 'SDK 8 or 9 alone fails' wording (only SDK 10 installed); local E2E",
           "authorFollowUp": "1-3 applied (3: LOCAL_VERIFICATION note and RISK_DECISION_LOG D-23)"
+        },
+        {
+          "task": "T1.4",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "ea53fd4c6202033cf0e19428ae0eea8971edafb7",
+          "result": "accept",
+          "reRun": "0efa773..ea53fd4 three files (LOCAL_VERIFICATION, RISK_DECISION_LOG, progress.json); corrections 1-3 verified; D-20..D-23 rows 6 columns; progress.json valid; check_handover exit 0 (prompt 3812); staged hook exit 0; Test.Sdk 17.11.1 confirms the bundled collector",
+          "scope": "none",
+          "corrections": [
+            "1 (records only) the pass-1 entry above should say the GitLab E2E Node 24 claim was 'not verifiable' (Playwright image Node unconfirmed), not 'not true'; pass-1 criteria object not copied. Recorded here instead of editing the pass-1 entry, so gate 6 (verdict-only diff) still holds"
+          ],
+          "notVerifiedByQA": "GitHub Actions results (no gh); GitLab pipeline; dotnet format (sandbox pipe refused); local E2E; 'SDK 8 or 9 alone fails' wording"
         }
       ]
     }
