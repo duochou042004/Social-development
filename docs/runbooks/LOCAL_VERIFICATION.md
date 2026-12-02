@@ -19,7 +19,10 @@ data or remote state. Run from the repository root.
   build fails with "No Six Labors license found"; a Debug build only warns, so without the key
   run the backend steps below with `--configuration Debug`. CI reads the GitHub Actions secret
   or GitLab CI variable of the same name; image builds take it as a build secret (see the
-  comment at the top of `src/MessagingApp.Api/Dockerfile`).
+  comment at the top of `src/MessagingApp.Api/Dockerfile`). On GitLab, a variable marked
+  Protected reaches only protected branches and tags, so topic-branch and merge request
+  pipelines would fail the Release build; keep it masked but not protected, or protect the
+  topic branches.
 - Optional scanners: gitleaks, trivy, semgrep, osv-scanner (versions in
   `docs/modernization/BASELINE_2026-11-30.md`, "Environment update").
 
@@ -120,12 +123,15 @@ podman run -d --name e2e-redis -p 127.0.0.1:6379:6379 docker.io/library/redis:7.
    preferred, build and run the API image so the tests hit the real .NET 8 runtime:
 
 ```bash
-podman build -f src/MessagingApp.Api/Dockerfile -t localhost/messaging-api:local .
+podman build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t localhost/messaging-api:local .
 ```
 
 ```bash
 podman run -d --name e2e-api --network host --env-file "$E2E_ENV_FILE" localhost/messaging-api:local
 ```
+
+   The image build needs `SIXLABORS_LICENSE_KEY` exported (Release publish, D-22); without the
+   key use the `dotnet run` path above instead.
 
    `$E2E_ENV_FILE` is a file outside the repository holding the CI `e2e` env block as plain
    `KEY=value` lines without quotes (the CI values are quoted YAML; drop the quotes)

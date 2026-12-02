@@ -111,6 +111,18 @@
         "result": "findings",
         "detail": "no repository secrets listed yet; push held until SIXLABORS_LICENSE_KEY appears, otherwise the required Backend Release build fails"
       }
+    ],
+    "qa": [
+      {
+        "pass": 1,
+        "head": "d4f1c8f",
+        "reviewer": "verifier subagent",
+        "result": "accept (conditional on green CI with the secret)",
+        "corrections": "1 runbook E2E podman build needs --secret (applied); 2 GitLab protected-variable caveat (applied in the runbook); 3 owner proposal: .claude/skills/verify steps 2-3 need a Debug fallback note when the key is absent (agents cannot edit .claude/; recorded under proposals)"
+      }
+    ],
+    "ownerProposals": [
+      "Add to .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (as docs/runbooks/LOCAL_VERIFICATION.md says); Release evidence then comes from CI"
     ]
   },
   "completed": [
