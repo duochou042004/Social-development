@@ -1482,6 +1482,20 @@
           "scope": "none outside plan",
           "corrections": [],
           "notVerifiedByQA": "CI on f6d9665 (no gh); podman-compose config; live remote reachability; build and audits not re-run"
+        },
+        {
+          "task": "HANDOVER-7",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent resumed (not the author)",
+          "headSha": "5ac729e5288dea353c50c6650925f57408b04a98",
+          "result": "accept",
+          "reRun": "3 files in ed94ef8..5ac729e; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3996 bytes; 13 prompt paths exist; develop = ed94ef8; dotnet test 232/12/0; progress.json valid; no emoji",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, no change) T1.5 QA verdicts: kept in evidence.session7.independentQA entries 1-2",
+            "2 (non-blocking) prompt is 4 bytes under the limit; shorten before any future edit"
+          ],
+          "notVerifiedByQA": "gh facts (PR 72 merge, CI on e4dc503) and the get_usage value"
         }
       ]
     }
