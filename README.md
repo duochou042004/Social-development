@@ -76,8 +76,10 @@ Social-development
 
 - .NET SDK 10. The API still targets .NET 8 (out of support since 2026-11-10; migration to
   .NET 10 LTS is planned in `docs/modernization/ROADMAP.md`), but the test project targets
-  .NET 10, so a full solution build and test run needs the .NET 10 SDK.
-- Node.js 24 LTS recommended (Node 20 reached end of life on 2026-04-30).
+  .NET 10, so a full solution build and test run needs the .NET 10 SDK (pinned by
+  `global.json`; the .NET 8 runtime is still needed to run the API).
+- Node.js 24 LTS (pinned by `.nvmrc`, `engines` in `web/package.json`; Node 20 reached end of
+  life on 2026-04-30).
 - Docker and Docker Compose.
 - Git.
 

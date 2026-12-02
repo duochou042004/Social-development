@@ -13,17 +13,51 @@
     "working": "chore/t1-4-ci-report-gates",
     "base": "develop",
     "baseCommit": "0b5876a",
-    "committed": false,
+    "committed": true,
     "note": "T1.4; first commit is the PR 58 merge record",
-    "uncommitted": [
-      "progress.json",
-      "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
-    ]
+    "uncommitted": []
   },
   "currentTask": {
     "id": "T1.4",
     "title": "CI gates in report mode; pin toolchains; GitHub Node 20 -> 24",
-    "status": "in progress: plan written"
+    "status": "implemented and verified locally; CI on the PR head and independent QA next",
+    "plan": {
+      "scope": "CI and toolchain files only (ROADMAP T1.4, ADR-0005 step 1, F-18, F-25): global.json, .nvmrc, web engines (and its lockfile root entry), GitHub CI Node 24 and SDK 10 where global.json needs it, upload-artifact v4 -> v6 (node24 runtime), a new non-blocking report job, GitLab E2E SDK 10 install; docs README.md and LOCAL_VERIFICATION.md. No product code, no package version change, no schema change, no formatter run.",
+      "files": [
+        "global.json",
+        ".nvmrc",
+        "web/package.json",
+        "web/package-lock.json (root engines only; identical to npm install --package-lock-only output)",
+        ".github/workflows/ci.yml",
+        ".gitlab-ci.yml",
+        "README.md",
+        "docs/runbooks/LOCAL_VERIFICATION.md",
+        "progress.json",
+        "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+      ],
+      "design": [
+        "global.json 10.0.100 with rollForward latestFeature: the ROADMAP asks for 10.0.1xx, but the reference workstation has SDK 10.0.404 (4xx band); latestPatch would fail locally, latestFeature accepts 10.0.100 and later 10.0 bands and still refuses SDK 8/9/11",
+        "CI keeps dotnet-version 10.0.x (satisfies global.json) instead of global-json-file, so setup-dotnet behaviour with latestFeature does not matter",
+        "report job never fails on a finding: each step runs with set +e, writes its exit code to the job summary and its output to the report-gates artifact, and exits 0; it is not a required check, the three required check names are unchanged",
+        "coverage uses the Code Coverage collector bundled with Microsoft.NET.Test.Sdk 17.11.1 (no new package)",
+        "gitleaks 8.30.1 downloaded with a pinned sha256 (from the release checksums file), dir scan of the checkout, redacted; checkout depth 1, no PR refs (F-29 not fetched)"
+      ],
+      "deferred": [
+        "GitLab report job: GitLab pipelines cannot be run or observed by agents (glab blocked in the sandbox, no pipelines without owner approval); ADR-0005 asks for equivalent checks in both CIs, so this is a follow-up",
+        "web/Dockerfile node:20-alpine and nginx:1.27 (F-18, F-31): image change, not CI; belongs with the T2.2 Dockerfile work or a separate task",
+        "F-33 action SHA pinning: separate finding"
+      ],
+      "tests": "local: dotnet build/test with global.json; npm ci, lint, tsc, build with engines; coverage collector, gitleaks dir and vulnerable listing as the report job runs them; YAML parse. CI: the three required jobs plus the report job on the PR head",
+      "acceptance": [
+        "global.json, .nvmrc and engines exist and local verify passes with them",
+        "GitHub frontend and e2e use Node 24 from .nvmrc; no node20 action runtime left in ci.yml",
+        "report job runs and is green with findings reported (format drift, ImageSharp advisories, coverage)",
+        "required checks Backend (build + test), Frontend (lint + typecheck + build), E2E (Playwright) green on the head",
+        "GitLab E2E installs SDK 10 (not verifiable: no GitLab pipeline run)",
+        "independent QA accept on the PR head"
+      ],
+      "rollback": "revert the PR"
+    }
   },
   "completed": [
     {
@@ -1211,6 +1245,66 @@
           "command": "merge-pr PR 58",
           "result": "merged",
           "notes": "Merged PR #58 \"chore(harness): D-21 handover enforcement (staged Stop hook, skill trigger, merge-pr gate 5)\" into develop (merge commit 0b5876a, https://github.com/duochou042004/Social-development/pull/58). Deleted branch chore/d21-handover-enforcement on origin and locally; working copy on develop at 0b5876a. Gates: 3/3 checks pass on 18d3695, behind_by 0, CLEAN, verdict_only PASS (6660f9c..18d3695). context.tokensUsed 203330 after the merge"
+        },
+        {
+          "cmd": "dotnet --version (with global.json)",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "10.0.404 resolved under 10.0.100 latestFeature"
+        },
+        {
+          "cmd": "dotnet restore MessagingApp.sln -m:1",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "exit 0"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "exit 0; 0 errors, 6 warnings, all NU1902/NU1903 ImageSharp 3.1.12 (E-01, unchanged)"
+        },
+        {
+          "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "exit 0; 232 passed, 12 skipped, 0 failed"
+        },
+        {
+          "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
+          "date": "2026-12-02",
+          "result": "findings",
+          "detail": "only SixLabors.ImageSharp 3.1.12 High (E-01 until 2027-03-01, T1.7); unchanged"
+        },
+        {
+          "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build (Node 26.13.1 locally; engines >=24)",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "all exit 0; 290 packages, no EBADENGINE; 1896 modules"
+        },
+        {
+          "cmd": "cd web && npm audit --omit=dev",
+          "date": "2026-12-02",
+          "result": "findings",
+          "detail": "1 High: ws 7.0.0-7.5.13 GHSA-37g9-w4hg-h9qr, fix available. New advisory since 2026-12-01 (0 then); the lockfile dependency entries are unchanged by T1.4 (root engines only), so develop has it too. Not fixed here (T1.4 bumps no dependency); new patch task needed before G1"
+        },
+        {
+          "cmd": "report-job commands locally: dotnet test --collect \"Code Coverage;Format=cobertura\"; gitleaks dir . --redact; per-project vulnerable listing count",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "coverage line-rate 0.249 (232 passed); gitleaks no leaks; listing format matches the '   >' count. dotnet format not run locally (crashes in the sandbox, HANDOFF section 2); runs in CI"
+        },
+        {
+          "cmd": "python3 yaml.safe_load ci.yml and .gitlab-ci.yml",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "both parse; GitHub jobs backend, frontend, e2e, report; required check names unchanged"
+        },
+        {
+          "cmd": "npm install --package-lock-only on a scratch copy",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "lockfile identical to the hand edit (root engines only)"
         }
       ],
       "independentQA": [
@@ -1593,6 +1687,11 @@
       "status": "done 2026-11-30 (independent QA accept pass 2; widening verification QA in evidence.session3.independentQA): owner decisions recorded (D-10); folder deleted; section 3 widening applied by the owner and verified; user tier not applied",
       "spec": "docs/modernization/HANDOFF.md#h-4-claude-code-settings-from-claude-setting-setup",
       "evidence": ".claude/settings.json, docs/harness/CLAUDE_CODE_SETTINGS.md, D-10"
+    },
+    {
+      "id": "NPM-WS-2026-12",
+      "title": "ws 7.x High advisory GHSA-37g9-w4hg-h9qr in the web production tree (found 2026-12-02 during T1.4 verify): lockfile-only patch to a fixed ws 7.x, same loop as T1.1",
+      "status": "proposed; needs a task ID and owner go-ahead (G1 requires zero High or a documented exception)"
     }
   ],
   "handoffHistory": [

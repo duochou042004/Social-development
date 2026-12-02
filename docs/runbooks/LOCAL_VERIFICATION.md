@@ -5,8 +5,16 @@ data or remote state. Run from the repository root.
 
 ## Prerequisites
 
-- .NET SDK 10.0.x (required by the test project even while the API targets .NET 8).
-- Node.js 24 LTS (CI GitHub currently uses 20, GitLab 24; prefer 24).
+- .NET SDK 10.0.x (required by the test project even while the API targets .NET 8), pinned
+  by `global.json`: 10.0.100 or any later 10.0 feature band (`rollForward: latestFeature`), so
+  an SDK 8 or 9 alone fails with "A compatible .NET SDK was not found". The .NET 8 runtime is
+  still needed to run the API.
+- Node.js 24 (`.nvmrc`; `web/package.json` `engines.node` is `>=24`, so older Node only warns
+  with EBADENGINE). GitHub and GitLab CI both use Node 24.
+
+The non-blocking report gates of ADR-0005 (format drift, NuGet and npm advisories, gitleaks,
+coverage) run in the GitHub job "Report gates (non-blocking)"; its job summary lists each exit
+code and the `report-gates` artifact holds the outputs. No finding fails that job.
 - Podman 5.x (rootless) for E2E, image builds and provider-backed checks. Docker is not
   installed on the reference workstation; `docker` commands below have Podman equivalents.
 - Optional scanners: gitleaks, trivy, semgrep, osv-scanner (versions in
