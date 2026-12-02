@@ -10,17 +10,17 @@
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/handover-session-6",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "b968681",
+    "baseCommit": "6cceab1",
     "committed": true,
-    "note": "handover records",
+    "note": "Session 7 starts on develop after this merge record (PR for chore/record-pr-70-merge) is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
     "uncommitted": []
   },
   "currentTask": {
     "id": "HANDOVER-6",
-    "title": "Hand session 6 over to session 7; D-21-APPLY committed in the same PR",
-    "status": "D-21 files committed from .claude/, staging folder removed; independent QA and merge of PR 70 next"
+    "title": "Hand session 6 over to session 7",
+    "status": "done: PR 70 merged (6cceab1); merge record on chore/record-pr-70-merge"
   },
   "completed": [
     {
@@ -78,6 +78,31 @@
       "summary": "Characterization tests (test-only) under tests/MessagingApp.Tests/Characterization: in-memory Mongo fake, recording SignalR fakes, EF InMemory. 45 new passing tests for MessageService, ChatHub send/read/forward and GroupService remove/ban; 12 skipped tests name F-04, F-05, F-06, F-07, F-13, F-14, F-15 and fail when un-skipped (the two F-05 tests must be rewired to the T3.3 SignalR seam first). 232 passed / 12 skipped. Independent QA reject at 4b3e537, accept at 38fb7f4; CI incl. E2E green; merged as PR 55.",
       "artifacts": [
         "tests/MessagingApp.Tests/Characterization/"
+      ]
+    },
+    {
+      "id": "T1.4",
+      "date": "2026-12-02",
+      "summary": "CI report-mode gates (job 'Report gates (non-blocking)': dotnet format, NuGet vulnerable, npm audit, gitleaks 8.30.1 sha256-pinned, coverage via the Test SDK collector), global.json 10.0.100 latestFeature, .nvmrc 24, web engines >=24, GitHub Node 20 -> 24, upload-artifact v6, GitLab E2E SDK 10; choices in D-23. Independent QA accept at 0efa773 and ea53fd4; CI green; merged as PR 69 (b968681).",
+      "artifacts": [
+        "global.json",
+        ".nvmrc",
+        ".github/workflows/ci.yml",
+        ".gitlab-ci.yml",
+        "web/package.json",
+        "docs/runbooks/LOCAL_VERIFICATION.md"
+      ]
+    },
+    {
+      "id": "D-21",
+      "date": "2026-12-02",
+      "summary": "Handover enforcement: Stop hook .claude/hooks/handover_stop_check.py (21 tests), handover skill trigger table (250K, owner pause, merge-record rule), merge-pr gate 5 for ruleset 28564515. Staged in PR 58 (0b5876a), copied into .claude/ by the owner and committed with PR 70 (6cceab1). The hook flagged the deleted handover branch on the first stop after PR 70.",
+      "artifacts": [
+        ".claude/hooks/handover_stop_check.py",
+        ".claude/hooks/test_handover_stop_check.py",
+        ".claude/skills/handover/SKILL.md",
+        ".claude/skills/merge-pr/SKILL.md",
+        ".claude/settings.json"
       ]
     }
   ],
@@ -1298,6 +1323,18 @@
           "date": "2026-12-02",
           "result": "pass",
           "detail": "21/21; 307/307; exit 0"
+        },
+        {
+          "cmd": "merge-pr PR 70",
+          "date": "2026-12-02",
+          "result": "merged",
+          "detail": "Merged PR #70 \"chore(handover): session 6 handover; apply D-21 into .claude/ (Stop hook live)\" into develop (merge commit 6cceab1, https://github.com/duochou042004/Social-development/pull/70). Deleted branch chore/handover-session-6 on origin and locally; working copy on develop at 6cceab1. Gates: 4/4 checks pass on 9c2ec02, behind_by 0, CLEAN, verdict_only PASS (13cfb85..9c2ec02)"
+        },
+        {
+          "cmd": "Stop hook (live) on the first stop after PR 70",
+          "date": "2026-12-02",
+          "result": "blocked as designed",
+          "detail": "exit 2: branch.working=chore/handover-session-6 no longer exists (current: develop). Fixed by this merge record (branch.working develop)"
         }
       ],
       "independentQA": [
@@ -1676,7 +1713,7 @@
   ],
   "nextTask": {
     "id": "T1.5",
-    "title": "Bind Compose ports to loopback (F-22); before it: merge the handover PR 70 if still open",
+    "title": "Bind Compose ports to loopback (F-22)",
     "spec": "docs/modernization/ROADMAP.md T1.5"
   },
   "handoff": "Session 6 merged D-21 (PR 58 staged, applied into .claude/ with PR 70) and T1.4 (PR 69, CI report gates and toolchain pins), then handed over at about 250K context. Next: T1.5. Owner decisions: ws High advisory and Dependabot PRs 59-68 targeting main.",
