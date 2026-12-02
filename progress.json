@@ -10,17 +10,48 @@
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/github-settings-d15-d17",
+    "working": "chore/d21-handover-enforcement",
     "base": "develop",
-    "baseCommit": "4138564",
+    "baseCommit": "8b47b01",
     "committed": true,
-    "note": "D-15/D-17 applied and verified; T1.7 path (D-22); D-21 accepted.",
+    "note": "D-21 implementation. .claude/ is read-only in the sandbox; the files are staged under docs/harness/d21-staging/ for the owner to copy.",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "D-15-D-17-APPLY",
-    "title": "Apply and verify GitHub protection and security settings (owner instruction 2026-12-02); record T1.7 choice and D-21 acceptance",
-    "status": "settings applied and read back; records written; independent QA, PR and merge-pr follow"
+    "id": "D-21-IMPLEMENT",
+    "title": "Implement D-21 handover enforcement (docs/harness/HANDOVER_TRIGGER_PROPOSAL.md) and update merge-pr gate 5",
+    "status": "staged files committed; waiting for the owner to copy them into .claude/ (docs/harness/d21-staging/README.md)",
+    "plan": {
+      "scope": "handover Stop hook and its tests; handover SKILL.md trigger table and merge-record rule; merge-pr SKILL.md gate 5 (ruleset 28564515 active) and merge-record step; settings.json Stop registration; HANDOFF.md section 1 thresholds; records. No product code, CI or dependency change.",
+      "files": [
+        "docs/harness/d21-staging/ (staged copies of the .claude/ targets, removed once the owner has copied them)",
+        ".claude/hooks/handover_stop_check.py",
+        ".claude/hooks/test_handover_stop_check.py",
+        ".claude/skills/handover/SKILL.md",
+        ".claude/skills/merge-pr/SKILL.md",
+        ".claude/settings.json",
+        "docs/harness/HANDOVER_TRIGGER_PROPOSAL.md (status line)",
+        "docs/modernization/HANDOFF.md",
+        "docs/modernization/RISK_DECISION_LOG.md",
+        "AGENTS.md",
+        "progress.json"
+      ],
+      "sandbox": "Bash writes to .claude/hooks are refused (read-only file system, checked 2026-12-02). Not worked around: the exact files are staged in the repository and the owner copies them outside the sandbox with the commands in docs/harness/d21-staging/README.md.",
+      "deviationsFromProposal": [
+        "GOAL section ends at OPEN OWNER DECISIONS or OPEN OWNER ITEMS (the session 5 prompt used ITEMS; the draft only knew DECISIONS, so owner items would have counted as GOAL text)",
+        "nextTask.id must be one task ID (the session 5 value 'D-21-IMPLEMENT then T1.4' could never match as a whole word); written into the handover skill"
+      ],
+      "tests": "test_handover_stop_check.py covers every row of proposal section 4 plus the OPEN OWNER ITEMS boundary",
+      "acceptance": [
+        "staged hook passes its test file",
+        "staged SKILL.md changes match proposal section 2 and gate 5 states the ruleset facts",
+        "settings.json registration matches proposal section 3",
+        "after the owner copies: same tests pass from .claude/hooks, git diff limited to the planned files",
+        "independent QA accept on the PR head"
+      ],
+      "rollback": "remove the Stop entry from .claude/settings.json; revert the PR",
+      "liveCheck": "proposal rollout step 4 needs a session that loaded the new settings; recorded as not run until then"
+    }
   },
   "completed": [
     {
@@ -1165,6 +1196,42 @@
           "notVerifiedByQA": "all GitHub state (gh denied); owner instructions"
         }
       ]
+    },
+    "session6": {
+      "date": "2026-12-02",
+      "checks": [
+        {
+          "command": "handover record verification (docs/harness/README.md section 4)",
+          "result": "pass",
+          "notes": "git status shows only sandbox masks; branch.uncommitted empty; PR 57 merged (develop 8b47b01); files named in the goal prompt exist. Stale: branch.working named the deleted chore/github-settings-d15-d17 and nextTask.id was not a single ID (both found by reading; the hook in this task would flag them)"
+        },
+        {
+          "command": "dotnet build tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false; dotnet test --no-build",
+          "result": "pass",
+          "notes": "0 errors; 232 passed, 12 skipped, 0 failed (matches recorded)"
+        },
+        {
+          "command": "gh api repos/duochou042004/Social-development/rulesets/28564515",
+          "result": "read",
+          "notes": "active on main and develop: deletion, non_fast_forward, pull_request (merge only, 0 approvals), required_status_checks strict=true: Backend (build + test), Frontend (lint + typecheck + build), E2E (Playwright)"
+        },
+        {
+          "command": "python3 -I docs/harness/d21-staging/hooks/test_handover_stop_check.py",
+          "result": "pass",
+          "notes": "21/21"
+        },
+        {
+          "command": "staged hook against this repository (nextTask.id D-21-IMPLEMENT)",
+          "result": "blocked as designed",
+          "notes": "exit 2: GOAL does not name nextTask D-21-IMPLEMENT; nextTask.id then set to D-21"
+        },
+        {
+          "command": "touch .claude/hooks/probe",
+          "result": "refused",
+          "notes": "Read-only file system (sandbox); files staged for the owner instead"
+        }
+      ],
+      "independentQA": []
     }
   },
   "blockers": [
@@ -1469,9 +1536,8 @@
     }
   ],
   "nextTask": {
-    "id": "D-21-IMPLEMENT then T1.4",
-    "title": "Implement D-21 handover enforcement as proposed (owner authorized 2026-12-02), then T1.4 CI report gates and toolchain pins",
-    "precondition": "D-21 accepted; .claude/ files are write-protected inside the sandbox, so a step the sandbox refuses goes to the owner with the exact change",
+    "id": "D-21",
+    "title": "Finish D-21, then T1.4 CI report gates and toolchain pins",
     "spec": "docs/harness/HANDOVER_TRIGGER_PROPOSAL.md; docs/modernization/ROADMAP.md T1.4"
   },
   "handoff": "Session 5 merged T1.3 (PR 55) and, on the owner's instruction, applied and verified D-15/D-17 (ruleset 28564515, merge commits only, Dependabot, secret scanning, push protection); K-13/K-15/K-16 closed. T1.7 path chosen (D-22, license key; the owner obtains it). Next: implement D-21 (owner authorized), then T1.4.",

@@ -1,6 +1,8 @@
 # Proposal: enforce the session handover (owner decision needed)
 
-> Status: proposed 2026-12-01 (session 4). The owner applies it: agents cannot edit
+> Status: accepted by the owner 2026-12-02 (D-21); implemented in session 6 (2026-12-02) with
+> the staged files in `docs/harness/d21-staging/` (differences from the draft listed there).
+> Originally proposed 2026-12-01 (session 4). The owner applies it: agents cannot edit
 > `.claude/skills/`, `.claude/hooks/` or `.claude/settings.json` (sandbox write protection and the
 > AGENTS.md rule that agents never change their own guards).
 
