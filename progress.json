@@ -1406,6 +1406,20 @@
           ],
           "notVerifiedByQA": "GitHub state (PR 70 CI, PR 69 merge on origin, Dependabot PRs, ruleset); the owner's copy procedure (result checked by blob equality); context.tokensUsed; live loading of the Stop hook (session 7)",
           "authorFollowUp": "1 deferred to the next merge record (session 7), because gate 6 allows only verdict entries after the reviewed head"
+        },
+        {
+          "task": "MERGE-RECORD-PR-70",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author)",
+          "headSha": "e5fee2a0991ffc7f6f9f38a0c9d4f5c8a860665e",
+          "result": "accept",
+          "reRun": "one commit on 6cceab1, two files; merge parents verified (6cceab1, b968681, 0b5876a); progress.json valid; completed T1.4 and D-21 accurate; Stop hook exit 0; check_handover 5 PASS plus the expected branch.working=develop FAIL until merge; prompt 3766",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking) PR 70 merge evidence lacks context.tokensUsed"
+          ],
+          "notVerifiedByQA": "GitHub state (gh denied); live hook block (past runtime event); check_handover on develop after merge",
+          "authorFollowUp": "1: context.tokensUsed 323500 measured with get_usage after the QA verdict (the value at the PR 70 merge was not taken); past the 300K soft limit, so session 6 starts no new work after this merge record"
         }
       ]
     }
