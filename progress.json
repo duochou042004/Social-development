@@ -1236,7 +1236,20 @@
           "notes": "four checks 2026-12-02: .claude/hooks has only guard_bash.py and its tests; Read tool outside the sandbox confirms; Terminal panel shows no command"
         }
       ],
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "D-21-IMPLEMENT",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (qa-review skill, separate context; not the author), pass 1",
+          "headSha": "81acbde08e3fbbda9d2c3244fb1515c27435c6c3",
+          "result": "accept",
+          "reRun": "staged hook tests 21/21; five mutations each caught by one case; extra inputs (CRLF, parentheses, no CLAUDE_PROJECT_DIR, detached HEAD, non-object event) exit 0; hook on the real repo exit 0; settings diff only the Stop entry; SKILL.md diffs match proposal section 2 and gate 5; progress.json valid; no emoji or secrets",
+          "scope": "none",
+          "corrections": "1 HANDOFF section 1 described the hook as active. 2 RISK_DECISION_LOG D-21 'then committed' ambiguous. 3 progress.json handoff stale. 4 staged merge-pr gate 5 sent BLOCKED to update-branch. 5 (reminder) the merge record must set nextTask.id to one ID and rewrite GOAL/DONE WHEN; prompt HANDOVER should name the 250K rule. All non-blocking",
+          "notVerifiedByQA": "ruleset contents and PR/CI state (gh denied); Stop hook exit-2 behaviour live (needs D-21-APPLY); D-21-APPLY",
+          "authorFollowUp": "1-4 applied; 5 goes into the PR 58 merge record"
+        }
+      ]
     }
   },
   "blockers": [
@@ -1545,7 +1558,7 @@
     "title": "Merge the staged D-21 pull request; then T1.4 CI report gates and toolchain pins; D-21-APPLY when the owner has copied the files",
     "spec": "docs/harness/d21-staging/README.md; docs/modernization/ROADMAP.md T1.4"
   },
-  "handoff": "Session 5 merged T1.3 (PR 55) and, on the owner's instruction, applied and verified D-15/D-17 (ruleset 28564515, merge commits only, Dependabot, secret scanning, push protection); K-13/K-15/K-16 closed. T1.7 path chosen (D-22, license key; the owner obtains it). Next: implement D-21 (owner authorized), then T1.4.",
+  "handoff": "Session 6 implemented D-21 in staged form (docs/harness/d21-staging/, PR 58); the owner copy into .claude/ is pending (D-21-APPLY). Next: merge PR 58, then T1.4; D-21-APPLY when the owner has copied the files.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",

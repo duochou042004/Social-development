@@ -15,8 +15,8 @@ Thresholds (context window 1M tokens per session):
 | 400K (hard limit) | Handover must be complete. Do no further work in this session. |
 
 Also hand over in the same turn when the owner declines or pauses the next task, or the session
-ends with no task in progress (D-21). The `Stop` hook `.claude/hooks/handover_stop_check.py`
-blocks once when the goal prompt's GOAL does not name `nextTask.id` or `branch.working` was
+ends with no task in progress (D-21). After D-21-APPLY (staged in `docs/harness/d21-staging/` until the owner
+copies it), the `Stop` hook `.claude/hooks/handover_stop_check.py` blocks once when the goal prompt's GOAL does not name `nextTask.id` or `branch.working` was
 deleted. Check usage regularly (for example with the session usage tool if available, or by estimating
 from tool output volume). When unsure, hand over early.
 

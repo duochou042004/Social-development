@@ -51,9 +51,11 @@ gh pr view <n> --json number,title,url,state,isDraft,baseRefName,headRefName,hea
    gh api repos/duochou042004/Social-development/compare/<baseRefName>...<headRefOid> --jq .behind_by
    ```
 
-   It must print `0`, and `mergeStateStatus` must not be `BEHIND` or `BLOCKED`. Otherwise run
+   It must print `0`, and `mergeStateStatus` must not be `BEHIND`. Otherwise run
    `gh pr update-branch <n>` (it creates a merge commit on the topic branch); that creates a new
-   head, so CI (gate 4) and QA (gate 6) must pass again before merging. If one of the three
+   head, so CI (gate 4) and QA (gate 6) must pass again before merging. `BLOCKED` usually means
+   required checks are pending or failed, which `update-branch` does not fix: go back to gate 4,
+   or stop and report. If one of the three
    required check names does not appear in gate 4 for this head, stop and report: a CI change
    renamed or removed a required job, and the owner must update the ruleset or the job name must
    be restored (`gh api repos/duochou042004/Social-development/rulesets/28564515` shows the list).
