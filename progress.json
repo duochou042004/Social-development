@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "D-21-IMPLEMENT",
     "title": "Implement D-21 handover enforcement (docs/harness/HANDOVER_TRIGGER_PROPOSAL.md) and update merge-pr gate 5",
-    "status": "staged files committed; waiting for the owner to copy them into .claude/ (docs/harness/d21-staging/README.md)",
+    "status": "staged implementation complete; owner copy into .claude/ not done after four requests (2026-12-02), so the staged form is merged first and the copy follows in a separate pull request (D-21-APPLY)",
     "plan": {
       "scope": "handover Stop hook and its tests; handover SKILL.md trigger table and merge-record rule; merge-pr SKILL.md gate 5 (ruleset 28564515 active) and merge-record step; settings.json Stop registration; HANDOFF.md section 1 thresholds; records. No product code, CI or dependency change.",
       "files": [
@@ -43,11 +43,11 @@
       ],
       "tests": "test_handover_stop_check.py covers every row of proposal section 4 plus the OPEN OWNER ITEMS boundary",
       "acceptance": [
-        "staged hook passes its test file",
+        "staged hook passes its test file (21/21)",
         "staged SKILL.md changes match proposal section 2 and gate 5 states the ruleset facts",
-        "settings.json registration matches proposal section 3",
-        "after the owner copies: same tests pass from .claude/hooks, git diff limited to the planned files",
-        "independent QA accept on the PR head"
+        "staged settings.json differs from .claude/settings.json only by the Stop entry",
+        "independent QA accept on the PR head",
+        "follow-up D-21-APPLY: owner copies, same tests pass from .claude/hooks, staging folder removed"
       ],
       "rollback": "remove the Stop entry from .claude/settings.json; revert the PR",
       "liveCheck": "proposal rollout step 4 needs a session that loaded the new settings; recorded as not run until then"
@@ -1229,6 +1229,11 @@
           "command": "touch .claude/hooks/probe",
           "result": "refused",
           "notes": "Read-only file system (sandbox); files staged for the owner instead"
+        },
+        {
+          "command": "cmp docs/harness/d21-staging/<5 files> .claude/<targets> (after each owner reply)",
+          "result": "not copied",
+          "notes": "four checks 2026-12-02: .claude/hooks has only guard_bash.py and its tests; Read tool outside the sandbox confirms; Terminal panel shows no command"
         }
       ],
       "independentQA": []
@@ -1537,8 +1542,8 @@
   ],
   "nextTask": {
     "id": "D-21",
-    "title": "Finish D-21, then T1.4 CI report gates and toolchain pins",
-    "spec": "docs/harness/HANDOVER_TRIGGER_PROPOSAL.md; docs/modernization/ROADMAP.md T1.4"
+    "title": "Merge the staged D-21 pull request; then T1.4 CI report gates and toolchain pins; D-21-APPLY when the owner has copied the files",
+    "spec": "docs/harness/d21-staging/README.md; docs/modernization/ROADMAP.md T1.4"
   },
   "handoff": "Session 5 merged T1.3 (PR 55) and, on the owner's instruction, applied and verified D-15/D-17 (ruleset 28564515, merge commits only, Dependabot, secret scanning, push protection); K-13/K-15/K-16 closed. T1.7 path chosen (D-22, license key; the owner obtains it). Next: implement D-21 (owner authorized), then T1.4.",
   "environment": {
