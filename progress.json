@@ -12,7 +12,7 @@
   "branch": {
     "working": "fix/t1-5-compose-loopback",
     "base": "develop",
-    "baseCommit": "6cceab1",
+    "baseCommit": "1e1aef7",
     "committed": true,
     "note": "Session 7 starts on develop after this merge record (PR for chore/record-pr-70-merge) is merged; while it is open, check_handover reports branch.working != current branch, which is expected",
     "uncommitted": []
@@ -94,6 +94,15 @@
         "date": "2026-12-02",
         "result": "not-run",
         "detail": "compose still uses short image names (F-32) that Podman cannot resolve; E2E runs in CI, which does not use docker-compose.yml"
+      }
+    ],
+    "qa": [
+      {
+        "pass": 1,
+        "head": "f7a8f5f",
+        "reviewer": "verifier subagent",
+        "result": "accept",
+        "corrections": "3 non-blocking: baseCommit 1e1aef7; R-09 and PROJECT_REVIEW status notes; F-22 table row (fixed T1.5). All applied in the next commit; second pass requested"
       }
     ]
   },

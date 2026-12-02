@@ -307,7 +307,7 @@ Current strengths:
 
 Current concerns:
 
-- `appsettings.json` and Compose include known Development credentials. That is acceptable only on isolated local machines, yet SQL/Mongo/Redis/MinIO ports bind to all interfaces rather than loopback.
+- `appsettings.json` and Compose include known Development credentials. That is acceptable only on isolated local machines, yet SQL/Mongo/Redis/MinIO ports bind to all interfaces rather than loopback (fixed 2026-12-02 in T1.5, F-22: loopback only).
 - `RealIpHeader` trusts `X-Real-IP` without a configured trusted-forwarder middleware, and rate-limit counters are in memory per instance.
 - Refresh tokens are stored plaintext in SQL and expired/revoked rows are never purged.
 - The historical status records that a Brevo key was once committed and must be rotated; there is no evidence in this clone that rotation was completed.

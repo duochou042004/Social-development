@@ -42,7 +42,7 @@
 | F-19 | Medium | High | Maintainability | Deprecated/unmaintained packages: FluentValidation.AspNetCore (deprecated), AspNetCoreRateLimit (last release 2022), xunit v2 (legacy) | **New** |
 | F-20 | Medium | High | Operations | Migrations/index creation at startup; no backup/restore/rollback runbook | R-10 |
 | F-21 | Medium | High | Testing | No direct tests for MessageService, ChatHub, GroupService, ChannelService; EF InMemory; no frontend unit tests | R-17 |
-| F-22 | Medium | High | Local security | Compose publishes SQL/Mongo/Redis/MinIO on all interfaces with known defaults | R-09 (re-rated, see note) |
+| F-22 | Medium | High | Local security | Compose publishes SQL/Mongo/Redis/MinIO on all interfaces with known defaults (fixed T1.5) | R-09 (re-rated, see note) |
 | F-23 | Medium | High | Lifecycle | Media/token/invite cleanup, anonymous media URLs, N+1 queries, no outbox, no telemetry, container hardening | R-11..R-15, R-18..R-21 (unchanged) |
 | F-24 | Low | Medium | Accessibility | Only 5 of 42 component/page files use any ARIA/role attribute; no automated a11y check | **New** |
 | F-25 | Low | High | Hygiene | `dotnet format` 36 diagnostics; 87 `console.*` calls in SPA; emoji in logs contrary to repository rules | R-22 (updated) |
