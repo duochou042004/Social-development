@@ -7,8 +7,8 @@ START
 4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md "Inside the Claude Code sandbox" (dotnet -m:1 and -p:EnableSourceControlManagerQueries=false, per-project vulnerable listing) and HANDOFF.md section 2 (gh and git push only as the first word of a command, gh without pipes or heredocs, CI wait with gh run watch, verifier cannot run gh). Masked hidden files (.env.example, .bashrc, .idea and similar) are not edits.
 
 GOAL
-1. D-21 (accepted 2026-12-02; the owner authorized the agent to implement it): implement docs/harness/HANDOVER_TRIGGER_PROPOSAL.md as proposed, and update merge-pr gate 5, which still says protection is off. .claude/ settings, skills and hooks are write-protected inside the sandbox: never loosen the sandbox; if a write is refused, give the owner the exact change. Plan in progress.json -> implement -> independent QA (verifier agent, qa-review skill) -> PR into develop -> merge-pr.
-2. Roadmap T1.4 (docs/modernization/ROADMAP.md Phase 1 table; F-18, F-25 in docs/modernization/AUDIT_FINDINGS.md; docs/adr/0005-quality-and-security-gates.md): CI gates in report mode, pinned toolchains (new SDK and Node version pin files, engines), GitHub Node 20 to 24. Same loop: plan -> implement -> verify skill -> independent QA (second pass after corrections) -> PR -> merge-pr -> record.
+1. Roadmap T1.4 (docs/modernization/ROADMAP.md Phase 1 table; F-18, F-25 in docs/modernization/AUDIT_FINDINGS.md; docs/adr/0005-quality-and-security-gates.md): CI gates in report mode, pinned toolchains (global.json, .nvmrc, engines), GitHub Node 20 to 24. Keep the three required check names of ruleset 28564515. Loop: plan in progress.json -> implement -> verify skill -> independent QA (verifier agent, qa-review skill; second pass after corrections) -> PR into develop -> merge-pr -> record.
+2. D-21-APPLY when the owner has copied docs/harness/d21-staging/ into .claude/ (README there): run the hook tests from .claude/hooks, commit the five targets, remove the staging folder, PR. D-21 (PR 58) is merged in staged form.
 
 OPEN OWNER ITEMS (ask; do not decide)
 - T1.7 path decided (D-22): the owner obtains a Six Labors license key and adds it as a CI secret; agents never handle the value. Exception E-01 expires 2027-03-01.
@@ -21,7 +21,7 @@ GUARDRAILS
 - No GitHub/GitLab issues, comments, pipelines or PRs into main without explicit owner approval.
 
 HANDOVER
-Watch context use (get_usage after every merge). At 300K tokens stop starting new work; by 400K hand over with the handover skill (.claude/skills/handover/SKILL.md).
+Call get_usage after every merge and record context.tokensUsed. At 250K finish the current task loop and hand over; at 300K start no new work; by 400K hand over with the handover skill (.claude/skills/handover/SKILL.md).
 
 DONE WHEN
-D-21 is implemented and merged, and T1.4 meets its ROADMAP row with existing checks green (build, 232 tests, lint, type-check, web build, E2E in CI); each has an independent QA accept on its PR head, is merged with merge-pr, and progress.json reflects evidence and the next task.
+T1.4 meets its ROADMAP row with existing checks green (build, 232 tests, lint, type-check, web build, E2E in CI) and the report job reporting; it has an independent QA accept on its PR head, is merged with merge-pr, and progress.json reflects evidence and the next task. D-21-APPLY is merged if the owner has copied the files.
