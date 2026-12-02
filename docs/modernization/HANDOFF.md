@@ -79,6 +79,11 @@ Handover checklist:
   green. Agents never handle the key, so local Release builds fail; use Debug locally (owner
   proposal VERIFY-DEBUG-FALLBACK for the verify skill). Context 221.5K, so the session handed
   over. Only the `ws` advisory (NPM-WS-2026-12) blocks G1; it needs an owner decision.
+- Session 7, end: the owner chose a lockfile-only patch for the `ws` advisory; NPM-WS-2026-12
+  merged through PR 76 (merge commit `82567f8`): ws 7.5.14, `npm audit` 0 vulnerabilities, QA
+  accept at `e926abd`, CI green. All Phase 1 tasks are done; next is the Gate G1 evidence
+  check. Dependabot PRs 59-68 (target `main`) are untouched; PR 60 (ws) is now superseded on
+  `develop`. Context 253.8K, so the session handed over.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
