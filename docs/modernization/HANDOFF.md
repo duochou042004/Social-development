@@ -50,6 +50,13 @@ Handover checklist:
   `tests/MessagingApp.Tests/Characterization/` (in-memory Mongo fake, recording SignalR fakes).
   12 skipped tests name their findings; the two F-05 tests must be rewired to the T3.3 SignalR
   seam before un-skipping. 232 passed / 12 skipped. Next: T1.4.
+- 2026-12-02 (owner instruction): D-15/D-17 applied and read back with `gh`: ruleset
+  `protect-main-develop` (id 28564515) on `main` and `develop`, merge commits only, Dependabot
+  alerts and security updates, secret scanning and push protection on. K-13/K-15/K-16 closed.
+  Non-provider patterns and validity checks stay disabled (not available for this user-owned
+  repository). merge-pr gate 5 still says protection is off; update it with D-21.
+- Owner decisions 2026-12-02: D-21 accepted and the agent implements it; T1.7 path is the license
+  key (D-22), which the owner obtains and stores as a CI secret.
 - Session 5 working note: `git push origin <branch>` runs outside the sandbox only as the first
   word of the command (a `cd ... &&` prefix makes it fail on the gh credential config).
 - Session 4 working notes: `gh` runs outside the sandbox only as the first word of its own

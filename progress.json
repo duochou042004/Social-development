@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Social-development messaging platform",
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "phase": {
     "id": "P1",
     "name": "Phase 1 - security patching and safety net",
@@ -10,17 +10,17 @@
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "chore/handover-session-5",
+    "working": "chore/github-settings-d15-d17",
     "base": "develop",
-    "baseCommit": "44ecf05",
+    "baseCommit": "4138564",
     "committed": true,
-    "note": "Records PR 55 (T1.3) merge and the session 5 handover.",
+    "note": "D-15/D-17 applied and verified; T1.7 path (D-22); D-21 accepted.",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "HANDOVER-5",
-    "title": "Record PR 55 (T1.3) merge and hand session 5 over to session 6",
-    "status": "records written; independent QA, PR and merge-pr follow"
+    "id": "D-15-D-17-APPLY",
+    "title": "Apply and verify GitHub protection and security settings (owner instruction 2026-12-02); record T1.7 choice and D-21 acceptance",
+    "status": "settings applied and read back; records written; independent QA, PR and merge-pr follow"
   },
   "completed": [
     {
@@ -1099,6 +1099,12 @@
           "date": "2026-12-01",
           "result": "finding",
           "detail": "git push runs outside the sandbox only as the first word of the command; 'cd ... && git push origin <branch>' fails reading the gh credential config"
+        },
+        {
+          "cmd": "gh api: GitHub protection and security settings (owner instruction 2026-12-02)",
+          "date": "2026-12-02",
+          "result": "pass",
+          "detail": "repo public, owner type User; plan not readable (token scopes gist, read:org, repo, workflow; no user scope). Created ruleset protect-main-develop id 28564515 (active, no bypass; main and develop: deletion, non_fast_forward, pull_request merge-only 0 approvals and require_extra_approval_for_unattributed_changes false, required checks Backend/Frontend/E2E strict). Repo: allow_merge_commit true, squash false, rebase false. PUT vulnerability-alerts 204, GET 204; PUT automated-security-fixes 204, GET enabled true paused false; security_and_analysis read back: dependabot_security_updates, secret_scanning, secret_scanning_push_protection enabled; secret_scanning_non_provider_patterns and secret_scanning_validity_checks requested, API returned 200 but they stay disabled (GitHub docs describe validity checks for organization repositories with Secret Protection; not available here). GET rules/branches/main and develop: deletion, non_fast_forward, pull_request, required_status_checks"
         }
       ],
       "independentQA": [
@@ -1140,7 +1146,6 @@
     }
   },
   "blockers": [
-    "K-13/K-15/K-16: branch protection and GitHub security features decided (D-15, D-17) but still disabled when read back on 2026-12-01 (session 5: no protection on main or develop, no rulesets, squash and rebase merges allowed, Dependabot security updates and secret scanning disabled)",
     "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run"
   ],
   "decisions": [
@@ -1225,7 +1230,7 @@
     {
       "id": "D-15",
       "summary": "Branch protection on main/develop with required checks; squash and rebase merges disabled",
-      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back",
+      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back; applied and verified with gh 2026-12-02",
       "ref": "docs/git-governance.md"
     },
     {
@@ -1237,7 +1242,7 @@
     {
       "id": "D-17",
       "summary": "Enable Dependabot alerts/security updates, secret scanning, push protection",
-      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back",
+      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back; applied and verified with gh 2026-12-02",
       "ref": "docs/modernization/AUDIT_FINDINGS.md F-30"
     },
     {
@@ -1261,8 +1266,14 @@
     {
       "id": "D-21",
       "summary": "Enforce the session handover: wider handover skill trigger and a Stop hook that blocks a stale goal prompt or deleted branch.working",
-      "status": "proposed 2026-12-01 (session 4); owner decides and applies",
+      "status": "accepted by the owner 2026-12-02; the owner authorized the agent to implement it (session 6, first task)",
       "ref": "docs/harness/HANDOVER_TRIGGER_PROPOSAL.md"
+    },
+    {
+      "id": "D-22",
+      "summary": "T1.7: Six Labors license key and ImageSharp 3.2.x, not library replacement; owner obtains the key and stores it as a CI secret; fallback replacement if the license terms do not fit",
+      "status": "chosen by the agent at the owner's request 2026-12-02",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -1303,7 +1314,7 @@
       "id": "K-13",
       "summary": "No branch protection / GitHub security features on public repo (F-30)",
       "severity": "high",
-      "status": "open: owner enabling (D-15, D-17); close after gh read-back"
+      "status": "closed 2026-12-02: ruleset protect-main-develop (id 28564515) and D-17 security features read back with gh (evidence.session5)"
     },
     {
       "id": "K-14",
@@ -1313,14 +1324,14 @@
     {
       "id": "K-15",
       "summary": "Agent merges a PR with a wrong gate check while GitHub has no branch protection",
-      "status": "open until branch protection with required checks is read back (D-15)",
+      "status": "closed 2026-12-02: ruleset protect-main-develop (id 28564515) and D-17 security features read back with gh (evidence.session5)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     },
     {
       "id": "K-16",
       "summary": "Agent push without owner prompt while branch protection is off; hook is the only guard",
       "severity": "high",
-      "status": "open until D-15 protection is read back"
+      "status": "closed 2026-12-02: ruleset protect-main-develop (id 28564515) and D-17 security features read back with gh (evidence.session5)"
     }
   ],
   "tasks": [
@@ -1386,7 +1397,7 @@
       "id": "T1.7",
       "title": "ImageSharp advisories: license key or replacement, then 3.2.x (E-01, D-20)",
       "phase": "P1",
-      "status": "pending (needs owner: license key or library choice)",
+      "status": "pending: path decided (D-22, license key); needs the owner to obtain the key and add it as a CI secret",
       "findings": [
         "F-01"
       ]
@@ -1436,12 +1447,12 @@
     }
   ],
   "nextTask": {
-    "id": "T1.4",
-    "title": "CI gates in report mode; pin toolchains (global.json SDK 10.0.1xx, .nvmrc 24, engines); GitHub Node 20 -> 24",
-    "precondition": "G0 (approved); CI and toolchain files only, no product code",
-    "spec": "docs/modernization/ROADMAP.md Phase 1 table T1.4; F-18, F-25 in docs/modernization/AUDIT_FINDINGS.md; ADR-0005; docs/modernization/TEST_STRATEGY_AND_QUALITY_GATES.md section 3"
+    "id": "D-21-IMPLEMENT then T1.4",
+    "title": "Implement D-21 handover enforcement as proposed (owner authorized 2026-12-02), then T1.4 CI report gates and toolchain pins",
+    "precondition": "D-21 accepted; .claude/ files are write-protected inside the sandbox, so a step the sandbox refuses goes to the owner with the exact change",
+    "spec": "docs/harness/HANDOVER_TRIGGER_PROPOSAL.md; docs/modernization/ROADMAP.md T1.4"
   },
-  "handoff": "Session 5 merged T1.3 (PR 55): characterization tests with 12 skipped defect tests naming their findings. D-15/D-17 still off when read back on 2026-12-01. Next: T1.4 (CI report gates and toolchain pins). Owner decisions open: D-15/D-17, T1.7, D-21.",
+  "handoff": "Session 5 merged T1.3 (PR 55) and, on the owner's instruction, applied and verified D-15/D-17 (ruleset 28564515, merge commits only, Dependabot, secret scanning, push protection); K-13/K-15/K-16 closed. T1.7 path chosen (D-22, license key; the owner obtains it). Next: implement D-21 (owner authorized), then T1.4.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",

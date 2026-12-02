@@ -126,3 +126,10 @@ is still there). Run `git fetch --prune` regularly.
   `main` and `develop` with required status checks and to disable squash and rebase merges; until
   a `gh` read-back confirms it, treat protection as not active. The merge procedure uses `--merge`
   and `--delete-branch` either way.
+- Applied and read back on 2026-12-02 (session 5): repository ruleset `protect-main-develop`
+  (id 28564515, active, no bypass actors) on `main` and `develop` blocks deletion and
+  non-fast-forward pushes, requires a pull request (merge method `merge` only, 0 approvals,
+  because GitHub does not let the account approve its own pull requests) and the checks
+  `Backend (build + test)`, `Frontend (lint + typecheck + build)` and `E2E (Playwright)` on an
+  up-to-date branch. Repository merge settings: merge commits only. Dependabot alerts and
+  security updates, secret scanning and push protection are enabled (D-17).
