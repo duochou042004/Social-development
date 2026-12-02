@@ -21,7 +21,7 @@
 
 | ID | Sev | Conf | Area | Finding | Prior ID |
 | --- | --- | --- | --- | --- | --- |
-| F-01 | High | High | Dependency / upload | Vulnerable ImageSharp 3.1.12 reachable from any authenticated image upload; decoder auto-detects TIFF regardless of extension | **New** |
+| F-01 | High | High | Dependency / upload | Vulnerable ImageSharp 3.1.12 reachable from any authenticated image upload; decoder auto-detects TIFF regardless of extension (fixed T1.2 + T1.7) | **New** |
 | F-02 | High | High | Platform | .NET 8 is out of support (2026-11-10); pinned 8.0.29 packages/runtime carry CVE-2026-114147; tests run on .NET 10 while the container runs .NET 8 | **New** |
 | F-03 | High | Medium | Auth | OTP has no per-identifier failed-attempt budget; `verify-otp` is an extra oracle; IP limits trust a spoofable header and are per instance | R-06 (extended) |
 | F-04 | High | High | Trust boundary | Clients can set system/group/mention/media fields; `IsSystemMessage=true` also suppresses push | R-01 |
@@ -96,6 +96,12 @@ Critical once the deployment shape is known (public exposure, proxy behavior).
 formats, extension match enforced, TIFF-as-PNG and mismatch regression tests). Step 1 is blocked:
 3.2.x requires a Six Labors license key for Release builds (D-20); the remaining advisories are
 under exception E-01 until T1.7. Step 4 (license terms) is open and moves with T1.7.
+
+**Status (2026-12-02)**: step 1 done in T1.7: ImageSharp 3.2.1 (latest 3.x), `dotnet list --vulnerable`
+reports no advisory for the API and test projects; E-01 closed. The Release build reads the key
+from the `SIXLABORS_LICENSE_KEY` environment variable (GitHub Actions secret and GitLab CI
+variable, stored by the owner); the T1.2 decoder restriction stays. Step 4 (license terms) is the
+owner's, who obtained the key.
 
 ### F-02 .NET 8 end of support and runtime mismatch (New)
 

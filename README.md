@@ -185,7 +185,9 @@ The complete Production checklist is in
 
 ## Verification Commands
 
-Run these commands before opening a pull request or merging into `develop`:
+Run these commands before opening a pull request or merging into `develop`
+(a Release build also needs the Six Labors license key in `SIXLABORS_LICENSE_KEY`; see
+`docs/runbooks/LOCAL_VERIFICATION.md`):
 
 ```bash
 dotnet build MessagingApp.sln

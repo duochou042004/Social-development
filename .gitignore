@@ -84,3 +84,6 @@ src/MessagingApp.Api/wwwroot/media/videos/*
 
 # Local backups
 *.backup
+
+# Six Labors license file (ImageSharp 3.2+ license check); never commit it
+sixlabors.lic
