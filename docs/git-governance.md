@@ -78,6 +78,7 @@ by hand and is informed afterwards. The procedure, with the exact commands, is t
 `gh pr merge` is deliberately not denied in `.claude/settings.json`. Once the owner enables branch
 protection with required status checks (F-30, K-15), GitHub will refuse a merge with failing
 checks even if an agent's gate check is wrong; until then the merge-pr gates are the only control.
+Enabled 2026-12-02: ruleset 28564515 requires the three CI checks on `main` and `develop`.
 
 ## 4. Agent push rules (enforced locally)
 
@@ -119,7 +120,7 @@ is still there). Run `git fetch --prune` regularly.
 - Branch protection is available for public repositories and is the server-side guarantee. On
   2026-11-30 it was **not yet enabled** (`gh api .../branches/develop/protection` returned 404);
   the owner will enable it on `main` and `develop` (finding F-30). Until then the local rules in
-  section 4 are the only guard against a direct push.
+  section 4 are the only guard against a direct push. Enabled 2026-12-02 (ruleset 28564515, below).
 - The local rules stay active after protection is enabled, as defense in depth for every clone.
 - Repository merge settings (2026-11-30): merge commits, squash and rebase merges all allowed;
   automatic branch deletion off. The owner decided on 2026-11-30 (D-15) to enable protection on

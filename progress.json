@@ -1141,6 +1141,17 @@
           "scope": "none",
           "corrections": "none",
           "notVerifiedByQA": "GitHub state (PR 55 checks, merge-pr gates, remote deletion, D-15/D-17 read-back): gh denied"
+        },
+        {
+          "task": "D-15-D-17-APPLY",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent resumed (not the author), pass 1",
+          "headSha": "a07df445ec508a0432b13db983bc71f53bad2ed8",
+          "result": "reject",
+          "reRun": "progress.json structural diff appends and intended fields only; RISK_DECISION_LOG column counts consistent; check_handover 5/5; required check names match ci.yml job names",
+          "corrections": "1 HANDOFF section 4 stale (next task, D-15/D-17 pending, T1.7 choice, D-21 owner decides). 2 HANDOFF section 2 old protection bullet contradicts. 3 progress.json D-15/D-17 status still says pending read-back. 4 prompt attributes the gh pipes/heredocs note to HANDOFF, which lacked it. 5 (non-blocking) git-governance.md sections 3 and 7 out of date",
+          "notVerifiedByQA": "all GitHub state (gh denied); owner instructions",
+          "authorFollowUp": "1-5 applied"
         }
       ]
     }
@@ -1230,7 +1241,7 @@
     {
       "id": "D-15",
       "summary": "Branch protection on main/develop with required checks; squash and rebase merges disabled",
-      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back; applied and verified with gh 2026-12-02",
+      "status": "accepted by owner 2026-11-30; applied by the agent on the owner's instruction and verified with gh 2026-12-02 (ruleset 28564515)",
       "ref": "docs/git-governance.md"
     },
     {
@@ -1242,7 +1253,7 @@
     {
       "id": "D-17",
       "summary": "Enable Dependabot alerts/security updates, secret scanning, push protection",
-      "status": "accepted by owner 2026-11-30; owner enables; pending gh read-back; applied and verified with gh 2026-12-02",
+      "status": "accepted by owner 2026-11-30; applied by the agent on the owner's instruction and verified with gh 2026-12-02 (ruleset 28564515)",
       "ref": "docs/modernization/AUDIT_FINDINGS.md F-30"
     },
     {
