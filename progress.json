@@ -10,7 +10,7 @@
     "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/deps-ws-2026-12",
     "base": "develop",
     "baseCommit": "ac10b4a",
     "committed": true,
@@ -18,39 +18,59 @@
     "uncommitted": []
   },
   "currentTask": {
-    "id": "HANDOVER-7B",
-    "title": "Record PR 74 (T1.7) merge; hand session 7 over to session 8",
-    "status": "done on branch chore/record-pr-74-merge-handover (PR into develop)",
+    "id": "NPM-WS-2026-12",
+    "title": "ws High advisory GHSA-37g9-w4hg-h9qr: lockfile-only patch",
+    "status": "in progress (session 7)",
+    "branch": "fix/deps-ws-2026-12",
+    "ownerInput": "2026-12-02: owner chose a lockfile-only patch into develop (not the Dependabot PRs, which stay untouched)",
+    "plan": {
+      "scope": "web/package-lock.json only: ws 7.5.13 -> 7.5.14 via npm update ws (inside @microsoft/signalr 9.0.6 range ^7.5.10). No package.json, code, CI or other package change",
+      "advisory": "GHSA-37g9-w4hg-h9qr (npm audit 2026-12-02): ws 7.0.0-7.5.13 memory exhaustion via unbounded automatic pong responses; fix in 7.5.14",
+      "reachability": "ws is a dependency of @microsoft/signalr for Node.js clients; in the browser SPA the client uses the native WebSocket, so the path is likely not reachable at runtime. Patched anyway: G1 needs zero High",
+      "acceptance": [
+        "lockfile diff limited to the ws entry (version, resolved, integrity)",
+        "npm audit --omit=dev: 0 vulnerabilities",
+        "npm ci, lint, tsc -b, web build pass; Playwright list unchanged (20 tests)",
+        "CI green on the PR head including E2E (SignalR realtime path)"
+      ],
+      "rollback": "Revert PR"
+    },
     "evidence": [
       {
-        "cmd": "gh secret list",
+        "cmd": "npm ls ws --all",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "SIXLABORS_LICENSE_KEY listed (name and date only; value never read)"
+        "detail": "single path @microsoft/signalr@9.0.6 > ws; 7.5.13 before, 7.5.14 after"
       },
       {
-        "cmd": "CI run 46905356656 (pull_request) on de45692",
+        "cmd": "cd web && npm update ws",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "all four jobs success; Backend Build and Test steps (Release, with the secret) success; report artifact build.txt: Build succeeded, 0 warnings, 0 errors, no license lines; tests 232 passed / 12 skipped; nuget-vulnerable: no vulnerable packages (API, Tests); gitleaks no leaks; no SIXLABORS name or key text in the artifact; local copy deleted"
+        "detail": "exit 0; git diff: web/package-lock.json only, 3 lines (ws version, resolved, integrity)"
       },
       {
-        "cmd": "merge-pr gates for PR 74",
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "open, base develop, Phase 1 task, 8 checks pass, behind_by 0, CLEAN/MERGEABLE, verdict_only.py PASS 6e2f0e6..de45692, records in diff, clean tree; QA condition (green CI with the secret) met"
+        "detail": "all exit 0"
       },
       {
-        "cmd": "gh pr merge 74 --merge --delete-branch --match-head-commit de45692",
+        "cmd": "cd web && npm audit --omit=dev; npm audit",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "Merged PR #74 \"fix(deps): ImageSharp 3.2.1 with Six Labors license key from CI secret (T1.7, E-01)\" into develop (merge commit ac10b4a, https://github.com/duochou042004/Social-development/pull/74). Deleted branch fix/t1-7-imagesharp-3-2 on origin and locally; working copy on develop at ac10b4a"
+        "detail": "both: found 0 vulnerabilities (was 1 High ws)"
       },
       {
-        "cmd": "get_usage after merge",
+        "cmd": "cd web && npx playwright test --list",
         "date": "2026-12-02",
         "result": "pass",
-        "detail": "context.tokensUsed 221513 of 1M; near 250K, so this merge record is also the handover (D-21)"
+        "detail": "20 tests in 12 files"
+      },
+      {
+        "cmd": "dotnet build MessagingApp.sln --configuration Debug -m:1 -p:EnableSourceControlManagerQueries=false; dotnet test ... --configuration Debug --no-build",
+        "date": "2026-12-02",
+        "result": "pass",
+        "detail": "0 errors, 1 warning (Six Labors Debug license notice); 232 passed / 12 skipped (backend unchanged; Release needs the key, CI)"
       }
     ]
   },
@@ -1917,7 +1937,7 @@
     {
       "id": "NPM-WS-2026-12",
       "title": "ws 7.x High advisory GHSA-37g9-w4hg-h9qr in the web production tree (found 2026-12-02 during T1.4 verify): lockfile-only patch to a fixed ws 7.x, same loop as T1.1",
-      "status": "proposed; needs a task ID and owner go-ahead (G1 requires zero High or a documented exception)"
+      "status": "in progress (session 7): owner chose lockfile patch 2026-12-02"
     },
     {
       "id": "VERIFY-DEBUG-FALLBACK",
