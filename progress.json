@@ -1578,6 +1578,20 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "gh facts (CI run 46905356656, secret list, PR 74 state) and the get_usage value"
+        },
+        {
+          "task": "NPM-WS-2026-12",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (independent, not the author)",
+          "headSha": "e926abd918ebdb16c220327c9b518a1bbcdec418",
+          "result": "accept",
+          "reRun": "diff progress.json and web/package-lock.json only; ws entry 3 lines; ^7.5.10 satisfied; npm ci 0, npm ls single path to ws@7.5.14, npm audit --omit=dev and full audit 0 vulnerabilities, lint 0, tsc -b 0, build 0, playwright list 20 tests; progress.json valid; no emoji or secrets",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking) branch.baseCommit to fdbb31b: applied in the merge record",
+            "2 CI run ID and result for the PR head: recorded in the merge record (merge-pr gate 4 reads CI directly)"
+          ],
+          "notVerifiedByQA": "CI and E2E on the PR head (no gh); backend not re-run (unchanged); advisory text not fetched"
         }
       ]
     }
