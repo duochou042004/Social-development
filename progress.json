@@ -1152,6 +1152,17 @@
           "corrections": "1 HANDOFF section 4 stale (next task, D-15/D-17 pending, T1.7 choice, D-21 owner decides). 2 HANDOFF section 2 old protection bullet contradicts. 3 progress.json D-15/D-17 status still says pending read-back. 4 prompt attributes the gh pipes/heredocs note to HANDOFF, which lacked it. 5 (non-blocking) git-governance.md sections 3 and 7 out of date",
           "notVerifiedByQA": "all GitHub state (gh denied); owner instructions",
           "authorFollowUp": "1-5 applied"
+        },
+        {
+          "task": "D-15-D-17-APPLY",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "fa45242f05db583329d55e3ef0408c6617e11e38",
+          "result": "accept",
+          "reRun": "diff a07df44..fa45242 four record files only; progress.json: one QA append and D-15/D-17 status; check_handover 5/5; no stale protection wording beyond intentional historical notes",
+          "scope": "none",
+          "corrections": "1 (non-blocking, left for session 6) decisions D-17 status cites ruleset 28564515, which implements D-15; D-17 evidence is the security_and_analysis read-back",
+          "notVerifiedByQA": "all GitHub state (gh denied); owner instructions"
         }
       ]
     }
