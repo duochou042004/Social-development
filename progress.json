@@ -1902,9 +1902,9 @@
     "id": "G1",
     "title": "Gate G1 evidence check and owner approval",
     "spec": "docs/modernization/ROADMAP.md Gate G1",
-    "precondition": "none for the evidence check; G1 approval is the owner's"
+    "precondition": "none; G1 pre-approved by the owner if every criterion holds (D-24)"
   },
-  "handoff": "Session 7 merged T1.5 (PR 72), T1.7 (PR 74, ImageSharp 3.2.1 with SIXLABORS_LICENSE_KEY) and NPM-WS-2026-12 (PR 76, ws 7.5.14) and handed over at 253.8K context. All Phase 1 tasks are done; next is the Gate G1 evidence check for owner approval. Open owner items: Dependabot PRs 59-68 (likely superseded), VERIFY-DEBUG-FALLBACK. Owner decisions recorded after the handover: D-07 accepted, D-24 (G1 pre-approved on evidence), D-25 (Dependabot delegated), D-26 (.claude skill text edits).",
+  "handoff": "Session 7 merged T1.5 (PR 72), T1.7 (PR 74, ImageSharp 3.2.1 with SIXLABORS_LICENSE_KEY) and NPM-WS-2026-12 (PR 76, ws 7.5.14) and handed over at 253.8K context. All Phase 1 tasks are done; next is the Gate G1 evidence check. Owner decisions recorded after the handover: D-07 accepted, D-24 (G1 pre-approved on evidence), D-25 (Dependabot delegated), D-26 (.claude skill text edits).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
