@@ -1574,6 +1574,19 @@
             "2 CI run ID and result for the PR head: recorded in the merge record (merge-pr gate 4 reads CI directly)"
           ],
           "notVerifiedByQA": "CI and E2E on the PR head (no gh); backend not re-run (unchanged); advisory text not fetched"
+        },
+        {
+          "task": "HANDOVER-7C",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent resumed (not the author)",
+          "headSha": "13be7479d9672da76c3339dc21141c1d817d445d",
+          "result": "accept",
+          "reRun": "3 files in 82567f8..13be747; progress.json valid; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3723 bytes, 15 paths exist; develop at 82567f8; G1 whole word in GOAL; corrections 1-2 of the ws review applied; no emoji or secrets",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, for session 8) in the G1 evidence cite the ROADMAP threshold (175+ tests) next to the actual count (232)"
+          ],
+          "notVerifiedByQA": "CI on c2c64aa, PR 76 merge and the get_usage value (no gh)"
         }
       ]
     }
