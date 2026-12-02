@@ -1569,6 +1569,35 @@
             "1 (non-blocking, for session 8) in the G1 evidence cite the ROADMAP threshold (175+ tests) next to the actual count (232)"
           ],
           "notVerifiedByQA": "CI on c2c64aa, PR 76 merge and the get_usage value (no gh)"
+        },
+        {
+          "task": "OWNER-DECISIONS-7",
+          "date": "2026-12-02",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "de5457aad2a1dbc187da52aeffaae82351655593",
+          "result": "accept",
+          "reRun": "3 files; check_handover 5 PASS and the expected branch.working FAIL; prompt 3962 bytes, 16 paths; decision rows 6 columns; progress.json valid; G1 whole word in GOAL; no emoji or secrets",
+          "scope": "none",
+          "corrections": [
+            "1 nextTask.precondition cites D-24 (applied 139657a)",
+            "2 stale open-items clause in handoff (applied 139657a)",
+            "3 D-26 excludes skill scripts and QA independence rules; independent QA for every .claude/ edit (applied 139657a)",
+            "4 note: prompt at 3962 of 4000 bytes; .claude/skills likely write-denied in the sandbox"
+          ],
+          "notVerifiedByQA": "owner chat answers"
+        },
+        {
+          "task": "OWNER-DECISIONS-7",
+          "date": "2026-12-02",
+          "reviewer": "same verifier subagent resumed (not the author), pass 2",
+          "headSha": "139657aaf357cbd3a25eb72ac136d59947ddc069",
+          "result": "accept",
+          "reRun": "2 files (RISK_DECISION_LOG 1 line, progress.json 2 lines); prompt unchanged; progress.json valid; D-26 row 6 columns; check_handover only the expected FAIL",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, for session 8) align progress.json decisions D-26 summary with the narrower RISK_DECISION_LOG wording"
+          ],
+          "notVerifiedByQA": "owner chat answers"
         }
       ]
     }
