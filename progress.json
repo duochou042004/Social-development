@@ -12,9 +12,9 @@
   "branch": {
     "working": "develop",
     "base": "develop",
-    "baseCommit": "4ff0166",
+    "baseCommit": "0f9bc15",
     "committed": true,
-    "note": "Set to develop in the device-move PR itself (docs/new-device-setup), so that after the merge a fresh clone on the new device has a valid branch.working; session 9 starts on develop at the merge commit of that PR",
+    "note": "PR 82 (device move) merged as 0f9bc15. Set to develop in the ponytail-guide PR so a fresh clone on the new device stays valid after its merge; session 9 starts on develop",
     "uncommitted": []
   },
   "currentTask": {
@@ -118,6 +118,12 @@
         "date": "2026-12-03",
         "result": "pass",
         "detail": "Merged PR #81 \"chore(handover): record PR 80 merge; hand session 8 over (next T2.1)\" into develop (merge commit 4ff0166, https://github.com/duochou042004/Social-development/pull/81). Deleted branch chore/record-pr-80-merge-handover-8 on origin and locally; working copy on develop at 4ff0166. Gates: CI run 47008621505 4/4 pass on 04731a7, CLEAN, behind_by 0, QA accept at 0fb3501, verdict_only PASS"
+      },
+      {
+        "cmd": "git clone --branch develop (scratch) at 0f9bc15; check_handover.py; handover_stop_check.py",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "fresh clone: check_handover 5 PASS exit 0; Stop hook exit 0; nextTask T2.1; branch.working develop; .claude has agents, hooks, settings.json, skills (handover, merge-pr, qa-review, verify); settings.local.json absent as expected. PR 82 merged as 0f9bc15 (CI run 47010932302 4/4, QA accept 9ec6b44)"
       }
     ]
   },
@@ -269,6 +275,15 @@
         "docs/runbooks/NEW_DEVICE_SETUP.md",
         "docs/modernization/handoff/NEXT_SESSION_GOAL.md",
         "docs/modernization/HANDOFF.md"
+      ]
+    },
+    {
+      "id": "PONYTAIL-GUIDE",
+      "date": "2026-12-03",
+      "summary": "Owner request: guide for the optional personal ponytail plugin (DietrichGebert/ponytail, v5.3.3 at ebd8654 on the old device, local scope via .claude/settings.local.json): install, safe settings (no webhook), use alongside AGENTS.md and qa-review, removal. Fresh clone of develop 0f9bc15 tested: check_handover exit 0, Stop hook exit 0.",
+      "artifacts": [
+        "docs/harness/PONYTAIL_PLUGIN.md",
+        "docs/runbooks/NEW_DEVICE_SETUP.md"
       ]
     }
   ],
