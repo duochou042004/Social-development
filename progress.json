@@ -1759,6 +1759,17 @@
             "3 (non-blocking) note that QA did not re-run the CI run or PR closures"
           ],
           "notVerifiedByQA": "CI run 46925036950 results and closed state of Dependabot PRs 59-68 (no gh in the verifier sandbox; author confirmed both with gh); E2E not run locally (needs containers)"
+        },
+        {
+          "task": "PR80-MERGE-RECORD",
+          "date": "2026-12-03",
+          "reviewer": "verifier subagent (independent VH, qa-review skill, second pass; not the author)",
+          "headSha": "0fb3501fe79b22426d79f0e65e4e51f664a305d8",
+          "result": "accept",
+          "reRun": "4 record files only; progress.json valid; handoff session 8; tokensUsed 169181; handoffHistory session 8; nextTask T2.1; branch.working current; check_handover 5/5 PASS (3357 chars); no web/src/tests/.github/.claude change; no emoji or secrets",
+          "scope": "none outside plan",
+          "corrections": [],
+          "notVerifiedByQA": "PR 80 GitHub state and the token figure (no gh or get_usage in the verifier)"
         }
       ]
     }
