@@ -1778,6 +1778,17 @@
           "scope": "none outside plan",
           "corrections": [],
           "notVerifiedByQA": "PR 80 GitHub state and the token figure (no gh or get_usage in the verifier)"
+        },
+        {
+          "task": "DEVICE-MIGRATION",
+          "date": "2026-12-03",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; three passes; not the author)",
+          "headSha": "9ec6b4400d64a0ee7c4cc1a0000150c3ac68665d",
+          "result": "accept",
+          "reRun": "runbook claims checked against the repo (settings.json ~ paths, python3 hooks, .env ignored, Compose variables, global.json/.nvmrc/engines, D-14/15/16/18/21/22/28); corrections 1-2 applied at dcadd86; branch block develop at 9ec6b44; check_handover 5 PASS plus the expected branch.working FAIL on the topic branch; no secrets, emoji, product, lockfile, CI or .claude change",
+          "scope": "none outside plan",
+          "corrections": [],
+          "notVerifiedByQA": "check_handover on develop after the merge; PR 81 GitHub state; server-side secrets; the steps on the new device itself"
         }
       ]
     }
