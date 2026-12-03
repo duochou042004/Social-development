@@ -15,7 +15,15 @@
     "baseCommit": "22ae5df",
     "committed": true,
     "note": "Session 8: G1 evidence, D-25 Dependabot outcome, D-26 verify skill edit (PR into develop)",
-    "uncommitted": []
+    "uncommitted": [
+      ".claude/commands (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
+      ".claude/launch.json (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
+      ".claude/loop.md (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
+      ".claude/output-styles (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
+      ".claude/routines (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
+      ".claude/scheduled_tasks.json (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
+      ".claude/workflows (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)"
+    ]
   },
   "currentTask": {
     "id": "G1",

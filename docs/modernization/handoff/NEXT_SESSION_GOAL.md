@@ -7,7 +7,7 @@ START
 4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md and HANDOFF.md section 2 (gh, git push, podman-compose only as the first word of a command; gh without pipes, redirects or heredocs; verifier cannot run gh or podman). Masked hidden files (.env.example, .bashrc, .idea) are not edits. Release builds need SIXLABORS_LICENSE_KEY, which agents never have: follow the verify skill (Debug locally; Release evidence from CI).
 
 GOAL
-1. T2.1 (docs/modernization/ROADMAP.md Phase 2): read the .NET 9 and .NET 10 breaking-change lists (ASP.NET Core, EF Core, runtime) that apply to this codebase, spike a net10.0 build on a topic branch without merging product code, and write the list of required code edits with file references as the T2.2 input (for example docs/modernization/T2_1_BREAKING_CHANGES.md). Record evidence in progress.json; independent QA (verifier agent, qa-review skill) -> PR into develop (document only) -> merge-pr -> merge record.
+1. T2.1 (docs/modernization/ROADMAP.md Phase 2): read the .NET 9 and .NET 10 breaking-change lists (ASP.NET Core, EF Core, runtime) that apply to this codebase, spike a net10.0 build on a topic branch without merging product code, and write the list of required code edits with file references as the T2.2 input in a new document under docs/modernization/. Record evidence in progress.json; independent QA (verifier agent, qa-review skill) -> PR into develop (document only) -> merge-pr -> merge record.
 2. D-21: the Stop hook (.claude/hooks/handover_stop_check.py) checks that GOAL names progress.json nextTask.id and branch.working exists. Keep both current in every merge record.
 
 OPEN OWNER DECISIONS
