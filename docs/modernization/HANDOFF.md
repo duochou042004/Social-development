@@ -88,7 +88,9 @@ Handover checklist:
   evidence on `develop` `22ae5df` (CI run 46925036950 plus local Debug verify) meets every
   criterion, so G1 is approved under D-24 (D-27). Dependabot PRs 59-68 closed, all covered on
   `develop` (D-28). verify skill gained the Debug fallback (VERIFY-DEBUG-FALLBACK, D-26); the
-  Edit tool could write `.claude/skills/` although Bash cannot. Next: Phase 2, T2.1.
+  Edit tool could write `.claude/skills/` although Bash cannot. Merged as PR 80 (merge commit
+  `6472b8b`). Handed over at 169K context because the weekly plan usage reached 97%. Next:
+  Phase 2, T2.1.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
