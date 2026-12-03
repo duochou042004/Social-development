@@ -13,8 +13,8 @@
     "working": "docs/g1-evidence-session-8",
     "base": "develop",
     "baseCommit": "22ae5df",
-    "committed": true,
-    "note": "Session 8: G1 evidence, D-25 Dependabot outcome, D-26 verify skill edit (PR into develop)",
+    "committed": false,
+    "note": "Session 8: G1 evidence, D-25 Dependabot outcome, D-26 verify skill edit (PR into develop); all session 8 work is committed, committed=false only because the checker sees the sandbox-masked .claude paths listed in uncommitted",
     "uncommitted": [
       ".claude/commands (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
       ".claude/launch.json (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
