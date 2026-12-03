@@ -1,0 +1,63 @@
+# Continue Work on a New Device
+
+> Written 2026-12-03 (session 8) when the owner moved development to a new device. The new
+> device has no chat history, no Claude Code memory and no copy of the old working tree. The
+> repository on GitHub is the complete record (AGENTS.md: "the repository is the record").
+
+## 1. What is already on GitHub (nothing to copy)
+
+- `develop` holds every merged task, the records (`progress.json`,
+  `docs/modernization/*`, `docs/modernization/RISK_DECISION_LOG.md`) and the next session's
+  prompt `docs/modernization/handoff/NEXT_SESSION_GOAL.md`. At the move there were no unpushed
+  branches, no stashes and no open agent pull requests; `main` is unchanged since the initial
+  commit.
+- Agent configuration is committed in `.claude/`: `settings.json` (sandbox, network allowlist,
+  guard and Stop hooks; paths use `~`, so they work under any home directory), `agents/`,
+  `hooks/` and `skills/`.
+- CI secrets stay on the servers: GitHub Actions secret and GitLab CI variable
+  `SIXLABORS_LICENSE_KEY` (D-22). Branch protection is ruleset 28564515 on GitHub (D-15).
+- Claude Code memory on the old device held only two notes; both are covered by repository
+  rules (handover triggers: `.claude/skills/handover/SKILL.md` and D-21; approval gates:
+  `docs/modernization/ROADMAP.md` and `progress.json`). Nothing else needs to move.
+
+## 2. Not in git: the owner recreates these on the new device
+
+Agents never handle secret values; the owner does these steps.
+
+| Item | Why it is not in git | What to do |
+| --- | --- | --- |
+| `.env` (repository root) | Ignored by `.gitignore`; holds local secrets | Copy `.env.example` to `.env` and fill the values yourself; `docker-compose.yml` reads `SA_PASSWORD`, `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`, `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`, and `.env.example` names the rest. Do not reuse the deleted Brevo key (D-18). |
+| GitHub CLI login | Per-device credential | `gh auth login` as `duochou042004` (HTTPS); check with `gh auth status` (never with `--show-token`, D-14). |
+| Git identity | Per-device config | Set `user.name` `duochou042004` and the same email as before (see `git log -1 --format=%ae` on `develop`). |
+| `.claude/settings.local.json` | Per-user file, ignored | Optional: it only enabled the personal `ponytail` plugin. Keep it out of git (for example a global gitignore entry `**/.claude/settings.local.json`). |
+| GitLab CLI (`glab`) | Per-device credential | Optional; agents cannot use it inside the sandbox (`progress.json` blockers). |
+
+## 3. Toolchain to confirm
+
+Versions in use on the old device (2026-12-03), and what the repository requires:
+
+| Tool | Old device | Requirement |
+| --- | --- | --- |
+| .NET SDK | 10.0.404 | `global.json`: 10.0.100 or later feature band (`rollForward: latestFeature`) |
+| Node.js | 26.13.1 | `.nvmrc` 24 and `web/package.json` `engines`; CI uses Node 24, prefer 24 |
+| Python 3 | system | Required: both Claude Code hooks run `python3 -I` |
+| Podman, podman-compose | installed | Local E2E only (`docs/runbooks/LOCAL_VERIFICATION.md`) |
+| Playwright browsers | `~/.cache/ms-playwright` | `cd web && npx playwright install chromium` before local E2E |
+| trivy, semgrep, osv-scanner | installed | Optional scanner section of the runbook |
+
+## 4. First session on the new device
+
+1. Clone and check out `develop`:
+   `git clone https://github.com/duochou042004/Social-development.git`, then
+   `git switch develop`.
+2. Confirm the handover record: `python3 -I .claude/skills/handover/scripts/check_handover.py`
+   must print only PASS lines.
+3. Spot check: `dotnet test tests/MessagingApp.Tests -c Debug` (recorded 232 passed / 12
+   skipped) and `cd web && npm ci && npm run lint`. Inside the Claude Code sandbox use the
+   variants in `docs/runbooks/LOCAL_VERIFICATION.md`.
+4. Start Claude Code in the clone and give it the prompt in
+   `docs/modernization/handoff/NEXT_SESSION_GOAL.md` (next task in `progress.json` `nextTask`).
+
+Sandbox differences between devices (masked hidden files, blocked paths) are expected; record
+them in `docs/modernization/HANDOFF.md` section 2 rather than changing `.claude/settings.json`
+(agents never loosen their own sandbox).

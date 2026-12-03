@@ -31,7 +31,8 @@ Handover checklist:
 4. A new goal-mode prompt written to `docs/modernization/handoff/NEXT_SESSION_GOAL.md`,
    under 4,000 characters, self-contained, pointing at files rather than restating them.
 5. Verify the prompt length (`wc -c`) and that every file it names exists.
-6. Start the next session from that prompt in the same checkout (uncommitted work does not
+6. Start the next session from that prompt in the same checkout, or in a fresh clone on a new
+   device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
 ## 2. Current state (session 8, 2026-12-03)

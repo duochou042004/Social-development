@@ -10,11 +10,11 @@
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "chore/record-pr-80-merge-handover-8",
+    "working": "docs/new-device-setup",
     "base": "develop",
-    "baseCommit": "6472b8b",
+    "baseCommit": "4ff0166",
     "committed": false,
-    "note": "Session 8 merge record for PR 80 and session handover; after this PR merges, session 9 starts on develop. committed=false only because the checker sees the sandbox-masked .claude paths listed in uncommitted",
+    "note": "Device move (owner, 2026-12-03): new-device runbook plus the post-PR 81 branch record, PR into develop; after it merges, session 9 starts on develop in a fresh clone on the new device. committed=false only because the checker sees the sandbox-masked .claude paths listed in uncommitted",
     "uncommitted": [
       ".claude/commands (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
       ".claude/launch.json (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
@@ -120,6 +120,12 @@
         "date": "2026-12-03",
         "result": "pass",
         "detail": "Merged PR #80 \"docs(g1): Gate G1 evidence and D-24 approval; Dependabot PRs closed; verify Debug fallback\" into develop (merge commit 6472b8b, https://github.com/duochou042004/Social-development/pull/80). Deleted branch docs/g1-evidence-session-8 on origin and locally; working copy on develop at 6472b8b. Gates: CI run 47007949743 4/4 pass on 6f42a18, CLEAN, behind_by 0, verdict_only PASS (65c716d..6f42a18). Context 169181 tokens"
+      },
+      {
+        "cmd": "merge-pr PR 81",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "Merged PR #81 \"chore(handover): record PR 80 merge; hand session 8 over (next T2.1)\" into develop (merge commit 4ff0166, https://github.com/duochou042004/Social-development/pull/81). Deleted branch chore/record-pr-80-merge-handover-8 on origin and locally; working copy on develop at 4ff0166. Gates: CI run 47008621505 4/4 pass on 04731a7, CLEAN, behind_by 0, QA accept at 0fb3501, verdict_only PASS"
       }
     ]
   },
@@ -261,6 +267,16 @@
       "summary": "verify skill: without the Six Labors key run build and test in Debug and take Release evidence from CI (D-26 skill text only). PR 80, merge commit 6472b8b; QA accept at 65c716d.",
       "artifacts": [
         ".claude/skills/verify/SKILL.md"
+      ]
+    },
+    {
+      "id": "DEVICE-MIGRATION",
+      "date": "2026-12-03",
+      "summary": "Owner moves development to a new device (old one goes in for repair). Inventory: no unpushed branches or stashes; agent configuration committed with portable paths; device-only items are .env, gh login, git identity and the optional settings.local.json. Recorded in docs/runbooks/NEW_DEVICE_SETUP.md; goal prompt START points at it.",
+      "artifacts": [
+        "docs/runbooks/NEW_DEVICE_SETUP.md",
+        "docs/modernization/handoff/NEXT_SESSION_GOAL.md",
+        "docs/modernization/HANDOFF.md"
       ]
     }
   ],
@@ -2117,7 +2133,7 @@
     "spec": "docs/modernization/ROADMAP.md Phase 2 T2.1",
     "precondition": "G1 approved (D-27); spike branch only, no merge of product code without its own task loop"
   },
-  "handoff": "Session 8 recorded Gate G1 evidence on develop 22ae5df and its approval under D-24 (D-27), closed Dependabot PRs 59-68 as covered on develop (D-28) and added the verify skill Debug fallback (D-26), merged as PR 80 (6472b8b). Phase 2 starts with T2.1 (breaking-change list and net10.0 spike). Handed over at 169K context because the weekly plan usage reached 97%.",
+  "handoff": "Session 8 recorded Gate G1 evidence on develop 22ae5df and its approval under D-24 (D-27), closed Dependabot PRs 59-68 as covered on develop (D-28) and added the verify skill Debug fallback (D-26), merged as PR 80 (6472b8b). Phase 2 starts with T2.1 (breaking-change list and net10.0 spike). Handed over at 169K context because the weekly plan usage reached 97%. The owner then moved to a new device: session 9 starts in a fresh clone after docs/runbooks/NEW_DEVICE_SETUP.md.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
