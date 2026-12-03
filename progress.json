@@ -10,20 +10,12 @@
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "docs/new-device-setup",
+    "working": "develop",
     "base": "develop",
     "baseCommit": "4ff0166",
-    "committed": false,
-    "note": "Device move (owner, 2026-12-03): new-device runbook plus the post-PR 81 branch record, PR into develop; after it merges, session 9 starts on develop in a fresh clone on the new device. committed=false only because the checker sees the sandbox-masked .claude paths listed in uncommitted",
-    "uncommitted": [
-      ".claude/commands (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
-      ".claude/launch.json (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
-      ".claude/loop.md (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
-      ".claude/output-styles (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
-      ".claude/routines (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
-      ".claude/scheduled_tasks.json (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
-      ".claude/workflows (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)"
-    ]
+    "committed": true,
+    "note": "Set to develop in the device-move PR itself (docs/new-device-setup), so that after the merge a fresh clone on the new device has a valid branch.working; session 9 starts on develop at the merge commit of that PR",
+    "uncommitted": []
   },
   "currentTask": {
     "id": "G1",
