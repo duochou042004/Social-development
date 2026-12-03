@@ -10,11 +10,11 @@
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "docs/g1-evidence-session-8",
+    "working": "chore/record-pr-80-merge-handover-8",
     "base": "develop",
-    "baseCommit": "22ae5df",
+    "baseCommit": "6472b8b",
     "committed": false,
-    "note": "Session 8: G1 evidence, D-25 Dependabot outcome, D-26 verify skill edit (PR into develop); all session 8 work is committed, committed=false only because the checker sees the sandbox-masked .claude paths listed in uncommitted",
+    "note": "Session 8 merge record for PR 80 and session handover; after this PR merges, session 9 starts on develop. committed=false only because the checker sees the sandbox-masked .claude paths listed in uncommitted",
     "uncommitted": [
       ".claude/commands (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
       ".claude/launch.json (sandbox mount artifact of session 8; absent from the tree outside the sandbox, not an edit)",
@@ -28,7 +28,7 @@
   "currentTask": {
     "id": "G1",
     "title": "Gate G1 evidence check and approval under D-24; D-25 Dependabot triage; D-26 VERIFY-DEBUG-FALLBACK",
-    "status": "done on branch docs/g1-evidence-session-8 (PR into develop); every G1 criterion met, approved under D-24 (D-27)",
+    "status": "done: PR 80 merged into develop (merge commit 6472b8b); G1 approved under D-24 (D-27)",
     "plan": "Collect G1 evidence on develop 22ae5df: latest CI run (Release, E2E) plus local verify in Debug (no license key). Record G1 request and D-24 approval (D-27). Close Dependabot PRs already covered on develop (D-28). Add the Debug fallback paragraph to .claude/skills/verify/SKILL.md (D-26). Independent QA, PR, merge-pr. Rollback: revert the PR (records and skill text only).",
     "evidence": [
       {
@@ -114,6 +114,12 @@
         "date": "2026-12-03",
         "result": "pass",
         "detail": "Debug fallback paragraph added after the minimum list; Edit tool write accepted, no owner command needed"
+      },
+      {
+        "cmd": "merge-pr PR 80",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "Merged PR #80 \"docs(g1): Gate G1 evidence and D-24 approval; Dependabot PRs closed; verify Debug fallback\" into develop (merge commit 6472b8b, https://github.com/duochou042004/Social-development/pull/80). Deleted branch docs/g1-evidence-session-8 on origin and locally; working copy on develop at 6472b8b. Gates: CI run 47007949743 4/4 pass on 6f42a18, CLEAN, behind_by 0, verdict_only PASS (65c716d..6f42a18). Context 169181 tokens"
       }
     ]
   },
@@ -233,7 +239,7 @@
     {
       "id": "G1",
       "date": "2026-12-03",
-      "summary": "Gate G1 evidence on develop 22ae5df: Release build 0 warnings and 232 passed / 12 skipped in CI run 46925036950, E2E 20 passed, frontend lint/type-check/build green, NuGet and npm production trees with zero advisories; local Debug verify matches. Approved under the owner's pre-approval D-24 (D-27). PR pending.",
+      "summary": "Gate G1 evidence on develop 22ae5df: Release build 0 warnings and 232 passed / 12 skipped in CI run 46925036950, E2E 20 passed, frontend lint/type-check/build green, NuGet and npm production trees with zero advisories; local Debug verify matches. Approved under the owner's pre-approval D-24 (D-27). PR 80, merge commit 6472b8b; QA accept at 65c716d.",
       "artifacts": [
         "progress.json",
         "docs/modernization/RISK_DECISION_LOG.md",
@@ -252,7 +258,7 @@
     {
       "id": "VERIFY-DEBUG-FALLBACK",
       "date": "2026-12-03",
-      "summary": "verify skill: without the Six Labors key run build and test in Debug and take Release evidence from CI (D-26 skill text only). PR pending.",
+      "summary": "verify skill: without the Six Labors key run build and test in Debug and take Release evidence from CI (D-26 skill text only). PR 80, merge commit 6472b8b; QA accept at 65c716d.",
       "artifacts": [
         ".claude/skills/verify/SKILL.md"
       ]
@@ -2100,7 +2106,7 @@
     "spec": "docs/modernization/ROADMAP.md Phase 2 T2.1",
     "precondition": "G1 approved (D-27); spike branch only, no merge of product code without its own task loop"
   },
-  "handoff": "Session 7 merged T1.5 (PR 72), T1.7 (PR 74, ImageSharp 3.2.1 with SIXLABORS_LICENSE_KEY) and NPM-WS-2026-12 (PR 76, ws 7.5.14) and handed over at 253.8K context. All Phase 1 tasks are done; next is the Gate G1 evidence check. Owner decisions recorded after the handover: D-07 accepted, D-24 (G1 pre-approved on evidence), D-25 (Dependabot delegated), D-26 (.claude skill text edits).",
+  "handoff": "Session 8 recorded Gate G1 evidence on develop 22ae5df and its approval under D-24 (D-27), closed Dependabot PRs 59-68 as covered on develop (D-28) and added the verify skill Debug fallback (D-26), merged as PR 80 (6472b8b). Phase 2 starts with T2.1 (breaking-change list and net10.0 spike). Handed over at 169K context because the weekly plan usage reached 97%.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -2153,7 +2159,7 @@
     {
       "id": "VERIFY-DEBUG-FALLBACK",
       "title": "Owner edits .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (LOCAL_VERIFICATION already says so); Release evidence from CI",
-      "status": "done 2026-12-03 (session 8, branch docs/g1-evidence-session-8)"
+      "status": "done 2026-12-03 (PR 80, merge commit 6472b8b)"
     }
   ],
   "handoffHistory": [
@@ -2201,12 +2207,17 @@
       "date": "2026-12-02",
       "from": "session 7 (third handover)",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-03",
+      "from": "session 8",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 253765,
-    "date": "2026-12-02",
-    "session": "session 7",
-    "note": "recorded after PR 76 merge"
+    "tokensUsed": 169181,
+    "date": "2026-12-03",
+    "session": "session 8",
+    "note": "recorded after PR 80 merge; weekly plan usage 97%, so the session hands over"
   }
 }
