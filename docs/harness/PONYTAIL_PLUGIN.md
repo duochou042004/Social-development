@@ -20,8 +20,8 @@ It adds, through Node.js hooks (`node` must be on the non-interactive PATH):
   level;
 - commands `/ponytail [lite|full|ultra|off]` (level; default `full`; "stop ponytail" or
   "normal mode" also turns it off), `/ponytail-help`, `/ponytail-review` (review of current
-  changes), `/ponytail-audit` (whole-repo audit), `/ponytail-debt` (collects `shortcut:`
-  comments into a ledger), `/ponytail-gain` (impact scoreboard);
+  changes), `/ponytail-audit` (whole-repo audit), `/ponytail-debt` (reports `shortcut:`
+  comments as a debt list; changes nothing), `/ponytail-gain` (impact scoreboard);
 - a "band" module that, with its default settings, writes a per-task row (cost, turns, tokens)
   to `~/.config/ponytail/band/<project>.csv` on this machine only.
 
@@ -49,7 +49,8 @@ plugins (D-26, AGENTS.md).
 
 - Leave the plugin options `webhookUrl` and `webhookToken` empty. With a webhook set, a row
   per task, including the task name by default, is sent to that address after every turn;
-  with it empty nothing leaves the machine.
+  with it empty nothing leaves the machine. `sendNames` (default on) controls whether task
+  names go to a webhook.
 - The local ledger (`ledger`, default on) holds per task: start time, project, task name (the
   sidebar name or the first prompt), cost, turns, minutes, tokens, reuse and test counts,
   level and model. Do not put secrets in prompts; turn the ledger off in the plugin options if
@@ -63,11 +64,13 @@ plugins (D-26, AGENTS.md).
   records, handover) if its brevity rule gets in the way of complete evidence.
 - `/ponytail-review` and `/ponytail-audit` are extra reviews by the author's own session; they
   never replace the independent `verifier` agent and `qa-review` skill.
-- `/ponytail-debt` and `shortcut:` comments change files: use them only when the task plan
-  includes them.
+- Writing `shortcut:` comments changes code: only when the task plan includes them.
+  `/ponytail-debt` is report-only.
 
 ## 5. Remove
 
 Run the plugin's own cleanup first (`node scripts/uninstall.js` from the plugin folder; it
 removes its mode flag, `~/.config/ponytail/config.json` and its statusline entry), then
 `/plugin remove ponytail`, and delete `.claude/settings.local.json` if nothing else is in it.
+The cleanup does not delete the task ledger: remove `~/.config/ponytail/band/` yourself if
+you do not want to keep it.
