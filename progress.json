@@ -1804,6 +1804,17 @@
           "scope": "none outside plan",
           "corrections": [],
           "notVerifiedByQA": "check_handover on develop after the merge; PR 81 GitHub state; server-side secrets; the steps on the new device itself"
+        },
+        {
+          "task": "PONYTAIL-GUIDE",
+          "date": "2026-12-03",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; two passes; not the author)",
+          "headSha": "c16d3652ec54d21612c5cfd452e149724e0659df",
+          "result": "accept",
+          "reRun": "guide claims checked read-only against the installed plugin 5.3.3 (installed_plugins.json, plugin.json hooks and userConfig, hooks events, commands, INSTALL.md, uninstall.js, ledger header); corrections 1-3 applied at c16d365 (ponytail-debt report-only, sendNames, ledger folder kept by cleanup); no rule weakened; no secrets or emoji; check_handover 5 PASS plus the expected branch.working FAIL on the topic branch",
+          "scope": "none outside plan",
+          "corrections": [],
+          "notVerifiedByQA": "scratch fresh-clone run; PR 82 GitHub state; that plugin hooks run outside the sandbox (platform behavior)"
         }
       ]
     }
