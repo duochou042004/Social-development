@@ -1,32 +1,111 @@
 {
   "schemaVersion": 1,
   "project": "Social-development messaging platform",
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "phase": {
-    "id": "P1",
-    "name": "Phase 1 - security patching and safety net",
-    "status": "in progress: T1.1-T1.7 and NPM-WS-2026-12 done (PR 49, 51, 55, 69, 72, 74, 76; T1.6 by owner); next: Gate G1 evidence and owner approval",
-    "exitGate": "G1 (docs/modernization/ROADMAP.md)",
-    "previous": "P0/P0b complete; Gate G0 approved by the owner 2026-11-30 (session 3)"
+    "id": "P2",
+    "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
+    "status": "not started; Gate G1 approved 2026-12-03 under the owner's pre-approval D-24 (D-27); next: T2.1",
+    "exitGate": "G2 (docs/modernization/ROADMAP.md)",
+    "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "develop",
+    "working": "docs/g1-evidence-session-8",
     "base": "develop",
-    "baseCommit": "1d93e13",
+    "baseCommit": "22ae5df",
     "committed": true,
-    "note": "Session 8 starts on develop (PR 78 merged as 1d93e13; this prompt fix follows in its own PR)",
+    "note": "Session 8: G1 evidence, D-25 Dependabot outcome, D-26 verify skill edit (PR into develop)",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "OWNER-DECISIONS-7",
-    "title": "Record owner decisions D-07, D-24, D-25, D-26",
-    "status": "done on branch docs/owner-decisions-2026-12-02 (PR into develop)",
+    "id": "G1",
+    "title": "Gate G1 evidence check and approval under D-24; D-25 Dependabot triage; D-26 VERIFY-DEBUG-FALLBACK",
+    "status": "done on branch docs/g1-evidence-session-8 (PR into develop); every G1 criterion met, approved under D-24 (D-27)",
+    "plan": "Collect G1 evidence on develop 22ae5df: latest CI run (Release, E2E) plus local verify in Debug (no license key). Record G1 request and D-24 approval (D-27). Close Dependabot PRs already covered on develop (D-28). Add the Debug fallback paragraph to .claude/skills/verify/SKILL.md (D-26). Independent QA, PR, merge-pr. Rollback: revert the PR (records and skill text only).",
     "evidence": [
       {
-        "cmd": "owner answers in chat 2026-12-02",
-        "date": "2026-12-02",
+        "cmd": "git status; dotnet test tests/MessagingApp.Tests -c Debug (handover spot check)",
+        "date": "2026-12-03",
         "result": "pass",
-        "detail": "G1 approve once evidence is recorded; Dependabot up to the agent; .claude edits permitted; D-07 accepted after explanation"
+        "detail": "tree clean apart from sandbox-masked hidden files; first plain run failed on the masked .gitmodules (SourceLink, known sandbox effect), re-run with the runbook sandbox flags below: 232 passed / 12 skipped / 0 failed, matches the session 7 record"
+      },
+      {
+        "cmd": "dotnet restore MessagingApp.sln -m:1",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "exit 0"
+      },
+      {
+        "cmd": "dotnet build MessagingApp.sln -c Debug --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "exit 0, 0 errors, 1 warning: the expected ImageSharp 'No Six Labors license found' notice (no key locally, VERIFY-DEBUG-FALLBACK)"
+      },
+      {
+        "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj -c Debug --no-build",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "exit 0: 244 total, 232 passed, 12 skipped, 0 failed (G1 threshold 175+)"
+      },
+      {
+        "cmd": "dotnet list <Api and Tests csproj> package --vulnerable --include-transitive",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "exit 0 for both projects: no vulnerable packages (api.nuget.org)"
+      },
+      {
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "all exit 0; eslint no output; tsc no errors; vite build succeeded"
+      },
+      {
+        "cmd": "cd web && npm audit --omit=dev",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "exit 0: found 0 vulnerabilities"
+      },
+      {
+        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Backend (build + test)",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "dotnet build --configuration Release with the CI key: Build succeeded, 0 warnings, 0 errors; dotnet test Release: 244 total, 232 passed, 12 skipped"
+      },
+      {
+        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Frontend (lint + typecheck + build)",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "job success"
+      },
+      {
+        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): E2E (Playwright)",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "20 passed (full suite)"
+      },
+      {
+        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Report gates (non-blocking)",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "job success"
+      },
+      {
+        "cmd": "compare web/package-lock.json on develop with Dependabot PRs 59-68",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "every target met or exceeded on develop: source-map-js 1.3.0, ws 7.5.14, postcss-selector-parser 6.1.6, axios 1.21.1 (PR 1.20.0), js-yaml 4.3.2, react-router/react-router-dom 7.18.7, cross-spawn 7.1.2, vite 7.3.8; brace-expansion 2.x and minimatch 9.x no longer in the tree (1.1.22/5.1.2 and 3.1.5/11.0.10). No lockfile task needed"
+      },
+      {
+        "cmd": "gh pr close 59..68",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "all ten closed without merge (D-25, D-28); nothing merged into main"
+      },
+      {
+        "cmd": "Edit .claude/skills/verify/SKILL.md (D-26)",
+        "date": "2026-12-03",
+        "result": "pass",
+        "detail": "Debug fallback paragraph added after the minimum list; Edit tool write accepted, no owner command needed"
       }
     ]
   },
@@ -141,6 +220,33 @@
       "summary": "ws 7.5.13 -> 7.5.14 in web/package-lock.json only (GHSA-37g9-w4hg-h9qr); npm audit --omit=dev and full audit 0 vulnerabilities. Owner chose the lockfile patch; Dependabot PRs 59-68 untouched. PR 76, merge commit 82567f8; QA accept at e926abd; CI green on c2c64aa.",
       "artifacts": [
         "web/package-lock.json"
+      ]
+    },
+    {
+      "id": "G1",
+      "date": "2026-12-03",
+      "summary": "Gate G1 evidence on develop 22ae5df: Release build 0 warnings and 232 passed / 12 skipped in CI run 46925036950, E2E 20 passed, frontend lint/type-check/build green, NuGet and npm production trees with zero advisories; local Debug verify matches. Approved under the owner's pre-approval D-24 (D-27). PR pending.",
+      "artifacts": [
+        "progress.json",
+        "docs/modernization/RISK_DECISION_LOG.md",
+        "docs/modernization/README.md",
+        "docs/modernization/HANDOFF.md"
+      ]
+    },
+    {
+      "id": "DEPENDABOT-D25",
+      "date": "2026-12-03",
+      "summary": "Dependabot PRs 59-68 (against main) closed without merge: every bump already met or exceeded on develop by T1.1 (PR 49) and NPM-WS-2026-12 (PR 76); no lockfile task needed (D-28). The alerts clear when develop reaches main.",
+      "artifacts": [
+        "docs/modernization/RISK_DECISION_LOG.md"
+      ]
+    },
+    {
+      "id": "VERIFY-DEBUG-FALLBACK",
+      "date": "2026-12-03",
+      "summary": "verify skill: without the Six Labors key run build and test in Debug and take Release evidence from CI (D-26 skill text only). PR pending.",
+      "artifacts": [
+        ".claude/skills/verify/SKILL.md"
       ]
     }
   ],
@@ -1777,6 +1883,18 @@
       "summary": "Agents may edit .claude/ skill and documentation text; never hooks, permission settings or sandbox",
       "status": "granted by the owner 2026-12-02 (session 7)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-27",
+      "summary": "Gate G1 approved under the owner's pre-approval D-24: every G1 criterion met on develop 22ae5df",
+      "status": "recorded 2026-12-03 (session 8)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-28",
+      "summary": "Dependabot PRs 59-68 closed: all covered on develop; no lockfile task",
+      "status": "done 2026-12-03 (session 8, D-25)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -1909,7 +2027,7 @@
       "id": "T2.1",
       "title": "Read .NET 9/10 breaking changes and spike",
       "phase": "P2",
-      "status": "pending",
+      "status": "next (G1 approved 2026-12-03, D-27)",
       "findings": [
         "F-02"
       ]
@@ -1950,10 +2068,10 @@
     }
   ],
   "nextTask": {
-    "id": "G1",
-    "title": "Gate G1 evidence check and owner approval",
-    "spec": "docs/modernization/ROADMAP.md Gate G1",
-    "precondition": "none; G1 pre-approved by the owner if every criterion holds (D-24)"
+    "id": "T2.1",
+    "title": "Read .NET 9 and 10 breaking-change lists; spike build on a branch; list required code edits",
+    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.1",
+    "precondition": "G1 approved (D-27); spike branch only, no merge of product code without its own task loop"
   },
   "handoff": "Session 7 merged T1.5 (PR 72), T1.7 (PR 74, ImageSharp 3.2.1 with SIXLABORS_LICENSE_KEY) and NPM-WS-2026-12 (PR 76, ws 7.5.14) and handed over at 253.8K context. All Phase 1 tasks are done; next is the Gate G1 evidence check. Owner decisions recorded after the handover: D-07 accepted, D-24 (G1 pre-approved on evidence), D-25 (Dependabot delegated), D-26 (.claude skill text edits).",
   "environment": {
@@ -2008,7 +2126,7 @@
     {
       "id": "VERIFY-DEBUG-FALLBACK",
       "title": "Owner edits .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (LOCAL_VERIFICATION already says so); Release evidence from CI",
-      "status": "approved 2026-12-02 (D-26); session 8 applies it"
+      "status": "done 2026-12-03 (session 8, branch docs/g1-evidence-session-8)"
     }
   ],
   "handoffHistory": [

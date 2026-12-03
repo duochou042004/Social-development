@@ -34,7 +34,7 @@ Handover checklist:
 6. Start the next session from that prompt in the same checkout (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 7, 2026-12-02)
+## 2. Current state (session 8, 2026-12-03)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -84,6 +84,11 @@ Handover checklist:
   accept at `e926abd`, CI green. All Phase 1 tasks are done; next is the Gate G1 evidence
   check. Dependabot PRs 59-68 (target `main`) are untouched; PR 60 (ws) is now superseded on
   `develop`. Context 253.8K, so the session handed over.
+- Session 8 (2026-12-03): handover record verified (232 passed / 12 skipped in Debug). Gate G1
+  evidence on `develop` `22ae5df` (CI run 46925036950 plus local Debug verify) meets every
+  criterion, so G1 is approved under D-24 (D-27). Dependabot PRs 59-68 closed, all covered on
+  `develop` (D-28). verify skill gained the Debug fallback (VERIFY-DEBUG-FALLBACK, D-26); the
+  Edit tool could write `.claude/skills/` although Bash cannot. Next: Phase 2, T2.1.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
