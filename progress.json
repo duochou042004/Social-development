@@ -1736,6 +1736,25 @@
           "detail": "after PR 78 (1d93e13): 1 FAIL, prompt named the deleted branch docs/owner-decisions-2026-12-02 as a path; fixed in PR 79 (3f9def6): only the expected branch.working FAIL while the branch is open, 0 FAIL on develop after merge"
         }
       ]
+    },
+    "session8": {
+      "independentQA": [
+        {
+          "task": "G1",
+          "date": "2026-12-03",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+          "headSha": "65c716db7aac789a5c8785234dbd7b38b1f57c05",
+          "result": "accept",
+          "reRun": "Debug restore/build (only the Six Labors no-license warning)/test 244 total 232 passed 12 skipped; NuGet --vulnerable none for Api and Tests; web npm ci, lint, tsc -b, build exit 0; npm audit --omit=dev 0; lockfile meets every Dependabot target (no brace-expansion 2.x, no minimatch 9.x); progress.json valid, nextTask T2.1, branch exists; no emoji or secrets; no web/src/tests/.github change; check_handover 5 PASS; skill edit is Debug fallback text only",
+          "scope": "none outside plan; three later commits are D-21 handover records",
+          "corrections": [
+            "1 (non-blocking) progress.json handoff field still describes session 7: update in the merge record",
+            "2 (non-blocking) docs/modernization/README.md old 'Phase 1 in progress' line contradicts the new G1 line: reword in the merge record",
+            "3 (non-blocking) note that QA did not re-run the CI run or PR closures"
+          ],
+          "notVerifiedByQA": "CI run 46925036950 results and closed state of Dependabot PRs 59-68 (no gh in the verifier sandbox; author confirmed both with gh); E2E not run locally (needs containers)"
+        }
+      ]
     }
   },
   "blockers": [
