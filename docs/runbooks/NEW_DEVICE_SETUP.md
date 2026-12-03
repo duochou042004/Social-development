@@ -10,7 +10,8 @@
   `docs/modernization/*`, `docs/modernization/RISK_DECISION_LOG.md`) and the next session's
   prompt `docs/modernization/handoff/NEXT_SESSION_GOAL.md`. At the move there were no unpushed
   branches, no stashes and no open agent pull requests; `main` is unchanged since the initial
-  commit.
+  commit. Remote branches `preventive` (left alone, D-16) and two leftover `dependabot/*`
+  branches from the closed PRs (D-28) still exist on origin; they are not work in progress.
 - Agent configuration is committed in `.claude/`: `settings.json` (sandbox, network allowlist,
   guard and Stop hooks; paths use `~`, so they work under any home directory), `agents/`,
   `hooks/` and `skills/`.
@@ -29,7 +30,7 @@ Agents never handle secret values; the owner does these steps.
 | `.env` (repository root) | Ignored by `.gitignore`; holds local secrets | Copy `.env.example` to `.env` and fill the values yourself; `docker-compose.yml` reads `SA_PASSWORD`, `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`, `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`, and `.env.example` names the rest. Do not reuse the deleted Brevo key (D-18). |
 | GitHub CLI login | Per-device credential | `gh auth login` as `duochou042004` (HTTPS); check with `gh auth status` (never with `--show-token`, D-14). |
 | Git identity | Per-device config | Set `user.name` `duochou042004` and the same email as before (see `git log -1 --format=%ae` on `develop`). |
-| `.claude/settings.local.json` | Per-user file, ignored | Optional: it only enabled the personal `ponytail` plugin. Keep it out of git (for example a global gitignore entry `**/.claude/settings.local.json`). |
+| `.claude/settings.local.json` | Per-user file; the repository `.gitignore` has no entry, only the old device's global gitignore ignored it | Optional: it only enabled the personal `ponytail` plugin. Keep it out of git (for example a global gitignore entry `**/.claude/settings.local.json`). |
 | GitLab CLI (`glab`) | Per-device credential | Optional; agents cannot use it inside the sandbox (`progress.json` blockers). |
 
 ## 3. Toolchain to confirm
