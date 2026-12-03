@@ -21,6 +21,12 @@ numbers (errors, warnings, tests passed/failed/skipped, vulnerabilities by sever
 5. `cd web && npm ci && npm run lint && npx tsc -b && npm run build`
 6. `cd web && npm audit --omit=dev`
 
+Release builds need the Six Labors license key (`SIXLABORS_LICENSE_KEY`, D-22), which agents
+never have (VERIFY-DEBUG-FALLBACK, D-26). Without it, run steps 2 and 3 with
+`--configuration Debug` and record the expected "No Six Labors license found" build warning;
+take Release build and test evidence from the CI backend job on the same commit, citing the
+run ID. Never read, request or set the key.
+
 Optional, when the task touches them: `dotnet format ... --verify-no-changes`, `npx playwright
 test --list`, the Podman E2E section and the scanner section of the runbook. The E2E section
 starts containers: only when the task or the owner asks for it, and clean up exactly as the
