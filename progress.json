@@ -2264,6 +2264,20 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "no container command run; CI not checked"
+        },
+        {
+          "task": "GOAL-PROMPT-REFS",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+          "headSha": "73ccc48",
+          "result": "accept",
+          "reRun": "c76b078 = PR 95 merge (tree equals 5ad1647), 8df1b77 = PR 94 merge; diff only NEXT_SESSION_GOAL.md and progress.json; check_handover 5 PASS + expected branch.working FAIL; prompt 3439 chars; progress.json valid; no emoji",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, deferred to the next merge record): branch.baseCommit still d0562e6; set to the current develop",
+            "2 (non-blocking, deferred): precondition names 'this goal-prompt fix' (PR 96) but the prompt names only PRs 94 and 95; the next session records PR 96 too (naming the deleted branch in the prompt would re-trigger the path check)"
+          ],
+          "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value"
         }
       ],
       "RUNBOOK-ENGINE": {
