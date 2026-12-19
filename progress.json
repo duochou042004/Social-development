@@ -5,22 +5,22 @@
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "in progress; T2.1 (PR 84), T2.2 (PR 86) merged; T2.3 in QA on feature/t2-3-explicit-validation",
+    "status": "in progress; T2.1 (PR 84), T2.2 (PR 86), T2.3 (PR 88, 88a07f8, 2026-12-19) merged; next: T2.4",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "feature/t2-3-explicit-validation",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "c878570",
+    "baseCommit": "88a07f8",
     "committed": true,
-    "note": "T2.3 branch from develop c878570",
+    "note": "PR 88 (T2.3) merged as 88a07f8; this merge record sets develop so the next session starts there after its merge. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
     "uncommitted": []
   },
   "currentTask": {
     "id": "T2.3",
     "title": "Replace FluentValidation.AspNetCore auto-validation with explicit validation (same rules, same 400 shape)",
-    "status": "implemented; QA pass 1 reject at fffbe5d (explicit-null fields lost validator messages); fixed with option (a), awaiting QA pass 2",
+    "status": "done: PR 88 merged into develop (merge commit 88a07f8); independent QA accept pass 2 at d00bd13 (pass 1 reject at fffbe5d fixed)",
     "plan": "Session 10 (owner asked to continue after T2.2). Only four validators exist (Validators/AuthRequestValidators.cs: SendOtp, VerifyOtp, Register, Login), used only by AuthController. Tests first: Integration/AuthValidationContractTests.cs pins the 400 response of all four auth endpoints (status, application/problem+json, type, title, status, traceId, every error key and message), from raw JSON bodies including explicit null fields, and that invalid send-otp sends no email; it must pass on develop c878570 and after. Fix (option (a) from QA pass 1): new Validators/FluentValidationActionFilter.cs, a global IAsyncActionFilter with Order -3000, runs the registered IValidator<T> of each non-null action argument and adds its errors to ModelState before [ApiController]'s ModelStateInvalidFilter (-2000), which builds the same 400 as before, with implicit Required and validator errors together. Program.cs registers the filter and drops AddFluentValidationAutoValidation; csproj swaps FluentValidation.AspNetCore 11.3.1 for FluentValidation.DependencyInjectionExtensions 11.11.0 (already resolved, with FluentValidation 11.11.0, so rule behavior is unchanged). AuthController and AuthControllerTests are unchanged from develop (the pass 1 per-action calls were reverted). UPGRADE_MATRIX row marked removed. Hub command validation stays with T3 (F-13). Rollback: revert the PR.",
     "evidence": [
       {
@@ -82,6 +82,30 @@
         "date": "2026-12-19",
         "result": "pass",
         "detail": "254 total, 242 passed (232 + 10 contract), 12 skipped, 0 failed; all 10 contract cases match the develop output, including the null cases"
+      },
+      {
+        "cmd": "gh pr checks 88; gh run watch 50487321734 (pull_request run on head 087f643)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Backend (build + test, Release with the CI key), Frontend, E2E (Playwright) and Report gates success; push run 50487316549 also success"
+      },
+      {
+        "cmd": "merge-pr gates 1-8 for PR 88",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "OPEN, base develop, Phase 2 allowed; all checks pass (first read had one E2E pending from the push run, re-read after it finished); behind_by 0, MERGEABLE, CLEAN; verdict_only.py d00bd13 087f643 PASS; progress.json in diff; local clean, head = headRefOid, one worktree"
+      },
+      {
+        "cmd": "gh pr merge 88 --merge --delete-branch --match-head-commit 087f643",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Merged PR #88 \"refactor(api): T2.3 explicit FluentValidation instead of auto-validation\" into develop (merge commit 88a07f8, https://github.com/duochou042004/Social-development/pull/88), mergedAt 2026-12-19T12:30:51Z. Deleted branch feature/t2-3-explicit-validation on origin and locally; working copy on develop at 88a07f8"
+      },
+      {
+        "cmd": "get_usage after the PR 88 merge",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "context.tokensUsed 246237: at the 250K mark, so this merge record is the handover (D-21; owner asked to hand over in the yellow zone)"
       }
     ]
   },
@@ -262,6 +286,15 @@
         "src/MessagingApp.Api/Dockerfile",
         ".github/workflows/ci.yml",
         ".gitlab-ci.yml"
+      ]
+    },
+    {
+      "id": "T2.3",
+      "date": "2026-12-19",
+      "summary": "FluentValidation.AspNetCore auto-validation replaced by a global FluentValidationActionFilter (Order -3000, before ModelStateInvalidFilter) that runs the registered validators and fills ModelState, so the 400 ValidationProblemDetails is unchanged; package swapped for FluentValidation.DependencyInjectionExtensions 11.11.0 (same FluentValidation 11.11.0). Contract tests pin the auth 400 (10 cases incl. explicit nulls), green on develop before and after. Debug 242/12; CI green. QA pass 1 reject (per-action approach lost validator messages for null fields), pass 2 accept at d00bd13; merged as PR 88 (88a07f8).",
+      "artifacts": [
+        "src/MessagingApp.Api/Validators/FluentValidationActionFilter.cs",
+        "tests/MessagingApp.Tests/Integration/AuthValidationContractTests.cs"
       ]
     }
   ],
@@ -2346,7 +2379,7 @@
       "id": "T2.3",
       "title": "Replace FluentValidation.AspNetCore auto-validation",
       "phase": "P2",
-      "status": "in progress 2026-12-19 (session 10): feature/t2-3-explicit-validation",
+      "status": "done 2026-12-19: PR 88 (88a07f8); FluentValidationActionFilter replaces auto-validation, 400 unchanged",
       "findings": [
         "F-19"
       ]
@@ -2355,7 +2388,7 @@
       "id": "T2.4",
       "title": "Align test packages",
       "phase": "P2",
-      "status": "pending",
+      "status": "next",
       "findings": [
         "F-19"
       ]
@@ -2368,12 +2401,12 @@
     }
   ],
   "nextTask": {
-    "id": "T2.3",
-    "title": "Replace FluentValidation.AspNetCore auto-validation with explicit validation (same rules, same 400 shape)",
-    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.3 (F-19); Program.cs:81-84 AddFluentValidationAutoValidation; validators in src/MessagingApp.Api/Validators/",
-    "precondition": "T2.2 merged with an independent QA accept"
+    "id": "T2.4",
+    "title": "Align test packages (Mvc.Testing, EF InMemory 10.0.x, Test SDK); evaluate xunit v3 separately",
+    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.4 (F-19); tests/MessagingApp.Tests/MessagingApp.Tests.csproj (Mvc.Testing 10.0.10, Test SDK 17.11.1 prints the VSTEST_ARTIFACTS_DIRECTORY notice; EF InMemory already 10.0.16 since T2.2)",
+    "precondition": "T2.3 merged with an independent QA accept"
   },
-  "handoff": "Session 10 verified the handover (232/12 in Debug), did T2.2 on feature/t2-2-net10-upgrade: QA accept pass 2 at 35f4950, CI green on .NET 10, merged as PR 86 (ff15613). Context 168K after the merge. Next: T2.3 (explicit validation replacing FluentValidation.AspNetCore auto-validation).",
+  "handoff": "Session 10 verified the handover, then did T2.2 (PR 86, ff15613; merge record PR 87) and, at the owner's request, T2.3 (PR 88, 88a07f8; QA pass 1 reject fixed, pass 2 accept). Context 246K after the PR 88 merge, so it hands over (D-21). Next: T2.4 (align test packages). After T2.4: Gate G2 evidence (needs a container build and Compose smoke outside the sandbox, which cannot reach Docker).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -2492,9 +2525,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 168252,
+    "tokensUsed": 246237,
     "date": "2026-12-19",
     "session": "session 10",
-    "note": "recorded after the PR 86 merge (get_usage). The session goal ended at the T2.2 merge, so the next session takes T2.3"
+    "note": "recorded after the PR 88 merge (get_usage); at the 250K mark, so session 10 hands over with this merge record (D-21)"
   }
 }
