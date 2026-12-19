@@ -106,6 +106,13 @@ Handover checklist:
   CIs on SDK 10 only. QA accept pass 2 at `35f4950`; CI (Release, E2E) green. The sandbox cannot
   reach the Docker socket, so the non-root container start and media upload wait for the G2
   Compose smoke. Spike branch deleted on origin. Context 168K after the merge. Next: T2.3.
+- Session 10, continued (owner asked for T2.3): T2.3 merged through PR 88 (merge commit
+  `88a07f8`): `Validators/FluentValidationActionFilter.cs` (global, Order -3000) runs the
+  validators before `[ApiController]` builds its 400, replacing FluentValidation.AspNetCore;
+  contract tests pin the auth 400 including explicit JSON nulls. QA pass 1 rejected a
+  per-action version (null fields lost validator messages); pass 2 accept at `d00bd13`; CI green.
+  Context 246K after the merge, so the session handed over (D-21). Next: T2.4, then G2 evidence
+  (container and Compose smoke need Docker outside the sandbox).
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
