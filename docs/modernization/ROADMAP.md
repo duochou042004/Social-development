@@ -70,7 +70,8 @@ Specifications: `docs/DEVELOPMENT_PLAN.md` S1-S8 plus the new findings.
 | --- | --- | --- | --- | --- |
 | T3.1 | Message command boundary (no trusted fields from clients; owned media; member-only mentions) | F-04 | S1 | G2, T1.3 |
 | T3.2 | User/group routing and distributed presence | F-08 | S4, ADR-0004 | G2 |
-| T3.3 | Remove connections from SignalR groups on membership loss | F-05 | new | T3.2 |
+| T3.2b | Redis presence set with heartbeat TTL and stale cleanup; two-node test with Redis in CI (split from T3.2, 2026-12-19) | F-08 | S4, ADR-0004 | T3.2 |
+| T3.3 | Remove connections from SignalR groups on membership loss | F-05 | new | T3.2b |
 | T3.4 | Read receipts and per-user unread | F-06 | S2 | T1.3 |
 | T3.5 | Acknowledged idempotent send + client queue/reconnect rewrite | F-07 | S3, ADR-0003 | T3.1 |
 | T3.6 | OTP attempt budget, Redis-backed limits, trusted proxy IP, hub rate-limit filter, replace AspNetCoreRateLimit, decide `verify-otp` | F-03, F-13, F-19, F-26 | S6 | G2 |

@@ -77,9 +77,9 @@ internal sealed class RecordingHubClients : IHubCallerClients
 
         public Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken = default)
         {
-            if (_connectionId != null && _target != "caller" && _owner.FailingConnections.Contains(_connectionId))
+            if (_target != "caller" && _owner.FailingConnections.Contains(_connectionId ?? _target))
             {
-                throw new IOException($"Connection {_connectionId} is gone.");
+                throw new IOException($"Connection {_connectionId ?? _target} is gone.");
             }
 
             _owner.Sends.Add(new HubSend(_target, method, args));

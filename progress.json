@@ -10,27 +10,33 @@
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/t3-2-user-routing-presence",
     "base": "develop",
-    "baseCommit": "830cda3",
+    "baseCommit": "8ab48d8",
     "committed": true,
-    "note": "Session 12 records and docs on topic branches from develop; branch.working is develop. chore/t2-1-net10-spike no longer exists locally (QA PR93-MERGE-RECORD correction 1); its origin state is unchecked",
+    "note": "Session 13 works on fix/t3-2-user-routing-presence from develop 8ab48d8",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.1",
-    "title": "Message command boundary (no trusted fields from clients; owned media; member-only mentions)",
+    "id": "T3.2",
+    "title": "User/group routing and multi-connection presence (part 1 of T3.2; Redis presence is T3.2b)",
     "findings": [
-      "F-04"
+      "F-08"
     ],
-    "status": "done 2026-12-19: PR 93 merged (d0562e6) after QA pass 2 accept at e257167 and green CI on adae419",
-    "plan": "Spec: ROADMAP T3.1, DEVELOPMENT_PLAN S1, AUDIT_FINDINGS F-04. Tests first: un-skip the three F-04 characterization tests (MessageService forge-system, MessageService non-member mentions, ChatHub non-participant MentionReceived) and add negative tests. Change: (1) SendMessageRequest drops GroupId, IsSystemMessage, SystemMessageType; IsForwarded gets [JsonIgnore] so only server forward commands set it. (2) MessageService: one shared builder for CreateMessageAsync and CreateScheduledMessageAsync; GroupId always derived from the conversation; never a system message; mentions kept only for users who can access the conversation (CanAccessConversationAsync); unless forwarded, Type must be text, image, video, voice, file, gif or sticker; text carries no media URLs; image/video/voice/file MediaUrl must be /api/media/assets/{id} of a MediaAsset owned by the sender, ThumbnailUrl empty, that asset's /thumbnail or the video placeholder; gif MediaUrl https on giphy.com; sticker MediaUrl must be a known Sticker.ImageUrl; rejections throw ArgumentException like the reply check. (3) New IMessageService.CreateSystemMessageAsync(actorId, conversationId, systemMessageType, content), not reachable from binding, used by GroupService (same permission check, no push, as before). (4) ChatHub sends MentionReceived only to conversation participants. (5) ChannelsController.CreatePost maps ArgumentException to a 400 ProblemDetails. No schema change; forward commands unchanged (T3.10). Acceptance: S1 criteria; Debug verify (backend build + tests, frontend lint/type-check/build, both audits); independent QA accept; CI green. Rollback: revert the PR merge commit.",
+    "status": "in progress 2026-12-19 (session 13)",
+    "plan": "Spec: ROADMAP T3.2, DEVELOPMENT_PLAN S4, ADR-0004 points 1, 3 (single node). SPLIT: T3.2 is cut in two because a Redis-backed store cannot be tested here (no Redis in the sandbox, none in the CI backend job); context is not the reason. This PR: (1) explicit NameIdentifierUserIdProvider (IUserIdProvider) that returns the NameIdentifier claim as a normalized Guid string, so Clients.User matches userId.ToString(). (2) IConnectionRegistry becomes a multi-connection presence set: AddConnection(userId, connectionId), RemoveConnection(userId, connectionId) removes only that ID, IsOnline; TryGetConnection/TryRemove removed. (3) Every Clients.Client(registry connection) call in ChatHub, GroupsController, ChannelsController and InviteController becomes Clients.User(userId) behind the same IsOnline gate, so every tab/device of the user gets the event and the delivery/unread bookkeeping is unchanged. (4) OnDisconnected and NotifyLogout remove only Context.ConnectionId; a failed send logs and no longer unregisters the user. Push suppression keeps using IsOnline. Tests first: registry (two connections, out-of-order disconnect, unknown id), user id provider, hub (second tab does not replace the first, old disconnect keeps the user online, sends target user:{id}). T3.2b (next): Redis presence set with heartbeat TTL and stale cleanup, two-node test with a Redis service in CI (S4 criterion 'two replicas, same push decision'); T3.3 builds on its per-user connection sets. No schema, contract or frontend change (event names and payloads unchanged). Acceptance: S4 criteria 1, 2 and the ordering test; Debug verify; independent QA accept; CI green. Rollback: revert the merge commit.",
     "evidence": [
       {
-        "cmd": "session 12 handover check: git status vs branch.uncommitted; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "cmd": "session 13 handover check: git status vs branch.uncommitted; gh pr list (94-97 merged); DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "tree clean apart from sandbox-masked hidden files (matches uncommitted []); NEXT_SESSION_GOAL.md, handover_stop_check.py and the merge-pr skill exist; 242 passed / 12 skipped (net10.0), as recorded. Without -p:EnableSourceControlManagerQueries=false the build fails on the masked .gitmodules (runbook row)"
+        "detail": "tree clean apart from sandbox-masked hidden files (matches uncommitted []); NEXT_SESSION_GOAL.md, handover_stop_check.py and merge-pr skill exist; 271 passed / 9 skipped (net10.0), as recorded"
+      },
+      {
+        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "279 passed / 9 skipped / 0 failed (was 271/9): registry tests rewritten (7), NameIdentifierUserIdProvider (2), hub connection tests (3), characterization targets now user:{id}"
       },
       {
         "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet build MessagingApp.sln -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
@@ -39,28 +45,16 @@
         "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26)"
       },
       {
-        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "267 passed / 9 skipped / 0 failed (was 242/12): the three F-04 characterization tests un-skipped, 22 new cases in MessageCommandBoundaryTests"
-      },
-      {
         "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
         "date": "2026-12-19",
         "result": "pass",
         "detail": "no vulnerable packages in either project"
       },
       {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "all exit 0 (frontend unchanged)"
-      },
-      {
-        "cmd": "cd web && npm audit --omit=dev",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "found 0 vulnerabilities"
+        "detail": "all exit 0, found 0 vulnerabilities (frontend unchanged)"
       },
       {
         "cmd": "Release build and test",
@@ -69,25 +63,13 @@
         "detail": "needs SIXLABORS_LICENSE_KEY (D-26); taken from the CI backend job on the PR head"
       },
       {
-        "cmd": "un-skipped F-04 tests against develop 801e2d9 (test-first proof)",
+        "cmd": "new tests against develop 8ab48d8 (test-first proof)",
         "date": "2026-12-19",
         "result": "not-run",
-        "detail": "tests were written alongside the change; the forge test no longer compiles against the old DTO shape by design. Left for the verifier to judge"
-      },
-      {
-        "cmd": "corrections for QA pass 1 + dotnet test Debug (same flags)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "MessageService now rewrites asset MediaUrl/ThumbnailUrl to {Deployment:PublicBaseUrl}/api/media/assets/{id}[/thumbnail] or the placeholder after the ownership check (IConfiguration optional ctor parameter, same source as MediaService); protocol-relative //host URLs are rejected; tests for https://evil.example, relative, own host, foreign placeholder host, default base URL, //evil.example. ChatHub.cs ends with '}' again. 271 passed / 9 skipped / 0 failed"
-      },
-      {
-        "cmd": "merge-pr PR 93 (fix/t3-1-message-command-boundary)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2 approved), checks Backend (Release build + test with the CI key), Frontend, E2E (Playwright), Report gates all SUCCESS on adae419, behind_by 0, mergeStateStatus CLEAN, verdict_only.py e257167 adae419 PASS, records in the diff, clean tree (masked .env.example only), no linked worktree. Merged PR #93 \"fix(messages): T3.1 message command boundary (F-04)\" into develop (merge commit d0562e6, 2026-12-19T14:53:20Z, https://github.com/duochou042004/Social-development/pull/93). Deleted branch fix/t3-1-message-command-boundary on origin and locally; working copy on develop at d0562e6. get_usage after the merge: context 215,933 tokens"
+        "detail": "the tests use the new registry API (AddConnection/RemoveConnection), so they do not compile against develop; old behavior they replace is in the removed tests (SetConnection_Overwrites, TryRemove by user)"
       }
     ],
-    "selfCheck": "Diff limited to the plan: MessageService (shared BuildMessageAsync, ValidateClientContentAsync, CreateSystemMessageAsync), SendMessageRequest, GroupService, ChannelService (GroupId line), ChatHub mention filter, ChannelsController 400, tests, FEATURE_MAP contract note, progress.json. No schema, migration, frontend or CI change. Forward commands unchanged (skip content validation via server-only IsForwarded). Known limits: mention membership is one query per distinct mention (shortcut comment); legacy /media/ URLs and other hosts are no longer accepted for new client sends; the frontend SendMessageRequest type still lists groupId/isForwarded (ignored by the server)."
+    "selfCheck": "Diff limited to the plan: ConnectionRegistry.cs (multi-connection set + NameIdentifierUserIdProvider), Program.cs (provider registration), ChatHub (12 sends to Clients.User behind IsOnline; connect/disconnect/logout by connection ID; failed send no longer unregisters; emoji log line replaced), Groups/Channels/Invite controllers (same helper change), tests, AUDIT_FINDINGS F-08 status, ARCHITECTURE row, ROADMAP T3.2b row, progress.json. No schema, contract, frontend or CI change; event names and payloads unchanged. Known limits: presence is process-local until T3.2b; the IsOnline gate keeps delivery bookkeeping as before, so on multi-node a user connected only to another node is treated as offline (as before)."
   },
   "completed": [
     {
@@ -313,6 +295,14 @@
         "src/MessagingApp.Api/Services/MessageService.cs",
         "tests/MessagingApp.Tests/MessageCommandBoundaryTests.cs",
         "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
+      ]
+    },
+    {
+      "id": "HANDOVER-PRS-94-97",
+      "date": "2026-12-19",
+      "summary": "Merges recorded in session 13 (gh pr list): PR 94 T3.1 merge record (8df1b77), PR 95 Docker or Podman runbooks (c76b078), PR 96 goal prompt names PRs (830cda3), PR 97 owner's Docker sandbox exemption committed and runbook updated (8ab48d8, DOCKER-EXEMPTION). Container steps use whichever engine is installed (LOCAL_VERIFICATION.md 'Container engine').",
+      "artifacts": [
+        "progress.json"
       ]
     }
   ],
@@ -2704,7 +2694,7 @@
     "id": "T3.2",
     "title": "User/group routing and distributed presence",
     "spec": "docs/modernization/ROADMAP.md Phase 3 T3.2 (F-08), DEVELOPMENT_PLAN S4, ADR-0004",
-    "precondition": "G2 approved (D-30); first record the merges of PRs 94 (8df1b77), 95 (c76b078), 96 (830cda3) and the Docker sandbox exemption PR"
+    "precondition": "in progress in session 13"
   },
   "handoff": "Session 12 verified the handover (242/12), recorded the PR 92 (G2) merge and did T3.1 (F-04, PR 93, d0562e6; QA pass 2 accept; CI green). Context 216K after the merge and T3.2 is large, so it hands over with this merge record PR (D-21). Next: T3.2. Owner follow-up in session 12: runbooks made container-engine neutral (Docker or Podman), PR from docs/container-engine-neutral-runbooks.",
   "environment": {

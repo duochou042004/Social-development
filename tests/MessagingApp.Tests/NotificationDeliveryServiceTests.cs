@@ -80,7 +80,7 @@ public class NotificationDeliveryServiceTests
         context.WebPushSubscriptions.Add(NewSubscription(user.Id, "online"));
         await context.SaveChangesAsync();
         var registry = new ConnectionRegistry();
-        registry.SetConnection(user.Id, "connection-1");
+        registry.AddConnection(user.Id, "connection-1");
         var sender = new OutcomeWebPushSender(_ => null);
         var email = new RecordingEmailSender();
         var service = CreateService(context, sender, email, registry);

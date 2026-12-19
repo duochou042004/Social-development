@@ -144,10 +144,9 @@ public class ChannelsController : ControllerBase
 
     private async Task NotifyUserAsync(Guid userId, string eventName, object payload)
     {
-        var connectionId = _connectionRegistry.TryGetConnection(userId, out var conn) ? conn : null;
-        if (!string.IsNullOrWhiteSpace(connectionId))
+        if (_connectionRegistry.IsOnline(userId))
         {
-            await _hubContext.Clients.Client(connectionId).SendAsync(eventName, payload);
+            await _hubContext.Clients.User(userId.ToString()).SendAsync(eventName, payload);
         }
     }
 

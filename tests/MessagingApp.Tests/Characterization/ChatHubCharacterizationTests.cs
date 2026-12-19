@@ -36,7 +36,7 @@ public class ChatHubCharacterizationTests
         _alice = AddUser(_db, "Alice");
         _bob = AddUser(_db, "Bob");
         _carol = AddUser(_db, "Carol");
-        _registry.SetConnection(_alice.Id, CallerConnection);
+        _registry.AddConnection(_alice.Id, CallerConnection);
 
         _messages
             .Setup(m => m.CreateMessageAsync(It.IsAny<Guid>(), It.IsAny<SendMessageRequest>()))
@@ -100,7 +100,7 @@ public class ChatHubCharacterizationTests
     public async Task SendMessage_OneToOne_OnlineRecipient_IsDeliveredAndTheSenderIsTold()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
-        _registry.SetConnection(_bob.Id, "conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
 
         await Hub().SendMessage(new SendMessageRequest { ConversationId = conversation.Id, Content = "hi" });
 
@@ -108,7 +108,7 @@ public class ChatHubCharacterizationTests
             new[]
             {
                 ("caller", "MessageSent"),
-                ("client:conn-bob", "ReceiveMessage"),
+                ($"user:{_bob.Id}", "ReceiveMessage"),
                 ("caller", "MessageStatusUpdated"),
             },
             _clients.Sends.Select(s => (s.Target, s.Method)));
@@ -142,7 +142,7 @@ public class ChatHubCharacterizationTests
     public async Task SendMessage_GroupOrChannel_BroadcastsToTheConversationGroupBeforeConfirming(string type, string groupEvent)
     {
         var conversation = GivenConversation(type, _alice, _bob, _carol);
-        _registry.SetConnection(_bob.Id, "conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
 
         await Hub().SendMessage(new SendMessageRequest { ConversationId = conversation.Id, Content = "news" });
 
@@ -168,7 +168,7 @@ public class ChatHubCharacterizationTests
     public async Task SendMessage_WhenCreateFails_SendsMessageErrorToTheCallerOnly()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
-        _registry.SetConnection(_bob.Id, "conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
         _messages
             .Setup(m => m.CreateMessageAsync(It.IsAny<Guid>(), It.IsAny<SendMessageRequest>()))
             .ThrowsAsync(new UnauthorizedAccessException());
@@ -193,15 +193,16 @@ public class ChatHubCharacterizationTests
     }
 
     [Fact]
-    public async Task SendMessage_RecipientConnectionThrows_RemovesTheStaleConnectionAndSkipsDelivery()
+    public async Task SendMessage_RecipientSendThrows_SkipsDeliveryAndKeepsTheOtherConnections()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
-        _registry.SetConnection(_bob.Id, "conn-bob");
-        _clients.FailingConnections.Add("conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
+        _clients.FailingConnections.Add($"user:{_bob.Id}");
 
         await Hub().SendMessage(new SendMessageRequest { ConversationId = conversation.Id, Content = "hi" });
 
-        Assert.False(_registry.IsOnline(_bob.Id));
+        // T3.2: a failed send cannot tell which connection is gone; only its own disconnect removes it.
+        Assert.True(_registry.IsOnline(_bob.Id));
         Assert.DoesNotContain(_clients.Sends, s => s.Method == "MessageError");
         _messages.Verify(m => m.MarkDeliveredAsync(It.IsAny<string>(), It.IsAny<Guid>()), Times.Never);
         _conversations.Verify(c => c.IncrementUnreadCountAsync(conversation.Id, _bob.Id), Times.Once);
@@ -211,7 +212,7 @@ public class ChatHubCharacterizationTests
     public async Task SendMessage_Mentions_NotifyOnlineMentionedUsersExceptTheSenderWithATruncatedPreview()
     {
         var conversation = GivenConversation("Group", _alice, _bob, _carol);
-        _registry.SetConnection(_bob.Id, "conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
         var content = new string('a', 150);
 
         await Hub().SendMessage(new SendMessageRequest
@@ -222,7 +223,7 @@ public class ChatHubCharacterizationTests
         });
 
         var mention = Assert.Single(_clients.Method("MentionReceived"));
-        Assert.Equal("client:conn-bob", mention.Target);
+        Assert.Equal($"user:{_bob.Id}", mention.Target);
         var payload = mention.Arg();
         Assert.Equal(new string('a', 140) + "…", Prop(payload, "Preview"));
         Assert.Equal("Alice", Prop(payload, "FromDisplayName"));
@@ -240,8 +241,49 @@ public class ChatHubCharacterizationTests
 
         Assert.True(_groupManager.Contains(GroupName(alicesConversation.Id), "conn-alice-2"));
         Assert.False(_groupManager.Contains(GroupName(bobsOnly.Id), "conn-alice-2"));
-        Assert.True(_registry.TryGetConnection(_alice.Id, out var connection));
-        Assert.Equal("conn-alice-2", connection);
+        Assert.True(_registry.RemoveConnection(_alice.Id, "conn-alice-2"));
+    }
+
+    // ---- connections (T3.2, F-08) -------------------------------------------------
+
+    [Fact]
+    public async Task SecondConnection_DoesNotReplaceTheFirst_AndEventsGoToTheUser()
+    {
+        var conversation = GivenConversation("OneToOne", _alice, _bob);
+        await Hub(_bob.Id, "bob-tab-1").OnConnectedAsync();
+        await Hub(_bob.Id, "bob-tab-2").OnConnectedAsync();
+        await Hub(_bob.Id, "bob-tab-2").OnDisconnectedAsync(null);
+        _clients.Sends.Clear();
+
+        await Hub().SendMessage(new SendMessageRequest { ConversationId = conversation.Id, Content = "hi" });
+
+        Assert.Equal($"user:{_bob.Id}", _clients.Method("ReceiveMessage").Single().Target);
+        _messages.Verify(m => m.MarkDeliveredAsync("msg-1", _bob.Id), Times.Once);
+    }
+
+    [Fact]
+    public async Task OldConnectionDisconnectingAfterReconnect_KeepsTheUserOnline()
+    {
+        await Hub(_bob.Id, "bob-old").OnConnectedAsync();
+        await Hub(_bob.Id, "bob-new").OnConnectedAsync();
+
+        await Hub(_bob.Id, "bob-old").OnDisconnectedAsync(null);
+
+        Assert.True(_registry.IsOnline(_bob.Id));
+        await Hub(_bob.Id, "bob-new").OnDisconnectedAsync(null);
+        Assert.False(_registry.IsOnline(_bob.Id));
+    }
+
+    [Fact]
+    public async Task NotifyLogout_RemovesOnlyTheCallingConnection()
+    {
+        _registry.AddConnection(_bob.Id, "bob-phone");
+        _registry.AddConnection(_bob.Id, "bob-laptop");
+
+        await Hub(_bob.Id, "bob-laptop").NotifyLogout();
+
+        Assert.True(_registry.IsOnline(_bob.Id));
+        Assert.False(_registry.RemoveConnection(_bob.Id, "bob-laptop"));
     }
 
     // ---- read ---------------------------------------------------------------------
@@ -250,7 +292,7 @@ public class ChatHubCharacterizationTests
     public async Task MessageRead_MarksTheMessageAndBroadcastsViewersAndReadStatus()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
-        _registry.SetConnection(_bob.Id, "conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
 
         await Hub().MessageRead("msg-9", conversation.Id);
 
@@ -259,7 +301,7 @@ public class ChatHubCharacterizationTests
             new[]
             {
                 ("group:" + GroupName(conversation.Id), "MessageViewersUpdated"),
-                ("client:conn-bob", "MessageStatusUpdated"),
+                ($"user:{_bob.Id}", "MessageStatusUpdated"),
             },
             _clients.Sends.Select(s => (s.Target, s.Method)));
         var viewers = _clients.Sends[0].Arg();
@@ -284,7 +326,7 @@ public class ChatHubCharacterizationTests
     public async Task MarkConversationAsRead_PromotesSentToDeliveredMarksEachReadResetsUnreadAndBroadcasts()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
-        _registry.SetConnection(_bob.Id, "conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
         _messages
             .Setup(m => m.GetUnreadMessagesAsync(conversation.Id, _alice.Id))
             .ReturnsAsync(new List<MessageDto>
@@ -303,9 +345,9 @@ public class ChatHubCharacterizationTests
         Assert.Equal(
             new[]
             {
-                ("client:conn-bob", "MessageStatusUpdated"),
+                ($"user:{_bob.Id}", "MessageStatusUpdated"),
                 ("group:" + GroupName(conversation.Id), "MessageViewersUpdated"),
-                ("client:conn-bob", "ConversationMarkedAsRead"),
+                ($"user:{_bob.Id}", "ConversationMarkedAsRead"),
             },
             _clients.Sends.Select(s => (s.Target, s.Method)));
         Assert.Equal(new[] { "m-sent", "m-delivered" }, Prop(_clients.Sends[2].Arg(), "MessageIds"));
@@ -369,7 +411,7 @@ public class ChatHubCharacterizationTests
     {
         GivenOriginal(Guid.NewGuid());
         var target = GivenConversation("OneToOne", _alice, _carol);
-        _registry.SetConnection(_carol.Id, "conn-carol");
+        _registry.AddConnection(_carol.Id, "conn-carol");
 
         await Hub().ForwardMessage("orig-1", target.Id.ToString());
 
@@ -398,7 +440,7 @@ public class ChatHubCharacterizationTests
     {
         GivenOriginal(Guid.NewGuid());
         var target = GivenConversation("OneToOne", _alice, _carol);
-        _registry.SetConnection(_carol.Id, "conn-carol");
+        _registry.AddConnection(_carol.Id, "conn-carol");
 
         await Hub().ForwardMessages(
             "orig-1",
@@ -408,7 +450,7 @@ public class ChatHubCharacterizationTests
         Assert.Equal(2, _created.Count);
         Assert.Equal(("see this", "text", false), (_created[0].Content, _created[0].Type, _created[0].IsForwarded));
         Assert.Equal(("look", true), (_created[1].Content, _created[1].IsForwarded));
-        Assert.Equal(2, _clients.Method("ReceiveMessage").Count(s => s.Target == "client:conn-carol"));
+        Assert.Equal(2, _clients.Method("ReceiveMessage").Count(s => s.Target == $"user:{_carol.Id}"));
         Assert.Equal(2, _clients.Method("MessageSent").Count());
         _conversations.Verify(c => c.IncrementUnreadCountAsync(target.Id, _carol.Id), Times.Exactly(2));
         _messages.Verify(m => m.UpdateMessageStatusAsync(It.IsAny<string>(), "delivered"), Times.Exactly(2));
@@ -421,7 +463,7 @@ public class ChatHubCharacterizationTests
     public async Task SendMessage_MentionOfANonParticipant_IsNotDelivered()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
-        _registry.SetConnection(_carol.Id, "conn-carol");
+        _registry.AddConnection(_carol.Id, "conn-carol");
 
         await Hub().SendMessage(new SendMessageRequest
         {
@@ -437,7 +479,7 @@ public class ChatHubCharacterizationTests
     public async Task MessageRead_WhenTheReadIsRejected_BroadcastsNothing()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
-        _registry.SetConnection(_bob.Id, "conn-bob");
+        _registry.AddConnection(_bob.Id, "conn-bob");
         _messages.Setup(m => m.MarkMessageReadAsync("other-conversation-msg", _alice.Id)).ReturnsAsync(false);
 
         await Hub().MessageRead("other-conversation-msg", conversation.Id);
@@ -470,7 +512,7 @@ public class ChatHubCharacterizationTests
     {
         GivenOriginal(Guid.NewGuid());
         var target = GivenConversation("Group", _alice, _bob, _carol);
-        _registry.SetConnection(_carol.Id, "conn-carol");
+        _registry.AddConnection(_carol.Id, "conn-carol");
 
         await Hub().ForwardMessages("orig-1", new List<string> { target.Id.ToString() }, null);
 
