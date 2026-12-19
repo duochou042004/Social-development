@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 9, 2026-12-19)
+## 2. Current state (session 10, 2026-12-19)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -99,6 +99,13 @@ Handover checklist:
   lists the required T2.2 edits; spike branch `chore/t2-1-net10-spike` (`e9ad6a2`) stays on origin,
   never merged. QA accept pass 2 at `40f18d1`; CI green. Handed over at 205K context because T2.2
   would cross 250K (D-21). Next: T2.2.
+- Session 10 (2026-12-19): handover record verified (232 passed / 12 skipped in Debug). T2.2
+  merged through PR 86 (merge commit `ff15613`): API `net10.0`, Microsoft.* 10.0.16, EF Core 10
+  (Noop migration empty), Serilog 10, Swashbuckle 6.9.0 kept (D-29, follow-up SWASHBUCKLE-10),
+  Bcl.Cryptography pin; Dockerfile `aspnet:10.0` as `$APP_UID` with a writable `App_Data`; both
+  CIs on SDK 10 only. QA accept pass 2 at `35f4950`; CI (Release, E2E) green. The sandbox cannot
+  reach the Docker socket, so the non-root container start and media upload wait for the G2
+  Compose smoke. Spike branch deleted on origin. Context 168K after the merge. Next: T2.3.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

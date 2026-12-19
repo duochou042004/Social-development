@@ -5,22 +5,22 @@
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "in progress; T2.1 merged (PR 84); T2.2 in QA on feature/t2-2-net10-upgrade",
+    "status": "in progress; T2.1 (PR 84) and T2.2 (PR 86, ff15613, 2026-12-19) merged; next: T2.3",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "feature/t2-2-net10-upgrade",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "9e30ba5",
+    "baseCommit": "ff15613",
     "committed": true,
-    "note": "T2.2 branch from develop 9e30ba5. Spike branch chore/t2-1-net10-spike (e9ad6a2, never merged) stays as reference until T2.2 merges, then delete it",
+    "note": "PR 86 (T2.2) merged as ff15613; this merge record sets develop so the next session starts there after its merge. Spike branch chore/t2-1-net10-spike deleted on origin 2026-12-19; the local copy stays because git branch -d refuses unmerged work (owner may delete it with -D)",
     "uncommitted": []
   },
   "currentTask": {
     "id": "T2.2",
     "title": "Retarget API to net10.0, packages 10.0.x, Dockerfile sdk/aspnet 10.0 with USER $APP_UID, both CIs on SDK 10 only",
-    "status": "implemented; QA pass 1 accept at e01b63b; K-05 wording correction awaiting QA pass 2",
+    "status": "done: PR 86 merged into develop (merge commit ff15613); independent QA accept pass 2 at 35f4950",
     "plan": "Session 10. Apply NET10_BREAKING_CHANGES.md section 3 items 1-8a on feature/t2-2-net10-upgrade: API net10.0 without RollForward; Microsoft.* 10.0.16; drop unused Microsoft.AspNetCore.OpenApi; pin Microsoft.Bcl.Cryptography 10.0.16 (GHSA-jhxf-6qff-p2jg); Serilog.AspNetCore 10.0.0; EF InMemory 10.0.16 in tests; Dockerfile sdk/aspnet 10.0, /app/App_Data owned by $APP_UID, USER $APP_UID; GitHub CI (3 jobs) and GitLab E2E on SDK 10 only; README badge and stale .NET 8 text in README and ARCHITECTURE. Item 9: keep Swashbuckle 6.9.0 (C1), recorded as D-29, follow-up SWASHBUCKLE-10. No C# change, no schema change (EF Noop migration checked and discarded). Acceptance: Debug build 0 errors, tests 232/12, no vulnerable packages, frontend green; CI Backend (Release), Frontend, E2E green on the PR. Rollback: revert the PR; no schema change.",
     "evidence": [
       {
@@ -88,6 +88,36 @@
         "date": "2026-12-19",
         "result": "not-run",
         "detail": "needs SIXLABORS_LICENSE_KEY, which agents never have (D-26); Release evidence from the CI Backend job on the PR"
+      },
+      {
+        "cmd": "gh pr checks 86; gh run view 50485190202 (pull_request run on head bc9b19e)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Backend (build + test, Release with the CI license key), Frontend (lint + typecheck + build), E2E (Playwright) and Report gates all success on .NET 10; push runs 50484980200 (e01b63b) also green"
+      },
+      {
+        "cmd": "merge-pr gates 1-8 for PR 86",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "OPEN, not draft, base develop; Phase 2 allowed (G1 approved); all checks pass; behind_by 0, MERGEABLE, CLEAN; verdict_only.py 35f4950 bc9b19e PASS; progress.json in diff; local tree clean, local head = headRefOid, one worktree"
+      },
+      {
+        "cmd": "gh pr merge 86 --merge --delete-branch --match-head-commit bc9b19e",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Merged PR #86 \"feat(platform): T2.2 retarget API to .NET 10 LTS\" into develop (merge commit ff15613, https://github.com/duochou042004/Social-development/pull/86), mergedAt 2026-12-19T12:08:05Z. Deleted branch feature/t2-2-net10-upgrade on origin and locally; working copy on develop at ff15613"
+      },
+      {
+        "cmd": "git push origin --delete chore/t2-1-net10-spike; git branch -d chore/t2-1-net10-spike",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "remote spike branch deleted (planned after T2.2); local delete refused as unmerged, kept"
+      },
+      {
+        "cmd": "get_usage after the PR 86 merge",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "context.tokensUsed 168252 (17% of 1M)"
       }
     ]
   },
@@ -257,6 +287,17 @@
       "artifacts": [
         "docs/modernization/NET10_BREAKING_CHANGES.md",
         "docs/runbooks/LOCAL_VERIFICATION.md"
+      ]
+    },
+    {
+      "id": "T2.2",
+      "date": "2026-12-19",
+      "summary": "API retargeted to net10.0 (no RollForward), Microsoft.* 10.0.16, EF Core 10 (Noop migration empty, discarded), Serilog.AspNetCore 10.0.0, unused Microsoft.AspNetCore.OpenApi removed and Swashbuckle 6.9.0 kept (D-29), Microsoft.Bcl.Cryptography 10.0.16 pin; Dockerfile sdk/aspnet 10.0 with /app/App_Data owned by $APP_UID and USER $APP_UID; GitHub and GitLab CI on SDK 10 only. Debug 232/12, no vulnerable packages; CI Release, Frontend, E2E green. QA accept pass 2 at 35f4950; merged as PR 86 (ff15613). Container start and media upload as non-root not yet run (G2 Compose smoke).",
+      "artifacts": [
+        "src/MessagingApp.Api/MessagingApp.Api.csproj",
+        "src/MessagingApp.Api/Dockerfile",
+        ".github/workflows/ci.yml",
+        ".gitlab-ci.yml"
       ]
     }
   ],
@@ -1978,6 +2019,17 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "as pass 1"
+        },
+        {
+          "task": "PR86-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+          "headSha": "759fd18",
+          "result": "accept",
+          "reRun": "diff ff15613..759fd18 touches only progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; ff15613 is the PR 86 merge (parents 9e30ba5, bc9b19e); progress.json valid, nextTask T2.3, branch.working develop exists; goal 3451 chars, GOAL matches ROADMAP T2.3; check_handover 5 PASS, 1 expected FAIL (record branch checked out)",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "CI run 50485190202, get_usage value and remote spike branch deletion (no gh)"
         }
       ]
     }
@@ -2294,7 +2346,7 @@
       "id": "T2.2",
       "title": "Retarget to .NET 10 LTS, images and CI",
       "phase": "P2",
-      "status": "in progress 2026-12-19 (session 10): feature/t2-2-net10-upgrade",
+      "status": "done 2026-12-19: PR 86 (ff15613); API net10.0, image aspnet:10.0 non-root, CIs on SDK 10",
       "findings": [
         "F-02",
         "F-18"
@@ -2304,7 +2356,7 @@
       "id": "T2.3",
       "title": "Replace FluentValidation.AspNetCore auto-validation",
       "phase": "P2",
-      "status": "pending",
+      "status": "next",
       "findings": [
         "F-19"
       ]
@@ -2326,12 +2378,12 @@
     }
   ],
   "nextTask": {
-    "id": "T2.2",
-    "title": "Retarget API to net10.0, packages 10.0.x, Dockerfile sdk/aspnet 10.0 with USER $APP_UID, both CIs on SDK 10 only",
-    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.2; required edits in docs/modernization/NET10_BREAKING_CHANGES.md section 3",
-    "precondition": "T2.1 merged with an independent QA accept"
+    "id": "T2.3",
+    "title": "Replace FluentValidation.AspNetCore auto-validation with explicit validation (same rules, same 400 shape)",
+    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.3 (F-19); Program.cs:81-84 AddFluentValidationAutoValidation; validators in src/MessagingApp.Api/Validators/",
+    "precondition": "T2.2 merged with an independent QA accept"
   },
-  "handoff": "Session 9 (new device) verified the handover (232/12 in Debug), did T2.1: net10.0 spike on chore/t2-1-net10-spike (not merged) and docs/modernization/NET10_BREAKING_CHANGES.md with the required T2.2 edits, QA accept pass 2, merged as PR 84 (fdf234f). Handed over at 205K context because T2.2 would cross 250K. Next: T2.2 from section 3 of that document.",
+  "handoff": "Session 10 verified the handover (232/12 in Debug), did T2.2 on feature/t2-2-net10-upgrade: QA accept pass 2 at 35f4950, CI green on .NET 10, merged as PR 86 (ff15613). Context 168K after the merge. Next: T2.3 (explicit validation replacing FluentValidation.AspNetCore auto-validation).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -2450,9 +2502,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 205032,
+    "tokensUsed": 168252,
     "date": "2026-12-19",
-    "session": "session 9",
-    "note": "recorded after the PR 84 merge (get_usage). T2.2 is an M code task likely to cross 250K, so session 9 hands over with this merge record (D-21)"
+    "session": "session 10",
+    "note": "recorded after the PR 86 merge (get_usage). The session goal ended at the T2.2 merge, so the next session takes T2.3"
   }
 }
