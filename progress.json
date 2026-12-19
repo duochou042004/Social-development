@@ -5,101 +5,71 @@
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "in progress; T2.1 (PR 84), T2.2 (PR 86), T2.3 (PR 88), T2.4 (PR 90, badaa07, 2026-12-19) merged; next: Gate G2 evidence (needs the owner for Docker)",
+    "status": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved by the owner 2026-12-19 (D-30); next: Phase 3, T3.1",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
     "working": "develop",
     "base": "develop",
-    "baseCommit": "badaa07",
+    "baseCommit": "f37c4e5",
     "committed": true,
-    "note": "PR 90 (T2.4) merged as badaa07; this merge record (chore/record-pr-90-merge) sets develop so the next session starts there after its merge. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
+    "note": "G2 evidence on chore/g2-evidence from develop f37c4e5; branch.working is develop so the next session starts there after this PR merges. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T2.4",
-    "title": "Align test packages (Mvc.Testing, EF InMemory 10.0.x, Test SDK); evaluate xunit v3 separately",
-    "status": "done: PR 90 merged into develop (merge commit badaa07); independent QA accept at c2e7ac0",
-    "plan": "Session 11. Handover verified (git state, files, Debug 242/12). Scope: tests/MessagingApp.Tests/MessagingApp.Tests.csproj only: Microsoft.AspNetCore.Mvc.Testing 10.0.10 -> 10.0.16 (same patch as the API Microsoft.* packages), Microsoft.NET.Test.Sdk 17.11.1 -> 17.14.2 (latest 17.x, same major per DEPENDENCY_SECURITY_PATCHING step 3). EF InMemory already 10.0.16; xunit 2.9.2 and xunit.runner.visualstudio 2.8.2 kept. Finding: the VSTEST_ARTIFACTS_DIRECTORY notice is environmental (dotnet test in SDK 10.0.4xx cannot create its private folder under ~/.local/share in the sandbox), not a package problem: 17.11.1, 17.14.2 and 18.13.0 all print it, 17.11.1 and 17.14.2 run clean with VSTEST_ARTIFACTS_BASE_DIRECTORY set; recorded as a LOCAL_VERIFICATION row. Test SDK 18.x is a major with no need, deferred with xunit v3 (evaluation written in UPGRADE_MATRIX notes). No product code, no test code, no CI change. Acceptance: 242 passed / 12 skipped in Debug; no vulnerable packages; CI Backend (Release), Frontend, E2E green. Rollback: revert the PR.",
+    "id": "G2",
+    "title": "Gate G2 evidence on develop (Phase 2 exit)",
+    "status": "done: G2 evidence recorded and Gate G2 approved by the owner in chat on 2026-12-19 (\"Approve G2\"), D-30; evidence QA accept at bc3fc0a",
+    "plan": "Session 11, after T2.4. ROADMAP Gate G2 criteria: G1 checks on .NET 10 (CI run 50493115321 + local Debug verify), E2E green (same run), container builds and starts (owner ran docker outside the sandbox, D-30), Compose smoke (agent drove the UI in the built-in browser), rollback rehearsal (net8 image from 9e30ba5 against the same databases and back). Records only: progress.json, RISK_DECISION_LOG (D-30, K-17), HANDOFF, goal prompt. No product code. The owner approves G2; no pre-approval exists (unlike D-24 for G1).",
     "evidence": [
       {
-        "cmd": "dotnet build -c Debug + dotnet test tests/MessagingApp.Tests -c Debug --no-build on develop ee59054 (handover spot check)",
+        "cmd": "CI run 50493115321 (pull_request, PR 90 head 40338d7; tree identical to develop badaa07 and to the records-only f37c4e5 code)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "0 errors, 1 warning (Six Labors notice); 254 total, 242 passed, 12 skipped, 0 failed; VSTEST_ARTIFACTS_DIRECTORY notice printed"
+        "detail": "Backend (Release build with the CI key + 242/12 tests), Frontend (lint, type-check, build), E2E (Playwright), Report gates: all success. PR 91 run on 732a42c also all success"
       },
       {
-        "cmd": "versions from api.nuget.org flat container",
+        "cmd": "local verify on chore/t2-4-test-packages c2e7ac0 (same code as develop f37c4e5; session 11, T2.4 evidence)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "Mvc.Testing latest 10.0.x = 10.0.16 (11.0.1 exists); Test SDK latest 17.x = 17.14.2, latest 18.13.0; xunit latest v2 2.9.3; runner 2.8.2 is the last 2.x (3.1.5, 4.0.2 exist)"
+        "detail": "Debug build 0 errors; 242 passed / 12 skipped; NuGet --vulnerable empty (API, Tests); web lint/tsc/build exit 0; npm audit --omit=dev 0"
       },
       {
-        "cmd": "dotnet test with Test SDK 17.14.2 and 18.13.0 (Debug), with and without VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase; 17.11.1 with it",
+        "cmd": "docker build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t messaging-api:g2 . (owner, outside the sandbox, develop f37c4e5)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "all 242/12; the notice appears with every version without the variable and with none of 17.11.1/17.14.2 with it (string located in SDK 10.0.405 Microsoft.TestPlatform.CrossPlatEngine.dll; dotnet.dll sets VSTEST_ARTIFACTS_DIRECTORY from a private base folder)"
+        "detail": "first attempt failed only because the key was not set in that shell (empty secret, Six Labors error); owner set it with read -s in the own terminal (never shown to the agent); second build FINISHED: aspnet:10.0, Release publish, App_Data chowned to 1654"
       },
       {
-        "cmd": "dotnet restore MessagingApp.sln -m:1; dotnet build MessagingApp.sln -c Debug --no-restore --no-incremental -m:1 -p:EnableSourceControlManagerQueries=false",
+        "cmd": "docker compose up -d sqlserver mongodb redis; docker run -d --name g2-api --network host --env-file ~/g2-api.env messaging-api:g2 (owner)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "exit 0; 0 errors, 1 warning (Six Labors notice, Debug without key)"
+        "detail": "all three healthy, bound to 127.0.0.1; env file = CI e2e env block (Development, Compose default test passwords); /health/ready Healthy; docker exec g2-api id -u = 1654 (non-root)"
       },
       {
-        "cmd": "dotnet test tests/MessagingApp.Tests -c Debug --no-build",
+        "cmd": "Compose smoke via vite preview on http://localhost:5173 (agent, built-in browser; users 1 and 3 via API fetch with their tokens)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "254 total, 242 passed, 12 skipped, 0 failed (unchanged)"
+        "detail": "register 3 users (user 2 through the UI OTP flow, users 1 and 3 through send-otp/last-otp/register, all 200); 1:1 message sent in the UI, visible to user 1; group of 3 created in the UI, message visible to user 3; public channel created, post published, user 1 found it by search, subscribed and read the post; PNG uploaded through the UI: upload-image 200, thumbnail JPEG served, user 1 loads it (FileSystem provider writes App_Data as uid 1654). Not covered: live SignalR delivery to a second open client (one browser profile); CI E2E covers it"
       },
       {
-        "cmd": "project.assets.json libraries diff (before vs after)",
+        "cmd": "smoke observation: browser at http://127.0.0.1:5173",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "only Mvc.Testing/TestHost and its Microsoft.Extensions.* 10.0.10 -> 10.0.16, Test SDK/TestPlatform/CodeCoverage 17.11.1 -> 17.14.2, Newtonsoft.Json 13.0.2 -> 13.0.3; nothing else added or removed"
+        "detail": "send-otp fails with CORS from origin 127.0.0.1:5173 (allowed: localhost:3000, localhost:5173, appsettings.json); vite preview prints 127.0.0.1. Expected configuration, not a defect; use localhost"
       },
       {
-        "cmd": "dotnet list <API|Tests> package --vulnerable --include-transitive; dotnet list Tests package --deprecated",
+        "cmd": "rollback rehearsal: messaging-api:net8 built from 9e30ba5 (develop before T2.2, aspnet:8.0); docker rm -f g2-api; run net8-api on the same databases; then back to messaging-api:g2 (owner runs docker, agent checks)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "no vulnerable packages in either project; deprecated: xunit 2.9.2 (Legacy, xunit.v3), unchanged, separate task"
+        "detail": "net8: /health/ready 200 Healthy; tokens issued by .NET 10 accepted; user 1 sees 1:1 (text + image message), channel post, group message; user 3 sees group and message. Image file 404 under net8 because it lived in the removed g2 container (no App_Data volume in this local run): risk K-17. Roll-forward to g2: Healthy, same data (user 1: 3 conversations, 5 messages; user 3: 1 and 2)"
       },
       {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+        "cmd": "owner approval of Gate G2",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "all exit 0; 0 vulnerabilities (frontend unchanged)"
-      },
-      {
-        "cmd": "dotnet build/test -c Release",
-        "date": "2026-12-19",
-        "result": "not-run",
-        "detail": "needs SIXLABORS_LICENSE_KEY (D-26); Release evidence from the CI Backend job on the PR"
-      },
-      {
-        "cmd": "gh pr checks 90 (pull_request run 50493115321 on head 40338d7)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "Backend (build + test, Release with the CI key), Frontend, E2E (Playwright) and Report gates success"
-      },
-      {
-        "cmd": "merge-pr gates 1-8 for PR 90",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "OPEN, base develop, Phase 2 allowed; all four checks pass; behind_by 0, MERGEABLE, CLEAN; verdict_only.py c2e7ac0 40338d7 PASS; progress.json and docs in diff; local clean (sandbox masks only), head = headRefOid, one worktree"
-      },
-      {
-        "cmd": "gh pr merge 90 --merge --delete-branch --match-head-commit 40338d7",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "Merged PR #90 \"chore(tests): T2.4 align test packages with .NET 10\" into develop (merge commit badaa07, https://github.com/duochou042004/Social-development/pull/90), mergedAt 2026-12-19T13:31:43Z. Deleted branch chore/t2-4-test-packages on origin and locally; working copy on develop at badaa07"
-      },
-      {
-        "cmd": "get_usage after the PR 90 merge",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "context.tokensUsed 156708; below 250K, but the next step (Gate G2 evidence) needs Docker outside the sandbox, so session 11 hands over (D-21: no task can proceed without the owner)"
+        "detail": "owner wrote \"Approve G2\" in the session 11 chat after reviewing the evidence summary; recorded as D-30 approved"
       }
     ]
   },
@@ -299,6 +269,16 @@
         "tests/MessagingApp.Tests/MessagingApp.Tests.csproj",
         "docs/modernization/UPGRADE_MATRIX.md",
         "docs/runbooks/LOCAL_VERIFICATION.md"
+      ]
+    },
+    {
+      "id": "G2",
+      "date": "2026-12-19",
+      "summary": "Gate G2 evidence on develop f37c4e5: CI run 50493115321 (Release, 242/12, Frontend, E2E), image messaging-api:g2 built and started non-root (uid 1654), Compose smoke (3 users, 1:1, group, channel, image upload), rollback rehearsal to the .NET 8 image from 9e30ba5 and back. Owner ran docker outside the sandbox; approved by the owner 2026-12-19 (D-30). K-17 opened (media volume).",
+      "artifacts": [
+        "progress.json",
+        "docs/modernization/RISK_DECISION_LOG.md",
+        "docs/modernization/HANDOFF.md"
       ]
     }
   ],
@@ -2096,13 +2076,38 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "gh-dependent facts (CI run 50493115321, gates, merge metadata) and get_usage value; note for G2: run 50493115321 tested PR head 40338d7, whose tree equals develop badaa07"
+        },
+        {
+          "task": "G2-EVIDENCE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH session, qa-review skill; not the author)",
+          "headSha": "bc3fc0a",
+          "result": "accept",
+          "reRun": "diff limited to four record files; 40338d7..f37c4e5 records only, so CI run tree matches; 9e30ba5 is ff15613 first parent, net8.0, Dockerfile sdk/aspnet 8.0; CORS note matches appsettings.json; progress.json valid; no emoji, no secret values; Characterization tests name F-04; check_handover only the expected FAILs (sd-net8/ owner worktree, branch.working on this branch)",
+          "scope": "none outside the plan",
+          "corrections": [
+            "1 (non-blocking) blockers entry about Docker outside the sandbox is out of date: mark resolved",
+            "2 (non-blocking) local verify ran on c2e7ac0, same code as develop f37c4e5: reword"
+          ],
+          "notVerifiedByQA": "docker build/run, Compose smoke, rollback results, browser smoke, CI run outcome, context value (no Docker, browser, gh or get_usage in the verifier sandbox)"
+        },
+        {
+          "task": "G2-EVIDENCE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH session, qa-review skill, re-check; not the author)",
+          "headSha": "9455baa",
+          "result": "accept",
+          "reRun": "verdict_only.py bc3fc0a 3622512 PASS; diff 3622512..9455baa limited to the listed records and sections; approval stated only as owner approval in chat on 2026-12-19; corrections 1 and 2 applied; progress.json valid; no emoji; check_handover only expected FAILs",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "the chat approval itself (chat not visible); Docker, browser, CI and get_usage results"
         }
       ]
     }
   },
   "blockers": [
     "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run",
-    "Gate G2: container build, Compose smoke and rollback rehearsal need Docker outside the sandbox and the Six Labors key as a build secret; owner action needed (session 11)"
+    "resolved 2026-12-19: Gate G2 container build, Compose smoke and rollback rehearsal were run by the owner outside the sandbox; G2 approved (D-30)"
   ],
   "decisions": [
     {
@@ -2272,6 +2277,12 @@
       "summary": "T2.2 keeps Swashbuckle.AspNetCore 6.9.0 (option C1) and drops unused Microsoft.AspNetCore.OpenApi; move to 10.x is follow-up SWASHBUCKLE-10",
       "status": "applied 2026-12-19 (session 10)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-30",
+      "summary": "Gate G2 evidence and approval: every G2 criterion holds on develop f37c4e5 (container steps run by the owner outside the sandbox, smoke driven by the agent); approved by the owner 2026-12-19",
+      "status": "approved by the owner 2026-12-19 (session 11)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -2330,6 +2341,12 @@
       "summary": "Agent push without owner prompt while branch protection is off; hook is the only guard",
       "severity": "high",
       "status": "closed 2026-12-02: ruleset protect-main-develop (id 28564515) and D-17 security features read back with gh (evidence.session5)"
+    },
+    {
+      "id": "K-17",
+      "summary": "MediaStorage Provider FileSystem keeps uploads in the container App_Data; without a persistent volume (or S3) a redeploy or rollback loses media files while message records remain (seen in the G2 rollback rehearsal)",
+      "severity": "medium",
+      "status": "open: deployment must mount App_Data or use the S3 provider; check in the release runbook before the first .NET 10 deploy"
     }
   ],
   "tasks": [
@@ -2445,12 +2462,12 @@
     }
   ],
   "nextTask": {
-    "id": "G2",
-    "title": "Gate G2 evidence on develop (Phase 2 exit)",
-    "spec": "docs/modernization/ROADMAP.md Gate G2: G1 checks on .NET 10 (CI run 50493115321 and local Debug verify cover build, tests, audits, E2E); container builds and starts (non-root aspnet:10.0, writable App_Data); Compose smoke (register 3 users, 1:1 chat, group, channel, media upload); rollback rehearsal by redeploying the previous image against the same databases",
-    "precondition": "T2.4 merged (done). The container build, Compose smoke and rollback rehearsal need Docker outside the sandbox (the sandbox cannot reach the Docker socket): ask the owner to run them or to allow an agent to run docker commands outside the sandbox; agents never handle SIXLABORS_LICENSE_KEY (the Dockerfile Release build needs it as a build secret)"
+    "id": "T3.1",
+    "title": "Message command boundary (no trusted fields from clients; owned media; member-only mentions)",
+    "spec": "docs/modernization/ROADMAP.md Phase 3 T3.1 (F-04), after Gate G2",
+    "precondition": "Gate G2 approved (D-30, 2026-12-19). First record the merge of the G2 evidence PR in progress.json"
   },
-  "handoff": "Session 11 verified the handover, then did T2.4 (PR 90, badaa07; QA accept at c2e7ac0; CI green). The Test SDK notice turned out to be a sandbox effect, documented in LOCAL_VERIFICATION. Next: Gate G2 evidence, whose container build, Compose smoke and rollback rehearsal need the owner (Docker outside the sandbox, license key as build secret).",
+  "handoff": "Session 11 did T2.4 (PR 90, badaa07) and Gate G2: the owner built and ran the .NET 10 and rollback images outside the sandbox, the agent drove the Compose smoke; the owner approved G2 (D-30); K-17 opened for media persistence. Context passed 250K, so it hands over with this PR. Next: T3.1 (Phase 3).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -2571,12 +2588,17 @@
       "date": "2026-12-19",
       "from": "session 11",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-19",
+      "from": "session 11 (G2 evidence)",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 156708,
+    "tokensUsed": 251619,
     "date": "2026-12-19",
     "session": "session 11",
-    "note": "recorded after the PR 90 merge (get_usage); handover because the next step (G2) needs the owner"
+    "note": "get_usage after the G2 checks; past 250K, so the G2 evidence PR is the handover (D-21)"
   }
 }

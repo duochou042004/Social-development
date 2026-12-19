@@ -120,6 +120,11 @@ Handover checklist:
   QA accept at `c2e7ac0`; CI green. Context 157K after the merge. Next: Gate G2 evidence; its
   container build, Compose smoke and rollback rehearsal need Docker outside the sandbox, so the
   session handed over to wait for the owner (D-21).
+- Session 11, continued: Gate G2 evidence (D-30). The owner built and ran `messaging-api:g2`
+  (.NET 10, uid 1654) and the rollback image (.NET 8, from `9e30ba5`) outside the sandbox; the agent
+  drove the Compose smoke in the built-in browser (open the SPA as `localhost:5173`, CORS refuses
+  `127.0.0.1`). All G2 criteria hold; media files need a persistent volume (K-17). Context passed
+  250K, so the session handed over with the evidence PR. The owner approved G2 on 2026-12-19 (D-30). Next: T3.1.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
