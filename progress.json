@@ -1898,6 +1898,18 @@
           ],
           "correctionsApplied": "all three in docs/modernization/NET10_BREAKING_CHANGES.md (item 7, new item 8a, section 5); re-check requested (pass 2)",
           "notVerifiedByQA": "external Microsoft pages and the advisory (no network or gh, plausibility only); spike steps A, B, C1 alone, C2; dotnet-ef pending-model check; gh pr list; Release, container, E2E"
+        },
+        {
+          "task": "T2.1",
+          "pass": 2,
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author; same reviewer as pass 1)",
+          "headSha": "40f18d1",
+          "result": "accept",
+          "reRun": "diff d913085..40f18d1 touches only NET10_BREAKING_CHANGES.md and progress.json; appsettings.json:14-15, MediaObjectStorage.cs:39-44,64,143 and README.md:3 references accurate; progress.json valid, nextTask T2.2; no non-ASCII or secret-like additions; no rebuild (no code change)",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "as pass 1; App_Data ownership fix is for the T2.2 container smoke"
         }
       ]
     }
