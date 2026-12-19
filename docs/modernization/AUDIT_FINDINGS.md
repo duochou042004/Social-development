@@ -223,6 +223,11 @@ connection ID (ChatHub line 114). Direct sends, typing, read events and push sup
 
 **Fix**: as R-04 / S4 and [ADR-0004](../adr/0004-realtime-connection-routing-and-presence.md).
 
+**Status (2026-12-19)**: single-node part fixed in T3.2: `ConnectionRegistry` keeps a set of
+connections per user and a disconnect removes only its own connection ID; user-targeted events
+go through `Clients.User` with `NameIdentifierUserIdProvider`. Presence is still process-local,
+so multi-node presence and push suppression remain open until T3.2b (Redis set with heartbeat TTL).
+
 ### F-09 PII exposure and email enumeration (R-05, sharpened)
 
 **Fact**: `UserService.SearchUsersAsync` (line 92) matches `PhoneNumber`, `DisplayName` or

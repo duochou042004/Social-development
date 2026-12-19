@@ -92,7 +92,7 @@ Key service responsibilities:
 | `MediaService` | Upload validation/scanning, object persistence, ownership rows, range delivery metadata, deletion |
 | `PushNotificationService` | Aggregation, online suppression, Web Push delivery, email fallback |
 | `WebPushSubscriptionService` | Browser subscription validation/storage/removal |
-| `ConnectionRegistry` | Current in-process user/connection lookup |
+| `ConnectionRegistry` | In-process presence: set of connections per user (T3.2); events route via `Clients.User` |
 
 ## Data ownership
 

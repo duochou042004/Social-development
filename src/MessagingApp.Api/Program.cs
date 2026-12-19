@@ -223,6 +223,7 @@ builder.Services.AddScoped<IStickerService, StickerService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
 builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, NameIdentifierUserIdProvider>();
 builder.Services.AddSingleton<
     IPushNotificationService,
     AggregatingPushNotificationService>();
