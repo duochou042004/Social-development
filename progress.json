@@ -1919,6 +1919,17 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "as pass 1; App_Data ownership fix is for the T2.2 container smoke"
+        },
+        {
+          "task": "PR84-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+          "headSha": "36d145b",
+          "result": "accept",
+          "reRun": "diff fdf234f..36d145b touches only progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; fdf234f is the PR 84 merge (parents f60f6ad, ed3c249); progress.json valid, nextTask T2.2, branch.working develop exists; goal 3632 chars, GOAL covers ROADMAP T2.2 and NET10 section 3; check_handover 5 PASS, 1 expected FAIL (record branch checked out)",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "CI run 50434519066, GitHub merge state and get_usage value (no gh); Stop hook not run separately"
         }
       ],
       "checks": [
