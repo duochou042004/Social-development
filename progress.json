@@ -2009,6 +2009,17 @@
             "3. Record the null-field result and the option taken in progress.json"
           ],
           "notVerifiedByQA": "CI, Release build, frontend, deprecated listing"
+        },
+        {
+          "task": "T2.3",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill, pass 2; not the author)",
+          "headSha": "d00bd13",
+          "result": "accept",
+          "reRun": "contract tests 11/11 on a c878570 extract and on a d00bd13 extract; 10-request raw-JSON probe (null fields, null plus invalid, {}, null body, malformed JSON, wrong type, valid body with extra property) byte-identical between c878570 and d00bd13 apart from traceId, so the filter runs before ModelStateInvalidFilter; Controllers, AuthControllerTests, validators unchanged from c878570; FluentValidation 11.11.0, no FluentValidation.AspNetCore; Debug build 0 errors; 242 passed / 12 skipped; --vulnerable empty; line endings limited to intended lines",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "CI, Release build, frontend, deprecated listing; filter cost on every action not load-tested (one GetService per argument)"
         }
       ]
     }
