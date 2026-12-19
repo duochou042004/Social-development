@@ -2400,6 +2400,16 @@
           "reRun": "fa07ef2..17b06b7 4 files, the stated D-31 approval places only; LF preserved; progress.json valid; check_handover PASS apart from expected branch.working",
           "corrections": "1 non-blocking: top-level handoff still says 'owner to confirm' (applied in the next commit, re-checked)",
           "notVerifiedByQA": "owner chat approval itself; CI and PR state"
+        },
+        {
+          "task": "PR98-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+          "headSha": "36692be",
+          "result": "accept",
+          "reRun": "17b06b7..36692be progress.json only: verdict append and handoff wording (D-31 approved); valid JSON; LF; check_handover PASS apart from expected branch.working",
+          "corrections": "none",
+          "notVerifiedByQA": "owner chat approval; CI and PR state"
         }
       ]
     }
