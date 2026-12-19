@@ -45,9 +45,10 @@ extra support time while adding churn and less field exposure. The tests already
 | SixLabors.ImageSharp | 3.1.12 | 3.2.1 | Yes | Low | Fixes all six advisories; 4.x not needed. Confirm license terms |
 | AWSSDK.S3 | 4.0.101.4 | 4.1.x | Yes (net8.0 build) | Low | |
 | WebPush | 1.0.13 | 1.0.13 | Declares net10.0 | Low | |
-| xunit | 2.9.2 | 2.9.3 now; v3 later | Yes | Medium for v3 | Defer v3 until after the framework move |
-| Microsoft.AspNetCore.Mvc.Testing | 10.0.10 | 10.0.15+ | Yes | Low | Align with framework patch |
-| EF InMemory (tests) | 8.0.29 | 10.0.15 | Yes | Low | Add a SQL Server container path for relational behavior |
+| xunit / runner | 2.9.2 / 2.8.2 | kept (T2.4, 2026-12-19); v3 later | Yes | Medium for v3 | Defer v3 to its own task; see the T2.4 note below |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.10 | 10.0.16 (T2.4, 2026-12-19) | Yes | Low | Same patch as the API Microsoft.* packages |
+| Microsoft.NET.Test.Sdk | 17.11.1 | 17.14.2 (T2.4, 2026-12-19) | Yes | Low | Latest 17.x; 18.x is a major, not needed (see the T2.4 note) |
+| EF InMemory (tests) | 8.0.29 | 10.0.16 (T2.2) | Yes | Low | Add a SQL Server container path for relational behavior |
 | Docker images | sdk/aspnet 8.0 | sdk/aspnet 10.0 | | Low | .NET 8+ images ship a non-root `app` user but run as root unless the Dockerfile sets `USER $APP_UID`; set it explicitly and test write paths |
 | Node | 20 / 24 | 24 LTS (pin) | n/a | Low | Node 20 EOL; 24 LTS to 2028-04-30 |
 | React | 19.2.0 | 19.3.x | n/a | Low | Minor |
@@ -65,6 +66,23 @@ Notes:
   migration task must read the current breaking-change index (including the 8-to-9 changes,
   because the project skips .NET 9) before editing code.
 - Upgrading through .NET 9 is not useful: .NET 9 also left support on 2026-11-10.
+- T2.4 (2026-12-19, versions read from api.nuget.org that day): Mvc.Testing 10.0.16 and Test SDK
+  17.14.2; xunit 2.9.2 and xunit.runner.visualstudio 2.8.2 kept (2.9.3 and runner 3.x/4.x bring
+  nothing the suite needs). The `VSTEST_ARTIFACTS_DIRECTORY ... outdated Microsoft.NET.Test.Sdk`
+  notice is not caused by the package: `dotnet test` (SDK 10.0.4xx) sets that variable from a
+  private folder under `~/.local/share`, which the Claude Code sandbox cannot write. Test SDK
+  17.11.1, 17.14.2 and 18.13.0 all print it in the sandbox, and 17.11.1 and 17.14.2 run without it
+  when `VSTEST_ARTIFACTS_BASE_DIRECTORY` points at a writable folder (runbook row). Test SDK 18.x
+  built and passed (242/12) but is a major with no need here, so it waits for the xunit v3 task.
+- xunit v3 evaluation (written in T2.4, not executed): `xunit` 2.9.2 is marked legacy in favor of
+  `xunit.v3` (F-19). Moving means swapping `xunit` for `xunit.v3` (3.x), the runner for
+  `xunit.runner.visualstudio` 3.x or later, making the test project an executable
+  (`OutputType Exe`, which v3 sets), and fixing source breaks: `IAsyncLifetime` returns
+  `ValueTask`, `Xunit.Abstractions` is gone (`ITestOutputHelper` moves to `Xunit`), and
+  `Skip`/fixture APIs changed slightly. The 12 skipped characterization tests and the
+  WebApplicationFactory fixtures are the parts to check. Optional later step: Microsoft Testing
+  Platform runner instead of VSTest. Do it as its own task (one concern per PR), after G2, with
+  the 242 passed / 12 skipped count as the acceptance bar.
 
 ## 3. Advisories open against the current tree
 

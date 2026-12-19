@@ -5,53 +5,65 @@
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "in progress; T2.1 (PR 84), T2.2 (PR 86), T2.3 (PR 88, 88a07f8, 2026-12-19) merged; next: T2.4",
+    "status": "in progress; T2.1 (PR 84), T2.2 (PR 86), T2.3 (PR 88) merged; T2.4 in QA/PR (session 11)",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "develop",
+    "working": "chore/t2-4-test-packages",
     "base": "develop",
-    "baseCommit": "88a07f8",
+    "baseCommit": "ee59054",
     "committed": true,
-    "note": "PR 88 (T2.3) merged as 88a07f8; this merge record sets develop so the next session starts there after its merge. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
+    "note": "T2.4 on chore/t2-4-test-packages from develop ee59054. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T2.3",
-    "title": "Replace FluentValidation.AspNetCore auto-validation with explicit validation (same rules, same 400 shape)",
-    "status": "done: PR 88 merged into develop (merge commit 88a07f8); independent QA accept pass 2 at d00bd13 (pass 1 reject at fffbe5d fixed)",
-    "plan": "Session 10 (owner asked to continue after T2.2). Only four validators exist (Validators/AuthRequestValidators.cs: SendOtp, VerifyOtp, Register, Login), used only by AuthController. Tests first: Integration/AuthValidationContractTests.cs pins the 400 response of all four auth endpoints (status, application/problem+json, type, title, status, traceId, every error key and message), from raw JSON bodies including explicit null fields, and that invalid send-otp sends no email; it must pass on develop c878570 and after. Fix (option (a) from QA pass 1): new Validators/FluentValidationActionFilter.cs, a global IAsyncActionFilter with Order -3000, runs the registered IValidator<T> of each non-null action argument and adds its errors to ModelState before [ApiController]'s ModelStateInvalidFilter (-2000), which builds the same 400 as before, with implicit Required and validator errors together. Program.cs registers the filter and drops AddFluentValidationAutoValidation; csproj swaps FluentValidation.AspNetCore 11.3.1 for FluentValidation.DependencyInjectionExtensions 11.11.0 (already resolved, with FluentValidation 11.11.0, so rule behavior is unchanged). AuthController and AuthControllerTests are unchanged from develop (the pass 1 per-action calls were reverted). UPGRADE_MATRIX row marked removed. Hub command validation stays with T3 (F-13). Rollback: revert the PR.",
+    "id": "T2.4",
+    "title": "Align test packages (Mvc.Testing, EF InMemory 10.0.x, Test SDK); evaluate xunit v3 separately",
+    "status": "implemented; awaiting independent QA",
+    "plan": "Session 11. Handover verified (git state, files, Debug 242/12). Scope: tests/MessagingApp.Tests/MessagingApp.Tests.csproj only: Microsoft.AspNetCore.Mvc.Testing 10.0.10 -> 10.0.16 (same patch as the API Microsoft.* packages), Microsoft.NET.Test.Sdk 17.11.1 -> 17.14.2 (latest 17.x, same major per DEPENDENCY_SECURITY_PATCHING step 3). EF InMemory already 10.0.16; xunit 2.9.2 and xunit.runner.visualstudio 2.8.2 kept. Finding: the VSTEST_ARTIFACTS_DIRECTORY notice is environmental (dotnet test in SDK 10.0.4xx cannot create its private folder under ~/.local/share in the sandbox), not a package problem: 17.11.1, 17.14.2 and 18.13.0 all print it, 17.11.1 and 17.14.2 run clean with VSTEST_ARTIFACTS_BASE_DIRECTORY set; recorded as a LOCAL_VERIFICATION row. Test SDK 18.x is a major with no need, deferred with xunit v3 (evaluation written in UPGRADE_MATRIX notes). No product code, no test code, no CI change. Acceptance: 242 passed / 12 skipped in Debug; no vulnerable packages; CI Backend (Release), Frontend, E2E green. Rollback: revert the PR.",
     "evidence": [
       {
-        "cmd": "dotnet test --filter AuthValidationContractTests (new tests on unchanged code, auto-validation)",
+        "cmd": "dotnet build -c Debug + dotnet test tests/MessagingApp.Tests -c Debug --no-build on develop ee59054 (handover spot check)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "7 passed: baseline 400 shape pinned before the change"
+        "detail": "0 errors, 1 warning (Six Labors notice); 254 total, 242 passed, 12 skipped, 0 failed; VSTEST_ARTIFACTS_DIRECTORY notice printed"
+      },
+      {
+        "cmd": "versions from api.nuget.org flat container",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Mvc.Testing latest 10.0.x = 10.0.16 (11.0.1 exists); Test SDK latest 17.x = 17.14.2, latest 18.13.0; xunit latest v2 2.9.3; runner 2.8.2 is the last 2.x (3.1.5, 4.0.2 exist)"
+      },
+      {
+        "cmd": "dotnet test with Test SDK 17.14.2 and 18.13.0 (Debug), with and without VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase; 17.11.1 with it",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "all 242/12; the notice appears with every version without the variable and with none of 17.11.1/17.14.2 with it (string located in SDK 10.0.405 Microsoft.TestPlatform.CrossPlatEngine.dll; dotnet.dll sets VSTEST_ARTIFACTS_DIRECTORY from a private base folder)"
       },
       {
         "cmd": "dotnet restore MessagingApp.sln -m:1; dotnet build MessagingApp.sln -c Debug --no-restore --no-incremental -m:1 -p:EnableSourceControlManagerQueries=false",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "0 errors; 1 warning (Six Labors license notice, Debug without key)"
+        "detail": "exit 0; 0 errors, 1 warning (Six Labors notice, Debug without key)"
       },
       {
         "cmd": "dotnet test tests/MessagingApp.Tests -c Debug --no-build",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "251 total, 239 passed (232 + 7 new), 12 skipped, 0 failed; contract tests unchanged after the switch"
+        "detail": "254 total, 242 passed, 12 skipped, 0 failed (unchanged)"
       },
       {
-        "cmd": "project.assets.json FluentValidation entries",
+        "cmd": "project.assets.json libraries diff (before vs after)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "FluentValidation 11.11.0 and FluentValidation.DependencyInjectionExtensions 11.11.0 (same as before); FluentValidation.AspNetCore gone"
+        "detail": "only Mvc.Testing/TestHost and its Microsoft.Extensions.* 10.0.10 -> 10.0.16, Test SDK/TestPlatform/CodeCoverage 17.11.1 -> 17.14.2, Newtonsoft.Json 13.0.2 -> 13.0.3; nothing else added or removed"
       },
       {
-        "cmd": "dotnet list <project> package --vulnerable --include-transitive (API, Tests); dotnet list API package --deprecated --include-transitive",
+        "cmd": "dotnet list <API|Tests> package --vulnerable --include-transitive; dotnet list Tests package --deprecated",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "no vulnerable packages in either project; API has no deprecated packages"
+        "detail": "no vulnerable packages in either project; deprecated: xunit 2.9.2 (Legacy, xunit.v3), unchanged, separate task"
       },
       {
         "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
@@ -64,48 +76,6 @@
         "date": "2026-12-19",
         "result": "not-run",
         "detail": "needs SIXLABORS_LICENSE_KEY (D-26); Release evidence from the CI Backend job on the PR"
-      },
-      {
-        "cmd": "contract tests with 3 explicit-null cases on a git archive of develop c878570 in $TMPDIR (scratch copy only)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "7 existing cases pass from raw JSON; the 3 null cases' actual output recorded as expected values: send-otp Email=[The Email field is required.|'Email' must not be empty.], register DisplayName=[The DisplayName field is required.|'Display Name' must not be empty.], login Email=[...same...];Otp=['Otp' must be 6 characters in length. You entered 2 characters.]"
-      },
-      {
-        "cmd": "dotnet build MessagingApp.sln -c Debug --no-incremental -m:1 -p:EnableSourceControlManagerQueries=false (with FluentValidationActionFilter)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "0 errors; 1 warning (Six Labors notice)"
-      },
-      {
-        "cmd": "dotnet test tests/MessagingApp.Tests -c Debug --no-build (with FluentValidationActionFilter)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "254 total, 242 passed (232 + 10 contract), 12 skipped, 0 failed; all 10 contract cases match the develop output, including the null cases"
-      },
-      {
-        "cmd": "gh pr checks 88; gh run watch 50487321734 (pull_request run on head 087f643)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "Backend (build + test, Release with the CI key), Frontend, E2E (Playwright) and Report gates success; push run 50487316549 also success"
-      },
-      {
-        "cmd": "merge-pr gates 1-8 for PR 88",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "OPEN, base develop, Phase 2 allowed; all checks pass (first read had one E2E pending from the push run, re-read after it finished); behind_by 0, MERGEABLE, CLEAN; verdict_only.py d00bd13 087f643 PASS; progress.json in diff; local clean, head = headRefOid, one worktree"
-      },
-      {
-        "cmd": "gh pr merge 88 --merge --delete-branch --match-head-commit 087f643",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "Merged PR #88 \"refactor(api): T2.3 explicit FluentValidation instead of auto-validation\" into develop (merge commit 88a07f8, https://github.com/duochou042004/Social-development/pull/88), mergedAt 2026-12-19T12:30:51Z. Deleted branch feature/t2-3-explicit-validation on origin and locally; working copy on develop at 88a07f8"
-      },
-      {
-        "cmd": "get_usage after the PR 88 merge",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "context.tokensUsed 246237: at the 250K mark, so this merge record is the handover (D-21; owner asked to hand over in the yellow zone)"
       }
     ]
   },
@@ -2068,6 +2038,21 @@
           "notVerifiedByQA": "CI runs, PR 88 merge metadata, get_usage value (no gh)"
         }
       ]
+    },
+    "session11": {
+      "independentQA": [
+        {
+          "task": "T2.4",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH session, qa-review skill; not the author)",
+          "headSha": "c2e7ac0",
+          "result": "accept",
+          "reRun": "diff limited to csproj, UPGRADE_MATRIX, LOCAL_VERIFICATION, progress.json (nothing under src, web, .github); Debug restore/build 0 errors, 1 warning (Six Labors); dotnet test 242 passed / 12 skipped / 0 failed, notice printed, none with VSTEST_ARTIFACTS_BASE_DIRECTORY; same on a git archive of develop with Test SDK 17.11.1; --vulnerable empty for API and Tests; assets diff limited to Mvc.Testing hosting stack 10.0.16, TestPlatform/CodeCoverage 17.14.2, Newtonsoft.Json 13.0.3; ~/.local/share not writable in the sandbox",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "Release build/test (D-26); CI (checked in merge-pr gates); Test SDK 18.13.0 behaviour and NuGet latest versions not re-queried; frontend not re-run (unchanged)"
+        }
+      ]
     }
   },
   "blockers": [
@@ -2401,7 +2386,7 @@
       "id": "T2.4",
       "title": "Align test packages",
       "phase": "P2",
-      "status": "next",
+      "status": "in progress 2026-12-19 (session 11): chore/t2-4-test-packages",
       "findings": [
         "F-19"
       ]
