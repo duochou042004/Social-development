@@ -2380,6 +2380,16 @@
           "reRun": "diff 5e4f8ed..27fc3a8 only RISK_DECISION_LOG.md (D-31 row, K-04) and progress.json; LF preserved; progress.json valid; no src/test change, so 279/9 at 5e4f8ed still applies",
           "corrections": "1 non-blocking: D-31 authority wording overstates the goal's split rule (context-only); reword in the merge record. 2 non-blocking: keep verdicts as a list (applied)",
           "notVerifiedByQA": "PR state (no gh); Release build (CI)"
+        },
+        {
+          "task": "PR98-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+          "headSha": "bf55111",
+          "result": "accept",
+          "reRun": "diff 9527d71..bf55111 5 record files; 9527d71 = PR 98 merge (parents 8ab48d8, 043474f); verdict_only 27fc3a8 043474f PASS; check_handover 5 PASS + expected branch.working FAIL; prompt 3724 chars; LF only; no emoji or secrets; device facts dotnet 10.0.405, node 26.15.1, Docker 29.10.2",
+          "corrections": "non-blocking, not applied (would need another verdict): 1 NEW_DEVICE_SETUP.md header should say 'redo sections 2 to 4'; 2 currentTask.independentQA duplicates the first verdict in evidence.session13",
+          "notVerifiedByQA": "CI and PR state (no gh); get_usage figure; steps on the reinstalled system"
         }
       ]
     }
