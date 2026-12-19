@@ -2264,6 +2264,20 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "no container command run; CI not checked"
+        },
+        {
+          "task": "GOAL-PROMPT-REFS",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+          "headSha": "73ccc48",
+          "result": "accept",
+          "reRun": "c76b078 = PR 95 merge (tree equals 5ad1647), 8df1b77 = PR 94 merge; diff only NEXT_SESSION_GOAL.md and progress.json; check_handover 5 PASS + expected branch.working FAIL; prompt 3439 chars; progress.json valid; no emoji",
+          "scope": "none",
+          "corrections": [
+            "1 (non-blocking, deferred to the next merge record): branch.baseCommit still d0562e6; set to the current develop",
+            "2 (non-blocking, deferred): precondition names 'this goal-prompt fix' (PR 96) but the prompt names only PRs 94 and 95; the next session records PR 96 too (naming the deleted branch in the prompt would re-trigger the path check)"
+          ],
+          "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value"
         }
       ],
       "RUNBOOK-ENGINE": {
@@ -2283,6 +2297,12 @@
             "date": "2026-12-19",
             "result": "not-run",
             "detail": "docs-only change; the sandbox cannot reach the Docker socket; Docker equivalents rest on the G2 run by the owner (D-30: docker build --secret, docker run --network host)"
+          },
+          {
+            "cmd": "merge-pr PR 95 + get_usage",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "gates held (checks pass on 5ad1647, behind_by 0, CLEAN, verdict_only 0144a21..5ad1647 PASS); merged as c76b078; context 258,228 tokens, past 250K, so session 12 stops after the goal-prompt fix (D-21)"
           }
         ],
         "notes": [
@@ -2651,7 +2671,7 @@
     "id": "T3.2",
     "title": "User/group routing and distributed presence",
     "spec": "docs/modernization/ROADMAP.md Phase 3 T3.2 (F-08), DEVELOPMENT_PLAN S4, ADR-0004",
-    "precondition": "G2 approved (D-30); first record the merge of the PR 93 merge-record PR (chore/record-pr-93-merge)"
+    "precondition": "G2 approved (D-30); first record the merges of PRs 94 (8df1b77) and 95 (c76b078) and this goal-prompt fix"
   },
   "handoff": "Session 12 verified the handover (242/12), recorded the PR 92 (G2) merge and did T3.1 (F-04, PR 93, d0562e6; QA pass 2 accept; CI green). Context 216K after the merge and T3.2 is large, so it hands over with this merge record PR (D-21). Next: T3.2. Owner follow-up in session 12: runbooks made container-engine neutral (Docker or Podman), PR from docs/container-engine-neutral-runbooks.",
   "environment": {
@@ -2792,9 +2812,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 215933,
+    "tokensUsed": 258228,
     "date": "2026-12-19",
     "session": "session 12",
-    "note": "get_usage after the PR 93 merge; T3.2 (distributed presence) would cross 250K, so the merge record PR is the handover (D-21)"
+    "note": "get_usage after the PR 95 merge; handover complete (D-21)"
   }
 }
