@@ -2239,6 +2239,31 @@
             "1 (non-blocking, deferred to the next merge record so this verdict stays verdict-only): branch.note says local chore/t2-1-net10-spike is a leftover, but no such local branch exists; HANDOFF.md:99 'stays on origin' unchecked (needs git ls-remote or gh)"
           ],
           "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value; no backend test for this records-only change"
+        },
+        {
+          "task": "RUNBOOK-ENGINE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+          "headSha": "c4d7805",
+          "result": "accept",
+          "reRun": "diff limited to the two runbooks, progress.json, goal prompt; claims checked against guard_bash.py, settings.json excludedCommands, Dockerfile, HANDOFF, D-30; check_handover 5 PASS + expected branch.working FAIL; prompt 3453 chars; no emoji",
+          "scope": "none outside the stated scope",
+          "corrections": [
+            "1. sandbox exemption covers only podman/podman-compose, not docker",
+            "2. cite HANDOFF.md section 2, not the session 7 note"
+          ],
+          "notVerifiedByQA": "no container command run; CI not checked"
+        },
+        {
+          "task": "RUNBOOK-ENGINE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill), re-check; not the author",
+          "headSha": "0144a21",
+          "result": "accept",
+          "reRun": "c4d7805..0144a21 only LOCAL_VERIFICATION.md (+5/-3); new text matches settings.json excludedCommands, guard_bash.py and HANDOFF section 2; check_handover 5 PASS + expected FAIL; no emoji",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "no container command run; CI not checked"
         }
       ],
       "RUNBOOK-ENGINE": {
