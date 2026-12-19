@@ -3,6 +3,11 @@
 > Written 2026-12-03 (session 8) when the owner moved development to a new device. The new
 > device has no chat history, no Claude Code memory and no copy of the old working tree. The
 > repository on GitHub is the complete record (AGENTS.md: "the repository is the record").
+>
+> Used again 2026-12-19 (session 13): the owner reinstalls Debian on the session 9-13 device.
+> At that point `develop` was at the PR 98 merge plus the session 13 record PR, with no unpushed
+> branches, no stashes and no open agent pull requests; only `develop`, `main` and `preventive`
+> remain on origin. The reinstall is a new device for this runbook: redo section 2 and 3.
 
 ## 1. What is already on GitHub (nothing to copy)
 
@@ -10,10 +15,11 @@
   `docs/modernization/*`, `docs/modernization/RISK_DECISION_LOG.md`) and the next session's
   prompt `docs/modernization/handoff/NEXT_SESSION_GOAL.md`. At the move there were no unpushed
   branches, no stashes and no open agent pull requests; `main` is unchanged since the initial
-  commit. Remote branches `preventive` (left alone, D-16) and two leftover `dependabot/*`
-  branches from the closed PRs (D-28) still exist on origin; they are not work in progress.
+  commit. Remote branch `preventive` (left alone, D-16) is not work in progress; the leftover
+  `dependabot/*` branches were gone by 2026-12-19.
 - Agent configuration is committed in `.claude/`: `settings.json` (sandbox, network allowlist,
-  guard and Stop hooks; paths use `~`, so they work under any home directory), `agents/`,
+  guard and Stop hooks, the owner's `docker *` and `gh *` sandbox exemptions; paths use `~`, so
+  they work under any home directory), `agents/`,
   `hooks/` and `skills/`.
 - CI secrets stay on the servers: GitHub Actions secret and GitLab CI variable
   `SIXLABORS_LICENSE_KEY` (D-22). Branch protection is ruleset 28564515 on GitHub (D-15).
@@ -35,14 +41,14 @@ Agents never handle secret values; the owner does these steps.
 
 ## 3. Toolchain to confirm
 
-Versions in use on the old device (2026-12-03), and what the repository requires:
+Versions in use on the old devices (2026-12-03; before the 2026-12-19 reinstall), and what the repository requires:
 
 | Tool | Old device | Requirement |
 | --- | --- | --- |
-| .NET SDK | 10.0.404 | `global.json`: 10.0.100 or later feature band (`rollForward: latestFeature`) |
-| Node.js | 26.13.1 | `.nvmrc` 24 and `web/package.json` `engines`; CI uses Node 24, prefer 24 |
+| .NET SDK | 10.0.404 (2026-12-19: 10.0.405) | `global.json`: 10.0.100 or later feature band (`rollForward: latestFeature`) |
+| Node.js | 26.13.1 (2026-12-19: 26.15.1) | `.nvmrc` 24 and `web/package.json` `engines`; CI uses Node 24, prefer 24 |
 | Python 3 | system | Required: both Claude Code hooks run `python3 -I` |
-| Docker (with Compose plugin) or Podman (with podman-compose) | Podman (session 9 device: Docker) | One engine is enough, whichever the distribution ships; local E2E, image builds and Gate checks only. Commands use `$CE` (`docs/runbooks/LOCAL_VERIFICATION.md`, "Container engine"). No engine: record container steps as not-run |
+| Docker (with Compose plugin) or Podman (with podman-compose) | Podman (session 9-13 device: Docker 29.10.2) | One engine is enough, whichever the distribution ships; local E2E, image builds and Gate checks only. Commands use `$CE` (`docs/runbooks/LOCAL_VERIFICATION.md`, "Container engine"). No engine: record container steps as not-run |
 | Playwright browsers | `~/.cache/ms-playwright` | `cd web && npx playwright install chromium` before local E2E |
 | trivy, semgrep, osv-scanner | installed | Optional scanner section of the runbook |
 
@@ -53,8 +59,8 @@ Versions in use on the old device (2026-12-03), and what the repository requires
    `git switch develop`.
 2. Confirm the handover record: `python3 -I .claude/skills/handover/scripts/check_handover.py`
    must print only PASS lines.
-3. Spot check: `dotnet test tests/MessagingApp.Tests -c Debug` (recorded 232 passed / 12
-   skipped) and `cd web && npm ci && npm run lint`. Inside the Claude Code sandbox use the
+3. Spot check: `dotnet test tests/MessagingApp.Tests -c Debug` (recorded 279 passed / 9
+   skipped on 2026-12-19) and `cd web && npm ci && npm run lint`. Inside the Claude Code sandbox use the
    variants in `docs/runbooks/LOCAL_VERIFICATION.md`.
 4. Start Claude Code in the clone and give it the prompt in
    `docs/modernization/handoff/NEXT_SESSION_GOAL.md` (next task in `progress.json` `nextTask`).
