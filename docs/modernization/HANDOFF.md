@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 12, 2026-12-19)
+## 2. Current state (session 13, 2026-12-19)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -135,6 +135,16 @@ Handover checklist:
   `FEATURE_MAP_AND_CONTRACTS.md` section 3). QA pass 1 rejected (foreign host through an owned
   asset path), pass 2 accept at `e257167`; CI green. Backlog AVATAR-ASSET-HOST (avatars use the
   same path-only check). Context 216K after the merge, so the session handed over (D-21). Next: T3.2.
+- Session 13 (2026-12-19): handover record verified (271 passed / 9 skipped in Debug); merges of
+  PRs 94-97 recorded. T3.2 merged through PR 98 (merge commit `9527d71`): multi-connection
+  `ConnectionRegistry` (removal by exact connection ID), explicit `NameIdentifierUserIdProvider`,
+  user-targeted events via `Clients.User`. The Redis presence store and two-node test were split
+  into T3.2b (D-31, agent judgment for testability; owner to confirm). QA accept at `5e4f8ed`,
+  re-check at `27fc3a8`; CI green incl. E2E. Lessons: edit files with mixed CRLF/LF
+  (`ChatHub.cs`, `Program.cs`) byte-preserving (Python `newline=''`); after a QA verdict only
+  `evidence` entries in `progress.json` may change (`verdict_only.py`). Context 221K after the
+  merge. The owner then reinstalls Debian: the next session is a new device
+  (`docs/runbooks/NEW_DEVICE_SETUP.md`). Next: T3.2b.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

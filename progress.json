@@ -5,16 +5,16 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 merged (PR 93, d0562e6); next T3.2",
+    "status": "P3 in progress: T3.1 (PR 93) and T3.2 (PR 98, 9527d71) merged; next T3.2b",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-2-user-routing-presence",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "8ab48d8",
+    "baseCommit": "9527d71",
     "committed": true,
-    "note": "Session 13 works on fix/t3-2-user-routing-presence from develop 8ab48d8",
+    "note": "Session 13 merge record and handover on chore/record-pr-98-merge; after its merge the work continues on develop (branch.working). Fresh clone after the owner's Debian reinstall",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-08"
     ],
-    "status": "QA accept at 5e4f8ed (2026-12-19); PR 98 open, waiting for CI",
+    "status": "done 2026-12-19: PR 98 merged (9527d71) after QA accept at 5e4f8ed and re-check at 27fc3a8 (verdicts in evidence.session13.independentQA) and green CI on 043474f",
     "plan": "Spec: ROADMAP T3.2, DEVELOPMENT_PLAN S4, ADR-0004 points 1, 3 (single node). SPLIT: T3.2 is cut in two because a Redis-backed store cannot be tested here (no Redis in the sandbox, none in the CI backend job); context is not the reason. This PR: (1) explicit NameIdentifierUserIdProvider (IUserIdProvider) that returns the NameIdentifier claim as a normalized Guid string, so Clients.User matches userId.ToString(). (2) IConnectionRegistry becomes a multi-connection presence set: AddConnection(userId, connectionId), RemoveConnection(userId, connectionId) removes only that ID, IsOnline; TryGetConnection/TryRemove removed. (3) Every Clients.Client(registry connection) call in ChatHub, GroupsController, ChannelsController and InviteController becomes Clients.User(userId) behind the same IsOnline gate, so every tab/device of the user gets the event and the delivery/unread bookkeeping is unchanged. (4) OnDisconnected and NotifyLogout remove only Context.ConnectionId; a failed send logs and no longer unregisters the user. Push suppression keeps using IsOnline. Tests first: registry (two connections, out-of-order disconnect, unknown id), user id provider, hub (second tab does not replace the first, old disconnect keeps the user online, sends target user:{id}). T3.2b (next): Redis presence set with heartbeat TTL and stale cleanup, two-node test with a Redis service in CI (S4 criterion 'two replicas, same push decision'); T3.3 builds on its per-user connection sets. No schema, contract or frontend change (event names and payloads unchanged). Acceptance: S4 criteria 1, 2 and the ordering test; Debug verify; independent QA accept; CI green. Rollback: revert the merge commit.",
     "evidence": [
       {
@@ -67,6 +67,12 @@
         "date": "2026-12-19",
         "result": "not-run",
         "detail": "the tests use the new registry API (AddConnection/RemoveConnection), so they do not compile against develop; old behavior they replace is in the removed tests (SetConnection_Overwrites, TryRemove by user)"
+      },
+      {
+        "cmd": "merge-pr PR 98 (fix/t3-2-user-routing-presence)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), checks Backend (Release build + test with the CI key), Frontend, E2E (Playwright), Report gates all SUCCESS on 043474f, behind_by 0, mergeStateStatus CLEAN, verdict_only.py 27fc3a8 043474f PASS (first try 5e4f8ed..27fc3a8 FAIL because D-31 touched RISK_DECISION_LOG.md, hence the re-check), records in the diff, clean tree (masked .env.example only), no linked worktree. Merged PR #98 into develop (merge commit 9527d71, 2026-12-19T15:49:16Z, https://github.com/duochou042004/Social-development/pull/98). Deleted branch fix/t3-2-user-routing-presence on origin and locally; working copy on develop at 9527d71. get_usage after the merge: context 221,250 tokens"
       }
     ],
     "selfCheck": "Diff limited to the plan: ConnectionRegistry.cs (multi-connection set + NameIdentifierUserIdProvider), Program.cs (provider registration), ChatHub (12 sends to Clients.User behind IsOnline; connect/disconnect/logout by connection ID; failed send no longer unregisters; emoji log line replaced), Groups/Channels/Invite controllers (same helper change), tests, AUDIT_FINDINGS F-08 status, ARCHITECTURE row, ROADMAP T3.2b row, progress.json. No schema, contract, frontend or CI change; event names and payloads unchanged. Known limits: presence is process-local until T3.2b; the IsOnline gate keeps delivery bookkeeping as before, so on multi-node a user connected only to another node is treated as offline (as before).",
@@ -312,6 +318,17 @@
       "summary": "Merges recorded in session 13 (gh pr list): PR 94 T3.1 merge record (8df1b77), PR 95 Docker or Podman runbooks (c76b078), PR 96 goal prompt names PRs (830cda3), PR 97 owner's Docker sandbox exemption committed and runbook updated (8ab48d8, DOCKER-EXEMPTION). Container steps use whichever engine is installed (LOCAL_VERIFICATION.md 'Container engine').",
       "artifacts": [
         "progress.json"
+      ]
+    },
+    {
+      "id": "T3.2",
+      "date": "2026-12-19",
+      "summary": "PR 98 (9527d71): ConnectionRegistry is a set of connections per user (disconnect and NotifyLogout remove only their own ID; a failed send no longer unregisters); explicit NameIdentifierUserIdProvider; all user-targeted sends in ChatHub and the Groups/Channels/Invite controllers use Clients.User behind the same IsOnline gate. 279 passed / 9 skipped; CI green incl. E2E. Split (D-31): Redis presence with heartbeat TTL and the two-node test are T3.2b.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/ConnectionRegistry.cs",
+        "src/MessagingApp.Api/Hubs/ChatHub.cs",
+        "tests/MessagingApp.Tests/ConnectionRegistryTests.cs",
+        "docs/modernization/RISK_DECISION_LOG.md (D-31)"
       ]
     }
   ],
@@ -2545,6 +2562,12 @@
       "summary": "Gate G2 evidence and approval: every G2 criterion holds on develop f37c4e5 (container steps run by the owner outside the sandbox, smoke driven by the agent); approved by the owner 2026-12-19",
       "status": "approved by the owner 2026-12-19 (session 11)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-31",
+      "summary": "T3.2 split: single-node presence and Clients.User routing in T3.2; Redis presence and two-node test in T3.2b; T3.3 depends on T3.2b",
+      "status": "agent judgment for testability (session 13), not the goal's context rule; independent QA accepted; owner to confirm",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -2720,16 +2743,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 done (PR 93, d0562e6); next T3.2"
+      "status": "in progress: T3.1 (PR 93) and T3.2 (PR 98, 9527d71) done; next T3.2b (split from T3.2, D-31)"
     }
   ],
   "nextTask": {
-    "id": "T3.2",
-    "title": "User/group routing and distributed presence",
-    "spec": "docs/modernization/ROADMAP.md Phase 3 T3.2 (F-08), DEVELOPMENT_PLAN S4, ADR-0004",
-    "precondition": "in progress in session 13"
+    "id": "T3.2b",
+    "title": "Redis presence set with heartbeat TTL and stale cleanup; two-node test with Redis in CI",
+    "spec": "docs/modernization/ROADMAP.md T3.2b (F-08), DEVELOPMENT_PLAN S4 criteria 3-4, ADR-0004 points 2-4, D-31",
+    "precondition": "T3.2 merged (PR 98); fresh device after the Debian reinstall: docs/runbooks/NEW_DEVICE_SETUP.md first. Adding a Redis service to the CI backend job is part of this task (ADR-0004 consequences)"
   },
-  "handoff": "Session 12 verified the handover (242/12), recorded the PR 92 (G2) merge and did T3.1 (F-04, PR 93, d0562e6; QA pass 2 accept; CI green). Context 216K after the merge and T3.2 is large, so it hands over with this merge record PR (D-21). Next: T3.2. Owner follow-up in session 12: runbooks made container-engine neutral (Docker or Podman), PR from docs/container-engine-neutral-runbooks.",
+  "handoff": "Session 13 verified the handover (271/9), recorded PRs 94-97 and did T3.2 (F-08, PR 98, 9527d71; QA accept; CI green), splitting the Redis presence part into T3.2b (D-31, owner to confirm). The owner reinstalls Debian next, so this handover is a device migration: start from docs/runbooks/NEW_DEVICE_SETUP.md in a fresh clone. Next: T3.2b.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -2865,12 +2888,17 @@
       "date": "2026-12-19",
       "from": "session 12",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-19",
+      "from": "session 13 (device migration: Debian reinstall)",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 258228,
+    "tokensUsed": 221250,
     "date": "2026-12-19",
-    "session": "session 12",
-    "note": "get_usage after the PR 95 merge; handover complete (D-21)"
+    "session": "session 13",
+    "note": "get_usage after the PR 98 merge; handover for the device migration follows in the same record PR"
   }
 }
