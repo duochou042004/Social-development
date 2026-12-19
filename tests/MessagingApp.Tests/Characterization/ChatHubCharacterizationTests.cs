@@ -417,7 +417,7 @@ public class ChatHubCharacterizationTests
 
     // ---- known defects (skipped; remove Skip when the finding is fixed) ----------
 
-    [Fact(Skip = "F-04: MentionReceived goes to any online user id the client supplies (T3.1)")]
+    [Fact]
     public async Task SendMessage_MentionOfANonParticipant_IsNotDelivered()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);

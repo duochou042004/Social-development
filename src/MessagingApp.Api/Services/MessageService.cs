@@ -1,5 +1,6 @@
 using MongoDB.Driver;
 using Microsoft.EntityFrameworkCore;
+using MessagingApp.Api.Configuration;
 using MessagingApp.Api.Data;
 using MessagingApp.Api.Models;
 using MessagingApp.Api.DTOs;
@@ -9,6 +10,7 @@ namespace MessagingApp.Api.Services;
 public interface IMessageService
 {
     Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request);
+    Task<MessageDto> CreateSystemMessageAsync(Guid actorId, Guid conversationId, string systemMessageType, string content);
     Task<MessageDto> CreateScheduledMessageAsync(Guid senderId, SendMessageRequest request, DateTime scheduledAt);
     Task<List<MessageDto>> GetDueScheduledMessagesAsync(int batchSize = 50);
     Task<bool> PublishScheduledMessageAsync(string messageId);
@@ -37,16 +39,67 @@ public class MessageService : IMessageService
     private readonly MessagingDbContext _dbContext;
     private readonly IPushNotificationService _pushService;
     private readonly ILogger<MessageService> _logger;
+    private readonly string _baseUrl;
 
-    public MessageService(MongoDbContext mongoContext, MessagingDbContext dbContext, IPushNotificationService pushService, ILogger<MessageService> logger)
+    public MessageService(MongoDbContext mongoContext, MessagingDbContext dbContext, IPushNotificationService pushService, ILogger<MessageService> logger, IConfiguration? configuration = null)
     {
         _mongoContext = mongoContext;
         _dbContext = dbContext;
         _pushService = pushService;
         _logger = logger;
+        // Same source as MediaService builds asset URLs from.
+        _baseUrl = (configuration?[$"{DeploymentSettings.SectionName}:PublicBaseUrl"]
+            ?? DeploymentSettings.DefaultPublicBaseUrl).TrimEnd('/');
     }
 
     public async Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request)
+    {
+        var message = await BuildMessageAsync(senderId, request);
+        await InsertAndDispatchAsync(message);
+        return await MapToMessageDtoAsync(message);
+    }
+
+    // Internal command: not reachable from model binding, so clients cannot forge system messages (F-04).
+    public async Task<MessageDto> CreateSystemMessageAsync(Guid actorId, Guid conversationId, string systemMessageType, string content)
+    {
+        var message = await BuildMessageAsync(actorId, new SendMessageRequest
+        {
+            ConversationId = conversationId,
+            Type = "system",
+            Content = content,
+        }, system: true);
+        message.IsSystemMessage = true;
+        message.SystemMessageType = systemMessageType;
+        await InsertAndDispatchAsync(message);
+        return await MapToMessageDtoAsync(message);
+    }
+
+    public async Task<MessageDto> CreateScheduledMessageAsync(Guid senderId, SendMessageRequest request, DateTime scheduledAt)
+    {
+        var message = await BuildMessageAsync(senderId, request);
+        message.Status = "scheduled";
+        message.ScheduledAt = scheduledAt;
+        message.IsScheduled = true;
+
+        await _mongoContext.Messages.InsertOneAsync(message);
+        _logger.LogInformation("Scheduled message {MessageId} at {ScheduledAt} for conversation {ConversationId}",
+            message.Id, scheduledAt, message.ConversationId);
+        return await MapToMessageDtoAsync(message);
+    }
+
+    private async Task InsertAndDispatchAsync(Message message)
+    {
+        await _mongoContext.Messages.InsertOneAsync(message);
+
+        _logger.LogInformation("Message created: {MessageId} in conversation {ConversationId}, type: {Type}",
+            message.Id, message.ConversationId, message.Type);
+
+        await DispatchPushNotificationsAsync(message);
+    }
+
+    // Builds a message from a send command. Sender, group, system and status fields are
+    // derived on the server; client content, media and mentions are validated (F-04).
+    private async Task<Message> BuildMessageAsync(Guid senderId, SendMessageRequest request, bool system = false)
     {
         if (!await CanSendMessageAsync(senderId, request.ConversationId))
         {
@@ -55,10 +108,26 @@ public class MessageService : IMessageService
 
         await ValidateReplyTargetAsync(request.ConversationId, request.ReplyToMessageId);
 
-        var groupId = request.GroupId ?? await _dbContext.Groups
+        // Forwards copy an existing message the sender can read, so its media belongs to someone else (T3.10).
+        if (!system && !request.IsForwarded)
+        {
+            await ValidateClientContentAsync(senderId, request);
+        }
+
+        var groupId = await _dbContext.Groups
             .Where(g => g.ConversationId == request.ConversationId && !g.IsDeleted)
             .Select(g => (Guid?)g.Id)
             .FirstOrDefaultAsync();
+
+        // shortcut: one membership query per distinct mention; SignalR's 32 KB message limit bounds the list (rate limits: T3.6).
+        var mentions = new List<Guid>();
+        foreach (var mentionedId in request.Mentions.Distinct())
+        {
+            if (await CanAccessConversationAsync(mentionedId, request.ConversationId))
+            {
+                mentions.Add(mentionedId);
+            }
+        }
 
         var message = new Message
         {
@@ -72,9 +141,7 @@ public class MessageService : IMessageService
             ThumbnailUrl = request.ThumbnailUrl,
             ReplyToMessageId = request.ReplyToMessageId,
             IsForwarded = request.IsForwarded,
-            Mentions = request.Mentions.Distinct().ToList(),
-            IsSystemMessage = request.IsSystemMessage,
-            SystemMessageType = request.SystemMessageType,
+            Mentions = mentions,
             Status = "sent",
             CreatedAt = DateTime.UtcNow
         };
@@ -96,72 +163,116 @@ public class MessageService : IMessageService
             };
         }
 
-        await _mongoContext.Messages.InsertOneAsync(message);
-
-        _logger.LogInformation("Message created: {MessageId} in conversation {ConversationId}, type: {Type}", 
-            message.Id, message.ConversationId, message.Type);
-
-        await DispatchPushNotificationsAsync(message);
-
-        return await MapToMessageDtoAsync(message);
+        return message;
     }
 
-    public async Task<MessageDto> CreateScheduledMessageAsync(Guid senderId, SendMessageRequest request, DateTime scheduledAt)
+    private static readonly HashSet<string> AssetMessageTypes = new(StringComparer.Ordinal) { "image", "video", "voice", "file" };
+    private const string AssetPathPrefix = "/api/media/assets/";
+    private const string VideoPlaceholderPath = "/media/thumbnails/video_placeholder.svg";
+
+    private async Task ValidateClientContentAsync(Guid senderId, SendMessageRequest request)
     {
-        if (!await CanSendMessageAsync(senderId, request.ConversationId))
+        switch (request.Type)
         {
-            throw new UnauthorizedAccessException("User cannot send messages to this conversation");
+            case "text":
+                if (!string.IsNullOrEmpty(request.MediaUrl) || !string.IsNullOrEmpty(request.ThumbnailUrl))
+                {
+                    throw new ArgumentException("Text messages cannot carry media.", nameof(request.MediaUrl));
+                }
+                return;
+
+            case "gif":
+                // GIFs come from the Giphy picker (GifsController); only Giphy HTTPS URLs are accepted.
+                if (!Uri.TryCreate(request.MediaUrl, UriKind.Absolute, out var gifUri)
+                    || gifUri.Scheme != Uri.UriSchemeHttps
+                    || !(gifUri.Host == "giphy.com" || gifUri.Host.EndsWith(".giphy.com", StringComparison.Ordinal))
+                    || !string.IsNullOrEmpty(request.ThumbnailUrl))
+                {
+                    throw new ArgumentException("GIF messages must use a Giphy URL.", nameof(request.MediaUrl));
+                }
+                return;
+
+            case "sticker":
+                if (string.IsNullOrEmpty(request.MediaUrl)
+                    || !string.IsNullOrEmpty(request.ThumbnailUrl)
+                    || !await _dbContext.Stickers.AnyAsync(s => s.ImageUrl == request.MediaUrl))
+                {
+                    throw new ArgumentException("Sticker messages must use a known sticker.", nameof(request.MediaUrl));
+                }
+                return;
+
+            case var type when type != null && AssetMessageTypes.Contains(type):
+                var assetId = ParseAssetId(request.MediaUrl, thumbnail: false);
+                if (assetId == null
+                    || !await _dbContext.MediaAssets.AnyAsync(a => a.Id == assetId && a.OwnerId == senderId))
+                {
+                    throw new ArgumentException("Media must be an asset uploaded by the sender.", nameof(request.MediaUrl));
+                }
+
+                string? thumbnailUrl = null;
+                if (!string.IsNullOrEmpty(request.ThumbnailUrl))
+                {
+                    if (ParseAssetId(request.ThumbnailUrl, thumbnail: true) == assetId)
+                    {
+                        thumbnailUrl = $"{_baseUrl}{AssetPathPrefix}{assetId:D}/thumbnail";
+                    }
+                    else if (Uri.TryCreate(request.ThumbnailUrl, UriKind.RelativeOrAbsolute, out var thumbUri)
+                             && PathOf(thumbUri) == VideoPlaceholderPath)
+                    {
+                        thumbnailUrl = $"{_baseUrl}{VideoPlaceholderPath}";
+                    }
+                    else
+                    {
+                        throw new ArgumentException("Thumbnail must belong to the same asset.", nameof(request.ThumbnailUrl));
+                    }
+                }
+
+                // Only the path was checked, so store the server's canonical URLs: a client cannot point
+                // recipients at another host by reusing an owned asset's path.
+                request.MediaUrl = $"{_baseUrl}{AssetPathPrefix}{assetId:D}";
+                request.ThumbnailUrl = thumbnailUrl;
+                return;
+
+            default:
+                throw new ArgumentException("Unknown message type.", nameof(request.Type));
+        }
+    }
+
+    // MediaService builds asset URLs as {PublicBaseUrl}/api/media/assets/{id}[/thumbnail]; the host is
+    // configuration, so only the path is compared.
+    private static Guid? ParseAssetId(string? url, bool thumbnail)
+    {
+        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out var uri))
+        {
+            return null;
         }
 
-        await ValidateReplyTargetAsync(request.ConversationId, request.ReplyToMessageId);
-
-        var groupId = request.GroupId ?? await _dbContext.Groups
-            .Where(g => g.ConversationId == request.ConversationId && !g.IsDeleted)
-            .Select(g => (Guid?)g.Id)
-            .FirstOrDefaultAsync();
-
-        var message = new Message
+        var path = PathOf(uri);
+        if (!path.StartsWith(AssetPathPrefix, StringComparison.Ordinal))
         {
-            TempId = request.TempId,
-            ConversationId = request.ConversationId,
-            GroupId = groupId,
-            SenderId = senderId,
-            Content = request.Content,
-            Type = request.Type,
-            MediaUrl = request.MediaUrl,
-            ThumbnailUrl = request.ThumbnailUrl,
-            ReplyToMessageId = request.ReplyToMessageId,
-            IsForwarded = request.IsForwarded,
-            Mentions = request.Mentions.Distinct().ToList(),
-            IsSystemMessage = request.IsSystemMessage,
-            SystemMessageType = request.SystemMessageType,
-            Status = "scheduled",
-            CreatedAt = DateTime.UtcNow,
-            ScheduledAt = scheduledAt,
-            IsScheduled = true,
-        };
-
-        if (request.Metadata != null)
-        {
-            message.Metadata = new MessageMetadata
-            {
-                Duration = request.Metadata.Duration,
-                Size = request.Metadata.Size,
-                Width = request.Metadata.Width,
-                Height = request.Metadata.Height,
-                Waveform = request.Metadata.Waveform,
-                FileName = request.Metadata.FileName,
-                MimeType = request.Metadata.MimeType,
-                AlbumId = request.Metadata.AlbumId,
-                AlbumIndex = request.Metadata.AlbumIndex,
-                AlbumTotal = request.Metadata.AlbumTotal
-            };
+            return null;
         }
 
-        await _mongoContext.Messages.InsertOneAsync(message);
-        _logger.LogInformation("Scheduled message {MessageId} at {ScheduledAt} for conversation {ConversationId}",
-            message.Id, scheduledAt, message.ConversationId);
-        return await MapToMessageDtoAsync(message);
+        var rest = path[AssetPathPrefix.Length..];
+        if (thumbnail)
+        {
+            if (!rest.EndsWith("/thumbnail", StringComparison.Ordinal)) return null;
+            rest = rest[..^"/thumbnail".Length];
+        }
+
+        return Guid.TryParseExact(rest, "D", out var id) ? id : null;
+    }
+
+    private static string PathOf(Uri uri)
+    {
+        if (uri.IsAbsoluteUri)
+        {
+            return uri.AbsolutePath;
+        }
+
+        var text = uri.OriginalString;
+        var cut = text.IndexOfAny(new[] { '?', '#' });
+        return cut < 0 ? text : text[..cut];
     }
 
     public async Task<List<MessageDto>> GetDueScheduledMessagesAsync(int batchSize = 50)

@@ -19,7 +19,7 @@ public class GroupServiceCharacterizationTests
 {
     private readonly MessagingDbContext _db = CreateContext();
     private readonly Mock<IMessageService> _messages = new();
-    private readonly List<(Guid Actor, SendMessageRequest Request)> _systemMessages = new();
+    private readonly List<(Guid Actor, SystemMessage Request)> _systemMessages = new();
     private readonly User _owner;
     private readonly User _admin;
     private readonly User _member;
@@ -29,8 +29,8 @@ public class GroupServiceCharacterizationTests
     public GroupServiceCharacterizationTests()
     {
         _messages
-            .Setup(m => m.CreateMessageAsync(It.IsAny<Guid>(), It.IsAny<SendMessageRequest>()))
-            .Callback((Guid actor, SendMessageRequest request) => _systemMessages.Add((actor, request)))
+            .Setup(m => m.CreateSystemMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>()))
+            .Callback((Guid actor, Guid conversationId, string type, string content) => _systemMessages.Add((actor, new(conversationId, type, content))))
             .ReturnsAsync(new MessageDto());
 
         _owner = AddUser(_db, "Olivia");
@@ -42,6 +42,8 @@ public class GroupServiceCharacterizationTests
         AddMember(_db, _group, _member);
         AddMember(_db, _group, _other);
     }
+
+    private sealed record SystemMessage(Guid ConversationId, string SystemMessageType, string Content);
 
     private GroupService Service => new(_db, _messages.Object, NullLogger<GroupService>.Instance);
 
@@ -63,8 +65,7 @@ public class GroupServiceCharacterizationTests
         var (actor, request) = Assert.Single(_systemMessages);
         Assert.Equal(_admin.Id, actor);
         Assert.Equal(_group.ConversationId, request.ConversationId);
-        Assert.Equal(_group.Id, request.GroupId);
-        Assert.Equal(("system", true, "remove_member"), (request.Type, request.IsSystemMessage, request.SystemMessageType));
+        Assert.Equal("remove_member", request.SystemMessageType);
         Assert.Equal("Adam removed Mia from the group", request.Content);
     }
 
@@ -73,10 +74,10 @@ public class GroupServiceCharacterizationTests
     {
         var stillMemberWhenPosted = false;
         _messages
-            .Setup(m => m.CreateMessageAsync(It.IsAny<Guid>(), It.IsAny<SendMessageRequest>()))
-            .Callback((Guid actor, SendMessageRequest request) =>
+            .Setup(m => m.CreateSystemMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>()))
+            .Callback((Guid actor, Guid conversationId, string type, string content) =>
             {
-                _systemMessages.Add((actor, request));
+                _systemMessages.Add((actor, new(conversationId, type, content)));
                 stillMemberWhenPosted = _db.UserGroups.AsNoTracking()
                     .Any(ug => ug.GroupId == _group.Id && ug.UserId == _member.Id);
             })
@@ -126,7 +127,7 @@ public class GroupServiceCharacterizationTests
     public async Task RemoveMember_WhenTheSystemMessageFails_StillSucceeds()
     {
         _messages
-            .Setup(m => m.CreateMessageAsync(It.IsAny<Guid>(), It.IsAny<SendMessageRequest>()))
+            .Setup(m => m.CreateSystemMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>()))
             .ThrowsAsync(new InvalidOperationException("mongo down"));
 
         Assert.True(await Service.RemoveMemberAsync(_group.Id, _owner.Id, _member.Id));

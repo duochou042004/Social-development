@@ -220,28 +220,23 @@ public class MessageServiceCharacterizationTests
     }
 
     [Fact]
-    public async Task CreateMessage_SystemMessage_IsStoredWithoutPush()
+    public async Task CreateSystemMessage_IsStoredWithoutPush()
     {
-        // GroupService posts system messages through CreateMessageAsync with
-        // IsSystemMessage = true; push dispatch returns early for them.
+        // GroupService posts system messages through the internal CreateSystemMessageAsync
+        // command (T3.1); push dispatch returns early for them.
         var owner = AddUser(_db, "Owner");
         var member = AddUser(_db, "Member");
         var group = AddGroup(_db, owner);
         AddMember(_db, group, member);
 
-        var dto = await Service.CreateMessageAsync(owner.Id, new SendMessageRequest
-        {
-            ConversationId = group.ConversationId,
-            GroupId = group.Id,
-            Type = "system",
-            Content = "Owner removed Someone from the group",
-            IsSystemMessage = true,
-            SystemMessageType = "remove_member",
-        });
+        var dto = await Service.CreateSystemMessageAsync(
+            owner.Id, group.ConversationId, "remove_member", "Owner removed Someone from the group");
 
         var stored = _store.Get(dto.Id);
         Assert.True(stored.IsSystemMessage);
         Assert.Equal("remove_member", stored.SystemMessageType);
+        Assert.Equal("system", stored.Type);
+        Assert.Equal(group.Id, stored.GroupId);
         Assert.Empty(_pushes);
     }
 
@@ -517,9 +512,11 @@ public class MessageServiceCharacterizationTests
 
     // ---- known defects (skipped; remove Skip when the finding is fixed) ----------
 
-    [Fact(Skip = "F-04: client-supplied IsSystemMessage is trusted (T3.1)")]
+    [Fact]
     public async Task CreateMessage_FromClient_CannotForgeASystemMessage()
     {
+        // T3.1 removed IsSystemMessage/SystemMessageType from SendMessageRequest; a client
+        // can still ask for Type "system", which the public command rejects.
         var alice = AddUser(_db, "Alice");
         var bob = AddUser(_db, "Bob");
         var conversation = AddOneToOne(_db, alice, bob);
@@ -528,20 +525,15 @@ public class MessageServiceCharacterizationTests
             ConversationId = conversation.Id,
             Content = "Bob was removed",
             Type = "system",
-            IsSystemMessage = true,
-            SystemMessageType = "remove_member",
         };
 
-        var error = await Record.ExceptionAsync(() => Service.CreateMessageAsync(alice.Id, request));
+        await Assert.ThrowsAsync<ArgumentException>(() => Service.CreateMessageAsync(alice.Id, request));
 
-        if (error == null)
-        {
-            Assert.All(_store.All(), m => Assert.False(m.IsSystemMessage));
-            Assert.NotEmpty(_pushes);
-        }
+        Assert.Empty(_store.All());
+        Assert.Empty(_pushes);
     }
 
-    [Fact(Skip = "F-04: mentions are not limited to conversation members (T3.1)")]
+    [Fact]
     public async Task CreateMessage_MentionsOfNonMembers_AreNotStored()
     {
         var alice = AddUser(_db, "Alice");

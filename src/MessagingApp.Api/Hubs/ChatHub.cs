@@ -230,7 +230,8 @@ public class ChatHub : Hub
 
                 foreach (var mentionedId in message.Mentions.Distinct())
                 {
-                    if (mentionedId == userId.Value)
+                    // Only conversation participants may receive a mention preview (F-04).
+                    if (mentionedId == userId.Value || conversation.Participants.All(p => p.Id != mentionedId))
                     {
                         continue;
                     }
