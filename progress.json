@@ -3,73 +3,34 @@
   "project": "Social-development messaging platform",
   "updated": "2026-12-19",
   "phase": {
-    "id": "P2",
-    "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved by the owner 2026-12-19 (D-30); next: Phase 3, T3.1",
-    "exitGate": "G2 (docs/modernization/ROADMAP.md)",
-    "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
+    "id": "P3",
+    "name": "Phase 3 - Security and correctness hardening",
+    "status": "P3 in progress: T3.1 (F-04) on fix/t3-1-message-command-boundary",
+    "exitGate": "G3 (docs/modernization/ROADMAP.md)",
+    "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/t3-1-message-command-boundary",
     "base": "develop",
-    "baseCommit": "f37c4e5",
-    "committed": true,
-    "note": "G2 evidence on chore/g2-evidence from develop f37c4e5; branch.working is develop so the next session starts there after this PR merges. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
+    "baseCommit": "801e2d9",
+    "committed": false,
+    "note": "T3.1 from develop 801e2d9 (PR 92 merge). Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "G2",
-    "title": "Gate G2 evidence on develop (Phase 2 exit)",
-    "status": "done: G2 evidence recorded and Gate G2 approved by the owner in chat on 2026-12-19 (\"Approve G2\"), D-30; evidence QA accept at bc3fc0a",
-    "plan": "Session 11, after T2.4. ROADMAP Gate G2 criteria: G1 checks on .NET 10 (CI run 50493115321 + local Debug verify), E2E green (same run), container builds and starts (owner ran docker outside the sandbox, D-30), Compose smoke (agent drove the UI in the built-in browser), rollback rehearsal (net8 image from 9e30ba5 against the same databases and back). Records only: progress.json, RISK_DECISION_LOG (D-30, K-17), HANDOFF, goal prompt. No product code. The owner approves G2; no pre-approval exists (unlike D-24 for G1).",
+    "id": "T3.1",
+    "title": "Message command boundary (no trusted fields from clients; owned media; member-only mentions)",
+    "findings": [
+      "F-04"
+    ],
+    "status": "in progress (session 12)",
+    "plan": "Spec: ROADMAP T3.1, DEVELOPMENT_PLAN S1, AUDIT_FINDINGS F-04. Tests first: un-skip the three F-04 characterization tests (MessageService forge-system, MessageService non-member mentions, ChatHub non-participant MentionReceived) and add negative tests. Change: (1) SendMessageRequest drops GroupId, IsSystemMessage, SystemMessageType; IsForwarded gets [JsonIgnore] so only server forward commands set it. (2) MessageService: one shared builder for CreateMessageAsync and CreateScheduledMessageAsync; GroupId always derived from the conversation; never a system message; mentions kept only for users who can access the conversation (CanAccessConversationAsync); unless forwarded, Type must be text, image, video, voice, file, gif or sticker; text carries no media URLs; image/video/voice/file MediaUrl must be /api/media/assets/{id} of a MediaAsset owned by the sender, ThumbnailUrl empty, that asset's /thumbnail or the video placeholder; gif MediaUrl https on giphy.com; sticker MediaUrl must be a known Sticker.ImageUrl; rejections throw ArgumentException like the reply check. (3) New IMessageService.CreateSystemMessageAsync(actorId, conversationId, systemMessageType, content), not reachable from binding, used by GroupService (same permission check, no push, as before). (4) ChatHub sends MentionReceived only to conversation participants. (5) ChannelsController.CreatePost maps ArgumentException to a 400 ProblemDetails. No schema change; forward commands unchanged (T3.10). Acceptance: S1 criteria; Debug verify (backend build + tests, frontend lint/type-check/build, both audits); independent QA accept; CI green. Rollback: revert the PR merge commit.",
     "evidence": [
       {
-        "cmd": "CI run 50493115321 (pull_request, PR 90 head 40338d7; tree identical to develop badaa07 and to the records-only f37c4e5 code)",
+        "cmd": "session 12 handover check: git status vs branch.uncommitted; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "Backend (Release build with the CI key + 242/12 tests), Frontend (lint, type-check, build), E2E (Playwright), Report gates: all success. PR 91 run on 732a42c also all success"
-      },
-      {
-        "cmd": "local verify on chore/t2-4-test-packages c2e7ac0 (same code as develop f37c4e5; session 11, T2.4 evidence)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "Debug build 0 errors; 242 passed / 12 skipped; NuGet --vulnerable empty (API, Tests); web lint/tsc/build exit 0; npm audit --omit=dev 0"
-      },
-      {
-        "cmd": "docker build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t messaging-api:g2 . (owner, outside the sandbox, develop f37c4e5)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "first attempt failed only because the key was not set in that shell (empty secret, Six Labors error); owner set it with read -s in the own terminal (never shown to the agent); second build FINISHED: aspnet:10.0, Release publish, App_Data chowned to 1654"
-      },
-      {
-        "cmd": "docker compose up -d sqlserver mongodb redis; docker run -d --name g2-api --network host --env-file ~/g2-api.env messaging-api:g2 (owner)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "all three healthy, bound to 127.0.0.1; env file = CI e2e env block (Development, Compose default test passwords); /health/ready Healthy; docker exec g2-api id -u = 1654 (non-root)"
-      },
-      {
-        "cmd": "Compose smoke via vite preview on http://localhost:5173 (agent, built-in browser; users 1 and 3 via API fetch with their tokens)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "register 3 users (user 2 through the UI OTP flow, users 1 and 3 through send-otp/last-otp/register, all 200); 1:1 message sent in the UI, visible to user 1; group of 3 created in the UI, message visible to user 3; public channel created, post published, user 1 found it by search, subscribed and read the post; PNG uploaded through the UI: upload-image 200, thumbnail JPEG served, user 1 loads it (FileSystem provider writes App_Data as uid 1654). Not covered: live SignalR delivery to a second open client (one browser profile); CI E2E covers it"
-      },
-      {
-        "cmd": "smoke observation: browser at http://127.0.0.1:5173",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "send-otp fails with CORS from origin 127.0.0.1:5173 (allowed: localhost:3000, localhost:5173, appsettings.json); vite preview prints 127.0.0.1. Expected configuration, not a defect; use localhost"
-      },
-      {
-        "cmd": "rollback rehearsal: messaging-api:net8 built from 9e30ba5 (develop before T2.2, aspnet:8.0); docker rm -f g2-api; run net8-api on the same databases; then back to messaging-api:g2 (owner runs docker, agent checks)",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "net8: /health/ready 200 Healthy; tokens issued by .NET 10 accepted; user 1 sees 1:1 (text + image message), channel post, group message; user 3 sees group and message. Image file 404 under net8 because it lived in the removed g2 container (no App_Data volume in this local run): risk K-17. Roll-forward to g2: Healthy, same data (user 1: 3 conversations, 5 messages; user 3: 1 and 2)"
-      },
-      {
-        "cmd": "owner approval of Gate G2",
-        "date": "2026-12-19",
-        "result": "pass",
-        "detail": "owner wrote \"Approve G2\" in the session 11 chat after reviewing the evidence summary; recorded as D-30 approved"
+        "detail": "tree clean apart from sandbox-masked hidden files (matches uncommitted []); NEXT_SESSION_GOAL.md, handover_stop_check.py and the merge-pr skill exist; 242 passed / 12 skipped (net10.0), as recorded. Without -p:EnableSourceControlManagerQueries=false the build fails on the masked .gitmodules (runbook row)"
       }
     ]
   },
@@ -279,6 +240,14 @@
         "progress.json",
         "docs/modernization/RISK_DECISION_LOG.md",
         "docs/modernization/HANDOFF.md"
+      ]
+    },
+    {
+      "id": "G2-MERGE",
+      "date": "2026-12-19",
+      "summary": "PR 92 (G2 evidence and owner approval, D-30) merged into develop as 801e2d9; recorded in session 12",
+      "artifacts": [
+        "progress.json"
       ]
     }
   ],
@@ -2102,7 +2071,69 @@
           "corrections": [],
           "notVerifiedByQA": "the chat approval itself (chat not visible); Docker, browser, CI and get_usage results"
         }
-      ]
+      ],
+      "G2": {
+        "id": "G2",
+        "title": "Gate G2 evidence on develop (Phase 2 exit)",
+        "status": "done: G2 evidence recorded and Gate G2 approved by the owner in chat on 2026-12-19 (\"Approve G2\"), D-30; evidence QA accept at bc3fc0a",
+        "plan": "Session 11, after T2.4. ROADMAP Gate G2 criteria: G1 checks on .NET 10 (CI run 50493115321 + local Debug verify), E2E green (same run), container builds and starts (owner ran docker outside the sandbox, D-30), Compose smoke (agent drove the UI in the built-in browser), rollback rehearsal (net8 image from 9e30ba5 against the same databases and back). Records only: progress.json, RISK_DECISION_LOG (D-30, K-17), HANDOFF, goal prompt. No product code. The owner approves G2; no pre-approval exists (unlike D-24 for G1).",
+        "evidence": [
+          {
+            "cmd": "CI run 50493115321 (pull_request, PR 90 head 40338d7; tree identical to develop badaa07 and to the records-only f37c4e5 code)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "Backend (Release build with the CI key + 242/12 tests), Frontend (lint, type-check, build), E2E (Playwright), Report gates: all success. PR 91 run on 732a42c also all success"
+          },
+          {
+            "cmd": "local verify on chore/t2-4-test-packages c2e7ac0 (same code as develop f37c4e5; session 11, T2.4 evidence)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "Debug build 0 errors; 242 passed / 12 skipped; NuGet --vulnerable empty (API, Tests); web lint/tsc/build exit 0; npm audit --omit=dev 0"
+          },
+          {
+            "cmd": "docker build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t messaging-api:g2 . (owner, outside the sandbox, develop f37c4e5)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "first attempt failed only because the key was not set in that shell (empty secret, Six Labors error); owner set it with read -s in the own terminal (never shown to the agent); second build FINISHED: aspnet:10.0, Release publish, App_Data chowned to 1654"
+          },
+          {
+            "cmd": "docker compose up -d sqlserver mongodb redis; docker run -d --name g2-api --network host --env-file ~/g2-api.env messaging-api:g2 (owner)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "all three healthy, bound to 127.0.0.1; env file = CI e2e env block (Development, Compose default test passwords); /health/ready Healthy; docker exec g2-api id -u = 1654 (non-root)"
+          },
+          {
+            "cmd": "Compose smoke via vite preview on http://localhost:5173 (agent, built-in browser; users 1 and 3 via API fetch with their tokens)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "register 3 users (user 2 through the UI OTP flow, users 1 and 3 through send-otp/last-otp/register, all 200); 1:1 message sent in the UI, visible to user 1; group of 3 created in the UI, message visible to user 3; public channel created, post published, user 1 found it by search, subscribed and read the post; PNG uploaded through the UI: upload-image 200, thumbnail JPEG served, user 1 loads it (FileSystem provider writes App_Data as uid 1654). Not covered: live SignalR delivery to a second open client (one browser profile); CI E2E covers it"
+          },
+          {
+            "cmd": "smoke observation: browser at http://127.0.0.1:5173",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "send-otp fails with CORS from origin 127.0.0.1:5173 (allowed: localhost:3000, localhost:5173, appsettings.json); vite preview prints 127.0.0.1. Expected configuration, not a defect; use localhost"
+          },
+          {
+            "cmd": "rollback rehearsal: messaging-api:net8 built from 9e30ba5 (develop before T2.2, aspnet:8.0); docker rm -f g2-api; run net8-api on the same databases; then back to messaging-api:g2 (owner runs docker, agent checks)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "net8: /health/ready 200 Healthy; tokens issued by .NET 10 accepted; user 1 sees 1:1 (text + image message), channel post, group message; user 3 sees group and message. Image file 404 under net8 because it lived in the removed g2 container (no App_Data volume in this local run): risk K-17. Roll-forward to g2: Healthy, same data (user 1: 3 conversations, 5 messages; user 3: 1 and 2)"
+          },
+          {
+            "cmd": "owner approval of Gate G2",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "owner wrote \"Approve G2\" in the session 11 chat after reviewing the evidence summary; recorded as D-30 approved"
+          },
+          {
+            "cmd": "merge-pr PR 92 (chore/g2-evidence)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "Merged PR #92 \"chore(gate): Gate G2 evidence and owner approval (D-30); session 11 handover\" into develop (merge commit 801e2d9, 2026-12-19T14:27:47Z; read with gh pr list --state merged in session 12). Branch chore/g2-evidence gone on origin and locally; session 12 started on develop at 801e2d9"
+          }
+        ]
+      }
     }
   },
   "blockers": [
@@ -2458,14 +2489,14 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "pending"
+      "status": "in progress: T3.1 (session 12)"
     }
   ],
   "nextTask": {
     "id": "T3.1",
     "title": "Message command boundary (no trusted fields from clients; owned media; member-only mentions)",
-    "spec": "docs/modernization/ROADMAP.md Phase 3 T3.1 (F-04), after Gate G2",
-    "precondition": "Gate G2 approved (D-30, 2026-12-19). First record the merge of the G2 evidence PR in progress.json"
+    "spec": "docs/modernization/ROADMAP.md Phase 3 T3.1 (F-04)",
+    "precondition": "in progress on fix/t3-1-message-command-boundary (plan in currentTask.plan)"
   },
   "handoff": "Session 11 did T2.4 (PR 90, badaa07) and Gate G2: the owner built and ran the .NET 10 and rollback images outside the sandbox, the agent drove the Compose smoke; the owner approved G2 (D-30); K-17 opened for media persistence. Context passed 250K, so it hands over with this PR. Next: T3.1 (Phase 3).",
   "environment": {
@@ -2596,9 +2627,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 251619,
+    "tokensUsed": null,
     "date": "2026-12-19",
-    "session": "session 11",
-    "note": "get_usage after the G2 checks; past 250K, so the G2 evidence PR is the handover (D-21)"
+    "session": "session 12",
+    "note": "set after the T3.1 merge (get_usage)"
   }
 }
