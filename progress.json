@@ -2390,6 +2390,16 @@
           "reRun": "diff 9527d71..bf55111 5 record files; 9527d71 = PR 98 merge (parents 8ab48d8, 043474f); verdict_only 27fc3a8 043474f PASS; check_handover 5 PASS + expected branch.working FAIL; prompt 3724 chars; LF only; no emoji or secrets; device facts dotnet 10.0.405, node 26.15.1, Docker 29.10.2",
           "corrections": "non-blocking, not applied (would need another verdict): 1 NEW_DEVICE_SETUP.md header should say 'redo sections 2 to 4'; 2 currentTask.independentQA duplicates the first verdict in evidence.session13",
           "notVerifiedByQA": "CI and PR state (no gh); get_usage figure; steps on the reinstalled system"
+        },
+        {
+          "task": "PR98-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+          "headSha": "17b06b7",
+          "result": "accept",
+          "reRun": "fa07ef2..17b06b7 4 files, the stated D-31 approval places only; LF preserved; progress.json valid; check_handover PASS apart from expected branch.working",
+          "corrections": "1 non-blocking: top-level handoff still says 'owner to confirm' (applied in the next commit, re-checked)",
+          "notVerifiedByQA": "owner chat approval itself; CI and PR state"
         }
       ]
     }
@@ -2762,7 +2772,7 @@
     "spec": "docs/modernization/ROADMAP.md T3.2b (F-08), DEVELOPMENT_PLAN S4 criteria 3-4, ADR-0004 points 2-4, D-31",
     "precondition": "T3.2 merged (PR 98); fresh device after the Debian reinstall: docs/runbooks/NEW_DEVICE_SETUP.md first. Adding a Redis service to the CI backend job is part of this task (ADR-0004 consequences)"
   },
-  "handoff": "Session 13 verified the handover (271/9), recorded PRs 94-97 and did T3.2 (F-08, PR 98, 9527d71; QA accept; CI green), splitting the Redis presence part into T3.2b (D-31, owner to confirm). The owner reinstalls Debian next, so this handover is a device migration: start from docs/runbooks/NEW_DEVICE_SETUP.md in a fresh clone. Next: T3.2b.",
+  "handoff": "Session 13 verified the handover (271/9), recorded PRs 94-97 and did T3.2 (F-08, PR 98, 9527d71; QA accept; CI green), splitting the Redis presence part into T3.2b (D-31, approved by the owner 2026-12-19). The owner reinstalls Debian next, so this handover is a device migration: start from docs/runbooks/NEW_DEVICE_SETUP.md in a fresh clone. Next: T3.2b.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
