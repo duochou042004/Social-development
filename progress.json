@@ -2226,6 +2226,19 @@
           "scope": "none outside the plan (28f09ca..e257167: MessageService, ChatHub end bytes, MessageCommandBoundaryTests, FEATURE_MAP, progress.json)",
           "corrections": [],
           "notVerifiedByQA": "Release build/test (D-26, CI); frontend and audits not re-run (unchanged); no end-to-end run; CI not checked (no gh). Non-blocking: ValidateClientContentAsync mutates the request's MediaUrl/ThumbnailUrl (no caller reads them after); forwards copy stored URLs unchecked (T3.10); avatars path-only (AVATAR-ASSET-HOST)"
+        },
+        {
+          "task": "PR93-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+          "headSha": "6efd701",
+          "result": "accept",
+          "reRun": "d0562e6 parents 801e2d9 and adae419, tree equals adae419; e257167..adae419 only progress.json; diff limited to progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; progress.json valid, nextTask T3.2, branch.working develop, tokensUsed 215933; check_handover 5 PASS + expected branch.working FAIL; prompt 3303 chars, named files exist; no emoji",
+          "scope": "none outside the stated scope",
+          "corrections": [
+            "1 (non-blocking, deferred to the next merge record so this verdict stays verdict-only): branch.note says local chore/t2-1-net10-spike is a leftover, but no such local branch exists; HANDOFF.md:99 'stays on origin' unchecked (needs git ls-remote or gh)"
+          ],
+          "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value; no backend test for this records-only change"
         }
       ]
     }
