@@ -20,7 +20,7 @@
   "currentTask": {
     "id": "T2.1",
     "title": "Read .NET 9/10 and EF Core 9/10 breaking changes; spike a net10.0 build; list required T2.2 edits",
-    "status": "in QA: document written, spike done; independent QA, PR into develop, merge-pr pending",
+    "status": "in QA pass 2: pass 1 accept at d913085 with three documentation corrections, applied",
     "plan": "Session 9. Verify handover (Debug test spot check). Spike on chore/t2-1-net10-spike (not merged): retarget API to net10.0, packages 10.0.x, record build/test results per step. Read the four official breaking-change lists and grep the code for each relevant entry. Write docs/modernization/NET10_BREAKING_CHANGES.md (sources, spike results, required edits with file references, applicability, risks). Docs only: README link, LOCAL_VERIFICATION new-device sandbox row, progress.json. Independent QA (verifier, qa-review) -> PR into develop -> merge-pr -> merge record. Rollback: revert the PR; delete the spike branch.",
     "evidence": [
       {
@@ -1877,6 +1877,27 @@
           "date": "2026-12-03",
           "result": "pass",
           "detail": "fresh clone: check_handover 5 PASS exit 0; Stop hook exit 0; nextTask T2.1; branch.working develop; .claude has agents, hooks, settings.json, skills (handover, merge-pr, qa-review, verify); settings.local.json absent as expected. PR 82 merged as 0f9bc15 (CI run 47010932302 4/4, QA accept 9ec6b44)"
+        }
+      ]
+    },
+    "session9": {
+      "independentQA": [
+        {
+          "task": "T2.1",
+          "pass": 1,
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+          "headSha": "d913085",
+          "result": "accept",
+          "reRun": "spike e9ad6a2: Debug build 0 errors (Six Labors notice only, no NU1903, --no-incremental shows no CS0618/SYSLIB/ASPDEPR/CS86xx); test 233 passed / 12 skipped / 0 failed; 20+ file:line references, CI lines and Dockerfile statements accurate; progress.json valid, nextTask T2.2, branch exists, 17 G1 entries preserved in evidence.session8.checks; no emoji, non-ASCII or secrets",
+          "scope": "none",
+          "corrections": [
+            "1 Dockerfile item 7: USER $APP_UID with root-owned /app breaks the default FileSystem media provider; add a writable App_Data and a container media-upload smoke",
+            "2 README.md badge .NET-8.0: add as a T2.2 edit",
+            "3 say web/Dockerfile needs no .NET edit"
+          ],
+          "correctionsApplied": "all three in docs/modernization/NET10_BREAKING_CHANGES.md (item 7, new item 8a, section 5); re-check requested (pass 2)",
+          "notVerifiedByQA": "external Microsoft pages and the advisory (no network or gh, plausibility only); spike steps A, B, C1 alone, C2; dotnet-ef pending-model check; gh pr list; Release, container, E2E"
         }
       ]
     }

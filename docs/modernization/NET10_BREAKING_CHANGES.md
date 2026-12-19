@@ -51,7 +51,7 @@ Further spike checks:
 
 ## 3. Required code edits for T2.2
 
-Each item lists the file, the edit and the reason. Items 1 to 8 are needed. Item 9 is a
+Each item lists the file, the edit and the reason. Items 1 to 8a are needed. Item 9 is a
 decision T2.2 must record.
 
 | # | File | Edit | Reason |
@@ -62,8 +62,9 @@ decision T2.2 must record.
 | 4 | same | Add `<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />` with a comment naming GHSA-jhxf-6qff-p2jg; remove it once Microsoft.IdentityModel.Tokens (8.19.2, via JwtBearer) brings 10.0.16 or later itself | Transitive High advisory surfaced by the .NET 10 default `NuGetAuditMode=all` |
 | 5 | same | `Serilog.AspNetCore` 8.0.3 to 10.0.0 | Roadmap T2.2 (Serilog 10); built and tested in the spike |
 | 6 | `tests/MessagingApp.Tests/MessagingApp.Tests.csproj` | `Microsoft.EntityFrameworkCore.InMemory` 8.0.34 to 10.0.16; update the TargetFramework comment (the API no longer rolls forward) | EF 10 in the API needs EF 10 InMemory. The other test packages (Mvc.Testing 10.0.10, Test SDK 17.11.1, which prints the VSTEST_ARTIFACTS_DIRECTORY notice) belong to T2.4 |
-| 7 | `src/MessagingApp.Api/Dockerfile` | `sdk:8.0` to `sdk:10.0`, `aspnet:8.0` to `aspnet:10.0`; add `USER $APP_UID` in the final stage; keep `EXPOSE 8080` and `ASPNETCORE_URLS` | Roadmap T2.2 (F-18). .NET 10 tags are Ubuntu 24.04, not Debian; the Dockerfile installs no OS packages, so no `apt` edit is needed |
+| 7 | `src/MessagingApp.Api/Dockerfile` | `sdk:8.0` to `sdk:10.0`, `aspnet:8.0` to `aspnet:10.0`; add `USER $APP_UID` in the final stage; keep `EXPOSE 8080` and `ASPNETCORE_URLS`. Before `USER`, create `/app/App_Data` owned by `$APP_UID` (or require S3 or a writable mounted volume in containers) | Roadmap T2.2 (F-18). .NET 10 tags are Ubuntu 24.04, not Debian; the Dockerfile installs no OS packages, so no `apt` edit is needed. `/app` is owned by root, and the default FileSystem media provider (`appsettings.json:14-15`, root `App_Data/media`) creates folders under the content root (`Services/MediaObjectStorage.cs:39-44,64,143`), which a non-root user cannot do there. `web/Dockerfile` (node and nginx images) needs no .NET edit |
 | 8 | `.github/workflows/ci.yml` lines 21-27, 119-122, 199-201; `.gitlab-ci.yml` lines 93-95 | Drop `8.0.x` / `--channel 8.0`; keep SDK 10 only and update the comments | Roadmap T2.2 ("both CIs on SDK 10 only") |
+| 8a | `README.md` line 3 | `.NET-8.0` badge to `.NET-10.0` | Documentation follows the platform |
 | 9 | `src/MessagingApp.Api/MessagingApp.Api.csproj` | Swashbuckle decision: keep 6.9.0 (option C1, recommended for T2.2) or move to 10.x (C2) in a separate PR | Both pass. C1 keeps T2.2 to the platform change (ROADMAP rule 3: one concern per PR); 6.9.0 is the last 6.x and gets no fixes, so record a follow-up for 10.x |
 
 No C# source edit is needed: the full rebuild of the spike shows no obsolete-API (`CS0618`,
@@ -112,7 +113,8 @@ call, not a query), multi-targeted `dotnet-ef`.
 - Runtime paths the spike did not exercise: SQL Server migrations against a real database,
   MongoDB driver 3.10.0, Redis backplane, AspNetCoreRateLimit 5.0.0 and FluentValidation
   auto-validation (T2.3) on net10.0. Covered by CI E2E and the G2 Compose smoke.
-- Release build with the license key and the container image: CI evidence only.
+- Release build with the license key and the container image: CI evidence only. The container
+  smoke must include a media upload with the FileSystem provider (non-root user, item 7).
 - Hosts must run runtime 10.0.16 or later: the same advisory covers the shared runtime
   (`Microsoft.NETCore.App.Runtime.*` up to 10.0.15). The `aspnet:10.0` tag follows patches.
 - Rollback stays as in the roadmap: revert the T2.2 PR and redeploy the previous image; no
