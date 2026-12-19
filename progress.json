@@ -2199,6 +2199,17 @@
             "2. ChatHub.cs ended with a lone CR after the final brace"
           ],
           "notVerifiedByQA": "Release build/test (D-26); frontend and audits not re-run (unchanged); no end-to-end send; CI not checked (no gh). Follow-up noted: UserService.TryGetDurableAssetId uses the same path-only pattern for avatars (not widened into T3.1)"
+        },
+        {
+          "task": "T3.1",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill), pass 2; not the author",
+          "headSha": "e257167",
+          "result": "accept",
+          "reRun": "dotnet test Debug 271 passed / 9 skipped / 0 failed; API Debug build 0 errors, 1 warning; CRLF: MessageService 1056/1056, ChatHub 892/892 ending '}' as on develop; emoji scan clean; pass 1 carry-over: mention tests fail 2/2 on develop 801e2d9",
+          "scope": "none outside the plan (28f09ca..e257167: MessageService, ChatHub end bytes, MessageCommandBoundaryTests, FEATURE_MAP, progress.json)",
+          "corrections": [],
+          "notVerifiedByQA": "Release build/test (D-26, CI); frontend and audits not re-run (unchanged); no end-to-end run; CI not checked (no gh). Non-blocking: ValidateClientContentAsync mutates the request's MediaUrl/ThumbnailUrl (no caller reads them after); forwards copy stored URLs unchecked (T3.10); avatars path-only (AVATAR-ASSET-HOST)"
         }
       ]
     }
