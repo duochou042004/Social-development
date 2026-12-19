@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 11, 2026-12-19)
+## 2. Current state (session 12, 2026-12-19)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -125,6 +125,16 @@ Handover checklist:
   drove the Compose smoke in the built-in browser (open the SPA as `localhost:5173`, CORS refuses
   `127.0.0.1`). All G2 criteria hold; media files need a persistent volume (K-17). Context passed
   250K, so the session handed over with the evidence PR. The owner approved G2 on 2026-12-19 (D-30). Next: T3.1.
+- Session 12 (2026-12-19): handover record verified (242 passed / 12 skipped in Debug; dotnet
+  build needs `-p:EnableSourceControlManagerQueries=false` for the masked `.gitmodules`). PR 92
+  (G2) merge recorded. T3.1 merged through PR 93 (merge commit `d0562e6`): `SendMessageRequest`
+  without group/system fields and with a server-only `IsForwarded`; client message types limited;
+  asset media must be owned by the sender and is stored as canonical `Deployment:PublicBaseUrl`
+  URLs; gifs Giphy-only, stickers known; mentions member-only; internal
+  `CreateSystemMessageAsync`; channel post 400 ProblemDetails (contract note in
+  `FEATURE_MAP_AND_CONTRACTS.md` section 3). QA pass 1 rejected (foreign host through an owned
+  asset path), pass 2 accept at `e257167`; CI green. Backlog AVATAR-ASSET-HOST (avatars use the
+  same path-only check). Context 216K after the merge, so the session handed over (D-21). Next: T3.2.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
