@@ -74,6 +74,8 @@
       "gh *",
       "podman *",
       "podman-compose *",
+      "docker *",
+      "docker-compose *",
       "git push *"
     ],
     "network": {

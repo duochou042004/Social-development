@@ -12,7 +12,7 @@
   "branch": {
     "working": "develop",
     "base": "develop",
-    "baseCommit": "d0562e6",
+    "baseCommit": "830cda3",
     "committed": true,
     "note": "Session 12 records and docs on topic branches from develop; branch.working is develop. chore/t2-1-net10-spike no longer exists locally (QA PR93-MERGE-RECORD correction 1); its origin state is unchecked",
     "uncommitted": []
@@ -2308,6 +2308,26 @@
         "notes": [
           "Brevo MCP connector is now available in the owner's desktop app (owner note, session 12); not used by agents; any use needs the owner (sending real emails is outward-facing)"
         ]
+      },
+      "DOCKER-EXEMPTION": {
+        "task": "DOCKER-EXEMPTION",
+        "date": "2026-12-19",
+        "request": "owner added docker * and docker-compose * to sandbox.excludedCommands in .claude/settings.json and asked the agent to commit it in a PR (session 12 chat). The agent did not edit settings (AGENTS.md: agents do not loosen their own sandbox)",
+        "change": "commit the owner's .claude/settings.json edit (2 lines); LOCAL_VERIFICATION.md exemption sentence and table cell updated",
+        "evidence": [
+          {
+            "cmd": "python3: read .claude/settings.json sandbox.excludedCommands",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "gh *, podman *, podman-compose *, docker *, docker-compose *, git push *"
+          },
+          {
+            "cmd": "docker version --format '{{.Server.Version}}' (first word, outside the sandbox)",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "29.10.2: daemon reachable through the exemption"
+          }
+        ]
       }
     }
   },
@@ -2671,7 +2691,7 @@
     "id": "T3.2",
     "title": "User/group routing and distributed presence",
     "spec": "docs/modernization/ROADMAP.md Phase 3 T3.2 (F-08), DEVELOPMENT_PLAN S4, ADR-0004",
-    "precondition": "G2 approved (D-30); first record the merges of PRs 94 (8df1b77) and 95 (c76b078) and this goal-prompt fix"
+    "precondition": "G2 approved (D-30); first record the merges of PRs 94 (8df1b77), 95 (c76b078), 96 (830cda3) and the Docker sandbox exemption PR"
   },
   "handoff": "Session 12 verified the handover (242/12), recorded the PR 92 (G2) merge and did T3.1 (F-04, PR 93, d0562e6; QA pass 2 accept; CI green). Context 216K after the merge and T3.2 is large, so it hands over with this merge record PR (D-21). Next: T3.2. Owner follow-up in session 12: runbooks made container-engine neutral (Docker or Podman), PR from docs/container-engine-neutral-runbooks.",
   "environment": {
