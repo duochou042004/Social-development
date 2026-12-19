@@ -2085,6 +2085,17 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "Release build/test (D-26); CI (checked in merge-pr gates); Test SDK 18.13.0 behaviour and NuGet latest versions not re-queried; frontend not re-run (unchanged)"
+        },
+        {
+          "task": "PR90-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH session, qa-review skill; not the author)",
+          "headSha": "85936e2",
+          "result": "accept",
+          "reRun": "diff limited to progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; badaa07 is the PR 90 merge (parents ee59054, 40338d7) with the same tree as 40338d7; progress.json valid; check_handover: all PASS except the expected branch.working=develop on the record branch; no emoji; develop exists; Dockerfile backs the goal prompt claims",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "gh-dependent facts (CI run 50493115321, gates, merge metadata) and get_usage value; note for G2: run 50493115321 tested PR head 40338d7, whose tree equals develop badaa07"
         }
       ]
     }
