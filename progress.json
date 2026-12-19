@@ -1,129 +1,87 @@
 {
   "schemaVersion": 1,
   "project": "Social-development messaging platform",
-  "updated": "2026-12-03",
+  "updated": "2026-12-19",
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "not started; Gate G1 approved 2026-12-03 under the owner's pre-approval D-24 (D-27); next: T2.1",
+    "status": "in progress; T2.1 done on docs/t2-1-net10-breaking-changes (QA, PR, merge pending); next: T2.2",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "develop",
+    "working": "docs/t2-1-net10-breaking-changes",
     "base": "develop",
-    "baseCommit": "0f9bc15",
+    "baseCommit": "f60f6ad",
     "committed": true,
-    "note": "PR 82 (device move) merged as 0f9bc15. Set to develop in the ponytail-guide PR so a fresh clone on the new device stays valid after its merge; session 9 starts on develop",
+    "note": "T2.1 document branch (docs only). Spike evidence branch chore/t2-1-net10-spike (e9ad6a2, pushed, never merged; delete after T2.2 or when no longer needed)",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "G1",
-    "title": "Gate G1 evidence check and approval under D-24; D-25 Dependabot triage; D-26 VERIFY-DEBUG-FALLBACK",
-    "status": "done: PR 80 merged into develop (merge commit 6472b8b); G1 approved under D-24 (D-27)",
-    "plan": "Collect G1 evidence on develop 22ae5df: latest CI run (Release, E2E) plus local verify in Debug (no license key). Record G1 request and D-24 approval (D-27). Close Dependabot PRs already covered on develop (D-28). Add the Debug fallback paragraph to .claude/skills/verify/SKILL.md (D-26). Independent QA, PR, merge-pr. Rollback: revert the PR (records and skill text only).",
+    "id": "T2.1",
+    "title": "Read .NET 9/10 and EF Core 9/10 breaking changes; spike a net10.0 build; list required T2.2 edits",
+    "status": "in QA pass 2: pass 1 accept at d913085 with three documentation corrections, applied",
+    "plan": "Session 9. Verify handover (Debug test spot check). Spike on chore/t2-1-net10-spike (not merged): retarget API to net10.0, packages 10.0.x, record build/test results per step. Read the four official breaking-change lists and grep the code for each relevant entry. Write docs/modernization/NET10_BREAKING_CHANGES.md (sources, spike results, required edits with file references, applicability, risks). Docs only: README link, LOCAL_VERIFICATION new-device sandbox row, progress.json. Independent QA (verifier, qa-review) -> PR into develop -> merge-pr -> merge record. Rollback: revert the PR; delete the spike branch.",
     "evidence": [
       {
-        "cmd": "git status; dotnet test tests/MessagingApp.Tests -c Debug (handover spot check)",
-        "date": "2026-12-03",
+        "cmd": "git status; dotnet build + dotnet test tests/MessagingApp.Tests -c Debug (handover spot check, develop f60f6ad)",
+        "date": "2026-12-19",
         "result": "pass",
-        "detail": "tree clean apart from sandbox-masked hidden files; first plain run failed on the masked .gitmodules (SourceLink, known sandbox effect), re-run with the runbook sandbox flags below: 232 passed / 12 skipped / 0 failed, matches the session 7 record"
+        "detail": "tree clean apart from sandbox-masked hidden files; fresh device: first-run dotnet failed on read-only ~/.dotnet and the NuGet-Migrations mutex under /run/user, re-run with DOTNET_CLI_HOME and XDG_RUNTIME_DIR under $TMPDIR plus -m:1 and SourceLink off: build 0 errors (Six Labors notice only), 244 total, 232 passed, 12 skipped, 0 failed; matches the session 8 record"
       },
       {
-        "cmd": "dotnet restore MessagingApp.sln -m:1",
-        "date": "2026-12-03",
+        "cmd": "gh pr list --state merged --limit 5",
+        "date": "2026-12-19",
         "result": "pass",
-        "detail": "exit 0"
+        "detail": "PR 81 (PR 80 merge record) merged; PRs 82 and 83 merged; develop at f60f6ad"
       },
       {
-        "cmd": "dotnet build MessagingApp.sln -c Debug --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
-        "date": "2026-12-03",
+        "cmd": "spike step A: API net10.0, RollForward removed, packages 8.0.34; dotnet build MessagingApp.sln -c Debug",
+        "date": "2026-12-19",
         "result": "pass",
-        "detail": "exit 0, 0 errors, 1 warning: the expected ImageSharp 'No Six Labors license found' notice (no key locally, VERIFY-DEBUG-FALLBACK)"
+        "detail": "0 errors, no new warnings"
       },
       {
-        "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj -c Debug --no-build",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "exit 0: 244 total, 232 passed, 12 skipped, 0 failed (G1 threshold 175+)"
+        "cmd": "spike step B: Microsoft.* 10.0.16, Serilog.AspNetCore 10.0.0, EF InMemory 10.0.16; build + test Debug",
+        "date": "2026-12-19",
+        "result": "fail (expected finding)",
+        "detail": "build 0 errors, NU1903 High transitive Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg, patched 10.0.16); tests 215 passed / 17 failed / 12 skipped: TypeLoadException in Swashbuckle 6.9.0 SwaggerGenerator at Program.cs:79 because Microsoft.AspNetCore.OpenApi 10 pulls Microsoft.OpenApi 2.13.0"
       },
       {
-        "cmd": "dotnet list <Api and Tests csproj> package --vulnerable --include-transitive",
-        "date": "2026-12-03",
+        "cmd": "spike C1 (drop unused Microsoft.AspNetCore.OpenApi) and C2 (Swashbuckle 10.3.1); build + test Debug",
+        "date": "2026-12-19",
         "result": "pass",
-        "detail": "exit 0 for both projects: no vulnerable packages (api.nuget.org)"
+        "detail": "both 232 passed / 0 failed / 12 skipped; spike test SpikeSwaggerTests generates v1 with 66 paths under both"
       },
       {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
-        "date": "2026-12-03",
+        "cmd": "spike C1 + Microsoft.Bcl.Cryptography 10.0.16 pin; dotnet build --no-incremental + test Debug (committed as e9ad6a2 on chore/t2-1-net10-spike)",
+        "date": "2026-12-19",
         "result": "pass",
-        "detail": "all exit 0; eslint no output; tsc no errors; vite build succeeded"
+        "detail": "0 errors, NU1903 gone, only the Six Labors license notice; 245 total, 233 passed (232 + spike test), 12 skipped, 0 failed"
       },
       {
-        "cmd": "cd web && npm audit --omit=dev",
-        "date": "2026-12-03",
+        "cmd": "dotnet-ef 10.0.16 migrations has-pending-model-changes --no-build (Testing environment; no database touched)",
+        "date": "2026-12-19",
         "result": "pass",
-        "detail": "exit 0: found 0 vulnerabilities"
+        "detail": "No changes have been made to the model since the last migration"
       },
       {
-        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Backend (build + test)",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "dotnet build --configuration Release with the CI key: Build succeeded, 0 warnings, 0 errors; dotnet test Release: 244 total, 232 passed, 12 skipped"
+        "cmd": "read .NET 9, .NET 10, EF Core 9, EF Core 10 breaking-change lists; grep src for each relevant entry",
+        "date": "2026-12-19",
+        "result": "done",
+        "detail": "recorded in docs/modernization/NET10_BREAKING_CHANGES.md sections 3-4: 9 required edits (csproj x2, Dockerfile, both CIs, Swashbuckle decision), no C# source edit"
       },
       {
-        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Frontend (lint + typecheck + build)",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "job success"
+        "cmd": "verify skill minimum on the docs branch",
+        "date": "2026-12-19",
+        "result": "not-run",
+        "detail": "documentation-only change (verify minimum applies to code changes); PR CI runs the required checks"
       },
       {
-        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): E2E (Playwright)",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "20 passed (full suite)"
-      },
-      {
-        "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Report gates (non-blocking)",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "job success"
-      },
-      {
-        "cmd": "compare web/package-lock.json on develop with Dependabot PRs 59-68",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "every target met or exceeded on develop: source-map-js 1.3.0, ws 7.5.14, postcss-selector-parser 6.1.6, axios 1.21.1 (PR 1.20.0), js-yaml 4.3.2, react-router/react-router-dom 7.18.7, cross-spawn 7.1.2, vite 7.3.8; brace-expansion 2.x and minimatch 9.x no longer in the tree (1.1.22/5.1.2 and 3.1.5/11.0.10). No lockfile task needed"
-      },
-      {
-        "cmd": "gh pr close 59..68",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "all ten closed without merge (D-25, D-28); nothing merged into main"
-      },
-      {
-        "cmd": "Edit .claude/skills/verify/SKILL.md (D-26)",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "Debug fallback paragraph added after the minimum list; Edit tool write accepted, no owner command needed"
-      },
-      {
-        "cmd": "merge-pr PR 80",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "Merged PR #80 \"docs(g1): Gate G1 evidence and D-24 approval; Dependabot PRs closed; verify Debug fallback\" into develop (merge commit 6472b8b, https://github.com/duochou042004/Social-development/pull/80). Deleted branch docs/g1-evidence-session-8 on origin and locally; working copy on develop at 6472b8b. Gates: CI run 47007949743 4/4 pass on 6f42a18, CLEAN, behind_by 0, verdict_only PASS (65c716d..6f42a18). Context 169181 tokens"
-      },
-      {
-        "cmd": "merge-pr PR 81",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "Merged PR #81 \"chore(handover): record PR 80 merge; hand session 8 over (next T2.1)\" into develop (merge commit 4ff0166, https://github.com/duochou042004/Social-development/pull/81). Deleted branch chore/record-pr-80-merge-handover-8 on origin and locally; working copy on develop at 4ff0166. Gates: CI run 47008621505 4/4 pass on 04731a7, CLEAN, behind_by 0, QA accept at 0fb3501, verdict_only PASS"
-      },
-      {
-        "cmd": "git clone --branch develop (scratch) at 0f9bc15; check_handover.py; handover_stop_check.py",
-        "date": "2026-12-03",
-        "result": "pass",
-        "detail": "fresh clone: check_handover 5 PASS exit 0; Stop hook exit 0; nextTask T2.1; branch.working develop; .claude has agents, hooks, settings.json, skills (handover, merge-pr, qa-review, verify); settings.local.json absent as expected. PR 82 merged as 0f9bc15 (CI run 47010932302 4/4, QA accept 9ec6b44)"
+        "cmd": "Release build, container build/start, E2E on net10.0",
+        "date": "2026-12-19",
+        "result": "not-run",
+        "detail": "Release needs SIXLABORS_LICENSE_KEY (agents never have it); containers and E2E belong to T2.2 CI and the G2 smoke; the spike branch is chore/* so no CI ran"
       }
     ]
   },
@@ -1816,6 +1774,143 @@
           "corrections": [],
           "notVerifiedByQA": "scratch fresh-clone run; PR 82 GitHub state; that plugin hooks run outside the sandbox (platform behavior)"
         }
+      ],
+      "checks": [
+        {
+          "cmd": "git status; dotnet test tests/MessagingApp.Tests -c Debug (handover spot check)",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "tree clean apart from sandbox-masked hidden files; first plain run failed on the masked .gitmodules (SourceLink, known sandbox effect), re-run with the runbook sandbox flags below: 232 passed / 12 skipped / 0 failed, matches the session 7 record"
+        },
+        {
+          "cmd": "dotnet restore MessagingApp.sln -m:1",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "exit 0"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln -c Debug --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "exit 0, 0 errors, 1 warning: the expected ImageSharp 'No Six Labors license found' notice (no key locally, VERIFY-DEBUG-FALLBACK)"
+        },
+        {
+          "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj -c Debug --no-build",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "exit 0: 244 total, 232 passed, 12 skipped, 0 failed (G1 threshold 175+)"
+        },
+        {
+          "cmd": "dotnet list <Api and Tests csproj> package --vulnerable --include-transitive",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "exit 0 for both projects: no vulnerable packages (api.nuget.org)"
+        },
+        {
+          "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "all exit 0; eslint no output; tsc no errors; vite build succeeded"
+        },
+        {
+          "cmd": "cd web && npm audit --omit=dev",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "exit 0: found 0 vulnerabilities"
+        },
+        {
+          "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Backend (build + test)",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "dotnet build --configuration Release with the CI key: Build succeeded, 0 warnings, 0 errors; dotnet test Release: 244 total, 232 passed, 12 skipped"
+        },
+        {
+          "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Frontend (lint + typecheck + build)",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "job success"
+        },
+        {
+          "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): E2E (Playwright)",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "20 passed (full suite)"
+        },
+        {
+          "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Report gates (non-blocking)",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "job success"
+        },
+        {
+          "cmd": "compare web/package-lock.json on develop with Dependabot PRs 59-68",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "every target met or exceeded on develop: source-map-js 1.3.0, ws 7.5.14, postcss-selector-parser 6.1.6, axios 1.21.1 (PR 1.20.0), js-yaml 4.3.2, react-router/react-router-dom 7.18.7, cross-spawn 7.1.2, vite 7.3.8; brace-expansion 2.x and minimatch 9.x no longer in the tree (1.1.22/5.1.2 and 3.1.5/11.0.10). No lockfile task needed"
+        },
+        {
+          "cmd": "gh pr close 59..68",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "all ten closed without merge (D-25, D-28); nothing merged into main"
+        },
+        {
+          "cmd": "Edit .claude/skills/verify/SKILL.md (D-26)",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "Debug fallback paragraph added after the minimum list; Edit tool write accepted, no owner command needed"
+        },
+        {
+          "cmd": "merge-pr PR 80",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "Merged PR #80 \"docs(g1): Gate G1 evidence and D-24 approval; Dependabot PRs closed; verify Debug fallback\" into develop (merge commit 6472b8b, https://github.com/duochou042004/Social-development/pull/80). Deleted branch docs/g1-evidence-session-8 on origin and locally; working copy on develop at 6472b8b. Gates: CI run 47007949743 4/4 pass on 6f42a18, CLEAN, behind_by 0, verdict_only PASS (65c716d..6f42a18). Context 169181 tokens"
+        },
+        {
+          "cmd": "merge-pr PR 81",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "Merged PR #81 \"chore(handover): record PR 80 merge; hand session 8 over (next T2.1)\" into develop (merge commit 4ff0166, https://github.com/duochou042004/Social-development/pull/81). Deleted branch chore/record-pr-80-merge-handover-8 on origin and locally; working copy on develop at 4ff0166. Gates: CI run 47008621505 4/4 pass on 04731a7, CLEAN, behind_by 0, QA accept at 0fb3501, verdict_only PASS"
+        },
+        {
+          "cmd": "git clone --branch develop (scratch) at 0f9bc15; check_handover.py; handover_stop_check.py",
+          "date": "2026-12-03",
+          "result": "pass",
+          "detail": "fresh clone: check_handover 5 PASS exit 0; Stop hook exit 0; nextTask T2.1; branch.working develop; .claude has agents, hooks, settings.json, skills (handover, merge-pr, qa-review, verify); settings.local.json absent as expected. PR 82 merged as 0f9bc15 (CI run 47010932302 4/4, QA accept 9ec6b44)"
+        }
+      ]
+    },
+    "session9": {
+      "independentQA": [
+        {
+          "task": "T2.1",
+          "pass": 1,
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+          "headSha": "d913085",
+          "result": "accept",
+          "reRun": "spike e9ad6a2: Debug build 0 errors (Six Labors notice only, no NU1903, --no-incremental shows no CS0618/SYSLIB/ASPDEPR/CS86xx); test 233 passed / 12 skipped / 0 failed; 20+ file:line references, CI lines and Dockerfile statements accurate; progress.json valid, nextTask T2.2, branch exists, 17 G1 entries preserved in evidence.session8.checks; no emoji, non-ASCII or secrets",
+          "scope": "none",
+          "corrections": [
+            "1 Dockerfile item 7: USER $APP_UID with root-owned /app breaks the default FileSystem media provider; add a writable App_Data and a container media-upload smoke",
+            "2 README.md badge .NET-8.0: add as a T2.2 edit",
+            "3 say web/Dockerfile needs no .NET edit"
+          ],
+          "correctionsApplied": "all three in docs/modernization/NET10_BREAKING_CHANGES.md (item 7, new item 8a, section 5); re-check requested (pass 2)",
+          "notVerifiedByQA": "external Microsoft pages and the advisory (no network or gh, plausibility only); spike steps A, B, C1 alone, C2; dotnet-ef pending-model check; gh pr list; Release, container, E2E"
+        },
+        {
+          "task": "T2.1",
+          "pass": 2,
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author; same reviewer as pass 1)",
+          "headSha": "40f18d1",
+          "result": "accept",
+          "reRun": "diff d913085..40f18d1 touches only NET10_BREAKING_CHANGES.md and progress.json; appsettings.json:14-15, MediaObjectStorage.cs:39-44,64,143 and README.md:3 references accurate; progress.json valid, nextTask T2.2; no non-ASCII or secret-like additions; no rebuild (no code change)",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "as pass 1; App_Data ownership fix is for the T2.2 container smoke"
+        }
       ]
     }
   },
@@ -2116,7 +2211,7 @@
       "id": "T2.1",
       "title": "Read .NET 9/10 breaking changes and spike",
       "phase": "P2",
-      "status": "next (G1 approved 2026-12-03, D-27)",
+      "status": "in QA 2026-12-19 (session 9): docs/modernization/NET10_BREAKING_CHANGES.md",
       "findings": [
         "F-02"
       ]
@@ -2125,7 +2220,7 @@
       "id": "T2.2",
       "title": "Retarget to .NET 10 LTS, images and CI",
       "phase": "P2",
-      "status": "pending",
+      "status": "next after the T2.1 merge",
       "findings": [
         "F-02",
         "F-18"
@@ -2157,10 +2252,10 @@
     }
   ],
   "nextTask": {
-    "id": "T2.1",
-    "title": "Read .NET 9 and 10 breaking-change lists; spike build on a branch; list required code edits",
-    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.1",
-    "precondition": "G1 approved (D-27); spike branch only, no merge of product code without its own task loop"
+    "id": "T2.2",
+    "title": "Retarget API to net10.0, packages 10.0.x, Dockerfile sdk/aspnet 10.0 with USER $APP_UID, both CIs on SDK 10 only",
+    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.2; required edits in docs/modernization/NET10_BREAKING_CHANGES.md section 3",
+    "precondition": "T2.1 merged with an independent QA accept"
   },
   "handoff": "Session 8 recorded Gate G1 evidence on develop 22ae5df and its approval under D-24 (D-27), closed Dependabot PRs 59-68 as covered on develop (D-28) and added the verify skill Debug fallback (D-26), merged as PR 80 (6472b8b). Phase 2 starts with T2.1 (breaking-change list and net10.0 spike). Handed over at 169K context because the weekly plan usage reached 97%. The owner then moved to a new device: session 9 starts in a fresh clone after docs/runbooks/NEW_DEVICE_SETUP.md.",
   "environment": {
