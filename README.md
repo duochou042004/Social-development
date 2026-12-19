@@ -1,6 +1,6 @@
 # Social Development Messaging Platform
 
-[![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111111)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-CC2927?logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/sql-server)
@@ -60,7 +60,7 @@ Social-development
 
 | Layer | Technology |
 | --- | --- |
-| Backend | ASP.NET Core 8, SignalR, Entity Framework Core |
+| Backend | ASP.NET Core 10, SignalR, Entity Framework Core 10 |
 | Frontend | React 19, TypeScript, Vite |
 | Realtime | SignalR WebSocket with Redis backplane |
 | Relational data | SQL Server 2022 |
@@ -74,10 +74,8 @@ Social-development
 
 ## Requirements
 
-- .NET SDK 10. The API still targets .NET 8 (out of support since 2026-11-10; migration to
-  .NET 10 LTS is planned in `docs/modernization/ROADMAP.md`), but the test project targets
-  .NET 10, so a full solution build and test run needs the .NET 10 SDK (pinned by
-  `global.json`; the .NET 8 runtime is still needed to run the API).
+- .NET SDK 10 (pinned by `global.json`). The API and the test project target .NET 10 LTS;
+  no .NET 8 runtime is needed (T2.2).
 - Node.js 24 LTS (pinned by `.nvmrc`, `engines` in `web/package.json`; Node 20 reached end of
   life on 2026-04-30).
 - Docker and Docker Compose.

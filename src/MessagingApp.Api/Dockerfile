@@ -3,7 +3,7 @@
 # Release publish; pass it as a build secret so it never lands in an image layer:
 #   docker build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t messaging-api .
 #   podman build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t messaging-api .
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restore first (leverages layer caching on unchanged dependencies).
@@ -17,9 +17,13 @@ RUN --mount=type=secret,id=sixlabors_license_key \
     dotnet publish src/MessagingApp.Api/MessagingApp.Api.csproj \
     -c Release -o /app/publish /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish ./
+# Run as the image's non-root user. /app is root-owned, so give that user the folder the
+# default FileSystem media provider writes to (Storage:FileSystemRoot, App_Data/media).
+RUN mkdir -p /app/App_Data && chown "$APP_UID" /app/App_Data
+USER $APP_UID
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 ENTRYPOINT ["dotnet", "MessagingApp.Api.dll"]

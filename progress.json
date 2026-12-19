@@ -5,83 +5,89 @@
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "in progress; T2.1 merged (PR 84, fdf234f, 2026-12-19); next: T2.2",
+    "status": "in progress; T2.1 merged (PR 84); T2.2 in QA on feature/t2-2-net10-upgrade",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "develop",
+    "working": "feature/t2-2-net10-upgrade",
     "base": "develop",
-    "baseCommit": "fdf234f",
+    "baseCommit": "9e30ba5",
     "committed": true,
-    "note": "PR 84 (T2.1) merged as fdf234f; this merge record sets develop so the next session starts there after its merge. Spike evidence branch chore/t2-1-net10-spike (e9ad6a2, on origin, never merged) is kept as T2.2 reference; delete it after T2.2 merges",
+    "note": "T2.2 branch from develop 9e30ba5. Spike branch chore/t2-1-net10-spike (e9ad6a2, never merged) stays as reference until T2.2 merges, then delete it",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T2.1",
-    "title": "Read .NET 9/10 and EF Core 9/10 breaking changes; spike a net10.0 build; list required T2.2 edits",
-    "status": "done: PR 84 merged into develop (merge commit fdf234f); independent QA accept pass 2 at 40f18d1",
-    "plan": "Session 9. Verify handover (Debug test spot check). Spike on chore/t2-1-net10-spike (not merged): retarget API to net10.0, packages 10.0.x, record build/test results per step. Read the four official breaking-change lists and grep the code for each relevant entry. Write docs/modernization/NET10_BREAKING_CHANGES.md (sources, spike results, required edits with file references, applicability, risks). Docs only: README link, LOCAL_VERIFICATION new-device sandbox row, progress.json. Independent QA (verifier, qa-review) -> PR into develop -> merge-pr -> merge record. Rollback: revert the PR; delete the spike branch.",
+    "id": "T2.2",
+    "title": "Retarget API to net10.0, packages 10.0.x, Dockerfile sdk/aspnet 10.0 with USER $APP_UID, both CIs on SDK 10 only",
+    "status": "implemented; awaiting independent QA",
+    "plan": "Session 10. Apply NET10_BREAKING_CHANGES.md section 3 items 1-8a on feature/t2-2-net10-upgrade: API net10.0 without RollForward; Microsoft.* 10.0.16; drop unused Microsoft.AspNetCore.OpenApi; pin Microsoft.Bcl.Cryptography 10.0.16 (GHSA-jhxf-6qff-p2jg); Serilog.AspNetCore 10.0.0; EF InMemory 10.0.16 in tests; Dockerfile sdk/aspnet 10.0, /app/App_Data owned by $APP_UID, USER $APP_UID; GitHub CI (3 jobs) and GitLab E2E on SDK 10 only; README badge and stale .NET 8 text in README and ARCHITECTURE. Item 9: keep Swashbuckle 6.9.0 (C1), recorded as D-29, follow-up SWASHBUCKLE-10. No C# change, no schema change (EF Noop migration checked and discarded). Acceptance: Debug build 0 errors, tests 232/12, no vulnerable packages, frontend green; CI Backend (Release), Frontend, E2E green on the PR. Rollback: revert the PR; no schema change.",
     "evidence": [
       {
-        "cmd": "git status; dotnet build + dotnet test tests/MessagingApp.Tests -c Debug (handover spot check, develop f60f6ad)",
+        "cmd": "git status; gh pr list --state merged; dotnet build + dotnet test tests/MessagingApp.Tests -c Debug (handover spot check, develop 9e30ba5)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "tree clean apart from sandbox-masked hidden files; fresh device: first-run dotnet failed on read-only ~/.dotnet and the NuGet-Migrations mutex under /run/user, re-run with DOTNET_CLI_HOME and XDG_RUNTIME_DIR under $TMPDIR plus -m:1 and SourceLink off: build 0 errors (Six Labors notice only), 244 total, 232 passed, 12 skipped, 0 failed; matches the session 8 record"
+        "detail": "PR 85 (merge record) and PR 84 merged; tree clean apart from sandbox-masked hidden files; build 0 errors (Six Labors notice only); 244 total, 232 passed, 12 skipped, 0 failed; matches the session 9 record"
       },
       {
-        "cmd": "gh pr list --state merged --limit 5",
+        "cmd": "NuGet flat-container index for JwtBearer, EF SqlServer, Bcl.Cryptography, Serilog.AspNetCore",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "PR 81 (PR 80 merge record) merged; PRs 82 and 83 merged; develop at f60f6ad"
+        "detail": "latest stable 10.0.x is 10.0.16; Serilog.AspNetCore 10.0.0"
       },
       {
-        "cmd": "spike step A: API net10.0, RollForward removed, packages 8.0.34; dotnet build MessagingApp.sln -c Debug",
+        "cmd": "dotnet restore MessagingApp.sln -m:1 (DOTNET_CLI_HOME, XDG_RUNTIME_DIR under $TMPDIR)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "0 errors, no new warnings"
+        "detail": "exit 0, both projects restored"
       },
       {
-        "cmd": "spike step B: Microsoft.* 10.0.16, Serilog.AspNetCore 10.0.0, EF InMemory 10.0.16; build + test Debug",
-        "date": "2026-12-19",
-        "result": "fail (expected finding)",
-        "detail": "build 0 errors, NU1903 High transitive Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg, patched 10.0.16); tests 215 passed / 17 failed / 12 skipped: TypeLoadException in Swashbuckle 6.9.0 SwaggerGenerator at Program.cs:79 because Microsoft.AspNetCore.OpenApi 10 pulls Microsoft.OpenApi 2.13.0"
-      },
-      {
-        "cmd": "spike C1 (drop unused Microsoft.AspNetCore.OpenApi) and C2 (Swashbuckle 10.3.1); build + test Debug",
+        "cmd": "dotnet build MessagingApp.sln -c Debug --no-restore --no-incremental -m:1 -p:EnableSourceControlManagerQueries=false",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "both 232 passed / 0 failed / 12 skipped; spike test SpikeSwaggerTests generates v1 with 66 paths under both"
+        "detail": "0 errors; only warning is the expected Six Labors license notice (Debug, no key); no NU1903, no CS0618/SYSLIB/ASPDEPR"
       },
       {
-        "cmd": "spike C1 + Microsoft.Bcl.Cryptography 10.0.16 pin; dotnet build --no-incremental + test Debug (committed as e9ad6a2 on chore/t2-1-net10-spike)",
+        "cmd": "dotnet test tests/MessagingApp.Tests -c Debug --no-build",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "0 errors, NU1903 gone, only the Six Labors license notice; 245 total, 233 passed (232 + spike test), 12 skipped, 0 failed"
+        "detail": "244 total, 232 passed, 12 skipped, 0 failed (net10.0)"
       },
       {
-        "cmd": "dotnet-ef 10.0.16 migrations has-pending-model-changes --no-build (Testing environment; no database touched)",
+        "cmd": "dotnet list <project> package --vulnerable --include-transitive (API and Tests)",
         "date": "2026-12-19",
         "result": "pass",
-        "detail": "No changes have been made to the model since the last migration"
+        "detail": "no vulnerable packages in either project"
       },
       {
-        "cmd": "read .NET 9, .NET 10, EF Core 9, EF Core 10 breaking-change lists; grep src for each relevant entry",
+        "cmd": "ASPNETCORE_ENVIRONMENT=Testing dotnet-ef 10.0.16 migrations add Noop --no-build (tool in $TMPDIR)",
         "date": "2026-12-19",
-        "result": "done",
-        "detail": "recorded in docs/modernization/NET10_BREAKING_CHANGES.md sections 3-4: 9 required edits (csproj x2, Dockerfile, both CIs, Swashbuckle decision), no C# source edit"
+        "result": "pass",
+        "detail": "Up and Down empty; snapshot changed only the ProductVersion annotation 8.0.29 -> 10.0.16; both Noop files deleted and the snapshot restored (no schema change)"
       },
       {
-        "cmd": "verify skill minimum on the docs branch",
+        "cmd": "ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build (timeout 40 s, no services)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "builder.Build() succeeds with ValidateOnBuild/ValidateScopes (no DI error); start then stops at MongoDbContext.CreateIndexesAsync (Program.cs:370) because no MongoDB/Redis runs locally, as expected"
+      },
+      {
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "all exit 0; 0 vulnerabilities (frontend unchanged)"
+      },
+      {
+        "cmd": "docker version / local container build",
         "date": "2026-12-19",
         "result": "not-run",
-        "detail": "documentation-only change (verify minimum applies to code changes); PR CI runs the required checks"
+        "detail": "sandbox denies /var/run/docker.sock and docker is not excluded from the sandbox; CI has no container job, so the image build, non-root start and FileSystem media upload stay for the G2 Compose smoke (NET10_BREAKING_CHANGES.md section 5)"
       },
       {
-        "cmd": "Release build, container build/start, E2E on net10.0",
+        "cmd": "dotnet build/test -c Release",
         "date": "2026-12-19",
         "result": "not-run",
-        "detail": "Release needs SIXLABORS_LICENSE_KEY (agents never have it); containers and E2E belong to T2.2 CI and the G2 smoke; the spike branch is chore/* so no CI ran"
+        "detail": "needs SIXLABORS_LICENSE_KEY, which agents never have (D-26); Release evidence from the CI Backend job on the PR"
       }
     ]
   },
@@ -2113,6 +2119,12 @@
       "summary": "Dependabot PRs 59-68 closed: all covered on develop; no lockfile task",
       "status": "done 2026-12-03 (session 8, D-25)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-29",
+      "summary": "T2.2 keeps Swashbuckle.AspNetCore 6.9.0 (option C1) and drops unused Microsoft.AspNetCore.OpenApi; move to 10.x is follow-up SWASHBUCKLE-10",
+      "status": "applied 2026-12-19 (session 10)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -2254,7 +2266,7 @@
       "id": "T2.2",
       "title": "Retarget to .NET 10 LTS, images and CI",
       "phase": "P2",
-      "status": "next (input: NET10_BREAKING_CHANGES.md section 3)",
+      "status": "in progress 2026-12-19 (session 10): feature/t2-2-net10-upgrade",
       "findings": [
         "F-02",
         "F-18"
@@ -2345,6 +2357,11 @@
       "id": "VERIFY-DEBUG-FALLBACK",
       "title": "Owner edits .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (LOCAL_VERIFICATION already says so); Release evidence from CI",
       "status": "done 2026-12-03 (PR 80, merge commit 6472b8b)"
+    },
+    {
+      "id": "SWASHBUCKLE-10",
+      "title": "Move Swashbuckle.AspNetCore 6.9.0 (last 6.x, no fixes) to 10.x (Microsoft.OpenApi 2.x); T2.1 spike option C2 passed (66 paths). Own PR after T2.2 (D-29)",
+      "status": "pending"
     }
   ],
   "handoffHistory": [

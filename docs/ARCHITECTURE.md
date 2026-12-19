@@ -328,5 +328,5 @@ Facts confirmed in code that refine the sections above:
   not notified (F-17).
 - **Image uploads are decoded by content, not extension**, so any ImageSharp-supported format,
   including TIFF, reaches the decoder (F-01).
-- **Runtime split.** The API targets .NET 8 (out of support since 2026-11-10) and runs on
-  `aspnet:8.0` in its image, while the test project runs it on .NET 10 (F-02).
+- **Runtime.** The API targets .NET 10 LTS and runs on `aspnet:10.0` as the non-root
+  `$APP_UID` user in its image (T2.2, closes the runtime split of F-02).
