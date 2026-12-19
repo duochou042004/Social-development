@@ -2341,6 +2341,30 @@
           }
         ]
       }
+    },
+    "session13": {
+      "independentQA": [
+        {
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (did not author the change)",
+          "headSha": "5e4f8ed",
+          "result": "accept",
+          "reRun": "dotnet test Debug 279 passed / 9 skipped; no TryGetConnection/TryRemove/SetConnection/Clients.Client left; ChatHub.cs and Program.cs hunks keep CRLF, no whole-file churn; no non-ASCII added; progress.json valid",
+          "corrections": "1 non-blocking: record the T3.2/T3.2b split as a decision (applied: D-31, K-04 row)",
+          "notVerifiedByQA": "Release build (CI), frontend and audits (unchanged), live multi-tab run, gh state",
+          "task": "T3.2"
+        },
+        {
+          "task": "T3.2",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+          "headSha": "27fc3a8",
+          "result": "accept",
+          "reRun": "diff 5e4f8ed..27fc3a8 only RISK_DECISION_LOG.md (D-31 row, K-04) and progress.json; LF preserved; progress.json valid; no src/test change, so 279/9 at 5e4f8ed still applies",
+          "corrections": "1 non-blocking: D-31 authority wording overstates the goal's split rule (context-only); reword in the merge record. 2 non-blocking: keep verdicts as a list (applied)",
+          "notVerifiedByQA": "PR state (no gh); Release build (CI)"
+        }
+      ]
     }
   },
   "blockers": [
