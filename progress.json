@@ -2090,6 +2090,17 @@
             "2 (non-blocking) local verify ran on c2e7ac0, same code as develop f37c4e5: reword"
           ],
           "notVerifiedByQA": "docker build/run, Compose smoke, rollback results, browser smoke, CI run outcome, context value (no Docker, browser, gh or get_usage in the verifier sandbox)"
+        },
+        {
+          "task": "G2-EVIDENCE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH session, qa-review skill, re-check; not the author)",
+          "headSha": "9455baa",
+          "result": "accept",
+          "reRun": "verdict_only.py bc3fc0a 3622512 PASS; diff 3622512..9455baa limited to the listed records and sections; approval stated only as owner approval in chat on 2026-12-19; corrections 1 and 2 applied; progress.json valid; no emoji; check_handover only expected FAILs",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "the chat approval itself (chat not visible); Docker, browser, CI and get_usage results"
         }
       ]
     }
