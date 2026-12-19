@@ -70,6 +70,7 @@ workaround changes only the command line, not project files.
 | `dotnet build ...` | SourceLink (`Microsoft.Build.Tasks.Git`) fails: access to the masked `.gitmodules` is denied | add `-p:EnableSourceControlManagerQueries=false` |
 | `dotnet list MessagingApp.sln package --vulnerable ...` | Exit 1, no output (solution-level evaluation) | run it per project: `src/MessagingApp.Api/MessagingApp.Api.csproj` and `tests/MessagingApp.Tests/MessagingApp.Tests.csproj` |
 | `semgrep ...` | Results are printed, but exit 2: it cannot write `~/.cache/semgrep_version` | prefix `SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_VERSION_CACHE_PATH="$TMPDIR/semgrep_version"` |
+| any `dotnet` command on a fresh device (no `~/.dotnet`, `~/.nuget`) | First-run setup fails: `Read-only file system` creating `~/.dotnet`, then the NuGet-Migrations mutex under `/run/user/<uid>` (checked 2026-12-19, session 9) | prefix `DOTNET_CLI_HOME="$TMPDIR/dotnethome" XDG_RUNTIME_DIR="$TMPDIR/xdg"` (create the `xdg` folder with mode 700); packages then go to `$TMPDIR/dotnethome/.nuget/packages` |
 | `glab ...` | Fails: the token is read from the OS keyring over D-Bus, and the sandbox blocks that socket | run glab outside the sandbox (owner decision, not applied) or record "not run" |
 
 `dotnet test ... --no-build`, trivy (database download), osv-scanner and local port binding

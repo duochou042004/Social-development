@@ -136,6 +136,8 @@ STRATEGY section 3; decisions in [ADR-0002..0005](../adr/README.md).
 Tasks, dependencies and rollback per task: [ROADMAP.md](ROADMAP.md). Plans:
 [UPGRADE_AND_ROLLBACK_PLAN.md](UPGRADE_AND_ROLLBACK_PLAN.md),
 [TEST_STRATEGY_AND_QUALITY_GATES.md](TEST_STRATEGY_AND_QUALITY_GATES.md).
+Phase 2 input (T2.1): [NET10_BREAKING_CHANGES.md](NET10_BREAKING_CHANGES.md), the .NET 9/10 and
+EF Core 9/10 breaking changes that apply and the required T2.2 edits.
 
 ## 10. Risks
 
