@@ -23,7 +23,7 @@
     "findings": [
       "F-08"
     ],
-    "status": "in progress 2026-12-19 (session 13)",
+    "status": "QA accept at 5e4f8ed (2026-12-19); PR 98 open, waiting for CI",
     "plan": "Spec: ROADMAP T3.2, DEVELOPMENT_PLAN S4, ADR-0004 points 1, 3 (single node). SPLIT: T3.2 is cut in two because a Redis-backed store cannot be tested here (no Redis in the sandbox, none in the CI backend job); context is not the reason. This PR: (1) explicit NameIdentifierUserIdProvider (IUserIdProvider) that returns the NameIdentifier claim as a normalized Guid string, so Clients.User matches userId.ToString(). (2) IConnectionRegistry becomes a multi-connection presence set: AddConnection(userId, connectionId), RemoveConnection(userId, connectionId) removes only that ID, IsOnline; TryGetConnection/TryRemove removed. (3) Every Clients.Client(registry connection) call in ChatHub, GroupsController, ChannelsController and InviteController becomes Clients.User(userId) behind the same IsOnline gate, so every tab/device of the user gets the event and the delivery/unread bookkeeping is unchanged. (4) OnDisconnected and NotifyLogout remove only Context.ConnectionId; a failed send logs and no longer unregisters the user. Push suppression keeps using IsOnline. Tests first: registry (two connections, out-of-order disconnect, unknown id), user id provider, hub (second tab does not replace the first, old disconnect keeps the user online, sends target user:{id}). T3.2b (next): Redis presence set with heartbeat TTL and stale cleanup, two-node test with a Redis service in CI (S4 criterion 'two replicas, same push decision'); T3.3 builds on its per-user connection sets. No schema, contract or frontend change (event names and payloads unchanged). Acceptance: S4 criteria 1, 2 and the ordering test; Debug verify; independent QA accept; CI green. Rollback: revert the merge commit.",
     "evidence": [
       {
@@ -69,7 +69,16 @@
         "detail": "the tests use the new registry API (AddConnection/RemoveConnection), so they do not compile against develop; old behavior they replace is in the removed tests (SetConnection_Overwrites, TryRemove by user)"
       }
     ],
-    "selfCheck": "Diff limited to the plan: ConnectionRegistry.cs (multi-connection set + NameIdentifierUserIdProvider), Program.cs (provider registration), ChatHub (12 sends to Clients.User behind IsOnline; connect/disconnect/logout by connection ID; failed send no longer unregisters; emoji log line replaced), Groups/Channels/Invite controllers (same helper change), tests, AUDIT_FINDINGS F-08 status, ARCHITECTURE row, ROADMAP T3.2b row, progress.json. No schema, contract, frontend or CI change; event names and payloads unchanged. Known limits: presence is process-local until T3.2b; the IsOnline gate keeps delivery bookkeeping as before, so on multi-node a user connected only to another node is treated as offline (as before)."
+    "selfCheck": "Diff limited to the plan: ConnectionRegistry.cs (multi-connection set + NameIdentifierUserIdProvider), Program.cs (provider registration), ChatHub (12 sends to Clients.User behind IsOnline; connect/disconnect/logout by connection ID; failed send no longer unregisters; emoji log line replaced), Groups/Channels/Invite controllers (same helper change), tests, AUDIT_FINDINGS F-08 status, ARCHITECTURE row, ROADMAP T3.2b row, progress.json. No schema, contract, frontend or CI change; event names and payloads unchanged. Known limits: presence is process-local until T3.2b; the IsOnline gate keeps delivery bookkeeping as before, so on multi-node a user connected only to another node is treated as offline (as before).",
+    "independentQA": {
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (did not author the change)",
+      "headSha": "5e4f8ed",
+      "result": "accept",
+      "reRun": "dotnet test Debug 279 passed / 9 skipped; no TryGetConnection/TryRemove/SetConnection/Clients.Client left; ChatHub.cs and Program.cs hunks keep CRLF, no whole-file churn; no non-ASCII added; progress.json valid",
+      "corrections": "1 non-blocking: record the T3.2/T3.2b split as a decision (applied: D-31, K-04 row)",
+      "notVerifiedByQA": "Release build (CI), frontend and audits (unchanged), live multi-tab run, gh state"
+    }
   },
   "completed": [
     {
