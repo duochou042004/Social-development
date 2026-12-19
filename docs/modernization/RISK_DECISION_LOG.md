@@ -44,7 +44,7 @@
 | K-02 | 2026-11-30 | Crafted image upload crashes or compromises API (ImageSharp) | Medium | High | T1.1, T1.2 | Owner | Open |
 | K-03 | 2026-11-30 | OTP brute force if deployed without a header-overwriting proxy | Medium (deployment-dependent) | High | Deploy only behind a proxy that sets `X-Real-IP`; T3.6 | Owner | Open |
 | K-04 | 2026-11-30 | Removed members read new group messages while connected | High | High | T3.2, T3.3 | Owner | Open |
-| K-05 | 2026-11-30 | Tests run on .NET 10 while Production runs .NET 8 | Certain | Medium | Phase 2 | Owner | Closed 2026-12-19 by T2.2: API, tests and image all on .NET 10 |
+| K-05 | 2026-11-30 | Tests run on .NET 10 while Production runs .NET 8 | Certain | Medium | Phase 2 | Owner | Mitigated in code 2026-12-19 by T2.2 (API, tests and image all target .NET 10); closes when a .NET 10 build is deployed |
 | K-06 | 2026-11-30 | E2E and provider behavior not re-verified in this assessment (no Docker) | n/a | Medium | Rely on CI E2E for G1; add local runbook | Owner | Closed 2026-11-30 (session 2: E2E 20/20 with Podman; provider paths MinIO/ClamAV still unexercised) |
 | K-07 | 2026-11-30 | Historical Brevo key exposure; rotation unconfirmed | Unknown | High if not rotated | Owner confirms rotation (T1.6) | Owner | Closed 2026-11-30: owner reports the key deleted, zero active Brevo keys (D-18) |
 | K-08 | 2026-11-30 | Redis 7.2 lifecycle and license status not verified | Unknown | Medium | Decide in Phase 4 | Owner | Open |
