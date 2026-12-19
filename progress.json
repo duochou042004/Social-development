@@ -5,22 +5,22 @@
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "in progress; T2.1 done on docs/t2-1-net10-breaking-changes (QA, PR, merge pending); next: T2.2",
+    "status": "in progress; T2.1 merged (PR 84, fdf234f, 2026-12-19); next: T2.2",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "docs/t2-1-net10-breaking-changes",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "f60f6ad",
+    "baseCommit": "fdf234f",
     "committed": true,
-    "note": "T2.1 document branch (docs only). Spike evidence branch chore/t2-1-net10-spike (e9ad6a2, pushed, never merged; delete after T2.2 or when no longer needed)",
+    "note": "PR 84 (T2.1) merged as fdf234f; this merge record sets develop so the next session starts there after its merge. Spike evidence branch chore/t2-1-net10-spike (e9ad6a2, on origin, never merged) is kept as T2.2 reference; delete it after T2.2 merges",
     "uncommitted": []
   },
   "currentTask": {
     "id": "T2.1",
     "title": "Read .NET 9/10 and EF Core 9/10 breaking changes; spike a net10.0 build; list required T2.2 edits",
-    "status": "in QA pass 2: pass 1 accept at d913085 with three documentation corrections, applied",
+    "status": "done: PR 84 merged into develop (merge commit fdf234f); independent QA accept pass 2 at 40f18d1",
     "plan": "Session 9. Verify handover (Debug test spot check). Spike on chore/t2-1-net10-spike (not merged): retarget API to net10.0, packages 10.0.x, record build/test results per step. Read the four official breaking-change lists and grep the code for each relevant entry. Write docs/modernization/NET10_BREAKING_CHANGES.md (sources, spike results, required edits with file references, applicability, risks). Docs only: README link, LOCAL_VERIFICATION new-device sandbox row, progress.json. Independent QA (verifier, qa-review) -> PR into develop -> merge-pr -> merge record. Rollback: revert the PR; delete the spike branch.",
     "evidence": [
       {
@@ -242,6 +242,15 @@
       "artifacts": [
         "docs/harness/PONYTAIL_PLUGIN.md",
         "docs/runbooks/NEW_DEVICE_SETUP.md"
+      ]
+    },
+    {
+      "id": "T2.1",
+      "date": "2026-12-19",
+      "summary": "Breaking-change lists (.NET 9/10, EF Core 9/10) read and checked against the code; net10.0 spike on chore/t2-1-net10-spike (e9ad6a2, not merged): build 0 errors, tests 233/12 after removing unused Microsoft.AspNetCore.OpenApi (breaks Swashbuckle 6.9.0) and pinning Microsoft.Bcl.Cryptography 10.0.16 (GHSA-jhxf-6qff-p2jg); EF 10 no pending model changes. Required T2.2 edits listed. QA accept pass 2 at 40f18d1; merged as PR 84 (fdf234f).",
+      "artifacts": [
+        "docs/modernization/NET10_BREAKING_CHANGES.md",
+        "docs/runbooks/LOCAL_VERIFICATION.md"
       ]
     }
   ],
@@ -1911,6 +1920,20 @@
           "corrections": [],
           "notVerifiedByQA": "as pass 1; App_Data ownership fix is for the T2.2 container smoke"
         }
+      ],
+      "checks": [
+        {
+          "cmd": "merge-pr gates for PR 84",
+          "date": "2026-12-19",
+          "result": "pass",
+          "detail": "open, base develop, docs only in Phase 2; CI run 50434519066: Backend, Frontend, E2E and Report gates all SUCCESS; behind_by 0, mergeStateStatus CLEAN; QA accept at 40f18d1, verdict_only.py PASS to ed3c249; records included; clean tree, local head ed3c249, no linked worktree"
+        },
+        {
+          "cmd": "gh pr merge 84 --merge --delete-branch --match-head-commit ed3c249",
+          "date": "2026-12-19",
+          "result": "pass",
+          "detail": "Merged PR #84 \"docs(modernization): T2.1 .NET 9/10 breaking changes and required T2.2 edits\" into develop (merge commit fdf234f, https://github.com/duochou042004/Social-development/pull/84). Deleted branch docs/t2-1-net10-breaking-changes on origin and locally; working copy on develop at fdf234f."
+        }
       ]
     }
   },
@@ -2211,7 +2234,7 @@
       "id": "T2.1",
       "title": "Read .NET 9/10 breaking changes and spike",
       "phase": "P2",
-      "status": "in QA 2026-12-19 (session 9): docs/modernization/NET10_BREAKING_CHANGES.md",
+      "status": "done 2026-12-19: PR 84 (fdf234f), docs/modernization/NET10_BREAKING_CHANGES.md",
       "findings": [
         "F-02"
       ]
@@ -2220,7 +2243,7 @@
       "id": "T2.2",
       "title": "Retarget to .NET 10 LTS, images and CI",
       "phase": "P2",
-      "status": "next after the T2.1 merge",
+      "status": "next (input: NET10_BREAKING_CHANGES.md section 3)",
       "findings": [
         "F-02",
         "F-18"
@@ -2257,7 +2280,7 @@
     "spec": "docs/modernization/ROADMAP.md Phase 2 T2.2; required edits in docs/modernization/NET10_BREAKING_CHANGES.md section 3",
     "precondition": "T2.1 merged with an independent QA accept"
   },
-  "handoff": "Session 8 recorded Gate G1 evidence on develop 22ae5df and its approval under D-24 (D-27), closed Dependabot PRs 59-68 as covered on develop (D-28) and added the verify skill Debug fallback (D-26), merged as PR 80 (6472b8b). Phase 2 starts with T2.1 (breaking-change list and net10.0 spike). Handed over at 169K context because the weekly plan usage reached 97%. The owner then moved to a new device: session 9 starts in a fresh clone after docs/runbooks/NEW_DEVICE_SETUP.md.",
+  "handoff": "Session 9 (new device) verified the handover (232/12 in Debug), did T2.1: net10.0 spike on chore/t2-1-net10-spike (not merged) and docs/modernization/NET10_BREAKING_CHANGES.md with the required T2.2 edits, QA accept pass 2, merged as PR 84 (fdf234f). Handed over at 205K context because T2.2 would cross 250K. Next: T2.2 from section 3 of that document.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -2363,12 +2386,17 @@
       "date": "2026-12-03",
       "from": "session 8",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-19",
+      "from": "session 9",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 169181,
-    "date": "2026-12-03",
-    "session": "session 8",
-    "note": "recorded after PR 80 merge; weekly plan usage 97%, so the session hands over"
+    "tokensUsed": 205032,
+    "date": "2026-12-19",
+    "session": "session 9",
+    "note": "recorded after the PR 84 merge (get_usage). T2.2 is an M code task likely to cross 250K, so session 9 hands over with this merge record (D-21)"
   }
 }

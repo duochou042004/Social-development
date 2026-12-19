@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 8, 2026-12-03)
+## 2. Current state (session 9, 2026-12-19)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -92,6 +92,13 @@ Handover checklist:
   Edit tool could write `.claude/skills/` although Bash cannot. Merged as PR 80 (merge commit
   `6472b8b`). Handed over at 169K context because the weekly plan usage reached 97%. Next:
   Phase 2, T2.1.
+- Session 9 (2026-12-19, new device with Docker, not Podman): handover record verified (232 passed /
+  12 skipped in Debug). On a fresh device every `dotnet` command needs `DOTNET_CLI_HOME` and
+  `XDG_RUNTIME_DIR` under `$TMPDIR` in the sandbox (row in `docs/runbooks/LOCAL_VERIFICATION.md`).
+  T2.1 merged through PR 84 (merge commit `fdf234f`): `docs/modernization/NET10_BREAKING_CHANGES.md`
+  lists the required T2.2 edits; spike branch `chore/t2-1-net10-spike` (`e9ad6a2`) stays on origin,
+  never merged. QA accept pass 2 at `40f18d1`; CI green. Handed over at 205K context because T2.2
+  would cross 250K (D-21). Next: T2.2.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
