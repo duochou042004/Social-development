@@ -1,7 +1,6 @@
 using MessagingApp.Api.Controllers;
 using MessagingApp.Api.DTOs;
 using MessagingApp.Api.Services;
-using MessagingApp.Api.Validators;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,9 +23,7 @@ public class AuthControllerTests
     {
         auth ??= new Mock<IAuthService>();
         var controller = new AuthController(
-            auth.Object, otp.Object, email.Object, JwtOptions, NullLogger<AuthController>.Instance,
-            new SendOtpRequestValidator(), new VerifyOtpRequestValidator(),
-            new RegisterRequestValidator(), new LoginRequestValidator())
+            auth.Object, otp.Object, email.Object, JwtOptions, NullLogger<AuthController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

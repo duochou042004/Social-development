@@ -20,8 +20,8 @@
   "currentTask": {
     "id": "T2.3",
     "title": "Replace FluentValidation.AspNetCore auto-validation with explicit validation (same rules, same 400 shape)",
-    "status": "implemented; awaiting independent QA",
-    "plan": "Session 10 (owner asked to continue after T2.2). Only four validators exist (Validators/AuthRequestValidators.cs: SendOtp, VerifyOtp, Register, Login), used only by AuthController. Tests first: Integration/AuthValidationContractTests.cs pins the 400 response of all four endpoints (status, application/problem+json, type, title, status, traceId, every error key and message) and that invalid send-otp sends no email; it must pass before and after. Then: AuthController injects the four IValidator<T> and validates explicitly at the start of each action, adds errors to ModelState and returns ValidationProblem() (same InvalidModelStateResponseFactory as [ApiController]); the four dead `if (!ModelState.IsValid) return BadRequest(ModelState)` blocks are replaced (unreachable under [ApiController]). Program.cs drops AddFluentValidationAutoValidation; csproj swaps FluentValidation.AspNetCore 11.3.1 for FluentValidation.DependencyInjectionExtensions 11.11.0 (the version already resolved, with FluentValidation 11.11.0, so rule behavior is unchanged). AuthControllerTests passes real validators. UPGRADE_MATRIX row marked removed. Hub command validation stays with T3 (F-13). Rollback: revert the PR.",
+    "status": "implemented; QA pass 1 reject at fffbe5d (explicit-null fields lost validator messages); fixed with option (a), awaiting QA pass 2",
+    "plan": "Session 10 (owner asked to continue after T2.2). Only four validators exist (Validators/AuthRequestValidators.cs: SendOtp, VerifyOtp, Register, Login), used only by AuthController. Tests first: Integration/AuthValidationContractTests.cs pins the 400 response of all four auth endpoints (status, application/problem+json, type, title, status, traceId, every error key and message), from raw JSON bodies including explicit null fields, and that invalid send-otp sends no email; it must pass on develop c878570 and after. Fix (option (a) from QA pass 1): new Validators/FluentValidationActionFilter.cs, a global IAsyncActionFilter with Order -3000, runs the registered IValidator<T> of each non-null action argument and adds its errors to ModelState before [ApiController]'s ModelStateInvalidFilter (-2000), which builds the same 400 as before, with implicit Required and validator errors together. Program.cs registers the filter and drops AddFluentValidationAutoValidation; csproj swaps FluentValidation.AspNetCore 11.3.1 for FluentValidation.DependencyInjectionExtensions 11.11.0 (already resolved, with FluentValidation 11.11.0, so rule behavior is unchanged). AuthController and AuthControllerTests are unchanged from develop (the pass 1 per-action calls were reverted). UPGRADE_MATRIX row marked removed. Hub command validation stays with T3 (F-13). Rollback: revert the PR.",
     "evidence": [
       {
         "cmd": "dotnet test --filter AuthValidationContractTests (new tests on unchanged code, auto-validation)",
@@ -64,6 +64,24 @@
         "date": "2026-12-19",
         "result": "not-run",
         "detail": "needs SIXLABORS_LICENSE_KEY (D-26); Release evidence from the CI Backend job on the PR"
+      },
+      {
+        "cmd": "contract tests with 3 explicit-null cases on a git archive of develop c878570 in $TMPDIR (scratch copy only)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "7 existing cases pass from raw JSON; the 3 null cases' actual output recorded as expected values: send-otp Email=[The Email field is required.|'Email' must not be empty.], register DisplayName=[The DisplayName field is required.|'Display Name' must not be empty.], login Email=[...same...];Otp=['Otp' must be 6 characters in length. You entered 2 characters.]"
+      },
+      {
+        "cmd": "dotnet build MessagingApp.sln -c Debug --no-incremental -m:1 -p:EnableSourceControlManagerQueries=false (with FluentValidationActionFilter)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "0 errors; 1 warning (Six Labors notice)"
+      },
+      {
+        "cmd": "dotnet test tests/MessagingApp.Tests -c Debug --no-build (with FluentValidationActionFilter)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "254 total, 242 passed (232 + 10 contract), 12 skipped, 0 failed; all 10 contract cases match the develop output, including the null cases"
       }
     ]
   },
@@ -1976,6 +1994,21 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "CI run 50485190202, get_usage value and remote spike branch deletion (no gh)"
+        },
+        {
+          "task": "T2.3",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill, pass 1; not the author)",
+          "headSha": "fffbe5d",
+          "result": "reject",
+          "reRun": "contract test 7/7 on a c878570 extract and at fffbe5d; Debug build 0 errors; 239 passed / 12 skipped; --vulnerable empty; FluentValidation 11.11.0 before and after; line endings limited to intended lines. Probe with raw JSON: explicit null fields lost the FluentValidation messages (only the implicit Required error remained)",
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. Keep the 400 identical for explicit null fields: run validators before ModelStateInvalidFilter (global filter, option a) or record an owner-accepted difference (option b)",
+            "2. Add explicit-null contract cases (send-otp email null, login email null with otp 12, register displayName null)",
+            "3. Record the null-field result and the option taken in progress.json"
+          ],
+          "notVerifiedByQA": "CI, Release build, frontend, deprecated listing"
         }
       ]
     }

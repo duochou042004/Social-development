@@ -73,12 +73,13 @@ builder.Host.UseSerilog((context, loggerConfig) => loggerConfig
     .WriteTo.Console());
 
 // Add services to the container
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+    options.Filters.Add(new MessagingApp.Api.Validators.FluentValidationActionFilter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// FluentValidation validators; controllers call them explicitly and return the same
-// 400 ValidationProblemDetails as [ApiController] (T2.3, replaces deprecated auto-validation).
+// FluentValidation validators, run by FluentValidationActionFilter (registered with the
+// controllers above) before [ApiController] builds its 400 (T2.3, replaces auto-validation).
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 // Consistent RFC 7807 error responses + global unhandled-exception handler

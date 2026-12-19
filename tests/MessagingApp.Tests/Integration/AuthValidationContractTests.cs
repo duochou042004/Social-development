@@ -17,30 +17,39 @@ public class AuthValidationContractTests
 
     private static readonly string LongEmail = new string('a', 251) + "@x.com"; // 257 characters
 
-    public static TheoryData<string, object, string> Cases => new()
+    // Raw JSON bodies, so explicit nulls are sent as null (implicit Required plus validator errors).
+    public static TheoryData<string, string, string> Cases => new()
     {
-        { "send-otp", new { email = "" },
+        { "send-otp", """{"email":""}""",
             "Email=['Email' must not be empty.|'Email' is not a valid email address.]" },
-        { "send-otp", new { email = "not-an-email" },
+        { "send-otp", """{"email":"not-an-email"}""",
             "Email=['Email' is not a valid email address.]" },
-        { "send-otp", new { email = LongEmail },
+        { "send-otp", $$"""{"email":"{{LongEmail}}"}""",
             "Email=[The length of 'Email' must be 256 characters or fewer. You entered 257 characters.]" },
-        { "verify-otp", new { email = "user@example.com", otp = "12" },
+        { "send-otp", """{"email":null}""",
+            "Email=[The Email field is required.|'Email' must not be empty.]" },
+        { "verify-otp", """{"email":"user@example.com","otp":"12"}""",
             "Otp=['Otp' must be 6 characters in length. You entered 2 characters.]" },
-        { "register", new { email = "not-an-email", otp = "1", displayName = "" },
+        { "register", """{"email":"not-an-email","otp":"1","displayName":""}""",
             "DisplayName=['Display Name' must not be empty.|'Display Name' must be between 2 and 100 characters. You entered 0 characters.];" +
             "Email=['Email' is not a valid email address.];" +
             "Otp=['Otp' must be 6 characters in length. You entered 1 characters.]" },
-        { "login", new { email = "", otp = "" },
+        { "register", """{"email":"user@example.com","otp":"123456","displayName":null}""",
+            "DisplayName=[The DisplayName field is required.|'Display Name' must not be empty.]" },
+        { "login", """{"email":"","otp":""}""",
             "Email=['Email' must not be empty.|'Email' is not a valid email address.];" +
             "Otp=['Otp' must not be empty.|'Otp' must be 6 characters in length. You entered 0 characters.]" },
+        { "login", """{"email":null,"otp":"12"}""",
+            "Email=[The Email field is required.|'Email' must not be empty.];" +
+            "Otp=['Otp' must be 6 characters in length. You entered 2 characters.]" },
     };
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task InvalidInput_Returns400ValidationProblem(string action, object body, string expectedErrors)
+    public async Task InvalidInput_Returns400ValidationProblem(string action, string json, string expectedErrors)
     {
-        var res = await _factory.CreateClient().PostAsJsonAsync($"/api/auth/{action}", body);
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var res = await _factory.CreateClient().PostAsync($"/api/auth/{action}", content);
 
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
         Assert.Equal("application/problem+json", res.Content.Headers.ContentType?.MediaType);
