@@ -2019,6 +2019,17 @@
           "scope": "none",
           "corrections": [],
           "notVerifiedByQA": "as pass 1"
+        },
+        {
+          "task": "PR86-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+          "headSha": "759fd18",
+          "result": "accept",
+          "reRun": "diff ff15613..759fd18 touches only progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; ff15613 is the PR 86 merge (parents 9e30ba5, bc9b19e); progress.json valid, nextTask T2.3, branch.working develop exists; goal 3451 chars, GOAL matches ROADMAP T2.3; check_handover 5 PASS, 1 expected FAIL (record branch checked out)",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "CI run 50485190202, get_usage value and remote spike branch deletion (no gh)"
         }
       ]
     }
