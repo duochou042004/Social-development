@@ -746,15 +746,7 @@ public class GroupService : IGroupService
     {
         try
         {
-            await _messageService.CreateMessageAsync(actorId, new SendMessageRequest
-            {
-                ConversationId = group.ConversationId,
-                GroupId = group.Id,
-                Type = "system",
-                Content = content,
-                IsSystemMessage = true,
-                SystemMessageType = type
-            });
+            await _messageService.CreateSystemMessageAsync(actorId, group.ConversationId, type, content);
         }
         catch (Exception ex)
         {

@@ -107,7 +107,16 @@ public class ChannelsController : ControllerBase
         var userId = GetUserId();
         if (userId == null) return Unauthorized();
 
-        var post = await _channelService.CreatePostAsync(id, userId.Value, request);
+        MessageDto? post;
+        try
+        {
+            post = await _channelService.CreatePostAsync(id, userId.Value, request);
+        }
+        catch (ArgumentException ex)
+        {
+            // Rejected content, media or reply target (F-04): a client error, not a 500.
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid channel post.", detail: ex.Message);
+        }
         if (post != null && !post.IsScheduled)
         {
             await _hubContext.Clients.Group($"conversation:{post.ConversationId}").SendAsync("ChannelPostPublished", post.ConversationId, post);

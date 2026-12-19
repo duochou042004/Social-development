@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.ComponentModel.DataAnnotations;
 
 namespace MessagingApp.Api.DTOs;
@@ -6,8 +7,6 @@ public class SendMessageRequest
 {
     [Required]
     public Guid ConversationId { get; set; }
-
-    public Guid? GroupId { get; set; }
 
     [StringLength(5000)]
     public string? Content { get; set; }
@@ -18,11 +17,11 @@ public class SendMessageRequest
     public string? ThumbnailUrl { get; set; }
     public MessageMetadataDto? Metadata { get; set; }
     public string? ReplyToMessageId { get; set; }
+    // Set only by the server's forward commands; never bound from client JSON (F-04).
+    [JsonIgnore]
     public bool IsForwarded { get; set; } = false;
     public string? TempId { get; set; }
     public List<Guid> Mentions { get; set; } = new();
-    public bool IsSystemMessage { get; set; }
-    public string? SystemMessageType { get; set; }
 }
 
 public class MessageMetadataDto

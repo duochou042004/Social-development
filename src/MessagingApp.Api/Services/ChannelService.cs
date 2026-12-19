@@ -224,7 +224,6 @@ public class ChannelService : IChannelService
         var sendRequest = new SendMessageRequest
         {
             ConversationId = channel.Group.ConversationId,
-            GroupId = channelId,
             Content = request.Content,
             Type = request.Type,
             MediaUrl = request.MediaUrl,

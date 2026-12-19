@@ -23,7 +23,7 @@
     "findings": [
       "F-04"
     ],
-    "status": "in progress (session 12)",
+    "status": "implemented; awaiting independent QA (session 12)",
     "plan": "Spec: ROADMAP T3.1, DEVELOPMENT_PLAN S1, AUDIT_FINDINGS F-04. Tests first: un-skip the three F-04 characterization tests (MessageService forge-system, MessageService non-member mentions, ChatHub non-participant MentionReceived) and add negative tests. Change: (1) SendMessageRequest drops GroupId, IsSystemMessage, SystemMessageType; IsForwarded gets [JsonIgnore] so only server forward commands set it. (2) MessageService: one shared builder for CreateMessageAsync and CreateScheduledMessageAsync; GroupId always derived from the conversation; never a system message; mentions kept only for users who can access the conversation (CanAccessConversationAsync); unless forwarded, Type must be text, image, video, voice, file, gif or sticker; text carries no media URLs; image/video/voice/file MediaUrl must be /api/media/assets/{id} of a MediaAsset owned by the sender, ThumbnailUrl empty, that asset's /thumbnail or the video placeholder; gif MediaUrl https on giphy.com; sticker MediaUrl must be a known Sticker.ImageUrl; rejections throw ArgumentException like the reply check. (3) New IMessageService.CreateSystemMessageAsync(actorId, conversationId, systemMessageType, content), not reachable from binding, used by GroupService (same permission check, no push, as before). (4) ChatHub sends MentionReceived only to conversation participants. (5) ChannelsController.CreatePost maps ArgumentException to a 400 ProblemDetails. No schema change; forward commands unchanged (T3.10). Acceptance: S1 criteria; Debug verify (backend build + tests, frontend lint/type-check/build, both audits); independent QA accept; CI green. Rollback: revert the PR merge commit.",
     "evidence": [
       {
@@ -31,8 +31,51 @@
         "date": "2026-12-19",
         "result": "pass",
         "detail": "tree clean apart from sandbox-masked hidden files (matches uncommitted []); NEXT_SESSION_GOAL.md, handover_stop_check.py and the merge-pr skill exist; 242 passed / 12 skipped (net10.0), as recorded. Without -p:EnableSourceControlManagerQueries=false the build fails on the masked .gitmodules (runbook row)"
+      },
+      {
+        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet build MessagingApp.sln -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26)"
+      },
+      {
+        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "267 passed / 9 skipped / 0 failed (was 242/12): the three F-04 characterization tests un-skipped, 22 new cases in MessageCommandBoundaryTests"
+      },
+      {
+        "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "no vulnerable packages in either project"
+      },
+      {
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "all exit 0 (frontend unchanged)"
+      },
+      {
+        "cmd": "cd web && npm audit --omit=dev",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "found 0 vulnerabilities"
+      },
+      {
+        "cmd": "Release build and test",
+        "date": "2026-12-19",
+        "result": "not-run",
+        "detail": "needs SIXLABORS_LICENSE_KEY (D-26); taken from the CI backend job on the PR head"
+      },
+      {
+        "cmd": "un-skipped F-04 tests against develop 801e2d9 (test-first proof)",
+        "date": "2026-12-19",
+        "result": "not-run",
+        "detail": "tests were written alongside the change; the forge test no longer compiles against the old DTO shape by design. Left for the verifier to judge"
       }
-    ]
+    ],
+    "selfCheck": "Diff limited to the plan: MessageService (shared BuildMessageAsync, ValidateClientContentAsync, CreateSystemMessageAsync), SendMessageRequest, GroupService, ChannelService (GroupId line), ChatHub mention filter, ChannelsController 400, tests, FEATURE_MAP contract note, progress.json. No schema, migration, frontend or CI change. Forward commands unchanged (skip content validation via server-only IsForwarded). Known limits: mention membership is one query per distinct mention (shortcut comment); legacy /media/ URLs and other hosts are no longer accepted for new client sends; the frontend SendMessageRequest type still lists groupId/isForwarded (ignored by the server)."
   },
   "completed": [
     {

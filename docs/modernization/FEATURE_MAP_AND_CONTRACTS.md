@@ -12,7 +12,7 @@
 | Session refresh / logout | Phase 1 | `refresh-token`, `logout`, HttpOnly cookie | `services/api.ts` interceptor, `authToken.ts` | Integration + E2E | Working; see F-10, F-11 |
 | Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Limited | Working; PII exposure F-09 |
 | One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
-| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04, F-07, F-08 |
+| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-07, F-08 |
 | Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Privacy bug F-06 |
 | Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 |
 | Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | None direct | Inconsistent, F-14 |
@@ -24,7 +24,7 @@
 | Per-user conversation archive | Later work | `ConversationsController.Delete`, `AddConversationArchiving` migration | Sidebar | E2E | Working |
 | Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 |
 | Invite links | Phase 3 | `InviteController`, `GroupService` | `InviteJoinPage` | E2E partial | Working; max-use race unverified |
-| Pinned messages, mentions | Phase 3 | `GroupsController` pins, `ChatHub` mentions | `PinnedMessagesBanner` | E2E partial | Mentions F-04 |
+| Pinned messages, mentions | Phase 3 | `GroupsController` pins, `ChatHub` mentions | `PinnedMessagesBanner` | E2E partial | Mentions member-only since T3.1 (F-04) |
 | Channels: discovery, subscribe, posts, views, scheduled posts | Phase 3 | `ChannelsController`, `ChannelService`, `ChannelPostSchedulerHostedService` | `ExploreChannelsModal`, `CreateChannelModal` | E2E (scheduled posts) | Working; F-16, F-17 |
 | Health/readiness | Ops | `/health`, `/health/ready` | n/a | Integration | Working |
 | Test-only OTP readout | E2E support | `GET /api/testing/last-otp` (Development/Testing only) | `web/e2e/support/auth.ts` | Unit + integration | Must stay environment-gated |
@@ -58,6 +58,18 @@ Client-to-server methods: `SendMessage(SendMessageRequest)`, `SendMediaMessage(.
 `LeaveGroup`, `NotifyLogout`. All return `Task` with no payload; failures surface at most as a
 `MessageError` event; `MarkConversationAsRead`, `MessageRead`, `TypingIndicator` and a
 not-found `SendMessage` fail silently (F-07).
+
+Send command boundary (T3.1, F-04): `SendMessageRequest` no longer has `groupId`,
+`isSystemMessage` or `systemMessageType`, and `isForwarded` is ignored when it comes from client
+JSON; unknown JSON members are ignored, so older clients keep working. The server derives group,
+system and forwarded fields. Accepted `type` values from clients: `text` (no media URLs),
+`image`, `video`, `voice`, `file` (media URL must be `/api/media/assets/{id}` of an asset the
+sender uploaded; thumbnail empty, that asset's `/thumbnail` or the video placeholder), `gif`
+(HTTPS Giphy URL), `sticker` (a known sticker image URL). Anything else is rejected
+(`MessageError` on the hub, 400 ProblemDetails on `POST /api/channels/{id}/posts`). Stored and
+pushed mentions are limited to users who can access the conversation, and `MentionReceived` goes
+only to conversation participants. System messages use the internal
+`IMessageService.CreateSystemMessageAsync`.
 
 Server-to-client events: `ReceiveMessage`, `MessageSent`, `MessageStatusUpdated`,
 `ConversationMarkedAsRead`, `MessageViewersUpdated`, `MessageEdited`, `MessageDeleted`,
