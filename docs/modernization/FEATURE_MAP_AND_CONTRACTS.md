@@ -64,7 +64,8 @@ Send command boundary (T3.1, F-04): `SendMessageRequest` no longer has `groupId`
 JSON; unknown JSON members are ignored, so older clients keep working. The server derives group,
 system and forwarded fields. Accepted `type` values from clients: `text` (no media URLs),
 `image`, `video`, `voice`, `file` (media URL must be `/api/media/assets/{id}` of an asset the
-sender uploaded; thumbnail empty, that asset's `/thumbnail` or the video placeholder), `gif`
+sender uploaded; thumbnail empty, that asset's `/thumbnail` or the video placeholder; the
+server stores them as canonical URLs on `Deployment:PublicBaseUrl`, whatever host the client sent), `gif`
 (HTTPS Giphy URL), `sticker` (a known sticker image URL). Anything else is rejected
 (`MessageError` on the hub, 400 ProblemDetails on `POST /api/channels/{id}/posts`). Stored and
 pushed mentions are limited to users who can access the conversation, and `MentionReceived` goes

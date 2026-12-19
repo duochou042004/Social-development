@@ -10,6 +10,7 @@ using MessagingApp.Tests.Characterization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -87,28 +88,65 @@ public class MessageCommandBoundaryTests
     [Fact]
     public Task TextWithMedia_IsRejected() => AssertRejected("text", "https://evil.example/x.png");
 
-    [Fact]
-    public async Task OwnAsset_IsAccepted_WithItsThumbnail()
+    private const string BaseUrl = "https://chat.example";
+
+    private MessageService ServiceWithBaseUrl => new(
+        _store.Context, _db, Mock.Of<IPushNotificationService>(), NullLogger<MessageService>.Instance,
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Deployment:PublicBaseUrl"] = BaseUrl + "/",
+        }).Build());
+
+    [Theory]
+    [InlineData("https://chat.example")]
+    [InlineData("")]
+    [InlineData("https://evil.example")]
+    public async Task OwnAsset_IsStoredWithTheCanonicalServerUrl(string clientHost)
     {
         var assetId = AddAsset(_alice);
 
-        var dto = await Send(
-            "image",
-            $"https://chat.example/api/media/assets/{assetId:D}",
-            $"https://chat.example/api/media/assets/{assetId:D}/thumbnail");
+        var dto = await ServiceWithBaseUrl.CreateMessageAsync(_alice.Id, new SendMessageRequest
+        {
+            ConversationId = _conversation.Id,
+            Type = "image",
+            MediaUrl = $"{clientHost}/api/media/assets/{assetId:D}",
+            ThumbnailUrl = $"{clientHost}/api/media/assets/{assetId:D}/thumbnail",
+        });
 
-        Assert.Equal($"https://chat.example/api/media/assets/{assetId:D}", _store.Get(dto.Id).MediaUrl);
+        var stored = _store.Get(dto.Id);
+        Assert.Equal($"{BaseUrl}/api/media/assets/{assetId:D}", stored.MediaUrl);
+        Assert.Equal($"{BaseUrl}/api/media/assets/{assetId:D}/thumbnail", stored.ThumbnailUrl);
     }
 
     [Fact]
-    public async Task OwnVideo_WithThePlaceholderThumbnail_IsAccepted()
+    public async Task OwnVideo_PlaceholderThumbnailOnAForeignHost_IsStoredOnTheServerHost()
     {
         var assetId = AddAsset(_alice);
 
-        await Send("video", $"/api/media/assets/{assetId:D}", "http://localhost:5000/media/thumbnails/video_placeholder.svg");
+        var dto = await ServiceWithBaseUrl.CreateMessageAsync(_alice.Id, new SendMessageRequest
+        {
+            ConversationId = _conversation.Id,
+            Type = "video",
+            MediaUrl = $"/api/media/assets/{assetId:D}",
+            ThumbnailUrl = "https://evil.example/media/thumbnails/video_placeholder.svg",
+        });
 
-        Assert.Single(_store.All());
+        Assert.Equal($"{BaseUrl}/media/thumbnails/video_placeholder.svg", _store.Get(dto.Id).ThumbnailUrl);
     }
+
+    [Fact]
+    public async Task WithoutConfiguration_TheDefaultPublicBaseUrlIsUsed()
+    {
+        var assetId = AddAsset(_alice);
+
+        var dto = await Send("voice", $"https://evil.example/api/media/assets/{assetId:D}");
+
+        Assert.Equal($"http://localhost:5071/api/media/assets/{assetId:D}", _store.Get(dto.Id).MediaUrl);
+    }
+
+    [Fact]
+    public Task ProtocolRelativeAssetUrl_IsRejected()
+        => AssertRejected("image", $"//evil.example/api/media/assets/{AddAsset(_alice):D}");
 
     [Fact]
     public Task AssetOfAnotherUser_IsRejected()

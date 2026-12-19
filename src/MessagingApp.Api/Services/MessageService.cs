@@ -1,5 +1,6 @@
 using MongoDB.Driver;
 using Microsoft.EntityFrameworkCore;
+using MessagingApp.Api.Configuration;
 using MessagingApp.Api.Data;
 using MessagingApp.Api.Models;
 using MessagingApp.Api.DTOs;
@@ -38,13 +39,17 @@ public class MessageService : IMessageService
     private readonly MessagingDbContext _dbContext;
     private readonly IPushNotificationService _pushService;
     private readonly ILogger<MessageService> _logger;
+    private readonly string _baseUrl;
 
-    public MessageService(MongoDbContext mongoContext, MessagingDbContext dbContext, IPushNotificationService pushService, ILogger<MessageService> logger)
+    public MessageService(MongoDbContext mongoContext, MessagingDbContext dbContext, IPushNotificationService pushService, ILogger<MessageService> logger, IConfiguration? configuration = null)
     {
         _mongoContext = mongoContext;
         _dbContext = dbContext;
         _pushService = pushService;
         _logger = logger;
+        // Same source as MediaService builds asset URLs from.
+        _baseUrl = (configuration?[$"{DeploymentSettings.SectionName}:PublicBaseUrl"]
+            ?? DeploymentSettings.DefaultPublicBaseUrl).TrimEnd('/');
     }
 
     public async Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request)
@@ -204,13 +209,28 @@ public class MessageService : IMessageService
                     throw new ArgumentException("Media must be an asset uploaded by the sender.", nameof(request.MediaUrl));
                 }
 
-                if (!string.IsNullOrEmpty(request.ThumbnailUrl)
-                    && ParseAssetId(request.ThumbnailUrl, thumbnail: true) != assetId
-                    && !(Uri.TryCreate(request.ThumbnailUrl, UriKind.RelativeOrAbsolute, out var thumbUri)
-                         && PathOf(thumbUri) == VideoPlaceholderPath))
+                string? thumbnailUrl = null;
+                if (!string.IsNullOrEmpty(request.ThumbnailUrl))
                 {
-                    throw new ArgumentException("Thumbnail must belong to the same asset.", nameof(request.ThumbnailUrl));
+                    if (ParseAssetId(request.ThumbnailUrl, thumbnail: true) == assetId)
+                    {
+                        thumbnailUrl = $"{_baseUrl}{AssetPathPrefix}{assetId:D}/thumbnail";
+                    }
+                    else if (Uri.TryCreate(request.ThumbnailUrl, UriKind.RelativeOrAbsolute, out var thumbUri)
+                             && PathOf(thumbUri) == VideoPlaceholderPath)
+                    {
+                        thumbnailUrl = $"{_baseUrl}{VideoPlaceholderPath}";
+                    }
+                    else
+                    {
+                        throw new ArgumentException("Thumbnail must belong to the same asset.", nameof(request.ThumbnailUrl));
+                    }
                 }
+
+                // Only the path was checked, so store the server's canonical URLs: a client cannot point
+                // recipients at another host by reusing an owned asset's path.
+                request.MediaUrl = $"{_baseUrl}{AssetPathPrefix}{assetId:D}";
+                request.ThumbnailUrl = thumbnailUrl;
                 return;
 
             default:

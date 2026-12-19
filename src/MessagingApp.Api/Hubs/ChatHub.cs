@@ -890,4 +890,4 @@ public class ChatHub : Hub
     }
 
     private static string GetSignalRGroupName(Guid conversationId) => $"conversation:{conversationId}";
-}
+}
