@@ -14,7 +14,7 @@
     "base": "develop",
     "baseCommit": "d0562e6",
     "committed": true,
-    "note": "PR 93 merge record and session 12 handover on chore/record-pr-93-merge from develop d0562e6; branch.working is develop so the next session starts there after this PR merges. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
+    "note": "Session 12 records and docs on topic branches from develop; branch.working is develop. chore/t2-1-net10-spike no longer exists locally (QA PR93-MERGE-RECORD correction 1); its origin state is unchecked",
     "uncommitted": []
   },
   "currentTask": {
@@ -2239,8 +2239,56 @@
             "1 (non-blocking, deferred to the next merge record so this verdict stays verdict-only): branch.note says local chore/t2-1-net10-spike is a leftover, but no such local branch exists; HANDOFF.md:99 'stays on origin' unchecked (needs git ls-remote or gh)"
           ],
           "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value; no backend test for this records-only change"
+        },
+        {
+          "task": "RUNBOOK-ENGINE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+          "headSha": "c4d7805",
+          "result": "accept",
+          "reRun": "diff limited to the two runbooks, progress.json, goal prompt; claims checked against guard_bash.py, settings.json excludedCommands, Dockerfile, HANDOFF, D-30; check_handover 5 PASS + expected branch.working FAIL; prompt 3453 chars; no emoji",
+          "scope": "none outside the stated scope",
+          "corrections": [
+            "1. sandbox exemption covers only podman/podman-compose, not docker",
+            "2. cite HANDOFF.md section 2, not the session 7 note"
+          ],
+          "notVerifiedByQA": "no container command run; CI not checked"
+        },
+        {
+          "task": "RUNBOOK-ENGINE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill), re-check; not the author",
+          "headSha": "0144a21",
+          "result": "accept",
+          "reRun": "c4d7805..0144a21 only LOCAL_VERIFICATION.md (+5/-3); new text matches settings.json excludedCommands, guard_bash.py and HANDOFF section 2; check_handover 5 PASS + expected FAIL; no emoji",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "no container command run; CI not checked"
         }
-      ]
+      ],
+      "RUNBOOK-ENGINE": {
+        "task": "RUNBOOK-ENGINE",
+        "date": "2026-12-19",
+        "request": "owner, session 12 chat: runbooks must work on devices with only Docker or only Podman; agents must not stop and demand the missing tool",
+        "change": "LOCAL_VERIFICATION.md: requirement says Docker or Podman; new 'Container engine' section ($CE selection, differences table: Compose, F-32 short names, BuildKit secret, sandbox socket, trivy; agents write the engine literally as first word; no engine means not-run); E2E and scanner commands use $CE. NEW_DEVICE_SETUP.md toolchain row: either engine. Docs only",
+        "evidence": [
+          {
+            "cmd": "grep guard_bash.py for docker/podman",
+            "date": "2026-12-19",
+            "result": "pass",
+            "detail": "CONTAINER set covers podman, podman-remote, docker, podman-compose, docker-compose, so volume-deletion blocks apply to both engines"
+          },
+          {
+            "cmd": "container commands themselves",
+            "date": "2026-12-19",
+            "result": "not-run",
+            "detail": "docs-only change; the sandbox cannot reach the Docker socket; Docker equivalents rest on the G2 run by the owner (D-30: docker build --secret, docker run --network host)"
+          }
+        ],
+        "notes": [
+          "Brevo MCP connector is now available in the owner's desktop app (owner note, session 12); not used by agents; any use needs the owner (sending real emails is outward-facing)"
+        ]
+      }
     }
   },
   "blockers": [
@@ -2605,7 +2653,7 @@
     "spec": "docs/modernization/ROADMAP.md Phase 3 T3.2 (F-08), DEVELOPMENT_PLAN S4, ADR-0004",
     "precondition": "G2 approved (D-30); first record the merge of the PR 93 merge-record PR (chore/record-pr-93-merge)"
   },
-  "handoff": "Session 12 verified the handover (242/12), recorded the PR 92 (G2) merge and did T3.1 (F-04, PR 93, d0562e6; QA pass 2 accept; CI green). Context 216K after the merge and T3.2 is large, so it hands over with this merge record PR (D-21). Next: T3.2.",
+  "handoff": "Session 12 verified the handover (242/12), recorded the PR 92 (G2) merge and did T3.1 (F-04, PR 93, d0562e6; QA pass 2 accept; CI green). Context 216K after the merge and T3.2 is large, so it hands over with this merge record PR (D-21). Next: T3.2. Owner follow-up in session 12: runbooks made container-engine neutral (Docker or Podman), PR from docs/container-engine-neutral-runbooks.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",

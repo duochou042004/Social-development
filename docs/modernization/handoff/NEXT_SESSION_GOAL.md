@@ -7,7 +7,7 @@ START
 4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md (on this device dotnet needs DOTNET_CLI_HOME and XDG_RUNTIME_DIR under $TMPDIR) and HANDOFF.md section 2 (gh and git push only as the first word of a command; gh without pipes, redirects or heredocs; the verifier cannot run gh; the sandbox cannot reach the Docker socket). Masked hidden files (.env.example, .bashrc, .idea) are not edits. Release builds need SIXLABORS_LICENSE_KEY, which agents never have: follow the verify skill (Debug locally; Release evidence from CI).
 
 GOAL
-1. Record the merge of the chore/record-pr-93-merge PR in progress.json (skip if already there).
+1. Record the merges of the chore/record-pr-93-merge and docs/container-engine-neutral-runbooks PRs in progress.json (skip if already there). Container steps use Docker or Podman, whichever is installed (LOCAL_VERIFICATION.md "Container engine").
 2. T3.2 (docs/modernization/ROADMAP.md Phase 3, F-08), user/group routing and distributed presence (DEVELOPMENT_PLAN S4, ADR-0004). Plan first, tests first, smallest change, verify skill in Debug, independent QA, PR into develop, merge-pr, merge record. If the plan would not fit under 250K context, split it and say so in the plan.
 3. D-21: the Stop hook (.claude/hooks/handover_stop_check.py) checks that GOAL names progress.json nextTask.id and branch.working exists. Keep both current in every merge record.
 

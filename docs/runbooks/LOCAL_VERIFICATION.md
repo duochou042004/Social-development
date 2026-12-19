@@ -12,8 +12,9 @@ data or remote state. Run from the repository root.
 - Node.js 24 (`.nvmrc`; `web/package.json` `engines.node` is `>=24`, so older Node only warns
   with EBADENGINE). GitHub CI and the GitLab frontend job use Node 24; GitLab E2E uses the
   Node bundled in the `mcr.microsoft.com/playwright` image, which this pin does not control.
-- Podman 5.x (rootless) for E2E, image builds and provider-backed checks. Docker is not
-  installed on the reference workstation; `docker` commands below have Podman equivalents.
+- A container engine for E2E, image builds and provider-backed checks: Docker (with BuildKit,
+  Engine 23 or later) or Podman 5.x (rootless). Either one is enough; a device does not need
+  both, and an agent must not stop to ask for the missing one. See "Container engine" below.
 - A Six Labors license key for Release builds (ImageSharp 3.2+, D-22): export it as
   `SIXLABORS_LICENSE_KEY` (never commit it, nor a `sixlabors.lic` file). Without it a Release
   build fails with "No Six Labors license found"; a Debug build only warns, so without the key
@@ -91,10 +92,39 @@ cd web && npm audit --omit=dev
 cd web && npx playwright test --list
 ```
 
-## Full-stack E2E with Podman
+## Container engine (Docker or Podman)
+
+The container commands in this runbook are written as `$CE ...` and work with either engine.
+Pick the engine once per shell (Podman first if both exist; Docker otherwise):
+
+```bash
+CE=$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)
+```
+
+Agents: write the engine name literally as the first word (`docker run ...` or
+`podman run ...`), not `$CE`. The guard hook (`.claude/hooks/guard_bash.py`) matches both
+engine names. The sandbox exemption in `.claude/settings.json` (`excludedCommands`) covers only
+`podman` and `podman-compose`, so on a Docker-only device the owner runs the container steps
+or adds a `docker` exemption (owner decision; agents do not edit their own settings).
+
+If neither is installed, record the container steps as `not-run` (reason: no container engine)
+and continue with the other checks; do not install one without the owner. Differences:
+
+| Topic | Docker | Podman |
+| --- | --- | --- |
+| Compose | `docker compose` (plugin) | `podman compose` or `podman-compose` |
+| Short image names in `docker-compose.yml` (F-32) | resolved via Docker Hub | not resolved; pull fully qualified names first |
+| Build secret `--secret id=...,env=...` | needs BuildKit (default since Engine 23) | supported |
+| Socket and the Claude Code sandbox | `/var/run/docker.sock` is not reachable from the sandbox; run `$CE` commands outside it (the owner, or a command the owner allows; D-30 precedent) | rootless; per-user socket; `podman` runs outside the sandbox only as the first word of a command (HANDOFF.md section 2) |
+| trivy | `trivy image <name>` reads the Docker daemon directly; the archive below also works | use the archive below |
+
+The `localhost/` image prefix below is optional for Docker (it tags the same name) and avoids
+registry lookups in Podman.
+
+## Full-stack E2E with a container engine
 
 The Compose file binds every published port to `127.0.0.1` (F-22, fixed in T1.5), but still uses
-short image names that Podman cannot resolve (F-32). Until F-32 is fixed, start the three
+short image names that Podman cannot resolve (F-32; Docker resolves them). Until F-32 is fixed, start the three
 services the E2E suite needs directly, bound to loopback. Use the credentials from the `env`
 block of the `e2e` job in `.github/workflows/ci.yml` (documented local defaults); export them as
 shell variables rather than typing them into notes.
@@ -102,21 +132,21 @@ shell variables rather than typing them into notes.
 1. Pull fully qualified images:
 
 ```bash
-podman pull mcr.microsoft.com/mssql/server:2022-latest docker.io/library/mongo:7.0 docker.io/library/redis:7.2-alpine
+$CE pull mcr.microsoft.com/mssql/server:2022-latest docker.io/library/mongo:7.0 docker.io/library/redis:7.2-alpine
 ```
 
 2. Start the services (loopback only; anonymous volumes; container names prefixed `e2e-`):
 
 ```bash
-podman run -d --name e2e-sqlserver -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$E2E_SA_PASSWORD" -e MSSQL_PID=Developer -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+$CE run -d --name e2e-sqlserver -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$E2E_SA_PASSWORD" -e MSSQL_PID=Developer -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest
 ```
 
 ```bash
-podman run -d --name e2e-mongodb -e MONGO_INITDB_ROOT_USERNAME=admin -e MONGO_INITDB_ROOT_PASSWORD="$E2E_MONGO_PASSWORD" -p 127.0.0.1:27017:27017 docker.io/library/mongo:7.0
+$CE run -d --name e2e-mongodb -e MONGO_INITDB_ROOT_USERNAME=admin -e MONGO_INITDB_ROOT_PASSWORD="$E2E_MONGO_PASSWORD" -p 127.0.0.1:27017:27017 docker.io/library/mongo:7.0
 ```
 
 ```bash
-podman run -d --name e2e-redis -p 127.0.0.1:6379:6379 docker.io/library/redis:7.2-alpine
+$CE run -d --name e2e-redis -p 127.0.0.1:6379:6379 docker.io/library/redis:7.2-alpine
 ```
 
 3. Run the API. Either `dotnet run --project src/MessagingApp.Api/MessagingApp.Api.csproj
@@ -125,11 +155,11 @@ podman run -d --name e2e-redis -p 127.0.0.1:6379:6379 docker.io/library/redis:7.
    preferred, build and run the API image so the tests hit the real .NET 8 runtime:
 
 ```bash
-podman build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t localhost/messaging-api:local .
+$CE build --secret id=sixlabors_license_key,env=SIXLABORS_LICENSE_KEY -f src/MessagingApp.Api/Dockerfile -t localhost/messaging-api:local .
 ```
 
 ```bash
-podman run -d --name e2e-api --network host --env-file "$E2E_ENV_FILE" localhost/messaging-api:local
+$CE run -d --name e2e-api --network host --env-file "$E2E_ENV_FILE" localhost/messaging-api:local
 ```
 
    The image build needs `SIXLABORS_LICENSE_KEY` exported (Release publish, D-22); without the
@@ -156,25 +186,26 @@ cd web && E2E_BASE_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:5071 n
    data only):
 
 ```bash
-podman rm -f -v e2e-api e2e-sqlserver e2e-mongodb e2e-redis
+$CE rm -f -v e2e-api e2e-sqlserver e2e-mongodb e2e-redis
 ```
 
-Do not run `podman compose down -v`, `podman volume rm` or `podman volume prune` against named
+Do not run `$CE compose down -v`, `$CE volume rm` or `$CE volume prune` against named
 Compose volumes (`sqlserver_data`, `mongodb_data`, ...) unless you intend to delete local data.
 
-`podman compose up -d` (podman-compose 1.3.0) is the Compose equivalent once the images are
-fully qualified (F-32; ports are already loopback-bound since T1.5); until then prefer the steps above.
+Compose equivalent: `docker compose up -d` works with Docker today (it resolves the short
+names); `podman compose up -d` (podman-compose 1.3.0) works once the images are fully qualified
+(F-32; ports are already loopback-bound since T1.5), so with Podman prefer the steps above.
 
 ## Images and scanners (read-only)
 
-Web image: pull `docker.io/library/nginx:1.27-alpine` first (F-32), then
-`podman build -f web/Dockerfile -t localhost/messaging-web:local --build-arg VITE_SERVER_URL=http://localhost:5071 web`.
+Web image: with Podman pull `docker.io/library/nginx:1.27-alpine` first (F-32), then
+`$CE build -f web/Dockerfile -t localhost/messaging-web:local --build-arg VITE_SERVER_URL=http://localhost:5071 web`.
 
-trivy reads Podman images most reliably from an archive. `$SCRATCH` is any scratch directory
+trivy reads images from either engine most reliably from an archive. `$SCRATCH` is any scratch directory
 outside the repository; delete the archive afterwards:
 
 ```bash
-podman save -o "$SCRATCH/api.tar" localhost/messaging-api:local && trivy image --input "$SCRATCH/api.tar"
+$CE save -o "$SCRATCH/api.tar" localhost/messaging-api:local && trivy image --input "$SCRATCH/api.tar"
 ```
 
 ```bash

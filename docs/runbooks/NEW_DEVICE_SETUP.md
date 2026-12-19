@@ -42,7 +42,7 @@ Versions in use on the old device (2026-12-03), and what the repository requires
 | .NET SDK | 10.0.404 | `global.json`: 10.0.100 or later feature band (`rollForward: latestFeature`) |
 | Node.js | 26.13.1 | `.nvmrc` 24 and `web/package.json` `engines`; CI uses Node 24, prefer 24 |
 | Python 3 | system | Required: both Claude Code hooks run `python3 -I` |
-| Podman, podman-compose | installed | Local E2E only (`docs/runbooks/LOCAL_VERIFICATION.md`) |
+| Docker (with Compose plugin) or Podman (with podman-compose) | Podman (session 9 device: Docker) | One engine is enough, whichever the distribution ships; local E2E, image builds and Gate checks only. Commands use `$CE` (`docs/runbooks/LOCAL_VERIFICATION.md`, "Container engine"). No engine: record container steps as not-run |
 | Playwright browsers | `~/.cache/ms-playwright` | `cd web && npx playwright install chromium` before local E2E |
 | trivy, semgrep, osv-scanner | installed | Optional scanner section of the runbook |
 
