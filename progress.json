@@ -2053,6 +2053,19 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "CI, Release build, frontend, deprecated listing; filter cost on every action not load-tested (one GetService per argument)"
+        },
+        {
+          "task": "PR88-MERGE-RECORD",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+          "headSha": "70fd45d",
+          "result": "accept",
+          "reRun": "diff 88a07f8..70fd45d only progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; 88a07f8 is the PR 88 merge (parents c878570, 087f643); progress.json valid, nextTask T2.4, branch.working develop; goal 3713 chars, GOAL matches ROADMAP T2.4 and the test csproj; check_handover 5 PASS, 1 expected FAIL (record branch checked out)",
+          "scope": "none",
+          "corrections": [
+            "1. HANDOFF.md section 3 still says 'Next task: T1.3' (non-blocking, predates this record): fix at the next HANDOFF edit"
+          ],
+          "notVerifiedByQA": "CI runs, PR 88 merge metadata, get_usage value (no gh)"
         }
       ]
     }
