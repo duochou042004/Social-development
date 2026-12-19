@@ -2278,6 +2278,19 @@
             "2 (non-blocking, deferred): precondition names 'this goal-prompt fix' (PR 96) but the prompt names only PRs 94 and 95; the next session records PR 96 too (naming the deleted branch in the prompt would re-trigger the path check)"
           ],
           "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value"
+        },
+        {
+          "task": "DOCKER-EXEMPTION",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+          "headSha": "f6da708",
+          "result": "accept",
+          "reRun": "settings.json diff exactly docker * and docker-compose *, valid JSON; docker version 29.10.2 through the exemption; check_handover 5 PASS + expected branch.working FAIL; prompt 3503 chars; records agree; no emoji; no AGENTS.md conflict (owner authored the edit, agent only commits it)",
+          "scope": "none outside the stated scope",
+          "corrections": [
+            "1 (non-blocking, process): the change widens the agent's own unsandboxed commands (Docker socket is effectively root), so the owner should merge or confirm this PR personally"
+          ],
+          "notVerifiedByQA": "owner request not visible in the repo; GitHub and CI (no gh); no container steps run"
         }
       ],
       "RUNBOOK-ENGINE": {
