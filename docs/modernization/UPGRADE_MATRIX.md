@@ -40,7 +40,7 @@ extra support time while adding churn and less field exposure. The tests already
 | Redis server | 7.2 | to be decided | | Unknown | Lifecycle not verified; also check licensing (Redis vs. Valkey) before choosing |
 | Serilog.AspNetCore | 8.0.3 | 10.x | Yes | Low | Package major follows .NET |
 | Swashbuckle.AspNetCore | 6.9.0 | 10.x or 11.x | 11.x targets net10/net11 only | Low | Dev-only; or switch to built-in `Microsoft.AspNetCore.OpenApi` + a UI. Decide in the migration task |
-| FluentValidation.AspNetCore | 11.3.1 | remove | Works but deprecated | Low | Keep `FluentValidation` core; call validators explicitly or via filter |
+| FluentValidation.AspNetCore | 11.3.1 | removed (T2.3, 2026-12-19) | Works but deprecated | Low | Keep `FluentValidation` core; call validators explicitly or via filter |
 | AspNetCoreRateLimit | 5.0.0 | replace | Resolves, unmaintained | Medium | Built-in `Microsoft.AspNetCore.RateLimiting` plus Redis-backed counters for auth (F-03) |
 | SixLabors.ImageSharp | 3.1.12 | 3.2.1 | Yes | Low | Fixes all six advisories; 4.x not needed. Confirm license terms |
 | AWSSDK.S3 | 4.0.101.4 | 4.1.x | Yes (net8.0 build) | Low | |
