@@ -2576,7 +2576,7 @@
     {
       "id": "D-31",
       "summary": "T3.2 split: single-node presence and Clients.User routing in T3.2; Redis presence and two-node test in T3.2b; T3.3 depends on T3.2b",
-      "status": "agent judgment for testability (session 13), not the goal's context rule; independent QA accepted; owner to confirm",
+      "status": "approved by the owner in chat on 2026-12-19 (\"I approve the T3.2/T3.2b split (D-31)\"); proposed by the agent (session 13) for testability; independent QA accepted",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],

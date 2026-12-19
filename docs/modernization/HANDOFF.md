@@ -139,7 +139,7 @@ Handover checklist:
   PRs 94-97 recorded. T3.2 merged through PR 98 (merge commit `9527d71`): multi-connection
   `ConnectionRegistry` (removal by exact connection ID), explicit `NameIdentifierUserIdProvider`,
   user-targeted events via `Clients.User`. The Redis presence store and two-node test were split
-  into T3.2b (D-31, agent judgment for testability; owner to confirm). QA accept at `5e4f8ed`,
+  into T3.2b (D-31, proposed for testability; approved by the owner 2026-12-19). QA accept at `5e4f8ed`,
   re-check at `27fc3a8`; CI green incl. E2E. Lessons: edit files with mixed CRLF/LF
   (`ChatHub.cs`, `Program.cs`) byte-preserving (Python `newline=''`); after a QA verdict only
   `evidence` entries in `progress.json` may change (`verdict_only.py`). Context 221K after the

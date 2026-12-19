@@ -11,7 +11,6 @@ GOAL
 2. D-21: the Stop hook (.claude/hooks/handover_stop_check.py) checks that GOAL names progress.json nextTask.id and branch.working exists. Keep both current in every merge record.
 
 OPEN OWNER DECISIONS
-- D-31: confirm the T3.2/T3.2b split (agent judgment for testability, recorded in RISK_DECISION_LOG.md).
 - K-17 (media volume or S3) needs an owner choice before the first .NET 10 deployment; not blocking T3.2b.
 
 GUARDRAILS
