@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 10, 2026-12-19)
+## 2. Current state (session 11, 2026-12-19)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -113,6 +113,13 @@ Handover checklist:
   per-action version (null fields lost validator messages); pass 2 accept at `d00bd13`; CI green.
   Context 246K after the merge, so the session handed over (D-21). Next: T2.4, then G2 evidence
   (container and Compose smoke need Docker outside the sandbox).
+- Session 11 (2026-12-19): handover record verified (242 passed / 12 skipped in Debug). T2.4
+  merged through PR 90 (merge commit `badaa07`): Mvc.Testing 10.0.16, Test SDK 17.14.2, xunit
+  kept; the `VSTEST_ARTIFACTS_DIRECTORY` notice is a sandbox effect (row in
+  `docs/runbooks/LOCAL_VERIFICATION.md`), xunit v3 evaluated in `docs/modernization/UPGRADE_MATRIX.md`.
+  QA accept at `c2e7ac0`; CI green. Context 157K after the merge. Next: Gate G2 evidence; its
+  container build, Compose smoke and rollback rehearsal need Docker outside the sandbox, so the
+  session handed over to wait for the owner (D-21).
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

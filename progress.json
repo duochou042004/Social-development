@@ -5,22 +5,22 @@
   "phase": {
     "id": "P2",
     "name": "Phase 2 - Platform upgrade to .NET 10 LTS",
-    "status": "in progress; T2.1 (PR 84), T2.2 (PR 86), T2.3 (PR 88) merged; T2.4 in QA/PR (session 11)",
+    "status": "in progress; T2.1 (PR 84), T2.2 (PR 86), T2.3 (PR 88), T2.4 (PR 90, badaa07, 2026-12-19) merged; next: Gate G2 evidence (needs the owner for Docker)",
     "exitGate": "G2 (docs/modernization/ROADMAP.md)",
     "previous": "P1 complete (T1.1-T1.7, NPM-WS-2026-12); Gate G1 evidence recorded 2026-12-03 (session 8)"
   },
   "branch": {
-    "working": "chore/t2-4-test-packages",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "ee59054",
+    "baseCommit": "badaa07",
     "committed": true,
-    "note": "T2.4 on chore/t2-4-test-packages from develop ee59054. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
+    "note": "PR 90 (T2.4) merged as badaa07; this merge record (chore/record-pr-90-merge) sets develop so the next session starts there after its merge. Local leftover: chore/t2-1-net10-spike (unmerged, git branch -d refuses; owner may delete with -D)",
     "uncommitted": []
   },
   "currentTask": {
     "id": "T2.4",
     "title": "Align test packages (Mvc.Testing, EF InMemory 10.0.x, Test SDK); evaluate xunit v3 separately",
-    "status": "implemented; awaiting independent QA",
+    "status": "done: PR 90 merged into develop (merge commit badaa07); independent QA accept at c2e7ac0",
     "plan": "Session 11. Handover verified (git state, files, Debug 242/12). Scope: tests/MessagingApp.Tests/MessagingApp.Tests.csproj only: Microsoft.AspNetCore.Mvc.Testing 10.0.10 -> 10.0.16 (same patch as the API Microsoft.* packages), Microsoft.NET.Test.Sdk 17.11.1 -> 17.14.2 (latest 17.x, same major per DEPENDENCY_SECURITY_PATCHING step 3). EF InMemory already 10.0.16; xunit 2.9.2 and xunit.runner.visualstudio 2.8.2 kept. Finding: the VSTEST_ARTIFACTS_DIRECTORY notice is environmental (dotnet test in SDK 10.0.4xx cannot create its private folder under ~/.local/share in the sandbox), not a package problem: 17.11.1, 17.14.2 and 18.13.0 all print it, 17.11.1 and 17.14.2 run clean with VSTEST_ARTIFACTS_BASE_DIRECTORY set; recorded as a LOCAL_VERIFICATION row. Test SDK 18.x is a major with no need, deferred with xunit v3 (evaluation written in UPGRADE_MATRIX notes). No product code, no test code, no CI change. Acceptance: 242 passed / 12 skipped in Debug; no vulnerable packages; CI Backend (Release), Frontend, E2E green. Rollback: revert the PR.",
     "evidence": [
       {
@@ -76,6 +76,30 @@
         "date": "2026-12-19",
         "result": "not-run",
         "detail": "needs SIXLABORS_LICENSE_KEY (D-26); Release evidence from the CI Backend job on the PR"
+      },
+      {
+        "cmd": "gh pr checks 90 (pull_request run 50493115321 on head 40338d7)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Backend (build + test, Release with the CI key), Frontend, E2E (Playwright) and Report gates success"
+      },
+      {
+        "cmd": "merge-pr gates 1-8 for PR 90",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "OPEN, base develop, Phase 2 allowed; all four checks pass; behind_by 0, MERGEABLE, CLEAN; verdict_only.py c2e7ac0 40338d7 PASS; progress.json and docs in diff; local clean (sandbox masks only), head = headRefOid, one worktree"
+      },
+      {
+        "cmd": "gh pr merge 90 --merge --delete-branch --match-head-commit 40338d7",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "Merged PR #90 \"chore(tests): T2.4 align test packages with .NET 10\" into develop (merge commit badaa07, https://github.com/duochou042004/Social-development/pull/90), mergedAt 2026-12-19T13:31:43Z. Deleted branch chore/t2-4-test-packages on origin and locally; working copy on develop at badaa07"
+      },
+      {
+        "cmd": "get_usage after the PR 90 merge",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "context.tokensUsed 156708; below 250K, but the next step (Gate G2 evidence) needs Docker outside the sandbox, so session 11 hands over (D-21: no task can proceed without the owner)"
       }
     ]
   },
@@ -265,6 +289,16 @@
       "artifacts": [
         "src/MessagingApp.Api/Validators/FluentValidationActionFilter.cs",
         "tests/MessagingApp.Tests/Integration/AuthValidationContractTests.cs"
+      ]
+    },
+    {
+      "id": "T2.4",
+      "date": "2026-12-19",
+      "summary": "Test packages aligned: Microsoft.AspNetCore.Mvc.Testing 10.0.16 (same patch as the API), Microsoft.NET.Test.Sdk 17.14.2 (latest 17.x); xunit 2.9.2 / runner 2.8.2 kept. The VSTEST_ARTIFACTS_DIRECTORY notice proved environmental (sandbox cannot write ~/.local/share), documented in LOCAL_VERIFICATION; Test SDK 18.x and xunit v3 deferred (written evaluation in UPGRADE_MATRIX). Debug 242/12; CI green. QA accept at c2e7ac0; merged as PR 90 (badaa07).",
+      "artifacts": [
+        "tests/MessagingApp.Tests/MessagingApp.Tests.csproj",
+        "docs/modernization/UPGRADE_MATRIX.md",
+        "docs/runbooks/LOCAL_VERIFICATION.md"
       ]
     }
   ],
@@ -2056,7 +2090,8 @@
     }
   },
   "blockers": [
-    "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run"
+    "glab cannot read its token inside the sandbox (keyring over D-Bus); GitLab CI data needs glab outside the sandbox (owner decision) or stays not-run",
+    "Gate G2: container build, Compose smoke and rollback rehearsal need Docker outside the sandbox and the Six Labors key as a build secret; owner action needed (session 11)"
   ],
   "decisions": [
     {
@@ -2386,7 +2421,7 @@
       "id": "T2.4",
       "title": "Align test packages",
       "phase": "P2",
-      "status": "in progress 2026-12-19 (session 11): chore/t2-4-test-packages",
+      "status": "done 2026-12-19: PR 90 (badaa07); Mvc.Testing 10.0.16, Test SDK 17.14.2; xunit v3 evaluated in writing",
       "findings": [
         "F-19"
       ]
@@ -2399,12 +2434,12 @@
     }
   ],
   "nextTask": {
-    "id": "T2.4",
-    "title": "Align test packages (Mvc.Testing, EF InMemory 10.0.x, Test SDK); evaluate xunit v3 separately",
-    "spec": "docs/modernization/ROADMAP.md Phase 2 T2.4 (F-19); tests/MessagingApp.Tests/MessagingApp.Tests.csproj (Mvc.Testing 10.0.10, Test SDK 17.11.1 prints the VSTEST_ARTIFACTS_DIRECTORY notice; EF InMemory already 10.0.16 since T2.2)",
-    "precondition": "T2.3 merged with an independent QA accept"
+    "id": "G2",
+    "title": "Gate G2 evidence on develop (Phase 2 exit)",
+    "spec": "docs/modernization/ROADMAP.md Gate G2: G1 checks on .NET 10 (CI run 50493115321 and local Debug verify cover build, tests, audits, E2E); container builds and starts (non-root aspnet:10.0, writable App_Data); Compose smoke (register 3 users, 1:1 chat, group, channel, media upload); rollback rehearsal by redeploying the previous image against the same databases",
+    "precondition": "T2.4 merged (done). The container build, Compose smoke and rollback rehearsal need Docker outside the sandbox (the sandbox cannot reach the Docker socket): ask the owner to run them or to allow an agent to run docker commands outside the sandbox; agents never handle SIXLABORS_LICENSE_KEY (the Dockerfile Release build needs it as a build secret)"
   },
-  "handoff": "Session 10 verified the handover, then did T2.2 (PR 86, ff15613; merge record PR 87) and, at the owner's request, T2.3 (PR 88, 88a07f8; QA pass 1 reject fixed, pass 2 accept). Context 246K after the PR 88 merge, so it hands over (D-21). Next: T2.4 (align test packages). After T2.4: Gate G2 evidence (needs a container build and Compose smoke outside the sandbox, which cannot reach Docker).",
+  "handoff": "Session 11 verified the handover, then did T2.4 (PR 90, badaa07; QA accept at c2e7ac0; CI green). The Test SDK notice turned out to be a sandbox effect, documented in LOCAL_VERIFICATION. Next: Gate G2 evidence, whose container build, Compose smoke and rollback rehearsal need the owner (Docker outside the sandbox, license key as build secret).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -2520,12 +2555,17 @@
       "date": "2026-12-19",
       "from": "session 9",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-19",
+      "from": "session 11",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 246237,
+    "tokensUsed": 156708,
     "date": "2026-12-19",
-    "session": "session 10",
-    "note": "recorded after the PR 88 merge (get_usage); at the 250K mark, so session 10 hands over with this merge record (D-21)"
+    "session": "session 11",
+    "note": "recorded after the PR 90 merge (get_usage); handover because the next step (G2) needs the owner"
   }
 }
