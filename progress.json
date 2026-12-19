@@ -2060,6 +2060,20 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "gh-dependent facts (CI run 50493115321, gates, merge metadata) and get_usage value; note for G2: run 50493115321 tested PR head 40338d7, whose tree equals develop badaa07"
+        },
+        {
+          "task": "G2-EVIDENCE",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH session, qa-review skill; not the author)",
+          "headSha": "bc3fc0a",
+          "result": "accept",
+          "reRun": "diff limited to four record files; 40338d7..f37c4e5 records only, so CI run tree matches; 9e30ba5 is ff15613 first parent, net8.0, Dockerfile sdk/aspnet 8.0; CORS note matches appsettings.json; progress.json valid; no emoji, no secret values; Characterization tests name F-04; check_handover only the expected FAILs (sd-net8/ owner worktree, branch.working on this branch)",
+          "scope": "none outside the plan",
+          "corrections": [
+            "1 (non-blocking) blockers entry about Docker outside the sandbox is out of date: mark resolved",
+            "2 (non-blocking) local verify ran on c2e7ac0, same code as develop f37c4e5: reword"
+          ],
+          "notVerifiedByQA": "docker build/run, Compose smoke, rollback results, browser smoke, CI run outcome, context value (no Docker, browser, gh or get_usage in the verifier sandbox)"
         }
       ]
     }
