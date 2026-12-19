@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using AspNetCoreRateLimit;
 using FluentValidation;
-using FluentValidation.AspNetCore;
 using Serilog;
 using Serilog.Events;
 using StackExchange.Redis;
@@ -78,10 +77,9 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// FluentValidation: validators run during model binding and populate ModelState,
-// so [ApiController] still returns an automatic 400 ProblemDetails on bad input.
+// FluentValidation validators; controllers call them explicitly and return the same
+// 400 ValidationProblemDetails as [ApiController] (T2.3, replaces deprecated auto-validation).
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
-builder.Services.AddFluentValidationAutoValidation();
 
 // Consistent RFC 7807 error responses + global unhandled-exception handler
 builder.Services.AddProblemDetails();

@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using MessagingApp.Api.Services;
@@ -16,27 +17,58 @@ public class AuthController : ControllerBase
     private readonly IEmailSender _emailSender;
     private readonly JwtSettings _jwtSettings;
     private readonly ILogger<AuthController> _logger;
+    private readonly IValidator<SendOtpRequest> _sendOtpValidator;
+    private readonly IValidator<VerifyOtpRequest> _verifyOtpValidator;
+    private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IValidator<LoginRequest> _loginValidator;
 
     public AuthController(
         IAuthService authService,
         IOtpService otpService,
         IEmailSender emailSender,
         IOptions<JwtSettings> jwtSettings,
-        ILogger<AuthController> logger)
+        ILogger<AuthController> logger,
+        IValidator<SendOtpRequest> sendOtpValidator,
+        IValidator<VerifyOtpRequest> verifyOtpValidator,
+        IValidator<RegisterRequest> registerValidator,
+        IValidator<LoginRequest> loginValidator)
     {
         _authService = authService;
         _otpService = otpService;
         _emailSender = emailSender;
         _jwtSettings = jwtSettings.Value;
         _logger = logger;
+        _sendOtpValidator = sendOtpValidator;
+        _verifyOtpValidator = verifyOtpValidator;
+        _registerValidator = registerValidator;
+        _loginValidator = loginValidator;
+    }
+
+    // Explicit FluentValidation (T2.3, replaces the deprecated auto-validation). Errors go into
+    // ModelState and ValidationProblem() uses the same InvalidModelStateResponseFactory as
+    // [ApiController], so the 400 ValidationProblemDetails is unchanged.
+    private async Task<IActionResult?> ValidateAsync<T>(IValidator<T> validator, T request)
+    {
+        var result = await validator.ValidateAsync(request);
+        if (result.IsValid)
+        {
+            return null;
+        }
+
+        foreach (var error in result.Errors)
+        {
+            ModelState.AddModelError(error.PropertyName, error.ErrorMessage);
+        }
+
+        return ValidationProblem();
     }
 
     [HttpPost("send-otp")]
     public async Task<IActionResult> SendOtp([FromBody] SendOtpRequest request)
     {
-        if (!ModelState.IsValid)
+        if (await ValidateAsync(_sendOtpValidator, request) is { } invalid)
         {
-            return BadRequest(ModelState);
+            return invalid;
         }
 
         var email = request.Email.Trim().ToLowerInvariant();
@@ -64,9 +96,9 @@ public class AuthController : ControllerBase
     [HttpPost("verify-otp")]
     public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest request)
     {
-        if (!ModelState.IsValid)
+        if (await ValidateAsync(_verifyOtpValidator, request) is { } invalid)
         {
-            return BadRequest(ModelState);
+            return invalid;
         }
 
         var email = request.Email.Trim().ToLowerInvariant();
@@ -83,9 +115,9 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
-        if (!ModelState.IsValid)
+        if (await ValidateAsync(_registerValidator, request) is { } invalid)
         {
-            return BadRequest(ModelState);
+            return invalid;
         }
 
         try
@@ -109,9 +141,9 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
-        if (!ModelState.IsValid)
+        if (await ValidateAsync(_loginValidator, request) is { } invalid)
         {
-            return BadRequest(ModelState);
+            return invalid;
         }
 
         try
