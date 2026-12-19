@@ -1967,6 +1967,17 @@
             "K-05 row said Closed although the change is not deployed; reword like K-01 (non-blocking)"
           ],
           "notVerifiedByQA": "Docker image build and non-root start (no Docker socket; G2 Compose smoke); Release build (no license key; CI); CI runs (no gh); frontend (unchanged, optional); author's EF Noop and dotnet run checks"
+        },
+        {
+          "task": "T2.2",
+          "date": "2026-12-19",
+          "reviewer": "verifier subagent (independent VH, qa-review skill, pass 2; not the author)",
+          "headSha": "35f4950",
+          "result": "accept",
+          "reRun": "diff e01b63b..35f4950: only RISK_DECISION_LOG.md K-05 row and progress.json (pass 1 verdict, currentTask.status); progress.json valid; build/tests not re-run (no code, csproj, CI or Dockerfile change since pass 1)",
+          "scope": "none",
+          "corrections": [],
+          "notVerifiedByQA": "as pass 1"
         }
       ]
     }
