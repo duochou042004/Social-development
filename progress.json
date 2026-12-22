@@ -5,16 +5,16 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), PENDING-MEMBER-ACCESS (PR 104), UNBAN-BY-BANNED-ADMIN (PR 106) and T3.4 (PR 107, 7282912) merged; next T3.5",
+    "status": "P3 in progress: T3.1 to T3.4 and their follow-ups merged; T3.5 server part merged (PR 109, 6906d86), client part on fix/t3-5-send-queue-client, index part waits for the owner",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-5-send-ack-server",
+    "working": "fix/t3-5-send-queue-client",
     "base": "develop",
-    "baseCommit": "e9aab10",
+    "baseCommit": "6906d86",
     "committed": true,
-    "note": "T3.5 server part (first of the T3.5 pull requests). Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
+    "note": "T3.5 client part and the session 18 handover records; not merged, no pull request yet. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-07"
     ],
-    "status": "in progress: server part in review (branch fix/t3-5-send-ack-server)",
+    "status": "in progress: server part merged (PR 109, 6906d86); client part committed on fix/t3-5-send-queue-client, not proven end to end, no QA, no PR; index part waits for the owner",
     "plan": "Spec: ROADMAP T3.5, AUDIT_FINDINGS F-07, DEVELOPMENT_PLAN S3, ADR-0003. Split into pull requests with one concern each. PR 1 (server, this branch): (1) tests first: un-skip the two F-07 tests, new SendAckTests with fault injection; (2) SendMessage and SendMediaMessage return SendAck after the insert, stable error codes, MessageError kept for older clients and now also sent for an unknown conversation; (3) CreateMessageAsync returns the stored message for a repeated (sender, TempId), also when the insert hits a duplicate key; a retry is announced only to the caller; (4) a failure after the insert is logged and still acknowledged as sent. PR 2 (client): queue on any failure or missing connection, items removed only on a matching ack, user ID in each item, visible failed state with manual retry, withAutomaticReconnect with bounded backoff and jitter, manual reconnect. PR 3 (index): unique partial index on (senderId, tempId), only after the owner decides how and when it is created on existing data. Out of scope: outbox, hub rate limits and DTO validation (T3.6), forwards (T3.10), packages. Rollback: revert the PR; no data or schema change in PR 1 and PR 2.",
     "acceptanceCriteria": [
       "S3-1: fault-injection tests prove that at-least-once transport produces exactly one stored message (server; attempts at the same moment need the index of PR 3)",
@@ -36,49 +36,25 @@
     ],
     "evidence": [
       {
-        "cmd": "test-first proof: the two un-skipped F-07 tests on the product code of e9aab10",
+        "cmd": "client part: cd web && npm ci (session 18 server loop) && npm run lint && npx tsc -b && npm test && npm run build",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "as expected 2 failed (no MessageError for an unknown conversation; a retry stored a second message). SendAckTests needs the new SendAck type and does not compile on the old code"
+        "detail": "exit 0; 15 unit tests passed (queue state machine and message matching)"
       },
       {
-        "cmd": "dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (restore and build included)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "0 errors, only the expected Six Labors license warnings (D-26); 369 passed / 13 skipped / 0 failed (was 353/15)"
-      },
-      {
-        "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "no vulnerable packages in either project"
-      },
-      {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "exit 0; found 0 vulnerabilities"
-      },
-      {
-        "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
+        "cmd": "Playwright web/e2e/messaging/send-queue.spec.ts (hub unreachable and reload, lost acknowledgement, refusal and retry)",
         "date": "2026-12-22",
         "result": "not-run",
-        "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+        "detail": "Chromium cannot start in the agent sandbox (socket() not permitted; ~/.cache/ms-playwright not writable); the push of fix/t3-5-send-queue-client starts a CI run that includes it: read the result first"
       },
       {
-        "cmd": "concurrent sends against a real MongoDB unique index",
+        "cmd": "client part: independent QA, npm audit, docs (contracts, F-07 status)",
         "date": "2026-12-22",
         "result": "not-run",
-        "detail": "the index does not exist yet; ConcurrentRetry_WithTheUniqueIndex_StoresOneMessage uses the in-memory store's emulation"
-      },
-      {
-        "cmd": "test-first proof for QA correction 1: SqlFailureRightAfterTheInsert_IsStillAcknowledgedAsSent on 7038c86",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "as expected 1 failed: the acknowledgement was failed for a stored message; passes with the reply built before the insert"
+        "detail": "session handed over over the context limit"
       }
     ],
-    "selfCheck": "Scope: hub, message service, DTOs, tests and docs only. No schema, index or package change. The result type of two hub methods is new; request and events are unchanged."
+    "selfCheck": "Client part, to check: send queue in web/src/services/sendQueue.ts (pure), wiring in offlineQueue.ts, connection states in signalr.ts, views in useOfflineSync.ts, ChatContext.loadMessages and MessageList.tsx. CI files gained one step (npm test). No package change."
   },
   "completed": [
     {
@@ -375,6 +351,16 @@
         "src/MessagingApp.Api/Hubs/ChatHub.cs",
         "tests/MessagingApp.Tests/ReadReceiptTests.cs",
         "docs/modernization/AUDIT_FINDINGS.md (F-06 status and residuals)"
+      ]
+    },
+    {
+      "id": "T3.5 (server part)",
+      "date": "2026-12-22",
+      "summary": "PR 109 (6906d86), F-07: hub sends return a SendAck once the message is stored; a retry with the same tempId returns the stored message without telling recipients again. Local Debug 369 passed / 13 skipped.",
+      "artifacts": [
+        "src/MessagingApp.Api/Hubs/ChatHub.cs",
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/SendAckTests.cs"
       ]
     }
   ],
@@ -2912,6 +2898,56 @@
           "result": "pass",
           "detail": "5 PASS; develop at e9aab10 (PR 108 merged), clean tree (sandbox masks only); 353 passed / 15 skipped as recorded"
         }
+      ],
+      "t35ServerTask": [
+        {
+          "cmd": "test-first proof: the two un-skipped F-07 tests on the product code of e9aab10",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "as expected 2 failed (no MessageError for an unknown conversation; a retry stored a second message). SendAckTests needs the new SendAck type and does not compile on the old code"
+        },
+        {
+          "cmd": "dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (restore and build included)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, only the expected Six Labors license warnings (D-26); 369 passed / 13 skipped / 0 failed (was 353/15)"
+        },
+        {
+          "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "no vulnerable packages in either project"
+        },
+        {
+          "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "exit 0; found 0 vulnerabilities"
+        },
+        {
+          "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+        },
+        {
+          "cmd": "concurrent sends against a real MongoDB unique index",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "the index does not exist yet; ConcurrentRetry_WithTheUniqueIndex_StoresOneMessage uses the in-memory store's emulation"
+        },
+        {
+          "cmd": "test-first proof for QA correction 1: SqlFailureRightAfterTheInsert_IsStillAcknowledgedAsSent on 7038c86",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "as expected 1 failed: the acknowledgement was failed for a stored message; passes with the reply built before the insert"
+        },
+        {
+          "cmd": "merge-pr PR 109 (fix/t3-5-send-ack-server)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 5f9a863 (runs 51058346668 and 51058341742), behind_by 0, CLEAN, verdict_only.py 7b78105 5f9a863 PASS, clean tree (sandbox masks only). Merged PR #109 into develop (merge commit 6906d86, 2026-12-22T12:36:16Z, https://github.com/duochou042004/Social-development/pull/109). Deleted branch on origin and locally. get_usage after the merge: context 364,218 tokens"
+        }
       ]
     }
   },
@@ -3293,16 +3329,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), F-34 (PR 104), UNBAN-BY-BANNED-ADMIN (PR 106) and T3.4 (PR 107, 7282912) done; next T3.5"
+      "status": "in progress: T3.1 to T3.4 done; T3.5 server part done (PR 109, 6906d86), client and index parts open"
     }
   ],
   "nextTask": {
     "id": "T3.5",
     "title": "Acknowledged idempotent send and client queue/reconnect rewrite",
     "spec": "docs/modernization/ROADMAP.md T3.5, docs/modernization/AUDIT_FINDINGS.md F-07, docs/DEVELOPMENT_PLAN.md S3 (four acceptance criteria), docs/adr/0003-message-send-acknowledgement-and-idempotency.md",
-    "precondition": "T3.1 merged. Two skipped F-07 tests are ready to un-skip: ChatHubCharacterizationTests (SendMessage_UnknownConversation_ReportsAnErrorToTheCaller) and MessageServiceCharacterizationTests (CreateMessage_RetriedWithTheSameTempId_ReturnsTheFirstMessage). ADR-0003 adds a unique partial MongoDB index; confirm with the owner how it is created on existing data before that part"
+    "precondition": "Server part merged (PR 109). Finish the client part on fix/t3-5-send-queue-client: CI E2E, docs, independent QA, PR, merge. Then the unique partial index on (senderId, tempId) with filter tempId of type string, only after the owner answers how it is created on existing data (asked 2026-12-22: A at API startup like the other indexes, logging an error instead of failing on duplicates; B by a script the owner runs in the release)"
   },
-  "handoff": "Session 17 verified the handover (318/17), fixed UNBAN-BY-BANNED-ADMIN first by owner order (D-33; PR 106, b4db65a) and delivered T3.4 (PR 107, 7282912; QA accept twice, CI green). New backlog: CHANNEL-BAN-SUBSCRIPTION, SCHEDULED-POST-AFTER-BAN. Context was 349K after the merge, so the session handed over (D-21). Next: T3.5.",
+  "handoff": "Session 18 verified the handover (353/15) and merged the T3.5 server part (PR 109, 6906d86; QA reject, then accept; CI green). The client part is committed on fix/t3-5-send-queue-client with unit tests, but its E2E specs, QA and docs are open. The owner was asked about the MongoDB index. Context was 364K after the merge, so the session handed over (D-21). Next: finish T3.5.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3503,12 +3539,17 @@
       "date": "2026-12-22",
       "from": "session 17",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 18",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 348933,
+    "tokensUsed": 364218,
     "date": "2026-12-22",
-    "session": "session 17",
-    "note": "get_usage after the PR 107 merge; over 300K, so no new task and handover in the same record PR"
+    "session": "session 18",
+    "note": "get_usage after the PR 109 merge; over 300K, so the client part was parked on its branch"
   }
 }

@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 17, 2026-12-22)
+## 2. Current state (session 18, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -182,6 +182,15 @@ Handover checklist:
   `develop` before committing; to wait for CI run `gh event listen` in the background (each pull
   request push starts two runs). Context 349K after the merge, so the session handed over (D-21).
   Next: T3.5.
+- Session 18 (2026-12-22): handover record verified (353 / 15 in Debug). T3.5 goes before backlog
+  CHANNEL-BAN-SUBSCRIPTION by owner order (D-34) and is split into server, client and index parts.
+  Server part merged through PR 109 (merge commit `6906d86`): hub sends return a `SendAck`, a retry
+  with the same `tempId` returns the stored message. QA reject at `7038c86`, accept at `7b78105`; CI
+  green; locally 369 passed / 13 skipped. Client part committed on `fix/t3-5-send-queue-client`:
+  lint, types, 15 unit tests (`npm test`, Node test runner) and build pass; E2E, docs and QA are
+  open. The index part waits for the owner. Working note: Chromium cannot start in the sandbox, so
+  E2E runs only in CI; a push to a `fix/` branch starts it without a pull request. Context 364K after
+  the merge, so the session handed over (D-21). Next: finish T3.5.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
