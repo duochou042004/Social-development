@@ -2514,6 +2514,18 @@
           "scope": "none",
           "corrections": "none",
           "notVerifiedByQA": "two-node tests against a real Redis; Release build; GitHub CI for 7e709fe; E2E"
+        },
+        {
+          "task": "PR100-MERGE-RECORD",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+          "headSha": "3132dcf51564f4d527ec81654706b9882db2c4fe",
+          "result": "accept",
+          "reRun": "e76add0 = PR 100 merge (parents e6fbe08, fbcf68b); verdict_only 7e709fe fbcf68b PASS; check_handover 5 PASS + expected branch.working FAIL; prompt 3473 chars; no emoji or secrets; CI log 292/9 with 8 of 8 two-node tests",
+          "criteria": "merge facts, nextTask T3.3 and its precondition, goal prompt and guardrails verified",
+          "scope": "none",
+          "corrections": "1 non-blocking, not applied (would need another verdict): the environment block still describes the 2026-11-30 device; use HANDOFF.md section 2 (session 14) and update the block in the next record",
+          "notVerifiedByQA": "GitHub PR and check states, run IDs, get_usage figure"
         }
       ]
     }
