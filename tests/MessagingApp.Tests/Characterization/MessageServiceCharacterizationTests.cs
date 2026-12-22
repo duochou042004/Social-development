@@ -250,14 +250,14 @@ public class MessageServiceCharacterizationTests
         var conversation = AddOneToOne(_db, alice, bob);
         var message = _store.Seed(NewMessage(conversation.Id, alice.Id));
 
-        Assert.True(await Service.MarkMessageReadAsync(message.Id, bob.Id));
+        Assert.NotNull(await Service.MarkMessageReadAsync(message.Id, conversation.Id, bob.Id));
         var afterFirst = _store.Get(message.Id);
         Assert.Equal("read", afterFirst.Status);
         Assert.NotNull(afterFirst.ReadAt);
         Assert.Equal(new[] { bob.Id }, afterFirst.ViewedBy);
         Assert.Equal(1, afterFirst.ViewCount);
 
-        await Service.MarkMessageReadAsync(message.Id, bob.Id);
+        await Service.MarkMessageReadAsync(message.Id, conversation.Id, bob.Id);
         var afterSecond = _store.Get(message.Id);
         Assert.Equal(1, afterSecond.ViewCount);
         Assert.Equal(new[] { bob.Id }, afterSecond.ViewedBy);
@@ -271,7 +271,7 @@ public class MessageServiceCharacterizationTests
         var conversation = AddOneToOne(_db, alice, bob);
         var message = _store.Seed(NewMessage(conversation.Id, alice.Id));
 
-        Assert.True(await Service.MarkMessageReadAsync(message.Id, bob.Id));
+        Assert.NotNull(await Service.MarkMessageReadAsync(message.Id, conversation.Id, bob.Id));
 
         var stored = _store.Get(message.Id);
         Assert.Equal("sent", stored.Status);
@@ -288,7 +288,7 @@ public class MessageServiceCharacterizationTests
         var conversation = AddOneToOne(_db, alice, bob);
         var message = _store.Seed(NewMessage(conversation.Id, alice.Id));
 
-        Assert.True(await Service.MarkMessageReadAsync(message.Id, alice.Id));
+        Assert.NotNull(await Service.MarkMessageReadAsync(message.Id, conversation.Id, alice.Id));
 
         var stored = _store.Get(message.Id);
         Assert.Equal("sent", stored.Status);
@@ -297,7 +297,7 @@ public class MessageServiceCharacterizationTests
     }
 
     [Fact]
-    public async Task MarkMessageRead_ByNonMemberOrOnScheduledMessage_ReturnsFalseAndChangesNothing()
+    public async Task MarkMessageRead_ByNonMemberOrOnScheduledMessage_IsRefusedAndChangesNothing()
     {
         var alice = AddUser(_db, "Alice");
         var bob = AddUser(_db, "Bob");
@@ -308,8 +308,8 @@ public class MessageServiceCharacterizationTests
         scheduled.IsScheduled = true;
         _store.Seed(scheduled);
 
-        Assert.False(await Service.MarkMessageReadAsync(message.Id, mallory.Id));
-        Assert.False(await Service.MarkMessageReadAsync(scheduled.Id, bob.Id));
+        Assert.Null(await Service.MarkMessageReadAsync(message.Id, conversation.Id, mallory.Id));
+        Assert.Null(await Service.MarkMessageReadAsync(scheduled.Id, conversation.Id, bob.Id));
 
         Assert.Equal("sent", _store.Get(message.Id).Status);
         Assert.Empty(_store.Get(message.Id).ViewedBy!);
@@ -551,7 +551,7 @@ public class MessageServiceCharacterizationTests
         Assert.Equal(new[] { bob.Id }, _store.Get(dto.Id).Mentions);
     }
 
-    [Fact(Skip = "F-06: unread state of group messages is global, not per user (T3.4)")]
+    [Fact]
     public async Task GetUnreadMessages_InGroup_IsPerUser()
     {
         var owner = AddUser(_db, "Owner");
@@ -562,7 +562,7 @@ public class MessageServiceCharacterizationTests
         AddMember(_db, group, other);
         var message = _store.Seed(NewMessage(group.ConversationId, owner.Id));
 
-        await Service.MarkMessageReadAsync(message.Id, reader.Id);
+        await Service.MarkMessageReadAsync(message.Id, group.ConversationId, reader.Id);
 
         var unreadForOther = await Service.GetUnreadMessagesAsync(group.ConversationId, other.Id);
         Assert.Equal(message.Id, Assert.Single(unreadForOther).Id);

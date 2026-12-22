@@ -249,15 +249,19 @@ public class ChannelService : IChannelService
         return message;
     }
 
-    public async Task<bool> TrackViewAsync(Guid channelId, string postId, Guid currentUserId)
+    public async Task<ReadReceiptResult?> TrackViewAsync(Guid channelId, string postId, Guid currentUserId)
     {
         var isSubscribed = await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == channelId && uc.UserId == currentUserId);
-        if (!isSubscribed) return false;
+        if (!isSubscribed) return null;
 
         var isAdmin = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin"));
-        if (isAdmin) return false;
+        if (isAdmin) return null;
 
-        return await _messageService.TrackViewAsync(postId, currentUserId);
+        var conversationId = await _dbContext.Groups
+            .Where(g => g.Id == channelId)
+            .Select(g => g.ConversationId)
+            .FirstOrDefaultAsync();
+        return await _messageService.TrackViewAsync(postId, conversationId, currentUserId);
     }
 
     private IQueryable<Channel> BuildChannelQuery()

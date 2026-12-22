@@ -130,16 +130,12 @@ public class ChannelsController : ControllerBase
         var userId = GetUserId();
         if (userId == null) return Unauthorized();
 
-        var tracked = await _channelService.TrackViewAsync(id, postId, userId.Value);
-        if (tracked)
+        var receipt = await _channelService.TrackViewAsync(id, postId, userId.Value);
+        if (receipt is { ShouldBroadcast: true })
         {
-            var channel = await _channelService.GetChannelAsync(id, userId.Value);
-            if (channel != null)
-            {
-                await _hubContext.Clients.Group($"conversation:{channel.ConversationId}").SendAsync("PostViewed", new { ChannelId = id, PostId = postId, UserId = userId.Value });
-            }
+            await _hubContext.Clients.Group($"conversation:{receipt.ConversationId}").SendAsync("PostViewed", new { ChannelId = id, PostId = postId, UserId = userId.Value });
         }
-        return tracked ? Ok(new { message = "View tracked" }) : BadRequest(new { message = "Cannot track view" });
+        return receipt != null ? Ok(new { message = "View tracked" }) : BadRequest(new { message = "Cannot track view" });
     }
 
     private async Task NotifyUserAsync(Guid userId, string eventName, object payload)
