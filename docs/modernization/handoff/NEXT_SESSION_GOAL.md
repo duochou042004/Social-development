@@ -2,12 +2,12 @@ Continue the Social-development modernization as session 22. Work only from repo
 
 START
 1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2, and sections 4.1, 5.3, 7, 8 and 10 of docs/harness/CONTEXT_HANDOFF_AUDIT.md. Open other files only when a step needs them, by line range.
-2. The branch is in progress.json branch.working (base develop). Never reset, clean or overwrite.
-3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that the phase 1 pull request named in progress.json is merged into develop, and python3 -I .claude/hooks/test_handover_stop_check.py (21/21 recorded).
+2. Branch chore/context-handoff-validators (from develop 1f9230f, pushed, no PR yet) holds only the session 21 merge record. Never reset, clean or overwrite.
+3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 1f9230f (phase 1, PR 113) is in develop, and python3 -I .claude/hooks/test_handover_stop_check.py (21/21 recorded).
 4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Masked hidden files (.env.example, .bashrc) are not edits. Bash cannot write .claude/.
 
 GOAL
-1. CONTEXT-HANDOFF phase 2 (validators): the checks of audit section 5.3 with the two corrections of section 10. Copy the acceptance criteria of section 8 row 2 into progress.json currentTask, then plan, change, verify skill, independent QA, PR into develop, merge-pr.
+1. CONTEXT-HANDOFF phase 2 (validators): the checks of audit section 5.3 with the two corrections of section 10. The acceptance criteria and two small text fixes left by the phase 1 review are in progress.json currentTask. Plan, change, verify skill, independent QA, PR into develop, merge-pr.
    Phase 2 changes a script under .claude/ (D-26, D-37): write the new check_handover.py and its test outside .claude/, let the owner review and apply them, and run the test on the applied copy before QA. Do not write the script into .claude/ yourself.
 2. Then hand over. Phase 3 (records) is the next session; T3.6 (docs/modernization/ROADMAP.md) follows it.
 
@@ -26,4 +26,4 @@ Call get_usage before each phase, before QA and after each merge. At 250K finish
 
 DONE WHEN
 The phase 2 pull request is merged into develop with an independent QA accept and green CI, and progress.json nextTask names the next phase.
-Or: the unfinished state is committed and pushed, and check_handover.py exits 0.
+Or: the unfinished state is committed and pushed, check_handover.py exits 0, and the last handoffHistory entry in progress.json is from session 22.
