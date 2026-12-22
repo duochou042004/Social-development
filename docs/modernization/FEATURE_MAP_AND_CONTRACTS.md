@@ -22,7 +22,7 @@
 | Offline outgoing queue | Phase 2 | (client only) | `offlineQueue.ts`, `indexedDB.ts`, `useOfflineSync` | None | Partial; F-07 |
 | Browser notifications (Web Push + email fallback) | Phase 2-3 | `NotificationsController`, `PushNotificationService`, `WebPushSubscriptionService` | `browserNotifications.ts`, `service-worker.js`, `NotificationSettings` | Unit + integration + E2E | Working; channels F-17 |
 | Per-user conversation archive | Later work | `ConversationsController.Delete`, `AddConversationArchiving` migration | Sidebar | E2E | Working |
-| Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 |
+| Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 fixed (T3.3); F-34 |
 | Invite links | Phase 3 | `InviteController`, `GroupService` | `InviteJoinPage` | E2E partial | Working; max-use race unverified |
 | Pinned messages, mentions | Phase 3 | `GroupsController` pins, `ChatHub` mentions | `PinnedMessagesBanner` | E2E partial | Mentions member-only since T3.1 (F-04) |
 | Channels: discovery, subscribe, posts, views, scheduled posts | Phase 3 | `ChannelsController`, `ChannelService`, `ChannelPostSchedulerHostedService` | `ExploreChannelsModal`, `CreateChannelModal` | E2E (scheduled posts) | Working; F-16, F-17 |
@@ -113,7 +113,7 @@ Cross-store consistency boundaries are tabulated in `docs/ARCHITECTURE.md`.
 | `.github/copilot-instructions.md`: Clean Architecture + CQRS, feature-based frontend, Testcontainers | Layered single project, file-type frontend folders, EF InMemory tests | Not an error in code; `docs/ARCHITECTURE.md` already records the deviation. [ADR-0001](../adr/0001-incremental-modernization-not-rewrite.md) records the decision to keep the pragmatic structure |
 | `.github/copilot-instructions.md`: "do not create .md files unless asked" | This assessment was explicitly requested | Respected: docs created only under explicit request |
 | Requirement doc 3 line 314: channel posts push | Subscribers not targeted (F-17) | Fix after approval |
-| `docs/ARCHITECTURE.md` "Realtime message send" diagram | Forward paths differ (F-14); removed members stay in SignalR groups (F-05) | Added to ARCHITECTURE revalidation note |
+| `docs/ARCHITECTURE.md` "Realtime message send" diagram | Forward paths differ (F-14); removed members stayed in SignalR groups (F-05), fixed by T3.3 | Added to ARCHITECTURE revalidation note |
 | `web/README.md` | Generic Vite template | Replaced with application-specific content in this change |
 | `scripts/mongo-init.js` | Older index set than runtime | Keep; reconcile in a later task |
 | `docs/PROJECT_REVIEW.md` §7 "NuGet audit: no known vulnerable packages" | True on 2026-08-15, false on 2026-11-30 | Superseded-by note added |

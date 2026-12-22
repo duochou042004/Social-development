@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 14, 2026-12-22)
+## 2. Current state (session 15, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -156,6 +156,9 @@ Handover checklist:
   accept at `045546d` and `7e709fe`; CI green with the 8 two-node tests on Redis (292 passed / 9
   skipped; locally 284 / 17). Backlog PRESENCE-FAILED-CONNECT (a failed `OnConnectedAsync` leaves
   the user online). Context 263K after the merge, so the session handed over (D-21). Next: T3.3.
+- Session 15 (2026-12-22): handover record verified (284 / 17 in Debug). T3.3 implemented on
+  `fix/t3-3-signalr-group-eviction`: `ConversationGroupEvictor` (state in `progress.json`
+  `currentTask`). New finding F-34 (backlog PENDING-MEMBER-ACCESS).
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

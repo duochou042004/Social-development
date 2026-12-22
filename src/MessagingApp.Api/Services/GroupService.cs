@@ -10,12 +10,14 @@ public class GroupService : IGroupService
 {
     private readonly MessagingDbContext _dbContext;
     private readonly IMessageService _messageService;
+    private readonly ConversationGroupEvictor _evictor;
     private readonly ILogger<GroupService> _logger;
 
-    public GroupService(MessagingDbContext dbContext, IMessageService messageService, ILogger<GroupService> logger)
+    public GroupService(MessagingDbContext dbContext, IMessageService messageService, ConversationGroupEvictor evictor, ILogger<GroupService> logger)
     {
         _dbContext = dbContext;
         _messageService = messageService;
+        _evictor = evictor;
         _logger = logger;
     }
 
@@ -140,7 +142,7 @@ public class GroupService : IGroupService
         return await GetGroupAsync(groupId, currentUserId);
     }
 
-    public async Task<bool> DeleteGroupAsync(Guid groupId, Guid currentUserId)
+    public async Task<IReadOnlyCollection<Guid>?> DeleteGroupAsync(Guid groupId, Guid currentUserId)
     {
         var group = await _dbContext.Groups
             .Include(g => g.UserGroups)
@@ -148,16 +150,22 @@ public class GroupService : IGroupService
 
         if (group == null || group.OwnerId != currentUserId)
         {
-            return false;
+            return null;
         }
 
         group.IsDeleted = true;
         group.UpdatedAt = DateTime.UtcNow;
-        _dbContext.UserConversations.RemoveRange(_dbContext.UserConversations.Where(uc => uc.ConversationId == group.ConversationId));
+        // Channel subscribers have a conversation row but no UserGroup row.
+        var userConversations = await _dbContext.UserConversations.Where(uc => uc.ConversationId == group.ConversationId).ToListAsync();
+        var userIds = userConversations.Select(uc => uc.UserId)
+            .Union(group.UserGroups.Where(ug => !ug.IsBanned).Select(ug => ug.UserId))
+            .ToList();
+        _dbContext.UserConversations.RemoveRange(userConversations);
         await _dbContext.SaveChangesAsync();
+        await _evictor.EvictAsync(group.ConversationId, userIds);
 
         _logger.LogInformation("Group {GroupId} soft deleted by owner {UserId}", groupId, currentUserId);
-        return true;
+        return userIds;
     }
 
     public async Task<List<GroupMemberDto>> GetMembersAsync(Guid groupId, Guid currentUserId, int skip = 0, int limit = 50)
@@ -291,6 +299,7 @@ public class GroupService : IGroupService
         }
 
         await _dbContext.SaveChangesAsync();
+        await _evictor.EvictAsync(group.ConversationId, [userId]);
         if (!isSelfLeave)
         {
             await CreateSystemMessageAsync(group, currentUserId, "remove_member", $"{actorName} removed {targetName} from the group");
@@ -436,6 +445,7 @@ public class GroupService : IGroupService
         }
 
         await _dbContext.SaveChangesAsync();
+        await _evictor.EvictAsync(group.ConversationId, [userId]);
         var actorName = await GetUserDisplayNameAsync(currentUserId);
         var targetName = await GetUserDisplayNameAsync(userId);
         await CreateSystemMessageAsync(group, currentUserId, "ban", $"{actorName} banned {targetName}");
@@ -552,6 +562,8 @@ public class GroupService : IGroupService
 
         _dbContext.UserGroups.Remove(pending);
         await _dbContext.SaveChangesAsync();
+        // ChatHub.JoinGroup admits pending members, so they may be in the SignalR group.
+        await _evictor.EvictAsync(group.ConversationId, [userId]);
         return true;
     }
 

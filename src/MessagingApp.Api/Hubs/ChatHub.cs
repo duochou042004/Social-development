@@ -48,15 +48,21 @@ public class ChatHub : Hub
             _logger.LogInformation("User {UserId} connected with connectionId {ConnectionId}",
                 userId.Value, Context.ConnectionId);
 
-            var conversationIds = await _dbContext.UserConversations
+            var conversationIdsQuery = _dbContext.UserConversations
                 .AsNoTracking()
                 .Where(uc => uc.UserId == userId.Value)
-                .Select(uc => uc.ConversationId)
-                .ToListAsync();
+                .Select(uc => uc.ConversationId);
+            var conversationIds = await conversationIdsQuery.ToListAsync();
 
             foreach (var conversationId in conversationIds)
             {
                 await Groups.AddToGroupAsync(Context.ConnectionId, GetSignalRGroupName(conversationId));
+            }
+
+            // Access lost while joining: the eviction ran before the join (F-05).
+            foreach (var conversationId in conversationIds.Except(await conversationIdsQuery.ToListAsync()))
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, GetSignalRGroupName(conversationId));
             }
 
             // Re-deliver any messages this user has not yet been confirmed to
@@ -282,6 +288,30 @@ public class ChatHub : Hub
         }
 
         await Groups.AddToGroupAsync(Context.ConnectionId, GetSignalRGroupName(group.ConversationId));
+
+        // Access lost while joining: the eviction ran before the join (F-05). Same rule as
+        // GetGroupAsync, but not answered from entities this context already tracks.
+        var stillMember = false;
+        try
+        {
+            stillMember = await _dbContext.UserGroups.AnyAsync(ug =>
+                ug.GroupId == groupId && ug.UserId == userId.Value && !ug.IsBanned && !ug.Group.IsDeleted);
+        }
+        finally
+        {
+            // Also when the check itself fails.
+            if (!stillMember)
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, GetSignalRGroupName(group.ConversationId));
+            }
+        }
+
+        if (!stillMember)
+        {
+            await Clients.Caller.SendAsync("MessageError", "Cannot join group hub");
+            return;
+        }
+
         await Clients.Caller.SendAsync("JoinedGroup", groupId);
     }
 
@@ -887,5 +917,5 @@ public class ChatHub : Hub
         return null;
     }
 
-    private static string GetSignalRGroupName(Guid conversationId) => $"conversation:{conversationId}";
+    internal static string GetSignalRGroupName(Guid conversationId) => $"conversation:{conversationId}";
 }

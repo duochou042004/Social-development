@@ -16,6 +16,9 @@ public interface IConnectionRegistry
     Task<bool> RemoveConnectionAsync(Guid userId, string connectionId);
 
     Task<bool> IsOnlineAsync(Guid userId);
+
+    // The user's connection IDs on every node; may include connections of a crashed node.
+    Task<IReadOnlyCollection<string>> GetConnectionsAsync(Guid userId);
 }
 
 public class ConnectionRegistry : IConnectionRegistry
@@ -70,6 +73,14 @@ public class ConnectionRegistry : IConnectionRegistry
         }
     }
 
+    public string[] GetConnections(Guid userId)
+    {
+        lock (_lock)
+        {
+            return _connections.TryGetValue(userId, out var set) ? set.ToArray() : [];
+        }
+    }
+
     public Dictionary<Guid, string[]> Snapshot()
     {
         lock (_lock)
@@ -89,6 +100,9 @@ public class ConnectionRegistry : IConnectionRegistry
 
     Task<bool> IConnectionRegistry.IsOnlineAsync(Guid userId)
         => Task.FromResult(IsOnline(userId));
+
+    Task<IReadOnlyCollection<string>> IConnectionRegistry.GetConnectionsAsync(Guid userId)
+        => Task.FromResult<IReadOnlyCollection<string>>(GetConnections(userId));
 }
 
 // SignalR user id for Clients.User: the NameIdentifier claim (the user's Guid), written

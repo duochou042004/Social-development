@@ -13,12 +13,13 @@ namespace MessagingApp.Tests.Characterization;
 
 // Characterization tests for GroupService remove and ban (T1.3, F-21). EF InMemory
 // plus a mocked IMessageService that records system messages. Known defects are
-// skipped tests whose Skip text names the finding. Exception: the two F-05 tests
-// cannot pass by removing the Skip alone (see the comment above ConnectMemberAsync).
+// skipped tests whose Skip text names the finding.
 public class GroupServiceCharacterizationTests
 {
     private readonly MessagingDbContext _db = CreateContext();
     private readonly Mock<IMessageService> _messages = new();
+    private readonly ConnectionRegistry _registry = new();
+    private readonly RecordingGroupManager _signalRGroups = new();
     private readonly List<(Guid Actor, SystemMessage Request)> _systemMessages = new();
     private readonly User _owner;
     private readonly User _admin;
@@ -45,7 +46,10 @@ public class GroupServiceCharacterizationTests
 
     private sealed record SystemMessage(Guid ConversationId, string SystemMessageType, string Content);
 
-    private GroupService Service => new(_db, _messages.Object, NullLogger<GroupService>.Instance);
+    private ConversationGroupEvictor Evictor
+        => new(new RecordingHubContext(_signalRGroups), _registry, NullLogger<ConversationGroupEvictor>.Instance);
+
+    private GroupService Service => new(_db, _messages.Object, Evictor, NullLogger<GroupService>.Instance);
 
     private Task<UserGroup?> MembershipAsync(User user)
         => _db.UserGroups.AsNoTracking().FirstOrDefaultAsync(ug => ug.GroupId == _group.Id && ug.UserId == user.Id);
@@ -186,57 +190,148 @@ public class GroupServiceCharacterizationTests
         Assert.NotNull(await Service.GetGroupAsync(_group.Id, _member.Id));
     }
 
-    // ---- known defects (skipped; remove Skip when the finding is fixed) ----------
+    // ---- SignalR group membership (T3.3, F-05) -------------------------------------
 
-    // F-05 tests document the defect but do not yet tell it apart from a fix:
-    // GroupService has no SignalR dependency today, so the recording group manager
-    // they assert on is reachable only through the ChatHub instance below and they
-    // fail whatever GroupService does. T3.3 must rewire them to the seam it
-    // introduces (for example an injected IHubContext<ChatHub> or group manager
-    // passed to GroupService) before removing the Skip.
-    private async Task<(RecordingGroupManager Groups, string Connection)> ConnectMemberAsync()
+    private string GroupName => $"conversation:{_group.ConversationId}";
+
+    private ChatHub Hub(User user, string connection, IGroupService? groupService = null)
     {
-        var groups = new RecordingGroupManager();
-        var messages = new Mock<IMessageService>();
-        messages
+        _messages
             .Setup(m => m.GetPendingMessagesForUserAsync(It.IsAny<Guid>()))
             .ReturnsAsync(new List<MessageDto>());
-        var hub = new ChatHub(
-            messages.Object,
+        return new ChatHub(
+            _messages.Object,
             Mock.Of<IConversationService>(),
             Mock.Of<IUserService>(),
-            Mock.Of<IGroupService>(),
+            groupService ?? Mock.Of<IGroupService>(),
             _db,
-            new ConnectionRegistry(),
+            _registry,
             NullLogger<ChatHub>.Instance)
         {
-            Context = new FakeHubCallerContext("conn-mia", _member.Id),
-            Clients = new RecordingHubClients("conn-mia"),
-            Groups = groups,
+            Context = new FakeHubCallerContext(connection, user.Id),
+            Clients = new RecordingHubClients(connection),
+            Groups = _signalRGroups,
         };
-
-        await hub.OnConnectedAsync();
-        Assert.True(groups.Contains($"conversation:{_group.ConversationId}", "conn-mia"));
-        return (groups, "conn-mia");
     }
 
-    [Fact(Skip = "F-05: removal does not take the member's open connections out of the SignalR group (T3.3); rewire to the T3.3 SignalR seam before un-skipping")]
-    public async Task RemoveMember_TakesTheMembersOpenConnectionOutOfTheConversationGroup()
+    // Two connections of the member and one of another member, all in the group.
+    private async Task ConnectAsync()
     {
-        var (groups, connection) = await ConnectMemberAsync();
+        await Hub(_member, "mia-phone").OnConnectedAsync();
+        await Hub(_member, "mia-laptop").OnConnectedAsync();
+        await Hub(_other, "max").OnConnectedAsync();
+        Assert.True(InGroup("mia-phone") && InGroup("mia-laptop") && InGroup("max"));
+    }
+
+    private bool InGroup(string connection) => _signalRGroups.Contains(GroupName, connection);
+
+    private void AssertOnlyTheMemberWasEvicted()
+    {
+        Assert.False(InGroup("mia-phone"));
+        Assert.False(InGroup("mia-laptop"));
+        Assert.True(InGroup("max"));
+    }
+
+    [Fact]
+    public async Task RemoveMember_TakesTheMembersOpenConnectionsOutOfTheConversationGroup()
+    {
+        await ConnectAsync();
 
         Assert.True(await Service.RemoveMemberAsync(_group.Id, _owner.Id, _member.Id));
 
-        Assert.False(groups.Contains($"conversation:{_group.ConversationId}", connection));
+        AssertOnlyTheMemberWasEvicted();
     }
 
-    [Fact(Skip = "F-05: ban does not take the member's open connections out of the SignalR group (T3.3); rewire to the T3.3 SignalR seam before un-skipping")]
-    public async Task BanMember_TakesTheMembersOpenConnectionOutOfTheConversationGroup()
+    [Fact]
+    public async Task BanMember_TakesTheMembersOpenConnectionsOutOfTheConversationGroup()
     {
-        var (groups, connection) = await ConnectMemberAsync();
+        await ConnectAsync();
 
         Assert.True(await Service.BanMemberAsync(_group.Id, _owner.Id, _member.Id, new MuteGroupMemberRequest()));
 
-        Assert.False(groups.Contains($"conversation:{_group.ConversationId}", connection));
+        AssertOnlyTheMemberWasEvicted();
+    }
+
+    [Fact]
+    public async Task Leave_TakesTheMembersOpenConnectionsOutOfTheConversationGroup()
+    {
+        await ConnectAsync();
+
+        Assert.True(await Service.RemoveMemberAsync(_group.Id, _member.Id, _member.Id));
+
+        AssertOnlyTheMemberWasEvicted();
+    }
+
+    [Fact]
+    public async Task RefusedRemoval_KeepsTheConnectionsInTheGroup()
+    {
+        await ConnectAsync();
+
+        Assert.False(await Service.RemoveMemberAsync(_group.Id, _other.Id, _member.Id));
+        Assert.Null(await Service.DeleteGroupAsync(_group.Id, _admin.Id));
+
+        Assert.True(InGroup("mia-phone") && InGroup("mia-laptop") && InGroup("max"));
+    }
+
+    [Fact]
+    public async Task DeleteGroup_EvictsEveryoneAndReturnsTheUsersWhoLostAccess()
+    {
+        // Channel subscribers have a conversation row but no UserGroup row.
+        var subscriber = AddUser(_db, "Sam");
+        _db.UserConversations.Add(new UserConversation { UserId = subscriber.Id, ConversationId = _group.ConversationId });
+        await _db.SaveChangesAsync();
+        await ConnectAsync();
+        await Hub(subscriber, "sam").OnConnectedAsync();
+
+        var lostAccess = await Service.DeleteGroupAsync(_group.Id, _owner.Id);
+
+        Assert.Equal(
+            new[] { _owner, _admin, _member, _other, subscriber }.Select(u => u.Id).Order(),
+            lostAccess!.Order());
+        Assert.All(new[] { "mia-phone", "mia-laptop", "max", "sam" }, c => Assert.False(InGroup(c)));
+    }
+
+    [Fact]
+    public async Task RejectPendingMember_TakesTheirConnectionOutOfTheConversationGroup()
+    {
+        var pending = AddUser(_db, "Pia");
+        _db.UserGroups.Add(new UserGroup { GroupId = _group.Id, UserId = pending.Id, IsApproved = false });
+        await _db.SaveChangesAsync();
+        _registry.AddConnection(pending.Id, "pia");
+        await _signalRGroups.AddToGroupAsync("pia", GroupName);
+
+        Assert.True(await Service.RejectPendingMemberAsync(_group.Id, _owner.Id, pending.Id));
+
+        Assert.False(InGroup("pia"));
+    }
+
+    // The removal finds the connection before it has joined, so the hub must notice.
+    [Fact]
+    public async Task RemovalWhileConnecting_DoesNotLeaveTheConnectionInTheGroup()
+    {
+        _signalRGroups.BeforeNextAdd = () => Service.RemoveMemberAsync(_group.Id, _owner.Id, _member.Id);
+
+        await Hub(_member, "mia-phone").OnConnectedAsync();
+
+        Assert.False(InGroup("mia-phone"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task JoinGroup_KeepsTheConnectionOnlyWhenStillAMember(bool removedWhileJoining)
+    {
+        var hub = Hub(_member, "mia-phone", Service);
+        if (removedWhileJoining)
+        {
+            _signalRGroups.BeforeNextAdd = () => Service.RemoveMemberAsync(_group.Id, _owner.Id, _member.Id);
+        }
+
+        await hub.JoinGroup(_group.Id);
+
+        Assert.Equal(!removedWhileJoining, InGroup("mia-phone"));
+        Assert.Equal(
+            removedWhileJoining ? "MessageError" : "JoinedGroup",
+            Assert.Single(((RecordingHubClients)hub.Clients).Sends).Method);
     }
 }
