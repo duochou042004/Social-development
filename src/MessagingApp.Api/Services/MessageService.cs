@@ -331,10 +331,10 @@ public class MessageService : IMessageService
             if (conversation.Type == "Channel")
             {
                 return await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == group.Id && uc.UserId == userId)
-                    || await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned);
+                    || await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
             }
 
-            return await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned);
+            return await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
         }
 
         return await _dbContext.UserConversations.AnyAsync(uc => uc.ConversationId == conversationId && uc.UserId == userId);
@@ -366,7 +366,7 @@ public class MessageService : IMessageService
             return false;
         }
 
-        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == senderId && !ug.IsBanned);
+        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == senderId && !ug.IsBanned && ug.IsApproved);
         if (member == null)
         {
             return false;
@@ -1011,7 +1011,7 @@ public class MessageService : IMessageService
                 var now = DateTime.UtcNow;
                 var memberSettings = await _dbContext.UserGroups
                     .AsNoTracking()
-                    .Where(ug => ug.GroupId == group.Id && ug.UserId != message.SenderId && !ug.IsBanned)
+                    .Where(ug => ug.GroupId == group.Id && ug.UserId != message.SenderId && !ug.IsBanned && ug.IsApproved)
                     .Select(ug => new { ug.UserId, ug.NotificationLevel, ug.MutedUntil })
                     .ToListAsync();
 

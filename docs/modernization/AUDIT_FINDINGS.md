@@ -54,7 +54,7 @@
 | F-31 | High | Medium | Container | Web image base `nginx:1.27-alpine` is Alpine 3.21.3, end of support per trivy: 3 Critical / 74 High OS advisories (OpenSSL, curl, libxml2, musl, pcre2, zlib and others); API image (Debian 12, aspnet 8.0.34) has 1 Critical / 38 High, 6 with fixes available | **New** (session 2; extends F-18, R-20) |
 | F-32 | Low | High | Portability | Unqualified image names (`nginx:1.27-alpine` in `web/Dockerfile`; `mongo:7.0`, `redis:7.2-alpine`, `clamav/clamav:1.4` in `docker-compose.yml`) do not resolve under Podman without unqualified-search registries | **New** (session 2) |
 | F-33 | Low | High | CI supply chain | GitHub Actions referenced by mutable tags (8 uses in `ci.yml`), not commit SHAs | **New** (session 2) |
-| F-34 | High | High | Authorization | Group members waiting for approval pass the message-access and `JoinGroup` checks (`IsApproved` is not tested) | **New** (session 15) |
+| F-34 | High | High | Authorization | Group members waiting for approval pass the message-access and `JoinGroup` checks (`IsApproved` is not tested) | **New** (session 15); fixed (session 16) |
 
 No finding is rated Critical. F-01 and F-03 are the two items most likely to be rated
 Critical once the deployment shape is known (public exposure, proxy behavior).
@@ -491,6 +491,20 @@ its realtime broadcasts and probably send, before an administrator approves them
 
 **Fix**: require `IsApproved` in these checks, with tests for a pending member. Not part of T3.3;
 backlog PENDING-MEMBER-ACCESS.
+
+**Status (2026-12-22)**: fixed in PENDING-MEMBER-ACCESS (session 16; D-32). Tests confirmed the
+finding first: a pending member could read, react, send, be mentioned, get pushes, read the pins,
+join the SignalR group and be promoted or made owner. `IsApproved` is now required for all of
+these, for member counts, and for every action that depends on the Admin role. Two related paths were closed too:
+unbanning someone who was pending before the ban no longer creates a conversation row, and joining
+by invite answers a pending member with the preview data plus identifiers and basic group fields
+(no members or settings).
+Pending members can still withdraw the request, and can be approved, rejected, removed or banned.
+Residual, only for rows left from before the fix (backlog PENDING-LEGACY-ROWS): a pending member
+who was banned and unbanned has a conversation row, which alone still opens the conversation entry
+with its last message, message search, delivery of missed messages and the SignalR group on
+connect; and a pending member who was made owner keeps the owner actions (settings, roles,
+transfer, delete), which check only `Group.OwnerId`.
 
 ### Scanner results that add no new finding
 

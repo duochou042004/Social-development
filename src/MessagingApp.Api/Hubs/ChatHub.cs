@@ -295,7 +295,7 @@ public class ChatHub : Hub
         try
         {
             stillMember = await _dbContext.UserGroups.AnyAsync(ug =>
-                ug.GroupId == groupId && ug.UserId == userId.Value && !ug.IsBanned && !ug.Group.IsDeleted);
+                ug.GroupId == groupId && ug.UserId == userId.Value && !ug.IsBanned && ug.IsApproved && !ug.Group.IsDeleted);
         }
         finally
         {

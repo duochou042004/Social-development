@@ -170,6 +170,7 @@ export interface Group {
   settings?: GroupSettings;
   members: GroupMember[];
   pendingMemberCount?: number;
+  isPendingApproval?: boolean;
 }
 
 export interface CreateGroupRequest {
