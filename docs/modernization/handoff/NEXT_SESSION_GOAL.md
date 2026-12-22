@@ -16,7 +16,7 @@ OPEN OWNER DECISIONS
 - Backlog CHANNEL-BAN-SUBSCRIPTION (a banned channel subscriber can still read), SCHEDULED-POST-AFTER-BAN and PENDING-LEGACY-ROWS: the owner may order them first; without an answer continue with T3.5.
 
 GUARDRAILS
-- Gates G0, G1 and G2 approved; Phase 3 tasks only until G3. No feature work, no schema change beyond ADR-0003, one concern per PR (SWASHBUCKLE-10, xunit v3 and Test SDK 18 are separate). Preserve contracts in docs/modernization/FEATURE_MAP_AND_CONTRACTS.md.
+- Gates G0, G1 and G2 approved; Phase 3 tasks only until G3. No feature work, no schema or index change without the owner, one concern per PR (SWASHBUCKLE-10, xunit v3 and Test SDK 18 are separate). Preserve contracts in docs/modernization/FEATURE_MAP_AND_CONTRACTS.md.
 - No destructive DB/migration/volume commands. Never print secret values; never read SIXLABORS_LICENSE_KEY. Never fetch the F-29 commit contents.
 - Never claim an unrun check passed. No emoji (repository rule).
 - No GitHub/GitLab issues, comments, pipelines or PRs into main without explicit owner approval.
