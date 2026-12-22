@@ -5,16 +5,16 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100) and T3.3 (PR 102, a3ec4e1) merged; next T3.4",
+    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102) and PENDING-MEMBER-ACCESS (PR 104, f8e5076) merged; next T3.4",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/f34-pending-member-access",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "a8863be",
+    "baseCommit": "f8e5076",
     "committed": true,
-    "note": "PENDING-MEMBER-ACCESS (F-34)",
+    "note": "Session 16 merge record and handover on chore/record-pr-104-merge; after its merge the work continues on develop (branch.working)",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-34"
     ],
-    "status": "QA accept at 2c28687; corrections applied, waiting for the re-check",
+    "status": "done 2026-12-22: PR 104 merged (f8e5076) after QA accept at 2c28687 and 8b1b644 (verdicts in evidence.session16.independentQA) and green CI on e9459bb",
     "plan": "Spec: AUDIT_FINDINGS F-34, D-32. (1) Tests first with a UserGroup row that has IsApproved = false. (2) Require IsApproved in MessageService (access, send, push recipients), GroupPermissions, GroupService (IsActiveMember, all actors, role change and ownership targets, pins, notification level), ConversationService and ChannelService (role, member count, post), and the ChatHub.JoinGroup re-check. (3) JoinByInviteAsync answers a pending member with a reduced GroupDto (additive isPendingApproval, no members or settings), so the request still succeeds; the invite page shows that the request was sent instead of opening a chat that answers 403. (4) UnbanMemberAsync gives no conversation row to a member who is still pending. Out of scope: CHANNEL-SUBSCRIBER-JOIN, T3.4, schema, packages. Rollback: revert the PR; no data or schema change.",
     "acceptanceCriteria": [
       "Tests reproduce F-34 with IsApproved = false: they fail without the fix and pass with it",
@@ -81,6 +81,12 @@
         "date": "2026-12-22",
         "result": "pass",
         "detail": "318 passed / 17 skipped / 0 failed"
+      },
+      {
+        "cmd": "merge-pr PR 104 (fix/f34-pending-member-access)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on e9459bb (runs 51026612239 and 51026593834; backend job 157539753711: 333 passed / 7 skipped / 340 total), behind_by 0, mergeStateStatus CLEAN, verdict_only.py 8b1b644 e9459bb PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #104 into develop (merge commit f8e5076, 2026-12-22T09:55:26Z, https://github.com/duochou042004/Social-development/pull/104). Deleted branch fix/f34-pending-member-access on origin and locally; working copy on develop at f8e5076. get_usage after the merge: context 310,366 tokens"
       }
     ],
     "selfCheck": "Behavior changes beyond the refusals: member counts in the invite preview and conversation list no longer include pending members; someone who withdraws a request no longer posts 'left the group'; when a request is stored, ConversationAdded and MemberAdded still go to the SignalR group, but no longer a second time to the first 20 members, because the reduced answer lists no members. Muting a pending member is still possible (it only restricts). Residual for rows from before the fix (backlog PENDING-LEGACY-ROWS): a conversation row created by unbanning a pending member still opens the conversation entry, search, missed messages and the SignalR group on connect; a pending member already made owner keeps the owner actions. A channel subscriber who also has a pending row and is banned then unbanned no longer gets the conversation row back (very rare)."
@@ -348,6 +354,17 @@
         "src/MessagingApp.Api/Services/ConversationGroupEvictor.cs",
         "tests/MessagingApp.Tests/ConversationGroupEvictorTests.cs",
         "tests/MessagingApp.Tests/Integration/GroupEvictionIntegrationTests.cs"
+      ]
+    },
+    {
+      "id": "PENDING-MEMBER-ACCESS",
+      "date": "2026-12-22",
+      "summary": "PR 104 (f8e5076), F-34: a member waiting for approval no longer reads, sends, gets pushes, joins the SignalR group, acts as administrator or can be promoted or made owner; joining by invite still answers 200 with a reduced group (additive isPendingApproval) and the invite page says the request was sent. CI 333 passed / 7 skipped; local Debug 318 / 17.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/PendingMemberAccessTests.cs",
+        "tests/MessagingApp.Tests/Integration/PendingMemberJoinIntegrationTests.cs"
       ]
     }
   ],
@@ -3048,7 +3065,7 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100) and T3.3 (PR 102, a3ec4e1) done; next T3.4"
+      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102) and F-34 (PR 104, f8e5076) done; next T3.4"
     }
   ],
   "nextTask": {
@@ -3057,7 +3074,7 @@
     "spec": "docs/modernization/ROADMAP.md T3.4, docs/modernization/AUDIT_FINDINGS.md F-06, docs/DEVELOPMENT_PLAN.md S2 (four acceptance criteria)",
     "precondition": "T1.3 merged. Two skipped F-06 tests are ready to un-skip: ChatHubCharacterizationTests (MessageRead_WhenTheReadIsRejected_BroadcastsNothing) and MessageServiceCharacterizationTests (GetUnreadMessages_InGroup_IsPerUser). No schema change without the owner"
   },
-  "handoff": "Session 15 verified the handover (284/17) and did T3.3 (F-05, PR 102, a3ec4e1; QA reject then accept; CI green with two-node eviction tests on Redis). It found F-34 (High, members waiting for approval already have access; backlog PENDING-MEMBER-ACCESS, order for the owner to decide). Context was 273K after the merge, so the session handed over (D-21). Next: T3.4.",
+  "handoff": "Session 16 verified the handover (302/17) and fixed F-34 before T3.4 by owner decision (D-32; PR 104, f8e5076; QA accept twice, CI green). New backlog: UNBAN-BY-BANNED-ADMIN (confirmed by a QA probe), PENDING-LEGACY-ROWS, APPROVAL-NOTICE. Context was 310K after the merge, so the session handed over (D-21). Next: T3.4.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3130,7 +3147,7 @@
     {
       "id": "PENDING-MEMBER-ACCESS",
       "note": "F-34 (High), found during T3.3: MessageService access and send checks and GroupService.IsActiveMember (GetGroupAsync, ChatHub.JoinGroup) do not test IsApproved, so a member waiting for approval can already read the group. From code reading; write a failing test first. Fix: require IsApproved in these checks. Existed before T3.3",
-      "status": "in progress (session 16, before T3.4 by owner decision D-32)"
+      "status": "done 2026-12-22: PR 104 (f8e5076)"
     },
     {
       "id": "CHANNEL-SUBSCRIBER-JOIN",
@@ -3238,12 +3255,17 @@
       "date": "2026-12-22",
       "from": "session 15",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 16",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 272755,
+    "tokensUsed": 310366,
     "date": "2026-12-22",
-    "session": "session 15",
-    "note": "get_usage after the PR 102 merge; over 250K, so handover follows in the same record PR"
+    "session": "session 16",
+    "note": "get_usage after the PR 104 merge; over 300K, so no new task and handover in the same record PR"
   }
 }
