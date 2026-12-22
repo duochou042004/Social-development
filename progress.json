@@ -73,6 +73,12 @@
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "needs SIXLABORS_LICENSE_KEY (D-26); taken from the CI backend job"
+      },
+      {
+        "cmd": "GitHub CI run 51016627019 (push, a9716c9)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Backend (Release build with the CI key, Redis 7.2 service), Frontend, E2E and Report gates green. Backend job log 157505973819: 290 passed / 9 skipped / 299 total, all 8 RedisConnectionRegistryTwoNodeTests ran and passed"
       }
     ],
     "selfCheck": "S4 criterion 3 met: both nodes return the same IsOnline and SkippedOnline for a user connected to one of them (CI). Criterion 4 met: crashed-node expiry and stale member cleanup tested (CI); connection ordering covered since T3.2 and across nodes here. Without Redis the registration is still ConnectionRegistry (tested). No schema, contract, package or frontend change. Known limits: a crashed node's users stay 'online' for up to 90 s; a hub connection whose OnConnectedAsync throws is never removed (existed before, backlog PRESENCE-FAILED-CONNECT); the GitLab backend job has no Redis, so the two-node tests are skipped there."
