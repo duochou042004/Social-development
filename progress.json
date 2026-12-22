@@ -2707,6 +2707,18 @@
           "scope": "none",
           "corrections": "2 non-blocking wording fixes in HANDOFF.md section 2 (applied, re-checked in pass 2)",
           "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure, owner decision D-32 (relayed)"
+        },
+        {
+          "task": "PR104-MERGE-RECORD",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "4bbbeaacaf685a60eed3cbabfca47740097316eb",
+          "result": "accept",
+          "reRun": "diff 5cf2245..4bbbeaa; check_handover 5 PASS + expected branch.working FAIL; prompt 3843 bytes",
+          "criteria": "all 5 verified",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure, owner decision D-32 (relayed)"
         }
       ]
     }
