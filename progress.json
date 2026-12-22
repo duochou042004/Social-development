@@ -73,9 +73,21 @@
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "needs SIXLABORS_LICENSE_KEY (D-26); taken from the CI backend job"
+      },
+      {
+        "cmd": "GitHub CI run 51021458568 (push, ca313be)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Backend (Release build with the CI key, Redis 7.2), Frontend, E2E and Report gates green. Backend job 157522243941: 317 passed / 7 skipped / 324 total; all 6 two-node eviction cases and GetConnections_ListsTheConnectionsOfEveryNode ran and passed"
+      },
+      {
+        "cmd": "corrections after QA pass 1: dotnet test tests/MessagingApp.Tests -c Debug (same variables and flags as above)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "302 passed / 17 skipped / 0 failed; leave now asserts GroupRemoved"
       }
     ],
-    "selfCheck": "Remove, ban, leave, unsubscribe and delete each stop broadcasts to both of the user's live connections, and the user still gets GroupRemoved or GroupDeleted (leave sends no such event, as before). GroupDeleted now arrives once instead of twice for group members; same event name and payload. No schema, package or frontend change. Known limits: while Redis is unavailable only connections on the handling node are evicted; a removal can take up to 5 s longer when a crashed node's connections are still listed (at most about 90 s after the crash)."
+    "selfCheck": "Remove, ban, leave, unsubscribe and delete each stop broadcasts to both of the user's live connections, and the user still gets GroupRemoved or GroupDeleted (leave sends GroupRemoved, as before). GroupDeleted now arrives once instead of twice for group members; same event name and payload. No schema, package or frontend change. Known limits: while Redis is unavailable only connections on the handling node are evicted; a removal can take up to 5 s longer when a crashed node's connections are still listed (at most about 90 s after the crash). A subscriber who unsubscribes and subscribes again without reconnecting used to keep live posts and now gets them only after a reconnect, like a first-time subscriber (backlog CHANNEL-SUBSCRIBER-JOIN). With a slow Redis the connection lookup adds its command timeout to the 5 s."
   },
   "completed": [
     {
@@ -2584,7 +2596,20 @@
       }
     },
     "session15": {
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "T3.3",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "ca313be1ccaeac7f66b51b9186684634882223e6",
+          "result": "reject",
+          "reRun": "dotnet test Debug 302 passed / 17 skipped; vulnerable listing clean; check_handover 5 PASS; mutation runs on a copy: disabling each eviction call or hub re-check fails 1 to 4 tests, evictor finding nothing fails 13; probe: a leaver receives GroupRemoved",
+          "criteria": "1 to 5 verified (across nodes not verifiable without Redis); 6 failed: false selfCheck claim about leave",
+          "scope": "none",
+          "corrections": "1 blocking: leave does send GroupRemoved, fix the test cases and selfCheck (applied); 2 resubscribe in one session loses live posts until reconnect (recorded, backlog CHANNEL-SUBSCRIBER-JOIN); 3 JoinGroup keeps the connection when the re-check throws (applied); 4 lookup time outside AckTimeout (documented); 5 fixed pause in the live test (applied)",
+          "notVerifiedByQA": "two-node and Redis tests; Release build; GitHub CI; frontend checks"
+        }
+      ]
     }
   },
   "blockers": [
@@ -3029,6 +3054,11 @@
     {
       "id": "PENDING-MEMBER-ACCESS",
       "note": "F-34 (High), found during T3.3: MessageService access and send checks and GroupService.IsActiveMember (GetGroupAsync, ChatHub.JoinGroup) do not test IsApproved, so a member waiting for approval can already read the group. From code reading; write a failing test first. Fix: require IsApproved in these checks. Existed before T3.3",
+      "status": "open"
+    },
+    {
+      "id": "CHANNEL-SUBSCRIBER-JOIN",
+      "note": "ChatHub.JoinGroup uses GetGroupAsync, which needs a UserGroup row; channel subscribers have none, so JoinGroup is refused and they get live posts only from the next connect. Since T3.3 this also applies to unsubscribe then subscribe in one session (QA pass 1, from code reading). Fix: let JoinGroup admit channel subscribers, with a hub test; see T3.10 / F-17",
       "status": "open"
     }
   ],

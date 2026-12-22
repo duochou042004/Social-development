@@ -25,6 +25,7 @@ public sealed class ConversationGroupEvictor
 
     // The Redis backplane waits 30 s for the node that holds a connection to acknowledge.
     // A crashed node never does, so stop waiting earlier; the request is already published.
+    // Looking up the connections is bounded separately, by the Redis command timeout.
     public TimeSpan AckTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
     // Never throws: the membership change is already committed and must be reported as done.

@@ -324,7 +324,9 @@ Facts confirmed in code that refine the sections above:
   unsubscribe and group delete are committed, `ConversationGroupEvictor` takes all of the user's
   connections on every node out of the group (IDs from `IConnectionRegistry`). It is best effort:
   a failure is logged and does not undo the membership change. While Redis is unavailable, only
-  connections on the node that handles the request are evicted.
+  connections on the node that handles the request are evicted. A channel subscriber who
+  unsubscribes and subscribes again gets live posts only after reconnecting, like a new
+  subscriber: `JoinGroup` does not admit channel subscribers.
 - **Three forward paths.** REST `POST /api/messages/{id}/forward` creates messages without
   realtime fan-out or unread updates; hub `ForwardMessage` reuses `SendMessage`; hub
   `ForwardMessages` uses a separate delivery helper that increments unread only for online

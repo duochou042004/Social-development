@@ -291,10 +291,23 @@ public class ChatHub : Hub
 
         // Access lost while joining: the eviction ran before the join (F-05). Same rule as
         // GetGroupAsync, but not answered from entities this context already tracks.
-        if (!await _dbContext.UserGroups.AnyAsync(ug =>
-                ug.GroupId == groupId && ug.UserId == userId.Value && !ug.IsBanned && !ug.Group.IsDeleted))
+        var stillMember = false;
+        try
         {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, GetSignalRGroupName(group.ConversationId));
+            stillMember = await _dbContext.UserGroups.AnyAsync(ug =>
+                ug.GroupId == groupId && ug.UserId == userId.Value && !ug.IsBanned && !ug.Group.IsDeleted);
+        }
+        finally
+        {
+            // Also when the check itself fails.
+            if (!stillMember)
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, GetSignalRGroupName(group.ConversationId));
+            }
+        }
+
+        if (!stillMember)
+        {
             await Clients.Caller.SendAsync("MessageError", "Cannot join group hub");
             return;
         }

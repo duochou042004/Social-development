@@ -34,11 +34,11 @@ public class GroupEvictionIntegrationTests
     [Theory]
     [InlineData("remove", "GroupRemoved")]
     [InlineData("ban", "GroupRemoved")]
-    [InlineData("leave", null)]
+    [InlineData("leave", "GroupRemoved")]
     [InlineData("unsubscribe", "GroupRemoved")]
     [InlineData("delete", "GroupDeleted")]
     [InlineData("delete-channel", "GroupDeleted")]
-    public async Task LosingAccess_StopsBroadcastsToEveryConnection(string action, string? notice)
+    public async Task LosingAccess_StopsBroadcastsToEveryConnection(string action, string notice)
     {
         await using var node = Node(redis: "");
         await RunAsync(node, node, action, notice);
@@ -48,11 +48,11 @@ public class GroupEvictionIntegrationTests
     [RedisTheory]
     [InlineData("remove", "GroupRemoved")]
     [InlineData("ban", "GroupRemoved")]
-    [InlineData("leave", null)]
+    [InlineData("leave", "GroupRemoved")]
     [InlineData("unsubscribe", "GroupRemoved")]
     [InlineData("delete", "GroupDeleted")]
     [InlineData("delete-channel", "GroupDeleted")]
-    public async Task LosingAccess_StopsBroadcastsOnEveryNode(string action, string? notice)
+    public async Task LosingAccess_StopsBroadcastsOnEveryNode(string action, string notice)
     {
         await using var nodeA = Node(RedisFactAttribute.ConnectionString!);
         await using var nodeB = Node(RedisFactAttribute.ConnectionString!);
@@ -60,7 +60,7 @@ public class GroupEvictionIntegrationTests
     }
 
     private async Task RunAsync(
-        WebApplicationFactory<Program> nodeA, WebApplicationFactory<Program> nodeB, string action, string? notice)
+        WebApplicationFactory<Program> nodeA, WebApplicationFactory<Program> nodeB, string action, string notice)
     {
         using var ownerClient = nodeA.CreateClient();
         using var memberClient = nodeA.CreateClient();
@@ -93,9 +93,14 @@ public class GroupEvictionIntegrationTests
         Assert.True(response.IsSuccessStatusCode, $"{action}: {response.StatusCode}");
 
         // "Fence" is addressed to the users, so it arrives whether or not they are in the
-        // group. The pause lets group and user messages, which use separate backplane
-        // channels, settle in order.
+        // group. Group and user messages use separate backplane channels, so wait for the
+        // owner to get "Secret" (nobody is left after a delete) and give a leak time to show.
         await hub.Clients.Group(groupName).SendAsync("Secret");
+        if (!action.StartsWith("delete"))
+        {
+            await ownerSocket.ReadUntilAsync("Secret");
+        }
+
         await Task.Delay(200);
         await hub.Clients.Users(owner.UserId.ToString(), member.UserId.ToString()).SendAsync("Fence");
 
@@ -103,14 +108,11 @@ public class GroupEvictionIntegrationTests
         {
             var received = await socket.ReadUntilAsync("Fence");
             Assert.DoesNotContain("Secret", received);
-            if (notice != null)
-            {
-                Assert.Single(received, notice);
-            }
+            Assert.Single(received, notice);
         }
 
         var ownerReceived = await ownerSocket.ReadUntilAsync("Fence");
-        Assert.Equal(!action.StartsWith("delete"), ownerReceived.Contains("Secret"));
+        Assert.DoesNotContain("Secret", ownerReceived);
     }
 
     private WebApplicationFactory<Program> Node(string redis)
