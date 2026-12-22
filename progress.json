@@ -606,7 +606,7 @@
     "spec": "docs/modernization/ROADMAP.md row T3.6; docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26",
     "precondition": "T3.6 part (a) merged (PR 116, 44a6d77)"
   },
-  "handoff": "Session 24 merged T3.6 part (a) (PR 116, 44a6d77): OTP attempt budget, resend cooldown and trusted proxies. The owner decided to remove verify-otp (D-40): that is part (d), next, on fix/t3-6-remove-verify-otp. Then parts (b) and (c). The owner still has to confirm the values and the residual in D-39.",
+  "handoff": "Session 24 merged T3.6 part (a) (PR 116, 44a6d77): OTP attempt budget, resend cooldown and trusted proxies. The owner decided to remove verify-otp (D-40): that is part (d), next, on fix/t3-6-remove-verify-otp. Then parts (b) and (c). The owner accepted the values and residual risks of D-39.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",

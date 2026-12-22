@@ -13,7 +13,6 @@ GOAL
 4. Start another part only if the budget check allows it; otherwise hand over.
 
 OPEN OWNER DECISIONS
-- D-39: confirm 5 attempts per code, the 60 s cooldown and the accepted residual.
 - K-17 (media volume or S3) before the first .NET 10 deployment.
 - Audit phase 4 (warning hook): decide after the effect of phases 1 to 3 is measured.
 - Backlog order: SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE, SESSION-USER-MISMATCH, NPM-SEMVER-2026-12.
