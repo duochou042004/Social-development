@@ -32,7 +32,7 @@
       "C-09"
     ],
     "phase": "in-progress",
-    "status": "phase 3: records and text done and verified; script corrections 3 to 5 wait for the owner to apply them (staged in staged-handover-scripts/, not committed)",
+    "status": "phase 3 complete by the author, waiting for independent QA",
     "plan": [
       "Move evidence of sessions 1 to 21 unchanged to docs/history/evidence/session-<n>.json; closed tasks, backlog, risks and blockers, the completed list and the outdated environment block to docs/history/progress-archive.json",
       "Move the HANDOFF.md session log and old sections 3 and 4 to docs/history/SESSION_LOG.md; HANDOFF.md keeps the last two entries and one list of facts and working notes that still hold",
@@ -48,9 +48,9 @@
       "Phase 2 review, correction 2: docs/harness/README.md section 8 lists the checker's limits (phase is self-declared, field content is not judged, test results are not proved)",
       "Phase 2 review, corrections 3 to 5 (script, owner applies): CRLF normalised before the GOAL check, with a test; branch.uncommitted null gives a FAIL line; the session message names the form 'session <N>'"
     ],
-    "nextStep": "Owner applies the staged check_handover.py and test_check_handover.py to .claude/skills/handover/scripts/; then run test_check_handover.py there (32/32) and start independent QA",
+    "nextStep": "Independent QA by the verifier on the head of chore/context-handoff-records, then the pull request into develop",
     "evidence": [],
-    "selfCheck": "in progress"
+    "selfCheck": "all five criteria met by the author's checks; scripts applied by the owner; no product code changed"
   },
   "completed": [
     {
@@ -236,6 +236,18 @@
           "date": "2026-12-22",
           "result": "not-run",
           "detail": "no Six Labors key for agents (D-22); take it from CI"
+        },
+        {
+          "cmd": "cmp of the applied scripts with the staged copies",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "both identical; applied by the owner; staged copies then removed"
+        },
+        {
+          "cmd": "python3 -I .claude/skills/handover/scripts/test_check_handover.py",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "32/32 on the applied copy"
         }
       ],
       "independentQA": [],
