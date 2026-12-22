@@ -18,8 +18,8 @@ GUARDRAILS
 - No GitHub/GitLab issues, comments, pipelines or PRs into main without explicit owner approval.
 
 HANDOVER
-Check usage regularly during the task loop, not only after a merge. At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
+Read context use at the points named in .claude/skills/handover/SKILL.md and do its budget check before a task loop. At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete.
 
 DONE WHEN
 <Only results that a command or a pull request can show, by task ID, for example "PR for <task> merged into develop with green CI and an independent QA accept; progress.json nextTask names <task>". No instructions, no reading steps.>
-Or: the unfinished state is committed and pushed, and check_handover.py exits 0.
+Or: the unfinished state is committed and pushed, check_handover.py exits 0, and the last handoffHistory entry in progress.json is from session <N>.

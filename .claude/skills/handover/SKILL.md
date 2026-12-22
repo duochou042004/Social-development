@@ -14,15 +14,23 @@ the handover record before starting new work.
 
 | Situation (1M context window) | Action |
 | --- | --- |
-| < 250K and work continues | Normal work. After each merge-pr, call `get_usage` and record `context.tokensUsed` in the merge evidence. |
+| < 250K and work continues | Normal work; read and record context use at the points below. |
 | 250K to 300K | Finish the current task loop, then hand over; start no new task loop. |
 | 300K soft limit | Start no new task. Finish or park the current step, then run this skill. |
 | 400K hard limit | Handover must already be complete. Do no further work. |
 | Owner declines or pauses the next task ("not now", "stop", "later"), or the session ends with no task in progress | Run this skill in the same turn, before the final reply. |
 
-Check usage regularly during a task loop, not only after a merge. Measure it with the session usage
-tool when available (`get_usage`, field `context.tokensUsed`); otherwise estimate from tool output volume and hand over early when
-unsure. Also run this skill when the owner asks to stop.
+**Readings (D-38).** Read context use at session start, before each task loop, before QA, after each
+merge and at handover, and in between when a loop runs long. Use the session usage tool when
+available (`get_usage`, field `context.tokensUsed`); otherwise estimate from tool output volume and
+hand over early when unsure. Record the latest reading in `progress.json` `context` (`tokensUsed`,
+`date`, `session` as "session <N>"), and the one after a merge also in the merge evidence.
+
+**Budget check before a loop (D-38).** Start a task loop only if `tokensUsed` plus the expected cost
+of the loop stays at or below 300K. The first expected value is 110K; correct it from recorded
+readings. Otherwise split the task or hand over.
+
+Also run this skill when the owner asks to stop.
 
 Enforcement (D-21): the `Stop` hook `.claude/hooks/handover_stop_check.py` blocks ending a turn
 once, with the reason, when the GOAL section of `NEXT_SESSION_GOAL.md` does not name
@@ -43,12 +51,17 @@ the session summary.
 1. **Freeze the working tree.** Run `git status --porcelain`, `git branch --show-current`,
    `git log --oneline -5`. Do not reset, clean, stash or discard anything. Commit and push
    your own work on the topic branch (D-19); every path left uncommitted must be listed in `progress.json` `branch.uncommitted` (directories may be listed once with a trailing `/`).
+   Work that was not verified is recorded as such: in `currentTask.status` and as `not-run`
+   evidence with the reason, never as done.
    Stop any background processes and containers this session started; list any you keep.
 2. **Update `progress.json`** (valid JSON, absolute dates): `updated`, `phase`, `currentTask`
    (status and where it stopped), task/backlog statuses, `evidence` (each command with result;
    "not-run" with reason; independent QA verdicts), `blockers`, `decisions`, `risks`,
-   `nextTask`, `handoff` (two or three sentences), and append to `handoffHistory`
-   (`date`, `from`, `prompt`).
+   `nextTask`, `handoff` (two or three sentences), `context` (see Readings), and append to
+   `handoffHistory` (`date`, `from` as "session <N>", `prompt`).
+   `currentTask.phase` is `not-started`, `in-progress` (from the first change until the merge) or
+   `done`; `status` stays free text. A task in progress needs `plan`, `acceptanceCriteria` and
+   `nextStep` (one concrete action and its file).
 3. **Update `docs/modernization/HANDOFF.md`**: section 2 (current state, verified environment)
    and section 3 (backlog) must match reality; mark finished items with their evidence location.
 4. **Write the goal prompt** to `docs/modernization/handoff/NEXT_SESSION_GOAL.md` from
@@ -75,8 +88,13 @@ the session summary.
    spaces and non-ASCII paths handled; sandbox-masked hidden files ignored, so a change to a
    masked file such as `.env.example` is not visible from inside the sandbox; text after ` (` in
    an entry is a comment), that `branch.committed: true` comes with a clean tree, and that
-   `branch.working` is the current branch. Fix every FAIL and re-run until it exits 0. Treat WARN
-   as something to fix unless there is a stated reason.
+   `branch.working` is the current branch. It also checks that `branch.baseCommit` is an existing
+   ancestor of HEAD, that GOAL names `nextTask.id`, the `currentTask.phase` rule of step 2, and
+   that `context.tokensUsed` exists and has the session number of the last `handoffHistory` entry.
+   A reading exactly one session newer is a WARN: normal while a session works, but at handover it
+   means the `handoffHistory` entry is missing. Above 300K is a WARN too. The script cannot prove
+   test results. Fix every FAIL and re-run until it exits 0. Treat WARN as something to fix unless
+   there is a stated reason. Tests: `test_check_handover.py` beside the script.
 6. **Report to the owner**: the prompt path, its length, the checker output, what is uncommitted,
    and the decisions waiting for them. The next session starts from that prompt in this same
    checkout (uncommitted work does not exist in a fresh worktree), or on a new device in a fresh

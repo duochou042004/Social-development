@@ -14,7 +14,7 @@
     "base": "develop",
     "baseCommit": "1f9230f",
     "committed": true,
-    "note": "Session 21 merge record and handover only; phase 2 continues here. fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
+    "note": "Session 21 merge record plus phase 2 of CONTEXT-HANDOFF (session 22). fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
     "uncommitted": []
   },
   "currentTask": {
@@ -31,8 +31,8 @@
       "C-08",
       "C-09"
     ],
-    "status": "phase 2 not started; phase 1 merged (PR 113, 1f9230f)",
-    "plan": "To be written by session 22 before the first change. Known limits: the new check_handover.py and its test are written outside .claude/, the owner reviews and applies them (D-26, D-37); text files under .claude/skills may be edited by the agent",
+    "status": "phase 2 in progress (session 22): text rules written, validator and test staged; the owner has not applied them yet, no QA yet",
+    "plan": "Files: check_handover.py and new test_check_handover.py under .claude/skills/handover/scripts/ (staged in docs/harness/staged/, applied by the owner, staged copies then removed); handover SKILL.md and template.md; one-line pointers in merge-pr and verify skills only if needed; progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md. Design: currentTask.phase is not-started, in-progress or done; in-progress needs plan, acceptanceCriteria, nextStep and handoff. baseCommit must be a hex SHA that exists and is an ancestor of HEAD. The prompt GOAL must name nextTask.id (same rule as the Stop hook). context.session number equals the last handoffHistory number: PASS; exactly one higher (running session recorded a reading before its handover): WARN; anything else: FAIL. tokensUsed missing: FAIL, above 300000: WARN. Tests: scenarios S0, S1, S2, S3 (SHA), S4, S5, S6, S8 and the boundary cases in throwaway repositories. Rollback: revert the pull request",
     "acceptanceCriteria": [
       "Audit section 8 row 2, scenarios of section 4.1: S1, S3 (SHA) and S4 fail, S2 warns, S0 passes",
       "The checks of section 5.3 with corrections 2 and 3 of section 10: currentTask.phase has fixed values and nextStep exists; session numbers are compared; a reading recorded before the handover is a defined case",
@@ -40,8 +40,29 @@
       "Phase 1 review, pass 2, correction 2: step 1 of the handover skill says that unverified work is recorded as such",
       "D-38, audit section 6: the handover skill says to read context use at start, before each loop, before QA, after the merge and at handover, and to start a loop only if tokensUsed plus the expected loop cost (first value 110K) stays at or below 300K; other documents only point to it"
     ],
-    "evidence": [],
-    "selfCheck": "not started"
+    "evidence": [
+      {
+        "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "21/21 (handover verification)"
+      },
+      {
+        "cmd": "test_check_handover.py in a scratch mirror of .claude, old checker",
+        "date": "2026-12-22",
+        "result": "fail",
+        "detail": "2/28, expected: the test fails before the change"
+      },
+      {
+        "cmd": "test_check_handover.py in a scratch mirror of .claude, staged checker",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "28/28"
+      }
+    ],
+    "selfCheck": "in progress",
+    "phase": "in-progress",
+    "nextStep": "Owner copies docs/harness/staged/check_handover.py and test_check_handover.py to .claude/skills/handover/scripts/; then run the test there and delete docs/harness/staged/"
   },
   "completed": [
     {
@@ -3970,9 +3991,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 200006,
+    "tokensUsed": 137294,
     "date": "2026-12-22",
-    "session": "session 21",
-    "note": "get_usage after the PR 113 merge; 100281 after reading the audit, 146564 at the first policy edit, 166522 before QA"
+    "session": "session 22",
+    "note": "get_usage after the skill text edits; 88858 at session start"
   }
 }
