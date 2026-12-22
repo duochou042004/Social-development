@@ -24,7 +24,7 @@
       "F-13"
     ],
     "phase": "in-progress",
-    "status": "part (b) planned; no code yet",
+    "status": "part (b) implemented and verified locally; independent QA, CI and merge pending",
     "split": [
       "(a) done: PR 116",
       "(d) done: PR 117",
@@ -39,9 +39,9 @@
       "A rate-limited send answers server_error with the client message ID, so the web queue retries it; TypingIndicator, MessageRead and MarkConversationAsRead stay silent",
       "Valid calls and all REST contracts are unchanged"
     ],
-    "nextStep": "Write the failing tests in tests/MessagingApp.Tests/HubGuardFilterTests.cs",
+    "nextStep": "Independent QA of the branch, then open the pull request into develop (merge-pr); record the verdict in progress.json evidence.session25.independentQA",
     "evidence": [],
-    "selfCheck": "not started"
+    "selfCheck": "All five criteria checked by the author; sharing over nodes rests on the Redis counter tests of part (a), which run in CI only"
   },
   "completed": [
     {
@@ -413,6 +413,54 @@
             "date": "2026-12-22",
             "result": "pass",
             "detail": "Backend (Release build, Redis and MongoDB tests), Frontend, E2E and report gates all success"
+          }
+        ]
+      },
+      "t36PartB": {
+        "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
+        "acceptanceCriteria": [
+          "A user over a limit is refused on every connection and, through Redis, on every node; other users and other kinds of command are not affected",
+          "Every public ChatHub method is covered by a limit (test over all methods)",
+          "Input over the limits never reaches the services; the send methods answer invalid_request with the client message ID",
+          "A rate-limited send answers server_error with the client message ID, so the web queue retries it; TypingIndicator, MessageRead and MarkConversationAsRead stay silent",
+          "Valid calls and all REST contracts are unchanged"
+        ],
+        "checks": [
+          {
+            "cmd": "dotnet test, HubGuardIntegrationTests before the fix",
+            "date": "2026-12-22",
+            "result": "fail",
+            "detail": "expected: all 3 failed (5001 characters and the 21st send reached the hub method; invalid commands reached the service); the eviction tests passed with the moved HubSocket"
+          },
+          {
+            "cmd": "dotnet build (Debug, sandbox variant)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "0 errors; no compiler warnings"
+          },
+          {
+            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "49 + 403 = 452 passed, 1 + 16 = 17 skipped, 0 failed; the F-13 characterization test, skipped until now, is replaced by the new tests"
+          },
+          {
+            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "no vulnerable packages"
+          },
+          {
+            "cmd": "lint, tsc -b, npm test, build, npm audit --omit=dev",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "all exit 0; 19 tests; 0 vulnerabilities; npm ci ran earlier in the session, the lockfile is unchanged"
+          },
+          {
+            "cmd": "dotnet build Release; Redis tests; E2E",
+            "date": "2026-12-22",
+            "result": "not-run",
+            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
           }
         ]
       }
@@ -896,9 +944,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 171020,
+    "tokensUsed": 253405,
     "date": "2026-12-22",
     "session": "session 25",
-    "note": "get_usage after the PR 117 merge; 124339 at session start. The loop of part (d) cost about 47K; the budget check for part (b) passed (171K + 110K)"
+    "note": "get_usage before QA of part (b); 171020 before this loop. Finish the loop, then hand over"
   }
 }

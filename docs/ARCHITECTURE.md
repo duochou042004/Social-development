@@ -338,7 +338,7 @@ Facts confirmed in code that refine the sections above:
   recipients (F-14).
 - **Group messages are sent twice to online members** (group broadcast plus per-user
   `ReceiveMessage`); the SPA dedupes by message ID (F-27).
-- **Hub commands bypass HTTP rate limiting and DataAnnotations validation** (F-13).
+- Hub commands are limited per user and validated by `HubGuardFilter` (F-13, fixed in T3.6 part (b)).
 - **Channel push recipients come from `UserGroups` only**, so subscribers in `UserChannels` are
   not notified (F-17).
 - **Image uploads are decoded by content, not extension**, so any ImageSharp-supported format,

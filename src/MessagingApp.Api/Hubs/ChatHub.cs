@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Collections.Concurrent;
 using MessagingApp.Api.Data;
@@ -9,6 +10,7 @@ using MessagingApp.Api.DTOs;
 
 namespace MessagingApp.Api.Hubs;
 
+// HubGuardFilter limits the calls and applies the validation attributes on the parameters (F-13).
 [Authorize]
 public class ChatHub : Hub
 {
@@ -139,13 +141,13 @@ public class ChatHub : Hub
     // The result is the sender's acknowledgement (ADR-0003): Sent only once the message is stored,
     // Failed when that is not known; a retry with the same TempId is always safe. MessageError is
     // also sent for clients that ignore the result.
-    public async Task<SendAck> SendMessage(SendMessageRequest request)
+    public async Task<SendAck> SendMessage([Required] SendMessageRequest request)
     {
         var userId = GetUserId();
         if (!userId.HasValue)
         {
             _logger.LogWarning("SendMessage called by unauthorized user");
-            return FailedAck(request, SendAckErrors.Unauthenticated);
+            return FailedAck(request.TempId, SendAckErrors.Unauthenticated);
         }
 
         ConversationDto? conversation;
@@ -159,7 +161,7 @@ public class ChatHub : Hub
             {
                 _logger.LogWarning("Conversation not found: {ConversationId}", request.ConversationId);
                 await Clients.Caller.SendAsync("MessageError", "Failed to send message");
-                return FailedAck(request, SendAckErrors.NotFound);
+                return FailedAck(request.TempId, SendAckErrors.NotFound);
             }
 
             // Create message only after authorization has been confirmed.
@@ -169,7 +171,7 @@ public class ChatHub : Hub
         {
             _logger.LogError(ex, "Error sending message");
             await Clients.Caller.SendAsync("MessageError", "Failed to send message");
-            return FailedAck(request, ex switch
+            return FailedAck(request.TempId, ex switch
             {
                 UnauthorizedAccessException => SendAckErrors.Forbidden,
                 // FormatException: a reply target that is not a message ID.
@@ -307,8 +309,8 @@ public class ChatHub : Hub
         return ack;
     }
 
-    private static SendAck FailedAck(SendMessageRequest request, string error)
-        => new(request.TempId, null, SendAck.Failed, null, error);
+    internal static SendAck FailedAck(string? clientMessageId, string error)
+        => new(clientMessageId, null, SendAck.Failed, null, error);
 
     public async Task JoinGroup(Guid groupId)
     {
@@ -363,7 +365,7 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Send media message
-    public async Task<SendAck> SendMediaMessage(Guid conversationId, string mediaUrl, string type, string? thumbnailUrl, MessageMetadataDto? metadata, string? replyToMessageId, string? tempId)
+    public async Task<SendAck> SendMediaMessage(Guid conversationId, [Required] string mediaUrl, [Required] string type, string? thumbnailUrl, MessageMetadataDto? metadata, string? replyToMessageId, [StringLength(SendMessageRequest.MaxClientIdLength)] string? tempId)
     {
         return await SendMessage(new SendMessageRequest
         {
@@ -378,7 +380,7 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Edit message
-    public async Task EditMessage(string messageId, string newContent)
+    public async Task EditMessage([Required] string messageId, [Required, StringLength(SendMessageRequest.MaxContentLength)] string newContent)
     {
         var userId = GetUserId();
         if (!userId.HasValue) return;
@@ -415,7 +417,7 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Delete message
-    public async Task DeleteMessage(string messageId, bool deleteForEveryone)
+    public async Task DeleteMessage([Required] string messageId, bool deleteForEveryone)
     {
         var userId = GetUserId();
         if (!userId.HasValue) return;
@@ -474,7 +476,7 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Add reaction
-    public async Task AddReaction(string messageId, string emoji)
+    public async Task AddReaction([Required] string messageId, [Required, StringLength(32)] string emoji)
     {
         var userId = GetUserId();
         if (!userId.HasValue) return;
@@ -517,7 +519,7 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Remove reaction
-    public async Task RemoveReaction(string messageId, string emoji)
+    public async Task RemoveReaction([Required] string messageId, [Required] string emoji)
     {
         var userId = GetUserId();
         if (!userId.HasValue) return;
@@ -560,7 +562,7 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Forward message
-    public async Task ForwardMessage(string messageId, string toConversationId)
+    public async Task ForwardMessage([Required] string messageId, [Required] string toConversationId)
     {
         var userId = GetUserId();
         if (!userId.HasValue) return;
@@ -626,7 +628,7 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Forward message to multiple conversations with optional comment
-    public async Task ForwardMessages(string messageId, List<string> toConversationIds, string? comment)
+    public async Task ForwardMessages([Required] string messageId, [Required, MaxLength(50)] List<string> toConversationIds, [StringLength(SendMessageRequest.MaxContentLength)] string? comment)
     {
         var userId = GetUserId();
         if (!userId.HasValue) return;
@@ -879,7 +881,7 @@ public class ChatHub : Hub
         }
     }
 
-    public async Task MessageRead(string messageId, Guid conversationId)
+    public async Task MessageRead([Required] string messageId, Guid conversationId)
     {
         var userId = GetUserId();
         if (!userId.HasValue)

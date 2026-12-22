@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using AspNetCoreRateLimit;
 using FluentValidation;
+using Microsoft.AspNetCore.SignalR;
 using Serilog;
 using Serilog.Events;
 using StackExchange.Redis;
@@ -240,7 +241,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddHttpClient();
 
 // Add SignalR with Redis backplane when configured
-var signalRBuilder = builder.Services.AddSignalR();
+var signalRBuilder = builder.Services.AddSignalR(options => options.AddFilter<MessagingApp.Api.Hubs.HubGuardFilter>());
 var redisConnectionString = builder.Configuration.GetConnectionString("RedisConnection");
 if (!string.IsNullOrWhiteSpace(redisConnectionString))
 {

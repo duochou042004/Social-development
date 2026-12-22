@@ -5,10 +5,13 @@ namespace MessagingApp.Api.DTOs;
 
 public class SendMessageRequest
 {
+    public const int MaxContentLength = 5000;
+    public const int MaxClientIdLength = 128;
+
     [Required]
     public Guid ConversationId { get; set; }
 
-    [StringLength(5000)]
+    [StringLength(MaxContentLength)]
     public string? Content { get; set; }
 
     public string Type { get; set; } = "text";
@@ -21,7 +24,9 @@ public class SendMessageRequest
     [JsonIgnore]
     public bool IsForwarded { get; set; } = false;
     // Client message ID: a retry with the same value returns the stored message (ADR-0003).
+    [StringLength(MaxClientIdLength)]
     public string? TempId { get; set; }
+    [MaxLength(100)]
     public List<Guid> Mentions { get; set; } = new();
 }
 

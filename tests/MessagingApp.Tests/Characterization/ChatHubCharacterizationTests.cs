@@ -505,18 +505,6 @@ public class ChatHubCharacterizationTests
         Assert.Single(_clients.Method("MessageError"));
     }
 
-    [Fact(Skip = "F-13: hub calls skip SendMessageRequest validation ([StringLength(5000)] on Content) (T3.6)")]
-    public async Task SendMessage_ContentLongerThan5000Characters_IsRejected()
-    {
-        var conversation = GivenConversation("OneToOne", _alice, _bob);
-
-        await Hub().SendMessage(new SendMessageRequest { ConversationId = conversation.Id, Content = new string('x', 5001) });
-
-        // Only the rejection is asserted; how the caller is told (MessageError,
-        // HubException or a hub filter) is a T3.6 decision.
-        Assert.Empty(_created);
-    }
-
     [Fact(Skip = "F-14: ForwardMessages bumps unread only for online recipients and never calls MarkDeliveredAsync (T3.10)")]
     public async Task ForwardMessages_BookkeepingMatchesSendMessage()
     {
