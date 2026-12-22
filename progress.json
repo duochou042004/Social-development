@@ -2700,6 +2700,22 @@
           "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure, owner decision D-32 (relayed)"
         }
       ]
+    },
+    "session17": {
+      "independentQA": [
+        {
+          "task": "UNBAN-BY-BANNED-ADMIN",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "b3847017b3f2aab1ef329b073d4f356b3f2260e1",
+          "result": "accept",
+          "reRun": "Debug build 0 errors / 1 expected warning; 321 passed / 17 skipped; unfixed code 2 failed / 2 passed on the intended assertions; own probe: a banned administrator is refused on every group action; vulnerable listing clean; web lint, tsc, build and audit clean; check_handover 5 PASS; gitleaks clean",
+          "criteria": "all 5 verified",
+          "scope": "none",
+          "corrections": "none blocking; two findings from code reading that existed before, for the backlog: 1 a banned channel member who is also a subscriber keeps read access, and subscribing has no ban check; 2 a post scheduled before the ban of its author is still published",
+          "notVerifiedByQA": "GitHub CI; Release build; two-node Redis tests and E2E; SQL Server behavior; HTTP 403 read in code only; owner decision D-33 (relayed)"
+        }
+      ]
     }
   },
   "blockers": [
