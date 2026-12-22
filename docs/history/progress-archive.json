@@ -1,0 +1,562 @@
+{
+  "completed": [
+    {
+      "id": "T0.1",
+      "date": "2026-11-30",
+      "summary": "Revalidated the 2026-08-15 review against code, ran baseline checks, researched advisories and lifecycles, wrote modernization docs, ADRs, runbooks, AGENTS.md and this file. No product code changed.",
+      "artifacts": [
+        "docs/modernization/README.md",
+        "docs/modernization/BASELINE_2026-11-30.md",
+        "docs/modernization/INVENTORY.md",
+        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md",
+        "docs/modernization/AUDIT_FINDINGS.md",
+        "docs/modernization/UPGRADE_MATRIX.md",
+        "docs/modernization/STRATEGY_AND_TARGET_ARCHITECTURE.md",
+        "docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md",
+        "docs/modernization/TEST_STRATEGY_AND_QUALITY_GATES.md",
+        "docs/modernization/ROADMAP.md",
+        "docs/modernization/RISK_DECISION_LOG.md",
+        "docs/adr/0001-0005",
+        "docs/runbooks/LOCAL_VERIFICATION.md",
+        "docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
+        "docs/runbooks/RELEASE_AND_ROLLBACK.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "web/README.md (replaced Vite template)",
+        "Status banners in README.md, docs/ARCHITECTURE.md, docs/PROJECT_REVIEW.md, docs/DEVELOPMENT_PLAN.md, docs/RISK_AND_ISSUES.md"
+      ]
+    },
+    {
+      "id": "T1.1",
+      "date": "2026-12-01",
+      "summary": "Microsoft.* 8.0.29 -> 8.0.34 (SignalR Redis High closed, MessagePack 2.5.303 transitive); npm audit fix (axios 1.21.1, follow-redirects 1.16.3, react-router(-dom) 7.18.7), npm 0 vulnerabilities; ImageSharp kept at 3.1.12 under E-01 (D-20), moved to T1.7. Independent QA accept at 8abd830 and ca8a417; CI incl. E2E green; merged as PR 49.",
+      "artifacts": [
+        "src/MessagingApp.Api/MessagingApp.Api.csproj",
+        "tests/MessagingApp.Tests/MessagingApp.Tests.csproj",
+        "web/package-lock.json",
+        "docs/modernization/RISK_DECISION_LOG.md (D-20, E-01)",
+        "docs/modernization/ROADMAP.md (T1.7, scope note)"
+      ]
+    },
+    {
+      "id": "T1.2",
+      "date": "2026-12-01",
+      "summary": "Image uploads (message, multi-image, avatar) decode with an ImageSharp Configuration limited to JPEG/PNG/GIF/WebP/BMP and reject content whose detected format differs from the extension (existing error message). TIFF-as-PNG and mismatch regression tests (12 new, 187 total). Interim mitigation for E-01; ICC advisory GHSA-gwg2 remains possible until T1.7. Independent QA accept at a6987d9 and dbe2705; CI incl. E2E green; merged as PR 51.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MediaService.cs",
+        "tests/MessagingApp.Tests/MediaServiceTests.cs",
+        "docs/modernization/AUDIT_FINDINGS.md (F-01 status)",
+        "docs/modernization/RISK_DECISION_LOG.md (E-01 interim note)"
+      ]
+    },
+    {
+      "id": "T1.3",
+      "date": "2026-12-01",
+      "summary": "Characterization tests (test-only) under tests/MessagingApp.Tests/Characterization: in-memory Mongo fake, recording SignalR fakes, EF InMemory. 45 new passing tests for MessageService, ChatHub send/read/forward and GroupService remove/ban; 12 skipped tests name F-04, F-05, F-06, F-07, F-13, F-14, F-15 and fail when un-skipped (the two F-05 tests must be rewired to the T3.3 SignalR seam first). 232 passed / 12 skipped. Independent QA reject at 4b3e537, accept at 38fb7f4; CI incl. E2E green; merged as PR 55.",
+      "artifacts": [
+        "tests/MessagingApp.Tests/Characterization/"
+      ]
+    },
+    {
+      "id": "T1.4",
+      "date": "2026-12-02",
+      "summary": "CI report-mode gates (job 'Report gates (non-blocking)': dotnet format, NuGet vulnerable, npm audit, gitleaks 8.30.1 sha256-pinned, coverage via the Test SDK collector), global.json 10.0.100 latestFeature, .nvmrc 24, web engines >=24, GitHub Node 20 -> 24, upload-artifact v6, GitLab E2E SDK 10; choices in D-23. Independent QA accept at 0efa773 and ea53fd4; CI green; merged as PR 69 (b968681).",
+      "artifacts": [
+        "global.json",
+        ".nvmrc",
+        ".github/workflows/ci.yml",
+        ".gitlab-ci.yml",
+        "web/package.json",
+        "docs/runbooks/LOCAL_VERIFICATION.md"
+      ]
+    },
+    {
+      "id": "D-21",
+      "date": "2026-12-02",
+      "summary": "Handover enforcement: Stop hook .claude/hooks/handover_stop_check.py (21 tests), handover skill trigger table (250K, owner pause, merge-record rule), merge-pr gate 5 for ruleset 28564515. Staged in PR 58 (0b5876a), copied into .claude/ by the owner and committed with PR 70 (6cceab1). The hook flagged the deleted handover branch on the first stop after PR 70.",
+      "artifacts": [
+        ".claude/hooks/handover_stop_check.py",
+        ".claude/hooks/test_handover_stop_check.py",
+        ".claude/skills/handover/SKILL.md",
+        ".claude/skills/merge-pr/SKILL.md",
+        ".claude/settings.json"
+      ]
+    },
+    {
+      "id": "T1.5",
+      "date": "2026-12-02",
+      "summary": "Compose ports for SQL Server, MongoDB, Redis and MinIO bound to 127.0.0.1 (F-22); README, runbook, AUDIT_FINDINGS, RISK_AND_ISSUES R-09 and PROJECT_REVIEW notes. PR 72, merge commit ed94ef8; independent QA accept pass 2 at f6d9665; CI green on e4dc503.",
+      "artifacts": [
+        "docker-compose.yml",
+        "README.md",
+        "docs/runbooks/LOCAL_VERIFICATION.md",
+        "docs/modernization/AUDIT_FINDINGS.md"
+      ]
+    },
+    {
+      "id": "T1.7",
+      "date": "2026-12-02",
+      "summary": "ImageSharp 3.1.12 -> 3.2.1 (E-01 closed, no NuGet advisories); license key from SIXLABORS_LICENSE_KEY (GitHub Actions secret on backend and report jobs, GitLab CI variable, Dockerfile build secret mount); sixlabors.lic ignored. PR 74, merge commit ac10b4a; QA accept pass 2 at 6e2f0e6; CI Release build with the real key green.",
+      "artifacts": [
+        "src/MessagingApp.Api/MessagingApp.Api.csproj",
+        ".github/workflows/ci.yml",
+        "src/MessagingApp.Api/Dockerfile",
+        ".gitignore"
+      ]
+    },
+    {
+      "id": "NPM-WS-2026-12",
+      "date": "2026-12-02",
+      "summary": "ws 7.5.13 -> 7.5.14 in web/package-lock.json only (GHSA-37g9-w4hg-h9qr); npm audit --omit=dev and full audit 0 vulnerabilities. Owner chose the lockfile patch; Dependabot PRs 59-68 untouched. PR 76, merge commit 82567f8; QA accept at e926abd; CI green on c2c64aa.",
+      "artifacts": [
+        "web/package-lock.json"
+      ]
+    },
+    {
+      "id": "G1",
+      "date": "2026-12-03",
+      "summary": "Gate G1 evidence on develop 22ae5df: Release build 0 warnings and 232 passed / 12 skipped in CI run 46925036950, E2E 20 passed, frontend lint/type-check/build green, NuGet and npm production trees with zero advisories; local Debug verify matches. Approved under the owner's pre-approval D-24 (D-27). PR 80, merge commit 6472b8b; QA accept at 65c716d.",
+      "artifacts": [
+        "progress.json",
+        "docs/modernization/RISK_DECISION_LOG.md",
+        "docs/modernization/README.md",
+        "docs/modernization/HANDOFF.md"
+      ]
+    },
+    {
+      "id": "DEPENDABOT-D25",
+      "date": "2026-12-03",
+      "summary": "Dependabot PRs 59-68 (against main) closed without merge: every bump already met or exceeded on develop by T1.1 (PR 49) and NPM-WS-2026-12 (PR 76); no lockfile task needed (D-28). The alerts clear when develop reaches main.",
+      "artifacts": [
+        "docs/modernization/RISK_DECISION_LOG.md"
+      ]
+    },
+    {
+      "id": "VERIFY-DEBUG-FALLBACK",
+      "date": "2026-12-03",
+      "summary": "verify skill: without the Six Labors key run build and test in Debug and take Release evidence from CI (D-26 skill text only). PR 80, merge commit 6472b8b; QA accept at 65c716d.",
+      "artifacts": [
+        ".claude/skills/verify/SKILL.md"
+      ]
+    },
+    {
+      "id": "DEVICE-MIGRATION",
+      "date": "2026-12-03",
+      "summary": "Owner moves development to a new device (old one goes in for repair). Inventory: no unpushed branches or stashes; agent configuration committed with portable paths; device-only items are .env, gh login, git identity and the optional settings.local.json. Recorded in docs/runbooks/NEW_DEVICE_SETUP.md; goal prompt START points at it.",
+      "artifacts": [
+        "docs/runbooks/NEW_DEVICE_SETUP.md",
+        "docs/modernization/handoff/NEXT_SESSION_GOAL.md",
+        "docs/modernization/HANDOFF.md"
+      ]
+    },
+    {
+      "id": "PONYTAIL-GUIDE",
+      "date": "2026-12-03",
+      "summary": "Owner request: guide for the optional personal ponytail plugin (DietrichGebert/ponytail, v5.3.3 at ebd8654 on the old device, local scope via .claude/settings.local.json): install, safe settings (no webhook), use alongside AGENTS.md and qa-review, removal. Fresh clone of develop 0f9bc15 tested: check_handover exit 0, Stop hook exit 0.",
+      "artifacts": [
+        "docs/harness/PONYTAIL_PLUGIN.md",
+        "docs/runbooks/NEW_DEVICE_SETUP.md"
+      ]
+    },
+    {
+      "id": "T2.1",
+      "date": "2026-12-19",
+      "summary": "Breaking-change lists (.NET 9/10, EF Core 9/10) read and checked against the code; net10.0 spike on chore/t2-1-net10-spike (e9ad6a2, not merged): build 0 errors, tests 233/12 after removing unused Microsoft.AspNetCore.OpenApi (breaks Swashbuckle 6.9.0) and pinning Microsoft.Bcl.Cryptography 10.0.16 (GHSA-jhxf-6qff-p2jg); EF 10 no pending model changes. Required T2.2 edits listed. QA accept pass 2 at 40f18d1; merged as PR 84 (fdf234f).",
+      "artifacts": [
+        "docs/modernization/NET10_BREAKING_CHANGES.md",
+        "docs/runbooks/LOCAL_VERIFICATION.md"
+      ]
+    },
+    {
+      "id": "T2.2",
+      "date": "2026-12-19",
+      "summary": "API retargeted to net10.0 (no RollForward), Microsoft.* 10.0.16, EF Core 10 (Noop migration empty, discarded), Serilog.AspNetCore 10.0.0, unused Microsoft.AspNetCore.OpenApi removed and Swashbuckle 6.9.0 kept (D-29), Microsoft.Bcl.Cryptography 10.0.16 pin; Dockerfile sdk/aspnet 10.0 with /app/App_Data owned by $APP_UID and USER $APP_UID; GitHub and GitLab CI on SDK 10 only. Debug 232/12, no vulnerable packages; CI Release, Frontend, E2E green. QA accept pass 2 at 35f4950; merged as PR 86 (ff15613). Container start and media upload as non-root not yet run (G2 Compose smoke).",
+      "artifacts": [
+        "src/MessagingApp.Api/MessagingApp.Api.csproj",
+        "src/MessagingApp.Api/Dockerfile",
+        ".github/workflows/ci.yml",
+        ".gitlab-ci.yml"
+      ]
+    },
+    {
+      "id": "T2.3",
+      "date": "2026-12-19",
+      "summary": "FluentValidation.AspNetCore auto-validation replaced by a global FluentValidationActionFilter (Order -3000, before ModelStateInvalidFilter) that runs the registered validators and fills ModelState, so the 400 ValidationProblemDetails is unchanged; package swapped for FluentValidation.DependencyInjectionExtensions 11.11.0 (same FluentValidation 11.11.0). Contract tests pin the auth 400 (10 cases incl. explicit nulls), green on develop before and after. Debug 242/12; CI green. QA pass 1 reject (per-action approach lost validator messages for null fields), pass 2 accept at d00bd13; merged as PR 88 (88a07f8).",
+      "artifacts": [
+        "src/MessagingApp.Api/Validators/FluentValidationActionFilter.cs",
+        "tests/MessagingApp.Tests/Integration/AuthValidationContractTests.cs"
+      ]
+    },
+    {
+      "id": "T2.4",
+      "date": "2026-12-19",
+      "summary": "Test packages aligned: Microsoft.AspNetCore.Mvc.Testing 10.0.16 (same patch as the API), Microsoft.NET.Test.Sdk 17.14.2 (latest 17.x); xunit 2.9.2 / runner 2.8.2 kept. The VSTEST_ARTIFACTS_DIRECTORY notice proved environmental (sandbox cannot write ~/.local/share), documented in LOCAL_VERIFICATION; Test SDK 18.x and xunit v3 deferred (written evaluation in UPGRADE_MATRIX). Debug 242/12; CI green. QA accept at c2e7ac0; merged as PR 90 (badaa07).",
+      "artifacts": [
+        "tests/MessagingApp.Tests/MessagingApp.Tests.csproj",
+        "docs/modernization/UPGRADE_MATRIX.md",
+        "docs/runbooks/LOCAL_VERIFICATION.md"
+      ]
+    },
+    {
+      "id": "G2",
+      "date": "2026-12-19",
+      "summary": "Gate G2 evidence on develop f37c4e5: CI run 50493115321 (Release, 242/12, Frontend, E2E), image messaging-api:g2 built and started non-root (uid 1654), Compose smoke (3 users, 1:1, group, channel, image upload), rollback rehearsal to the .NET 8 image from 9e30ba5 and back. Owner ran docker outside the sandbox; approved by the owner 2026-12-19 (D-30). K-17 opened (media volume).",
+      "artifacts": [
+        "progress.json",
+        "docs/modernization/RISK_DECISION_LOG.md",
+        "docs/modernization/HANDOFF.md"
+      ]
+    },
+    {
+      "id": "G2-MERGE",
+      "date": "2026-12-19",
+      "summary": "PR 92 (G2 evidence and owner approval, D-30) merged into develop as 801e2d9; recorded in session 12",
+      "artifacts": [
+        "progress.json"
+      ]
+    },
+    {
+      "id": "T3.1",
+      "date": "2026-12-19",
+      "summary": "PR 93 (d0562e6): message command boundary (F-04). SendMessageRequest without GroupId/IsSystemMessage/SystemMessageType, IsForwarded [JsonIgnore]; client types limited, asset media owned by the sender and stored as canonical server URLs, Giphy-only gifs, known stickers; member-only mentions in service and hub; internal CreateSystemMessageAsync; channel post 400 ProblemDetails. 271 passed / 9 skipped. QA pass 1 reject (foreign host via owned path, ChatHub ending), pass 2 accept at e257167",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/MessageCommandBoundaryTests.cs",
+        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
+      ]
+    },
+    {
+      "id": "HANDOVER-PRS-94-97",
+      "date": "2026-12-19",
+      "summary": "Merges recorded in session 13 (gh pr list): PR 94 T3.1 merge record (8df1b77), PR 95 Docker or Podman runbooks (c76b078), PR 96 goal prompt names PRs (830cda3), PR 97 owner's Docker sandbox exemption committed and runbook updated (8ab48d8, DOCKER-EXEMPTION). Container steps use whichever engine is installed (LOCAL_VERIFICATION.md 'Container engine').",
+      "artifacts": [
+        "progress.json"
+      ]
+    },
+    {
+      "id": "T3.2",
+      "date": "2026-12-19",
+      "summary": "PR 98 (9527d71): ConnectionRegistry is a set of connections per user (disconnect and NotifyLogout remove only their own ID; a failed send no longer unregisters); explicit NameIdentifierUserIdProvider; all user-targeted sends in ChatHub and the Groups/Channels/Invite controllers use Clients.User behind the same IsOnline gate. 279 passed / 9 skipped; CI green incl. E2E. Split (D-31): Redis presence with heartbeat TTL and the two-node test are T3.2b.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/ConnectionRegistry.cs",
+        "src/MessagingApp.Api/Hubs/ChatHub.cs",
+        "tests/MessagingApp.Tests/ConnectionRegistryTests.cs",
+        "docs/modernization/RISK_DECISION_LOG.md (D-31)"
+      ]
+    },
+    {
+      "id": "T3.2b",
+      "date": "2026-12-22",
+      "summary": "PR 100 (e76add0): with Redis configured, RedisConnectionRegistry shares connection IDs per user between API nodes (sorted set scored by expiry on the Redis clock, 90 s TTL, 30 s heartbeat, stale cleanup), so all nodes give the same presence and push decision; Redis failures fall back to the node's own connections. IConnectionRegistry is async; ConnectionRegistry stays the default without Redis. Redis service in the CI backend job. CI 292 passed / 9 skipped; local Debug 284 / 17 (the 8 two-node tests need Redis).",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/RedisConnectionRegistry.cs",
+        "tests/MessagingApp.Tests/RedisConnectionRegistryTests.cs",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "id": "T3.3",
+      "date": "2026-12-22",
+      "summary": "PR 102 (a3ec4e1): on remove, leave, ban, rejection of a pending member, channel unsubscribe and group delete, ConversationGroupEvictor takes all of the user's connections on every node out of the conversation's SignalR group; ChatHub re-checks membership after joining; GroupDeleted goes to the users who lost access. CI 317 passed / 7 skipped; local Debug 302 / 17 (Redis tests need CI).",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/ConversationGroupEvictor.cs",
+        "tests/MessagingApp.Tests/ConversationGroupEvictorTests.cs",
+        "tests/MessagingApp.Tests/Integration/GroupEvictionIntegrationTests.cs"
+      ]
+    },
+    {
+      "id": "PENDING-MEMBER-ACCESS",
+      "date": "2026-12-22",
+      "summary": "PR 104 (f8e5076), F-34: a member waiting for approval no longer reads, sends, gets pushes, joins the SignalR group, acts as administrator or can be promoted or made owner; joining by invite still answers 200 with a reduced group (additive isPendingApproval) and the invite page says the request was sent. CI 333 passed / 7 skipped; local Debug 318 / 17.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/PendingMemberAccessTests.cs",
+        "tests/MessagingApp.Tests/Integration/PendingMemberJoinIntegrationTests.cs"
+      ]
+    },
+    {
+      "id": "UNBAN-BY-BANNED-ADMIN",
+      "date": "2026-12-22",
+      "summary": "PR 106 (b4db65a): a banned administrator can no longer unban themselves or others, and a pending member who is banned cannot be approved. CI 336 passed / 7 skipped; local Debug 321 / 17.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs",
+        "tests/MessagingApp.Tests/PendingMemberAccessTests.cs"
+      ]
+    },
+    {
+      "id": "T3.4",
+      "date": "2026-12-22",
+      "summary": "PR 107 (7282912), F-06: viewer and read events follow the reader's setting and are sent only for a new read of a message in the given conversation; unread state is per user (ViewedBy); readers with receipts off are left out of message payloads; the web client always reports reads. CI 368 passed / 5 skipped; local Debug 353 / 15.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "src/MessagingApp.Api/Hubs/ChatHub.cs",
+        "tests/MessagingApp.Tests/ReadReceiptTests.cs",
+        "docs/modernization/AUDIT_FINDINGS.md (F-06 status and residuals)"
+      ]
+    },
+    {
+      "id": "T3.5 (server part)",
+      "date": "2026-12-22",
+      "summary": "PR 109 (6906d86), F-07: hub sends return a SendAck once the message is stored; a retry with the same tempId returns the stored message without telling recipients again. Local Debug 369 passed / 13 skipped.",
+      "artifacts": [
+        "src/MessagingApp.Api/Hubs/ChatHub.cs",
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/SendAckTests.cs"
+      ]
+    },
+    {
+      "id": "T3.5 (client part)",
+      "date": "2026-12-22",
+      "summary": "PR 110 (1417afe), F-07: every send is stored in a queue and leaves it only on its own SendAck; bounded retries and reconnects end in a visible state with a manual retry. 19 web unit tests, 25 E2E tests.",
+      "artifacts": [
+        "web/src/services/sendQueue.ts",
+        "web/src/services/offlineQueue.ts",
+        "web/src/services/signalr.ts",
+        "web/e2e/messaging/send-queue.spec.ts"
+      ]
+    },
+    {
+      "id": "T3.5 (index part)",
+      "date": "2026-12-22",
+      "summary": "PR 111 (8c1fe89), F-07, D-35: unique partial index on (senderId, tempId) created at API startup; duplicates are logged and do not stop the API. T3.5 is complete.",
+      "artifacts": [
+        "src/MessagingApp.Api/Data/MongoDbContext.cs",
+        "tests/MessagingApp.Tests/ClientMessageIdIndexTests.cs"
+      ]
+    },
+    {
+      "id": "CHANNEL-BAN-SUBSCRIPTION",
+      "date": "2026-12-22",
+      "summary": "PR 112 (4622a74), F-35: a ban overrides, removes and blocks a channel subscription",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "src/MessagingApp.Api/Services/ChannelService.cs",
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "tests/MessagingApp.Tests/ChannelBanTests.cs"
+      ]
+    },
+    {
+      "id": "CONTEXT-HANDOFF phase 1",
+      "date": "2026-12-22",
+      "summary": "PR 113 (1f9230f): context policy and handover checklist in one place, prompt template split, testing frequency rule",
+      "artifacts": [
+        ".claude/skills/handover/SKILL.md",
+        ".claude/skills/handover/template.md",
+        ".claude/skills/verify/SKILL.md",
+        "docs/harness/CONTEXT_HANDOFF_AUDIT.md"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1.1",
+      "title": "Patch-level dependency security update on .NET 8 line",
+      "phase": "P1",
+      "status": "done 2026-12-01 (PR 49, merge commit 02d06d5); ImageSharp split to T1.7 (D-20)",
+      "findings": [
+        "F-01",
+        "F-02",
+        "F-12"
+      ]
+    },
+    {
+      "id": "T1.2",
+      "title": "Restrict ImageSharp decoders and verify format",
+      "phase": "P1",
+      "status": "done 2026-12-01 (PR 51, merge commit cb166e6)",
+      "findings": [
+        "F-01"
+      ]
+    },
+    {
+      "id": "T1.3",
+      "title": "Characterization tests for message/hub/group paths",
+      "phase": "P1",
+      "status": "done 2026-12-01 (PR 55, merge commit 44ecf05)",
+      "findings": [
+        "F-21"
+      ]
+    },
+    {
+      "id": "T1.4",
+      "title": "CI gates in report mode; pin toolchains; Node 24",
+      "phase": "P1",
+      "status": "done 2026-12-02: PR 69 (merge commit b968681); report job non-blocking; D-23",
+      "findings": [
+        "F-18",
+        "F-25"
+      ]
+    },
+    {
+      "id": "T1.5",
+      "title": "Bind Compose ports to loopback",
+      "phase": "P1",
+      "status": "done 2026-12-02: PR 72 (merge commit ed94ef8); QA accept pass 2 at f6d9665",
+      "findings": [
+        "F-22"
+      ]
+    },
+    {
+      "id": "T1.6",
+      "title": "Owner confirms Brevo key rotation",
+      "phase": "P1",
+      "status": "done 2026-11-30: owner confirmed the key is deleted (D-18)",
+      "findings": [
+        "F-29",
+        "K-07"
+      ]
+    },
+    {
+      "id": "T1.7",
+      "title": "ImageSharp advisories: license key or replacement, then 3.2.x (E-01, D-20)",
+      "phase": "P1",
+      "status": "done 2026-12-02: PR 74 (merge commit ac10b4a); QA accept pass 2 at 6e2f0e6; CI Release build with the real key green",
+      "findings": [
+        "F-01"
+      ]
+    },
+    {
+      "id": "T2.1",
+      "title": "Read .NET 9/10 breaking changes and spike",
+      "phase": "P2",
+      "status": "done 2026-12-19: PR 84 (fdf234f), docs/modernization/NET10_BREAKING_CHANGES.md",
+      "findings": [
+        "F-02"
+      ]
+    },
+    {
+      "id": "T2.2",
+      "title": "Retarget to .NET 10 LTS, images and CI",
+      "phase": "P2",
+      "status": "done 2026-12-19: PR 86 (ff15613); API net10.0, image aspnet:10.0 non-root, CIs on SDK 10",
+      "findings": [
+        "F-02",
+        "F-18"
+      ]
+    },
+    {
+      "id": "T2.3",
+      "title": "Replace FluentValidation.AspNetCore auto-validation",
+      "phase": "P2",
+      "status": "done 2026-12-19: PR 88 (88a07f8); FluentValidationActionFilter replaces auto-validation, 400 unchanged",
+      "findings": [
+        "F-19"
+      ]
+    },
+    {
+      "id": "T2.4",
+      "title": "Align test packages",
+      "phase": "P2",
+      "status": "done 2026-12-19: PR 90 (badaa07); Mvc.Testing 10.0.16, Test SDK 17.14.2; xunit v3 evaluated in writing",
+      "findings": [
+        "F-19"
+      ]
+    }
+  ],
+  "backlog": [
+    {
+      "id": "H-1",
+      "title": "Record Podman/scanners; run previously not-run checks; gh/glab read-only CI data",
+      "status": "done",
+      "spec": "docs/modernization/HANDOFF.md#h-1-environment-and-baseline-update",
+      "evidence": "progress.json evidence.session2; AUDIT_FINDINGS F-29..F-33; RISK_DECISION_LOG K-12..K-14"
+    },
+    {
+      "id": "H-2",
+      "title": "Harness framework with harness-to-harness (HoH) pattern: design doc + ADR-0006, implement after review",
+      "status": "done: built, accepted by the owner with documented limits, registered, final independent QA accept (2026-11-30)",
+      "spec": "docs/modernization/HANDOFF.md#h-2-harness-framework-with-a-harness-to-harness-hoh-pattern",
+      "evidence": "docs/harness/README.md, ADR-0006 (Accepted), D-09, .claude/agents/verifier.md, .claude/skills/qa-review/, .claude/skills/verify/, .claude/hooks/guard_bash.py, .claude/hooks/test_guard_bash.py, AGENTS.md HoH section, docs/git-governance.md, D-11"
+    },
+    {
+      "id": "H-3",
+      "title": "Handover skill implementing the checklist (300K soft / 400K hard, goal prompt < 4000 chars)",
+      "status": "done",
+      "spec": "docs/modernization/HANDOFF.md#h-3-robust-session-handover",
+      "evidence": ".claude/skills/handover/"
+    },
+    {
+      "id": "H-4",
+      "title": "Configure Claude Code settings from claude-setting-setup/; keep deny/ask; propose sandbox widening to owner; delete folder after confirmation",
+      "status": "done 2026-11-30 (independent QA accept pass 2; widening verification QA in evidence.session3.independentQA): owner decisions recorded (D-10); folder deleted; section 3 widening applied by the owner and verified; user tier not applied",
+      "spec": "docs/modernization/HANDOFF.md#h-4-claude-code-settings-from-claude-setting-setup",
+      "evidence": ".claude/settings.json, docs/harness/CLAUDE_CODE_SETTINGS.md, D-10"
+    },
+    {
+      "id": "NPM-WS-2026-12",
+      "title": "ws 7.x High advisory GHSA-37g9-w4hg-h9qr in the web production tree (found 2026-12-02 during T1.4 verify): lockfile-only patch to a fixed ws 7.x, same loop as T1.1",
+      "status": "done 2026-12-02: PR 76 (merge commit 82567f8), ws 7.5.14 lockfile-only; npm audit 0 vulnerabilities"
+    },
+    {
+      "id": "VERIFY-DEBUG-FALLBACK",
+      "title": "Owner edits .claude/skills/verify/SKILL.md steps 2-3: without SIXLABORS_LICENSE_KEY use --configuration Debug (LOCAL_VERIFICATION already says so); Release evidence from CI",
+      "status": "done 2026-12-03 (PR 80, merge commit 6472b8b)"
+    },
+    {
+      "id": "PENDING-MEMBER-ACCESS",
+      "note": "F-34 (High), found during T3.3: MessageService access and send checks and GroupService.IsActiveMember (GetGroupAsync, ChatHub.JoinGroup) do not test IsApproved, so a member waiting for approval can already read the group. From code reading; write a failing test first. Fix: require IsApproved in these checks. Existed before T3.3",
+      "status": "done 2026-12-22: PR 104 (f8e5076)"
+    },
+    {
+      "id": "UNBAN-BY-BANNED-ADMIN",
+      "note": "GroupService.UnbanMemberAsync does not check that the actor is not banned, so a banned administrator (the ban keeps the role) can unban members, including themselves. From code reading while fixing F-34 (2026-12-22); write a failing test first. Fix: require !IsBanned for the actor. Confirmed by a QA probe (session 16). Related: ApprovePendingMemberAsync accepts a banned pending member and creates a conversation row while they are banned",
+      "status": "done 2026-12-22 (PR 106, merge commit b4db65a, D-33)"
+    },
+    {
+      "id": "CHANNEL-BAN-SUBSCRIPTION",
+      "note": "QA of PR 106, from code reading, not reproduced: MessageService.CanAccessConversationAsync accepts a UserChannels row alone and GroupService.BanMemberAsync does not remove it, so a banned channel member who is also subscribed can still read the channel, react, and edit or delete own posts; ChannelService.SubscribeAsync has no ban check, so subscribing again recreates the conversation row. Write a failing test first",
+      "status": "done (PR 112, 4622a74)"
+    },
+    {
+      "id": "RECORDS-SIZE",
+      "note": "Proposal, owner decides: move evidence of closed sessions out of progress.json and the session log out of HANDOFF.md section 2 into docs/history/, and change AGENTS.md 'Start of every session' to read selected keys. Check check_handover.py, handover_stop_check.py and verdict_only.py first",
+      "status": "merged into CONTEXT-HANDOFF (phase 3 of the audit roadmap)"
+    }
+  ],
+  "risks": [
+    {
+      "id": "K-07",
+      "summary": "Historical Brevo key rotation unconfirmed",
+      "severity": "high",
+      "status": "closed 2026-11-30 (D-18)"
+    },
+    {
+      "id": "K-13",
+      "summary": "No branch protection / GitHub security features on public repo (F-30)",
+      "severity": "high",
+      "status": "closed 2026-12-02: ruleset protect-main-develop (id 28564515) and D-17 security features read back with gh (evidence.session5)"
+    },
+    {
+      "id": "K-15",
+      "summary": "Agent merges a PR with a wrong gate check while GitHub has no branch protection",
+      "status": "closed 2026-12-02: ruleset protect-main-develop (id 28564515) and D-17 security features read back with gh (evidence.session5)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "K-16",
+      "summary": "Agent push without owner prompt while branch protection is off; hook is the only guard",
+      "severity": "high",
+      "status": "closed 2026-12-02: ruleset protect-main-develop (id 28564515) and D-17 security features read back with gh (evidence.session5)"
+    }
+  ],
+  "blockers": [
+    "resolved 2026-12-19: Gate G2 container build, Compose smoke and rollback rehearsal were run by the owner outside the sandbox; G2 approved (D-30)"
+  ],
+  "environment": {
+    "verified": "2026-11-30",
+    "podman": "5.4.2 (no Docker)",
+    "gitleaks": "8.30.1",
+    "trivy": "0.76.2",
+    "semgrep": "1.187.0",
+    "osv-scanner": "2.7.1",
+    "gh": "2.106.0 authenticated github.com",
+    "glab": "1.130.0 authenticated gitlab.com",
+    "dotnetSdk": "10.0.404",
+    "node": "26.13.1",
+    "podmanCompose": "1.3.0",
+    "playwright": "1.61.1 (chromium headless shell installed)",
+    "claudeSandbox": "enabled via .claude/settings.json; section 3 widening applied by the owner 2026-11-30 and verified (NuGet, trivy, semgrep, osv, local binding work; dotnet needs -m:1 and SourceLink off; glab blocked by D-Bus keyring); gh, podman, podman-compose excluded"
+  }
+}

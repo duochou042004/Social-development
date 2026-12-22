@@ -125,7 +125,7 @@ and continue with the other checks; do not install one without the owner. Differ
 | Compose | `docker compose` (plugin) | `podman compose` or `podman-compose` |
 | Short image names in `docker-compose.yml` (F-32) | resolved via Docker Hub | not resolved; pull fully qualified names first |
 | Build secret `--secret id=...,env=...` | needs BuildKit (default since Engine 23) | supported |
-| Socket and the Claude Code sandbox | `docker` runs outside the sandbox only as the first word of a command (exemption since 2026-12-19); the sandbox itself cannot reach `/var/run/docker.sock` | rootless; per-user socket; `podman` runs outside the sandbox only as the first word of a command (HANDOFF.md section 2) |
+| Socket and the Claude Code sandbox | `docker` runs outside the sandbox only as the first word of a command (exemption since 2026-12-19); the sandbox itself cannot reach `/var/run/docker.sock` | rootless; per-user socket; `podman` runs outside the sandbox only as the first word of a command (HANDOFF.md section 3) |
 | trivy | `trivy image <name>` reads the Docker daemon directly; the archive below also works | use the archive below |
 
 The `localhost/` image prefix below is optional for Docker (it tags the same name) and avoids

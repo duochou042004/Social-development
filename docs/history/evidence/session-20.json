@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-22",
+  "independentQA": [
+    {
+      "task": "CHANNEL-BAN-SUBSCRIPTION",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "908ae52e5cc61be34b145e726715145357ba178c",
+      "result": "accept",
+      "reRun": "Debug build 0 errors; 375 passed / 16 skipped; no vulnerable packages; scratch copy without the fix: 3 failed / 3 passed; mutation of the conversation-row guard is caught; four own probes",
+      "criteria": "CB-1 to CB-5 verified (edit path and controller mapping by code reading)",
+      "scope": "none",
+      "corrections": "4 non-blocking: 2 and 3 (documentation) applied, 1 is backlog CHANNEL-MEMBER-UNSUBSCRIBE, 4 is backlog BANNED-LEGACY-ROWS",
+      "notVerifiedByQA": "Release build, Redis and MongoDB tests (CI), SQL Server behaviour, web checks (no web diff)"
+    },
+    {
+      "task": "CHANNEL-BAN-SUBSCRIPTION",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+      "headSha": "d32acee132391c1d4592e25c4c273341d00e8e7c",
+      "result": "accept",
+      "reRun": "documentation diff 908ae52..d32acee checked against the code; progress.json parses; no code change, so build and tests were not repeated",
+      "criteria": "corrections 2 and 3 and both backlog entries verified; CB-1 to CB-5 from pass 1",
+      "scope": "none",
+      "corrections": "1 non-blocking: limits missing from the pass 1 record, added below",
+      "notVerifiedByQA": "both passes: Release build, Redis, MongoDB and two-node eviction tests (CI), SQL Server behaviour, web checks, the author's handover check on 2896b00, the PR head SHA"
+    }
+  ],
+  "channelBanTask": [
+    {
+      "cmd": "handover check: check_handover.py; dotnet test Debug on 2896b00",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "all PASS; 369 passed / 16 skipped"
+    },
+    {
+      "cmd": "dotnet test --filter ChannelBanTests on the unfixed code",
+      "date": "2026-12-22",
+      "result": "fail",
+      "detail": "expected: 3 failed / 3 passed; F-35 confirmed"
+    },
+    {
+      "cmd": "dotnet build and dotnet test (Debug, sandbox variants)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped"
+    },
+    {
+      "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "none"
+    },
+    {
+      "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
+    },
+    {
+      "cmd": "Release build and tests",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "no license key for agents; taken from CI"
+    },
+    {
+      "cmd": "CI on 908ae52 (run 51074457239) and PR checks on 3e934f1",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "backend (Release, Redis, MongoDB), frontend, E2E, report gates all green"
+    },
+    {
+      "cmd": "merge-pr PR 112",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "merge commit 4622a74909ae243b576acb970330b575ebe00041; branch deleted on origin and locally"
+    }
+  ],
+  "contextInvestigation": {
+    "date": "2026-12-22",
+    "method": "transcripts of sessions 14 to 19 of this project, deduplicated, main conversation only",
+    "result": [
+      "every session starts at 86K to 89K tokens before any work: system prompt, tool and MCP schemas, skill list, connector instructions, hook text, project instructions, goal prompt",
+      "150K is reached after 3 to 5 model calls: records and source files are read in large combined commands",
+      "the largest single additions are 15K to 40K tokens each; the ten largest make up about half to three quarters of the growth",
+      "40K to 86K characters per session are reads of progress.json (228 KB; evidence of closed sessions is 149 KB of it)",
+      "the model's own output is 48K to 88K tokens per session",
+      "the window is 1M; sessions stop because of the 250K and 300K thresholds in this repository, not because the window is full"
+    ]
+  }
+}

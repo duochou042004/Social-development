@@ -4,7 +4,7 @@
 > **Phase 1 complete; Gate G1 approved 2026-12-03 under the owner's pre-approval D-24 (D-27). Next: Phase 2, T2.1.**
 > Phase 1 history: T1.1 (patch-level dependency update) merged 2026-12-01 as PR 49, with the
 > ImageSharp bump split to T1.7 (D-20, E-01); T1.2 (image decoder restriction) merged 2026-12-01
-> as PR 51. Later Phase 1 tasks are listed in progress.json.
+> as PR 51. Later tasks: `docs/history/progress-archive.json`.
 
 ## 1. Summary
 
@@ -156,7 +156,10 @@ exposure while the .NET 10 migration (Phase 2) is prepared; it does not replace 
 
 ## 12. Governance files
 
-- `progress.json` (repo root): phase, tasks, evidence, blockers, decisions, risks, next task.
+- `progress.json` (repo root): phase, open tasks and backlog, evidence of the last two sessions, blockers,
+  decisions, open risks, next task.
+- `docs/history/`: closed records moved out of it unchanged (`evidence/session-<n>.json`,
+  `progress-archive.json`) and the session log (`SESSION_LOG.md`).
 - `AGENTS.md` (and `CLAUDE.md`, which imports it): agent rules and handoff procedure.
 - Runbooks: [local verification](../runbooks/LOCAL_VERIFICATION.md),
   [dependency patching](../runbooks/DEPENDENCY_SECURITY_PATCHING.md),

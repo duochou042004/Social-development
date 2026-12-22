@@ -1,0 +1,156 @@
+{
+  "independentQA": [
+    {
+      "task": "G1",
+      "date": "2026-12-03",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+      "headSha": "65c716db7aac789a5c8785234dbd7b38b1f57c05",
+      "result": "accept",
+      "reRun": "Debug restore/build (only the Six Labors no-license warning)/test 244 total 232 passed 12 skipped; NuGet --vulnerable none for Api and Tests; web npm ci, lint, tsc -b, build exit 0; npm audit --omit=dev 0; lockfile meets every Dependabot target (no brace-expansion 2.x, no minimatch 9.x); progress.json valid, nextTask T2.1, branch exists; no emoji or secrets; no web/src/tests/.github change; check_handover 5 PASS; skill edit is Debug fallback text only",
+      "scope": "none outside plan; three later commits are D-21 handover records",
+      "corrections": [
+        "1 (non-blocking) progress.json handoff field still describes session 7: update in the merge record",
+        "2 (non-blocking) docs/modernization/README.md old 'Phase 1 in progress' line contradicts the new G1 line: reword in the merge record",
+        "3 (non-blocking) note that QA did not re-run the CI run or PR closures"
+      ],
+      "notVerifiedByQA": "CI run 46925036950 results and closed state of Dependabot PRs 59-68 (no gh in the verifier sandbox; author confirmed both with gh); E2E not run locally (needs containers)"
+    },
+    {
+      "task": "PR80-MERGE-RECORD",
+      "date": "2026-12-03",
+      "reviewer": "verifier subagent (independent VH, qa-review skill, second pass; not the author)",
+      "headSha": "0fb3501fe79b22426d79f0e65e4e51f664a305d8",
+      "result": "accept",
+      "reRun": "4 record files only; progress.json valid; handoff session 8; tokensUsed 169181; handoffHistory session 8; nextTask T2.1; branch.working current; check_handover 5/5 PASS (3357 chars); no web/src/tests/.github/.claude change; no emoji or secrets",
+      "scope": "none outside plan",
+      "corrections": [],
+      "notVerifiedByQA": "PR 80 GitHub state and the token figure (no gh or get_usage in the verifier)"
+    },
+    {
+      "task": "DEVICE-MIGRATION",
+      "date": "2026-12-03",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; three passes; not the author)",
+      "headSha": "9ec6b4400d64a0ee7c4cc1a0000150c3ac68665d",
+      "result": "accept",
+      "reRun": "runbook claims checked against the repo (settings.json ~ paths, python3 hooks, .env ignored, Compose variables, global.json/.nvmrc/engines, D-14/15/16/18/21/22/28); corrections 1-2 applied at dcadd86; branch block develop at 9ec6b44; check_handover 5 PASS plus the expected branch.working FAIL on the topic branch; no secrets, emoji, product, lockfile, CI or .claude change",
+      "scope": "none outside plan",
+      "corrections": [],
+      "notVerifiedByQA": "check_handover on develop after the merge; PR 81 GitHub state; server-side secrets; the steps on the new device itself"
+    },
+    {
+      "task": "PONYTAIL-GUIDE",
+      "date": "2026-12-03",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; two passes; not the author)",
+      "headSha": "c16d3652ec54d21612c5cfd452e149724e0659df",
+      "result": "accept",
+      "reRun": "guide claims checked read-only against the installed plugin 5.3.3 (installed_plugins.json, plugin.json hooks and userConfig, hooks events, commands, INSTALL.md, uninstall.js, ledger header); corrections 1-3 applied at c16d365 (ponytail-debt report-only, sendNames, ledger folder kept by cleanup); no rule weakened; no secrets or emoji; check_handover 5 PASS plus the expected branch.working FAIL on the topic branch",
+      "scope": "none outside plan",
+      "corrections": [],
+      "notVerifiedByQA": "scratch fresh-clone run; PR 82 GitHub state; that plugin hooks run outside the sandbox (platform behavior)"
+    }
+  ],
+  "checks": [
+    {
+      "cmd": "git status; dotnet test tests/MessagingApp.Tests -c Debug (handover spot check)",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "tree clean apart from sandbox-masked hidden files; first plain run failed on the masked .gitmodules (SourceLink, known sandbox effect), re-run with the runbook sandbox flags below: 232 passed / 12 skipped / 0 failed, matches the session 7 record"
+    },
+    {
+      "cmd": "dotnet restore MessagingApp.sln -m:1",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "exit 0"
+    },
+    {
+      "cmd": "dotnet build MessagingApp.sln -c Debug --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "exit 0, 0 errors, 1 warning: the expected ImageSharp 'No Six Labors license found' notice (no key locally, VERIFY-DEBUG-FALLBACK)"
+    },
+    {
+      "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj -c Debug --no-build",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "exit 0: 244 total, 232 passed, 12 skipped, 0 failed (G1 threshold 175+)"
+    },
+    {
+      "cmd": "dotnet list <Api and Tests csproj> package --vulnerable --include-transitive",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "exit 0 for both projects: no vulnerable packages (api.nuget.org)"
+    },
+    {
+      "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "all exit 0; eslint no output; tsc no errors; vite build succeeded"
+    },
+    {
+      "cmd": "cd web && npm audit --omit=dev",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "exit 0: found 0 vulnerabilities"
+    },
+    {
+      "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Backend (build + test)",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "dotnet build --configuration Release with the CI key: Build succeeded, 0 warnings, 0 errors; dotnet test Release: 244 total, 232 passed, 12 skipped"
+    },
+    {
+      "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Frontend (lint + typecheck + build)",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "job success"
+    },
+    {
+      "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): E2E (Playwright)",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "20 passed (full suite)"
+    },
+    {
+      "cmd": "GitHub Actions CI run 46925036950 (push, develop 22ae5df): Report gates (non-blocking)",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "job success"
+    },
+    {
+      "cmd": "compare web/package-lock.json on develop with Dependabot PRs 59-68",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "every target met or exceeded on develop: source-map-js 1.3.0, ws 7.5.14, postcss-selector-parser 6.1.6, axios 1.21.1 (PR 1.20.0), js-yaml 4.3.2, react-router/react-router-dom 7.18.7, cross-spawn 7.1.2, vite 7.3.8; brace-expansion 2.x and minimatch 9.x no longer in the tree (1.1.22/5.1.2 and 3.1.5/11.0.10). No lockfile task needed"
+    },
+    {
+      "cmd": "gh pr close 59..68",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "all ten closed without merge (D-25, D-28); nothing merged into main"
+    },
+    {
+      "cmd": "Edit .claude/skills/verify/SKILL.md (D-26)",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "Debug fallback paragraph added after the minimum list; Edit tool write accepted, no owner command needed"
+    },
+    {
+      "cmd": "merge-pr PR 80",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "Merged PR #80 \"docs(g1): Gate G1 evidence and D-24 approval; Dependabot PRs closed; verify Debug fallback\" into develop (merge commit 6472b8b, https://github.com/duochou042004/Social-development/pull/80). Deleted branch docs/g1-evidence-session-8 on origin and locally; working copy on develop at 6472b8b. Gates: CI run 47007949743 4/4 pass on 6f42a18, CLEAN, behind_by 0, verdict_only PASS (65c716d..6f42a18). Context 169181 tokens"
+    },
+    {
+      "cmd": "merge-pr PR 81",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "Merged PR #81 \"chore(handover): record PR 80 merge; hand session 8 over (next T2.1)\" into develop (merge commit 4ff0166, https://github.com/duochou042004/Social-development/pull/81). Deleted branch chore/record-pr-80-merge-handover-8 on origin and locally; working copy on develop at 4ff0166. Gates: CI run 47008621505 4/4 pass on 04731a7, CLEAN, behind_by 0, QA accept at 0fb3501, verdict_only PASS"
+    },
+    {
+      "cmd": "git clone --branch develop (scratch) at 0f9bc15; check_handover.py; handover_stop_check.py",
+      "date": "2026-12-03",
+      "result": "pass",
+      "detail": "fresh clone: check_handover 5 PASS exit 0; Stop hook exit 0; nextTask T2.1; branch.working develop; .claude has agents, hooks, settings.json, skills (handover, merge-pr, qa-review, verify); settings.local.json absent as expected. PR 82 merged as 0f9bc15 (CI run 47010932302 4/4, QA accept 9ec6b44)"
+    }
+  ]
+}

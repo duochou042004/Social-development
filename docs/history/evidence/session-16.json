@@ -1,0 +1,52 @@
+{
+  "independentQA": [
+    {
+      "task": "PENDING-MEMBER-ACCESS",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "2c28687dc8b40015a957cd1e3b0dc3f7ab676859",
+      "result": "accept",
+      "reRun": "Debug build 0 errors / 1 expected warning; 318 passed / 17 skipped; unfixed code 14 failed / 3 passed; six own probes; vulnerable listing clean; web lint, tsc, build and audit clean; check_handover 5 PASS; line endings intact",
+      "criteria": "all 6 verified; two paths remain only for rows from before the fix; repeating a join on a link that reached MaxUses is refused, as before",
+      "scope": "none",
+      "corrections": "none blocking; 1 to 4 factual fixes to records and a comment (applied); 5 subscriber edge case after unban (recorded); 6 approving a banned pending member (recorded, existed before)",
+      "notVerifiedByQA": "Release build, two-node Redis tests, E2E and GitHub CI; invite page notice in a browser; owner decision D-32 (relayed); real data"
+    },
+    {
+      "task": "PENDING-MEMBER-ACCESS",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+      "headSha": "8b1b644fc86fdee6f2c07e18845236d28add189e",
+      "result": "accept",
+      "reRun": "diff 2c28687..8b1b644; Debug build 0 errors / 1 expected warning; 318 passed / 17 skipped; check_handover 5 PASS",
+      "criteria": "all 6 verified; the subscriber edge case after unban is recorded in selfCheck",
+      "scope": "none",
+      "corrections": "none",
+      "notVerifiedByQA": "Release build, two-node Redis tests, E2E and GitHub CI; invite page notice in a browser; owner decision D-32 (relayed); real data"
+    },
+    {
+      "task": "PR104-MERGE-RECORD",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 1",
+      "headSha": "5cf224528640a611d68fc4a4372de75f0d7fe10c",
+      "result": "accept",
+      "reRun": "f8e5076 parents a8863be and e9459bb, same tree as e9459bb; check_handover 5 PASS + expected branch.working FAIL; prompt 3843 bytes; no secrets or emoji",
+      "criteria": "all 5 verified except one over-broad sentence",
+      "scope": "none",
+      "corrections": "2 non-blocking wording fixes in HANDOFF.md section 2 (applied, re-checked in pass 2)",
+      "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure, owner decision D-32 (relayed)"
+    },
+    {
+      "task": "PR104-MERGE-RECORD",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+      "headSha": "4bbbeaacaf685a60eed3cbabfca47740097316eb",
+      "result": "accept",
+      "reRun": "diff 5cf2245..4bbbeaa; check_handover 5 PASS + expected branch.working FAIL; prompt 3843 bytes",
+      "criteria": "all 5 verified",
+      "scope": "none",
+      "corrections": "none",
+      "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure, owner decision D-32 (relayed)"
+    }
+  ]
+}

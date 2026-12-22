@@ -1,0 +1,86 @@
+{
+  "independentQA": [
+    {
+      "task": "T3.5 PR 1 (server)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "7038c864eb66a37d8d7e28a3b1ad8ba764e830cc",
+      "result": "reject",
+      "reRun": "368 passed / 13 skipped in Debug; the two un-skipped F-07 tests fail on the old code; vulnerable listing, web lint, tsc and audit clean; line endings intact; own probes on SQL failure after the insert, muted, banned and removed senders, edited and deleted messages",
+      "criteria": "all verified except: a failure after the insert does not turn the acknowledgement into failed (the DTO was mapped with SQL queries after the insert)",
+      "scope": "none",
+      "corrections": "2 blocking (build the reply so that nothing after the insert can fail the send; add the test), 3 non-blocking documentation notes; all applied",
+      "notVerifiedByQA": "Release build, Redis tests, E2E, GitHub facts, real MongoDB, npm ci and web build, owner decision D-34 (relayed)"
+    },
+    {
+      "task": "T3.5 PR 1 (server)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+      "headSha": "7b78105776761fd872fb07640dee8cf47105046f",
+      "result": "accept",
+      "reRun": "369 passed / 13 skipped in Debug; the new test fails with the MessageService.cs of 7038c86; own probe of SQL failure after the insert is acknowledged as sent; reply equals the stored message field by field",
+      "criteria": "all PR 1 criteria verified; S3-1 for sequential retries, attempts at the same moment need the index (PR 3)",
+      "scope": "none",
+      "corrections": "none",
+      "notVerifiedByQA": "Release build, Redis tests, E2E, GitHub facts, real MongoDB behavior, npm ci and web build, owner decision D-34 (relayed)"
+    }
+  ],
+  "handoverVerification": [
+    {
+      "cmd": "check_handover.py; git status; dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (sandbox prefixes)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "5 PASS; develop at e9aab10 (PR 108 merged), clean tree (sandbox masks only); 353 passed / 15 skipped as recorded"
+    }
+  ],
+  "t35ServerTask": [
+    {
+      "cmd": "test-first proof: the two un-skipped F-07 tests on the product code of e9aab10",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "as expected 2 failed (no MessageError for an unknown conversation; a retry stored a second message). SendAckTests needs the new SendAck type and does not compile on the old code"
+    },
+    {
+      "cmd": "dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (restore and build included)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "0 errors, only the expected Six Labors license warnings (D-26); 369 passed / 13 skipped / 0 failed (was 353/15)"
+    },
+    {
+      "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "no vulnerable packages in either project"
+    },
+    {
+      "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "exit 0; found 0 vulnerabilities"
+    },
+    {
+      "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+    },
+    {
+      "cmd": "concurrent sends against a real MongoDB unique index",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "the index does not exist yet; ConcurrentRetry_WithTheUniqueIndex_StoresOneMessage uses the in-memory store's emulation"
+    },
+    {
+      "cmd": "test-first proof for QA correction 1: SqlFailureRightAfterTheInsert_IsStillAcknowledgedAsSent on 7038c86",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "as expected 1 failed: the acknowledgement was failed for a stored message; passes with the reply built before the insert"
+    },
+    {
+      "cmd": "merge-pr PR 109 (fix/t3-5-send-ack-server)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 5f9a863 (runs 51058346668 and 51058341742), behind_by 0, CLEAN, verdict_only.py 7b78105 5f9a863 PASS, clean tree (sandbox masks only). Merged PR #109 into develop (merge commit 6906d86, 2026-12-22T12:36:16Z, https://github.com/duochou042004/Social-development/pull/109). Deleted branch on origin and locally. get_usage after the merge: context 364,218 tokens"
+    }
+  ]
+}

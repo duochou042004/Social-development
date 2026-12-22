@@ -178,7 +178,7 @@ def check_context(progress):
     reading = session_number(context.get("session"))
     if handed is None or reading is None:
         results.append(("FAIL", "no session number in context.session or in the last "
-                                "handoffHistory entry"))
+                                "handoffHistory entry; write it as 'session <N>'"))
     elif reading == handed:
         results.append(("PASS", f"context reading and last handover are both session {handed}"))
     elif reading == handed + 1:
@@ -273,6 +273,9 @@ def main():
         if not isinstance(branch, dict):
             add("FAIL", "progress.json branch must be an object")
             branch = {}
+        if not isinstance(branch.get("uncommitted", []), list):
+            add("FAIL", "progress.json branch.uncommitted must be a list")
+            branch = {**branch, "uncommitted": []}
         entries = status_entries(repo)
         if entries is None:
             add("FAIL", "git status failed; is --repo a git repository?")
@@ -292,7 +295,8 @@ def main():
         # 6 to 9. the record against git, the prompt and itself
         out.append(check_base(repo, progress))
         if prompt is not None:
-            out.append(check_next_task(progress, prompt))
+            # goal_section expects LF; the hook reads the prompt with newlines translated.
+            out.append(check_next_task(progress, prompt.replace("\r\n", "\n")))
         out.append(check_task(progress))
         out.extend(check_context(progress))
 

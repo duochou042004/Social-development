@@ -68,7 +68,7 @@ CASES = [
     ("reading two sessions ahead", put("context", "session", "session 9"), {}, 1,
      "FAIL: context reading is from session 9"),
     ("session without a number", put("context", "session", "today"), {}, 1,
-     "FAIL: no session number"),
+     "write it as 'session <N>'"),
     ("empty history", put("handoffHistory", []), {}, 1, "FAIL: no session number"),
     ("S3 base does not exist", put("branch", "baseCommit", "deadbeef"), {}, 1,
      "FAIL: branch.baseCommit deadbeef does not exist"),
@@ -93,6 +93,15 @@ CASES = [
     ("next task only a part of a longer ID", put("nextTask", "id", "T"), {}, 1,
      "FAIL: prompt GOAL does not name nextTask T"),
     ("next task missing", put("nextTask", None), {}, 1, "FAIL: nextTask.id is missing"),
+    ("prompt with CRLF line ends", None, {"newline": "\r\n"}, 0,
+     "PASS: prompt GOAL names nextTask T1"),
+    ("prompt with CRLF, wrong next task", put("nextTask", "id", "T2"), {"newline": "\r\n"}, 1,
+     "FAIL: prompt GOAL does not name nextTask T2"),
+    ("uncommitted is null", put("branch", "uncommitted", None), {}, 1,
+     "FAIL: progress.json branch.uncommitted must be a list"),
+    ("uncommitted is null, tree not committed",
+     put("branch", {"working": "feature/x", "committed": False, "uncommitted": None}), {}, 1,
+     "FAIL: progress.json branch.uncommitted must be a list"),
     ("S8 invalid JSON", None, {"raw": "{"}, 1, "FAIL: progress.json unreadable"),
     ("JSON is not an object", None, {"raw": "[]"}, 1, "FAIL: progress.json unreadable"),
 ]
@@ -114,7 +123,8 @@ def run_case(change, options):
         with open(os.path.join(root, "progress.json"), "w", encoding="utf-8") as handle:
             handle.write(options.get("raw") or json.dumps(rec))
         os.makedirs(os.path.join(root, os.path.dirname(PROMPT)))
-        with open(os.path.join(root, PROMPT), "w", encoding="utf-8") as handle:
+        with open(os.path.join(root, PROMPT), "w", encoding="utf-8",
+                  newline=options.get("newline", "\n")) as handle:
             handle.write("START\nRead T2.\n\nGOAL\nFinish T1.\n\nGUARDRAILS\n- none\n\n"
                          "HANDOVER\n- at 300K\n\nDONE WHEN\nT1 merged.\n")
         git(root, "add", "progress.json", PROMPT)

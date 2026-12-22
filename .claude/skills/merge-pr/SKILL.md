@@ -84,7 +84,7 @@ gh pr view <n> --json number,title,url,state,isDraft,baseRefName,headRefName,hea
    2.106, read from its source) force-deletes the local branch with `git branch -D` and removes a
    linked worktree that has it checked out, outside the sandbox and outside the guard hook:
    - `git status --porcelain` is empty (ignore sandbox masks of hidden files, see
-     `docs/modernization/HANDOFF.md` section 2);
+     `docs/modernization/HANDOFF.md` section 3);
    - the local branch head equals `headRefOid` (`git rev-parse <headRefName>`);
    - no linked worktree has the branch checked out (`git worktree list --porcelain`).
 

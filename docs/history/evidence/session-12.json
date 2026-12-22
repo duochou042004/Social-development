@@ -1,0 +1,143 @@
+{
+  "independentQA": [
+    {
+      "task": "T3.1",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+      "headSha": "28f09ca",
+      "result": "reject",
+      "reRun": "dotnet test Debug 267 passed / 9 skipped; on a git archive of develop 801e2d9 the un-skipped ChatHub and MessageService mention tests fail (2 failed), so they catch F-04; CRLF per file; emoji scan clean; read-only review of callers, SignalR serializer (System.Text.Json, so [JsonIgnore] holds), MediaService URLs, web/src senders",
+      "scope": "none outside the plan",
+      "corrections": [
+        "1. MessageService asset check compared only the URL path: https://attacker.example/api/media/assets/{owned id} (and a foreign-host thumbnail or placeholder) passed; store canonical server URLs or check the authority; add foreign-host tests",
+        "2. ChatHub.cs ended with a lone CR after the final brace"
+      ],
+      "notVerifiedByQA": "Release build/test (D-26); frontend and audits not re-run (unchanged); no end-to-end send; CI not checked (no gh). Follow-up noted: UserService.TryGetDurableAssetId uses the same path-only pattern for avatars (not widened into T3.1)"
+    },
+    {
+      "task": "T3.1",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (verifying harness, qa-review skill), pass 2; not the author",
+      "headSha": "e257167",
+      "result": "accept",
+      "reRun": "dotnet test Debug 271 passed / 9 skipped / 0 failed; API Debug build 0 errors, 1 warning; CRLF: MessageService 1056/1056, ChatHub 892/892 ending '}' as on develop; emoji scan clean; pass 1 carry-over: mention tests fail 2/2 on develop 801e2d9",
+      "scope": "none outside the plan (28f09ca..e257167: MessageService, ChatHub end bytes, MessageCommandBoundaryTests, FEATURE_MAP, progress.json)",
+      "corrections": [],
+      "notVerifiedByQA": "Release build/test (D-26, CI); frontend and audits not re-run (unchanged); no end-to-end run; CI not checked (no gh). Non-blocking: ValidateClientContentAsync mutates the request's MediaUrl/ThumbnailUrl (no caller reads them after); forwards copy stored URLs unchecked (T3.10); avatars path-only (AVATAR-ASSET-HOST)"
+    },
+    {
+      "task": "PR93-MERGE-RECORD",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+      "headSha": "6efd701",
+      "result": "accept",
+      "reRun": "d0562e6 parents 801e2d9 and adae419, tree equals adae419; e257167..adae419 only progress.json; diff limited to progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; progress.json valid, nextTask T3.2, branch.working develop, tokensUsed 215933; check_handover 5 PASS + expected branch.working FAIL; prompt 3303 chars, named files exist; no emoji",
+      "scope": "none outside the stated scope",
+      "corrections": [
+        "1 (non-blocking, deferred to the next merge record so this verdict stays verdict-only): branch.note says local chore/t2-1-net10-spike is a leftover, but no such local branch exists; HANDOFF.md:99 'stays on origin' unchecked (needs git ls-remote or gh)"
+      ],
+      "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value; no backend test for this records-only change"
+    },
+    {
+      "task": "RUNBOOK-ENGINE",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+      "headSha": "c4d7805",
+      "result": "accept",
+      "reRun": "diff limited to the two runbooks, progress.json, goal prompt; claims checked against guard_bash.py, settings.json excludedCommands, Dockerfile, HANDOFF, D-30; check_handover 5 PASS + expected branch.working FAIL; prompt 3453 chars; no emoji",
+      "scope": "none outside the stated scope",
+      "corrections": [
+        "1. sandbox exemption covers only podman/podman-compose, not docker",
+        "2. cite HANDOFF.md section 2, not the session 7 note"
+      ],
+      "notVerifiedByQA": "no container command run; CI not checked"
+    },
+    {
+      "task": "RUNBOOK-ENGINE",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (verifying harness, qa-review skill), re-check; not the author",
+      "headSha": "0144a21",
+      "result": "accept",
+      "reRun": "c4d7805..0144a21 only LOCAL_VERIFICATION.md (+5/-3); new text matches settings.json excludedCommands, guard_bash.py and HANDOFF section 2; check_handover 5 PASS + expected FAIL; no emoji",
+      "scope": "none",
+      "corrections": [],
+      "notVerifiedByQA": "no container command run; CI not checked"
+    },
+    {
+      "task": "GOAL-PROMPT-REFS",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+      "headSha": "73ccc48",
+      "result": "accept",
+      "reRun": "c76b078 = PR 95 merge (tree equals 5ad1647), 8df1b77 = PR 94 merge; diff only NEXT_SESSION_GOAL.md and progress.json; check_handover 5 PASS + expected branch.working FAIL; prompt 3439 chars; progress.json valid; no emoji",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking, deferred to the next merge record): branch.baseCommit still d0562e6; set to the current develop",
+        "2 (non-blocking, deferred): precondition names 'this goal-prompt fix' (PR 96) but the prompt names only PRs 94 and 95; the next session records PR 96 too (naming the deleted branch in the prompt would re-trigger the path check)"
+      ],
+      "notVerifiedByQA": "GitHub state and CI (no gh); get_usage value"
+    },
+    {
+      "task": "DOCKER-EXEMPTION",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (verifying harness, qa-review skill); not the author",
+      "headSha": "f6da708",
+      "result": "accept",
+      "reRun": "settings.json diff exactly docker * and docker-compose *, valid JSON; docker version 29.10.2 through the exemption; check_handover 5 PASS + expected branch.working FAIL; prompt 3503 chars; records agree; no emoji; no AGENTS.md conflict (owner authored the edit, agent only commits it)",
+      "scope": "none outside the stated scope",
+      "corrections": [
+        "1 (non-blocking, process): the change widens the agent's own unsandboxed commands (Docker socket is effectively root), so the owner should merge or confirm this PR personally"
+      ],
+      "notVerifiedByQA": "owner request not visible in the repo; GitHub and CI (no gh); no container steps run"
+    }
+  ],
+  "RUNBOOK-ENGINE": {
+    "task": "RUNBOOK-ENGINE",
+    "date": "2026-12-19",
+    "request": "owner, session 12 chat: runbooks must work on devices with only Docker or only Podman; agents must not stop and demand the missing tool",
+    "change": "LOCAL_VERIFICATION.md: requirement says Docker or Podman; new 'Container engine' section ($CE selection, differences table: Compose, F-32 short names, BuildKit secret, sandbox socket, trivy; agents write the engine literally as first word; no engine means not-run); E2E and scanner commands use $CE. NEW_DEVICE_SETUP.md toolchain row: either engine. Docs only",
+    "evidence": [
+      {
+        "cmd": "grep guard_bash.py for docker/podman",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "CONTAINER set covers podman, podman-remote, docker, podman-compose, docker-compose, so volume-deletion blocks apply to both engines"
+      },
+      {
+        "cmd": "container commands themselves",
+        "date": "2026-12-19",
+        "result": "not-run",
+        "detail": "docs-only change; the sandbox cannot reach the Docker socket; Docker equivalents rest on the G2 run by the owner (D-30: docker build --secret, docker run --network host)"
+      },
+      {
+        "cmd": "merge-pr PR 95 + get_usage",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "gates held (checks pass on 5ad1647, behind_by 0, CLEAN, verdict_only 0144a21..5ad1647 PASS); merged as c76b078; context 258,228 tokens, past 250K, so session 12 stops after the goal-prompt fix (D-21)"
+      }
+    ],
+    "notes": [
+      "Brevo MCP connector is now available in the owner's desktop app (owner note, session 12); not used by agents; any use needs the owner (sending real emails is outward-facing)"
+    ]
+  },
+  "DOCKER-EXEMPTION": {
+    "task": "DOCKER-EXEMPTION",
+    "date": "2026-12-19",
+    "request": "owner added docker * and docker-compose * to sandbox.excludedCommands in .claude/settings.json and asked the agent to commit it in a PR (session 12 chat). The agent did not edit settings (AGENTS.md: agents do not loosen their own sandbox)",
+    "change": "commit the owner's .claude/settings.json edit (2 lines); LOCAL_VERIFICATION.md exemption sentence and table cell updated",
+    "evidence": [
+      {
+        "cmd": "python3: read .claude/settings.json sandbox.excludedCommands",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "gh *, podman *, podman-compose *, docker *, docker-compose *, git push *"
+      },
+      {
+        "cmd": "docker version --format '{{.Server.Version}}' (first word, outside the sandbox)",
+        "date": "2026-12-19",
+        "result": "pass",
+        "detail": "29.10.2: daemon reachable through the exemption"
+      }
+    ]
+  }
+}

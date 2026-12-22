@@ -1,0 +1,156 @@
+{
+  "date": "2026-12-01",
+  "checks": [
+    {
+      "command": "handover record verification (docs/harness/README.md section 4)",
+      "result": "pass",
+      "notes": "git status shows only sandbox masks; branch.uncommitted empty; files named in the goal prompt exist; PR 54 (D-21 proposal) already merged into develop as 4f84850"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py",
+      "result": "pass",
+      "notes": "307/307"
+    },
+    {
+      "command": "gh api repos/.../branches/{main,develop}/protection; rulesets; repo security_and_analysis",
+      "result": "findings",
+      "notes": "both branches 404 Branch not protected; rulesets []; allow_squash_merge and allow_rebase_merge true; dependabot_security_updates and secret_scanning disabled. K-13/K-15/K-16 stay open"
+    },
+    {
+      "cmd": "dotnet restore MessagingApp.sln -m:1",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "exit 0"
+    },
+    {
+      "cmd": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "exit 0; 0 errors, 6 warnings, all NU1902/NU1903 ImageSharp 3.1.12 (E-01); none from the new test files"
+    },
+    {
+      "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "exit 0; 232 passed, 12 skipped, 0 failed (244 total = 187 existing + 45 new passing + 12 new skipped)"
+    },
+    {
+      "cmd": "un-skip check: Skip replaced by Trait(\"Defect\") in a scratch edit, dotnet test --filter Defect~F-, files restored from a backup and diff-checked",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "all 12 skipped tests fail on their own assertions (no fake or setup error): F-04 x3, F-05 x2, F-06 x2, F-07 x2, F-13, F-14, F-15"
+    },
+    {
+      "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
+      "date": "2026-12-01",
+      "result": "findings",
+      "detail": "exit 0 each; only SixLabors.ImageSharp 3.1.12: 4 High, 2 Moderate (unchanged, E-01 until 2027-03-01, T1.7)"
+    },
+    {
+      "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "all exit 0; 290 packages; 1896 modules"
+    },
+    {
+      "cmd": "cd web && npm audit --omit=dev",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "0 vulnerabilities"
+    },
+    {
+      "cmd": "git status (scope)",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "changes only in tests/MessagingApp.Tests/Characterization/ (new) and progress.json, plus sandbox masks"
+    },
+    {
+      "cmd": "note",
+      "date": "2026-12-01",
+      "result": "finding",
+      "detail": "the two F-05 skipped tests do not discriminate defect from fix (they fail either way) until rewired to the T3.3 SignalR seam; stated in their Skip text"
+    },
+    {
+      "cmd": "gh pr checks 55",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "Frontend, Backend, E2E (Playwright) SUCCESS on head 8aae2ee"
+    },
+    {
+      "cmd": "merge-pr skill on PR 55",
+      "date": "2026-12-01",
+      "result": "pass",
+      "detail": "Merged PR #55 \"test(characterization): MessageService, ChatHub send/read/forward, GroupService remove/ban (T1.3)\" into develop (merge commit 44ecf05, https://github.com/duochou042004/Social-development/pull/55). Deleted branch chore/t1-3-characterization-tests on origin and locally; working copy on develop at 44ecf05. Gates: open, base develop, CI 3/3 pass, behind_by 0, verdict_only 38fb7f4..8aae2ee PASS"
+    },
+    {
+      "cmd": "git push (sandbox note)",
+      "date": "2026-12-01",
+      "result": "finding",
+      "detail": "git push runs outside the sandbox only as the first word of the command; 'cd ... && git push origin <branch>' fails reading the gh credential config"
+    },
+    {
+      "cmd": "gh api: GitHub protection and security settings (owner instruction 2026-12-02)",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "repo public, owner type User; plan not readable (token scopes gist, read:org, repo, workflow; no user scope). Created ruleset protect-main-develop id 28564515 (active, no bypass; main and develop: deletion, non_fast_forward, pull_request merge-only 0 approvals and require_extra_approval_for_unattributed_changes false, required checks Backend/Frontend/E2E strict). Repo: allow_merge_commit true, squash false, rebase false. PUT vulnerability-alerts 204, GET 204; PUT automated-security-fixes 204, GET enabled true paused false; security_and_analysis read back: dependabot_security_updates, secret_scanning, secret_scanning_push_protection enabled; secret_scanning_non_provider_patterns and secret_scanning_validity_checks requested, API returned 200 but they stay disabled (GitHub docs describe validity checks for organization repositories with Secret Protection; not available here). GET rules/branches/main and develop: deletion, non_fast_forward, pull_request, required_status_checks"
+    }
+  ],
+  "independentQA": [
+    {
+      "task": "T1.3",
+      "date": "2026-12-01",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "4b3e5379c9eeb27e3ea65762b47d43273578fa0b",
+      "result": "reject",
+      "reRun": "restore, build (0 errors, 6 ImageSharp NU190x warnings), test 232 passed / 12 skipped / 0 failed (187 existing + 45 new), per-project vulnerable listing (ImageSharp only), web ci/lint/tsc/build pass, npm audit --omit=dev 0; un-skip in a scratch copy: 12/12 fail on their own assertions",
+      "corrections": "1 F-05 x2 cannot pass under any fix (GroupService never sees the recording group manager): state the limit in Skip and comments. 2 plan.files lists RecordingHubClients.cs and omits CharacterizationData.cs. 3 (non-blocking) document null $addToSet/$inc and sort-tie limits of the fake. 4 (non-blocking) F-13 test pins MessageError as the remedy",
+      "notVerifiedByQA": "GitHub and CI state (gh denied); live MongoDB",
+      "authorFollowUp": "1-4 applied: F-05 Skip text, class header and ConnectMemberAsync comment state the rewire to the T3.3 seam; plan.files corrected; fake limits documented; F-13 asserts only that no message is created"
+    },
+    {
+      "task": "T1.3",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2",
+      "headSha": "38fb7f400b74cafbc2c51b4b44b7c3f438e4d499",
+      "result": "accept",
+      "reRun": "restore exit 0; build 0 errors, 6 ImageSharp NU190x warnings; test 232 passed / 12 skipped / 0 failed; un-skip in a fresh scratch copy 12/12 fail on own assertions (F-13 on Assert.Empty(_created)); diff 4f84850...38fb7f4 only Characterization files and progress.json; no non-ASCII in added lines; progress.json parses. Web checks from pass 1 stand (nothing under web/ changed)",
+      "criteria": "all verified; E2E in CI not verifiable (gh denied, no PR yet)",
+      "scope": "none",
+      "corrections": "1 (non-blocking) pass-1 entry is a condensed summary, not the verbatim JSON; nothing misstated. Left as is",
+      "notVerifiedByQA": "GitHub and CI state; live MongoDB"
+    },
+    {
+      "task": "HANDOVER-5",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author)",
+      "headSha": "173c23b0fe1e3d546a88c2c0dc3d434c5c2b0d18",
+      "result": "accept",
+      "reRun": "44ecf05 merge of 4f84850 and 8aae2ee, tree equal to 8aae2ee; 38fb7f4..8aae2ee only the verdict entry; progress.json structural diff: appends and intended fields only; check_handover 5/5, prompt 3918; dotnet build 0 errors, test 232 passed / 12 skipped / 0 failed",
+      "scope": "none",
+      "corrections": "none",
+      "notVerifiedByQA": "GitHub state (PR 55 checks, merge-pr gates, remote deletion, D-15/D-17 read-back): gh denied"
+    },
+    {
+      "task": "D-15-D-17-APPLY",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent resumed (not the author), pass 1",
+      "headSha": "a07df445ec508a0432b13db983bc71f53bad2ed8",
+      "result": "reject",
+      "reRun": "progress.json structural diff appends and intended fields only; RISK_DECISION_LOG column counts consistent; check_handover 5/5; required check names match ci.yml job names",
+      "corrections": "1 HANDOFF section 4 stale (next task, D-15/D-17 pending, T1.7 choice, D-21 owner decides). 2 HANDOFF section 2 old protection bullet contradicts. 3 progress.json D-15/D-17 status still says pending read-back. 4 prompt attributes the gh pipes/heredocs note to HANDOFF, which lacked it. 5 (non-blocking) git-governance.md sections 3 and 7 out of date",
+      "notVerifiedByQA": "all GitHub state (gh denied); owner instructions",
+      "authorFollowUp": "1-5 applied"
+    },
+    {
+      "task": "D-15-D-17-APPLY",
+      "date": "2026-12-02",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2",
+      "headSha": "fa45242f05db583329d55e3ef0408c6617e11e38",
+      "result": "accept",
+      "reRun": "diff a07df44..fa45242 four record files only; progress.json: one QA append and D-15/D-17 status; check_handover 5/5; no stale protection wording beyond intentional historical notes",
+      "scope": "none",
+      "corrections": "1 (non-blocking, left for session 6) decisions D-17 status cites ruleset 28564515, which implements D-15; D-17 evidence is the security_and_analysis read-back",
+      "notVerifiedByQA": "all GitHub state (gh denied); owner instructions"
+    }
+  ]
+}

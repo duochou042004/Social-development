@@ -1,0 +1,154 @@
+{
+  "independentQA": [
+    {
+      "task": "T3.5 PR 2 (client)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "d88880918df943f1cde9d209e244bef2fca6618b",
+      "result": "reject",
+      "reRun": "web lint, tsc, 16 unit tests, build, audit clean; backend 369 passed / 13 skipped in Debug; own probes with stubbed IndexedDB and SignalR (300 enqueue runs, 500 discards)",
+      "criteria": "S3-3 and S3-4 verified for queued messages; S3-2 failed when IndexedDB undoes a write at commit; the end state of reconnecting was not visible without an open conversation",
+      "scope": "none",
+      "corrections": "2 blocking (wait for the IndexedDB commit; show the banner without an open conversation), 7 notes; both corrections and N2 to N5 and N7 applied; N6 applied for reloads of the same conversation; N1 (overlapping connect calls, existed before, no production path) left",
+      "notVerifiedByQA": "CI and GitHub facts, Playwright and rendered UI, real browser storage and SignalR, Release build, Redis tests"
+    },
+    {
+      "task": "T3.5 PR 2 (client)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+      "headSha": "5f8ff1fde0dfd4a2ac61260370a74e6951305e2f",
+      "result": "accept",
+      "reRun": "web lint, tsc, 19 unit tests, build, audit clean; no backend diff, so the pass 1 result (369/13) was not repeated; own probes: commit abort, three tabs with server_error (5 sends, no loop), carriedOver with 150 older messages, nameid claim in a real token",
+      "criteria": "all client criteria verified by unit tests, code and probes; rendered UI not run by QA",
+      "scope": "none",
+      "corrections": "none blocking; notes N8 and N9 (a refused session of another user is retried by the hub and can be accepted once no token is held) go to the backlog in the merge record",
+      "notVerifiedByQA": "CI and GitHub facts, Playwright and rendered UI, real browser storage and SignalR, Release build, Redis tests, backend re-run in pass 2"
+    },
+    {
+      "task": "T3.5 PR 3 (index)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "402efd4edbc05071050181ed0fc3977356d2e100",
+      "result": "reject",
+      "reRun": "369 passed / 16 skipped in Debug; own probes with the real MongoDbContext and driver against a stand-in server: index command, error 11000 logged, errors 85, 86 and 13 still thrown, lookup filter",
+      "criteria": "all verified by code and probes, except that the new test class could break other test classes in CI: it used the driver before the Guid serializer was registered",
+      "scope": "none",
+      "corrections": "1 blocking (register the serializer in the test class); notes N1 and N2 (runbook: blank tempId groups, longer first start) applied; N3 (handoff text) goes into the merge record",
+      "notVerifiedByQA": "the 3 tests against a real MongoDB, CI and GitHub facts, Release build, Redis tests, E2E"
+    },
+    {
+      "task": "T3.5 PR 3 (index)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+      "headSha": "f34dc45e14e3f006f01895e6babcfedaec7c875f",
+      "result": "accept",
+      "reRun": "369 passed / 16 skipped in Debug; two full runs with MESSAGING_TEST_MONGO on a closed port: only the 3 index tests failed, no serializer error",
+      "criteria": "all verified by code and probes; enforcement and query plan on a real MongoDB taken from CI",
+      "scope": "none",
+      "corrections": "none",
+      "notVerifiedByQA": "the 3 index tests against a real MongoDB (condition: passed, not skipped, in CI on this head), CI and GitHub facts, Release build, Redis tests, E2E"
+    }
+  ],
+  "handoverVerification": [
+    {
+      "cmd": "check_handover.py; git status; dotnet test (Debug, sandbox flags)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "5 PASS; branch and clean tree as recorded (sandbox masks only); 369 passed / 13 skipped as recorded"
+    }
+  ],
+  "t35ClientTask": [
+    {
+      "cmd": "gh run view 51059265025 (push of 4795b5b), E2E job log",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "Backend, Frontend, E2E and Report gates green; Playwright 23 passed, including the 3 send-queue specs, which ran for the first time"
+    },
+    {
+      "cmd": "test-first proof: 'a message discarded in another tab is not put back by a send in progress' before the fix",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "as expected 1 failed / 15 passed; 16 passed with the fix"
+    },
+    {
+      "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm test && npm run build; npm audit --omit=dev",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "exit 0; 19 unit tests passed after the QA corrections (16 before); found 0 vulnerabilities; npm ci ran before the corrections, the lockfile is unchanged"
+    },
+    {
+      "cmd": "test-first proof for QA correction 1: web/tests/storage.test.ts with the indexedDB.ts of d888809",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "as expected the commit-abort test failed; passes with the fix"
+    },
+    {
+      "cmd": "gh run watch 51065801989 (d888809)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "CI green before the QA corrections"
+    },
+    {
+      "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "369 passed / 13 skipped / 0 failed; no backend file differs from 6906d86"
+    },
+    {
+      "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "no vulnerable packages in either project"
+    },
+    {
+      "cmd": "Release build and test; Redis tests; Playwright E2E on the final head",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and a browser; taken from the pull request CI"
+    },
+    {
+      "cmd": "gh run watch 51067204461 (5f8ff1f)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "Backend (Release), Frontend, E2E and Report gates green; Playwright 25 passed without retries, including the 5 send-queue specs"
+    },
+    {
+      "cmd": "merge-pr PR 110 (fix/t3-5-send-queue-client)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 4045191 (push and pull request runs), behind_by 0, CLEAN, verdict_only.py 5f8ff1f 4045191 PASS, clean tree (sandbox masks only). Merged PR #110 into develop (merge commit 1417afe, 2026-12-22T13:26:06Z, https://github.com/duochou042004/Social-development/pull/110). Deleted branch on origin and locally. get_usage after the merge: context 259,039 tokens"
+    }
+  ],
+  "t35IndexTask": [
+    {
+      "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "369 passed / 16 skipped / 0 failed (3 new tests need a real MongoDB)"
+    },
+    {
+      "cmd": "ClientMessageIdIndexTests against a real MongoDB; Release build; Redis tests; Playwright E2E",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "no MongoDB, Redis, license key or browser in the sandbox; taken from the CI run of this branch"
+    },
+    {
+      "cmd": "frontend checks and package audits",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "no file under web and no package differs from 1417afe; checked in this session for PR 110"
+    },
+    {
+      "cmd": "gh run view 51070513804 --log (f34dc45)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "all jobs green; the 3 ClientMessageIdIndexTests passed against mongo:7.0 (QA condition met); backend 387 passed / 3 skipped (Release); Playwright 25 passed"
+    },
+    {
+      "cmd": "merge-pr PR 111 (fix/t3-5-send-index)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 9e3e534 (push and pull request runs), behind_by 0, CLEAN, verdict_only.py f34dc45 9e3e534 PASS, clean tree (sandbox masks only). Merged PR #111 into develop (merge commit 8c1fe89, 2026-12-22T13:40:41Z, https://github.com/duochou042004/Social-development/pull/111). Deleted branch on origin and locally. get_usage after the merge: context 343,196 tokens"
+    }
+  ]
+}

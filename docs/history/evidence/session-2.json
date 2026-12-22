@@ -1,0 +1,317 @@
+{
+  "date": "2026-11-30",
+  "environment": "Podman 5.4.2 / podman-compose 1.3.0 (rootless, no Docker); gitleaks 8.30.1; trivy 0.76.2; semgrep 1.187.0; osv-scanner 2.7.1; gh 2.106.0; glab 1.130.0; Playwright 1.61.1 with Chromium headless shell 149",
+  "ref": "docs/modernization/BASELINE_2026-11-30.md section 'Environment update' rows 20-33",
+  "checks": [
+    {
+      "command": "gitleaks dir . --redact",
+      "result": "pass",
+      "notes": "no leaks"
+    },
+    {
+      "command": "gitleaks git . --redact --log-opts=--all",
+      "result": "pass",
+      "notes": "83 commits, no leaks"
+    },
+    {
+      "command": "gitleaks on mirror clone of GitHub incl. refs/pull/*",
+      "result": "findings",
+      "notes": "1 sendinblue-api-token, appsettings.json:29, commit 02b79b1, only refs/pull/2/head (F-29); value not recorded; clone deleted"
+    },
+    {
+      "command": "gitleaks on mirror clone of GitLab",
+      "result": "pass"
+    },
+    {
+      "command": "trivy fs --scanners vuln,secret,misconfig .",
+      "result": "findings",
+      "notes": "same packages as NuGet/npm audits; Dockerfiles root + no HEALTHCHECK; no secrets"
+    },
+    {
+      "command": "semgrep (p/csharp p/typescript p/react p/javascript p/dockerfile p/github-actions p/secrets)",
+      "result": "findings",
+      "notes": "9: 8 mutable action tags (F-33), 1 missing USER; no code findings"
+    },
+    {
+      "command": "osv-scanner scan source -r .",
+      "result": "findings",
+      "notes": "2 NuGet (direct refs only), 15 npm package versions"
+    },
+    {
+      "command": "podman build API image",
+      "result": "pass",
+      "notes": "runtime 8.0.34"
+    },
+    {
+      "command": "podman build web image",
+      "result": "fail-then-pass",
+      "notes": "short name nginx:1.27-alpine unresolvable (F-32); pass after pulling qualified image"
+    },
+    {
+      "command": "trivy image API",
+      "result": "findings",
+      "notes": "Debian 12.15: 1 Critical, 38 High (6 fixable) (F-31)"
+    },
+    {
+      "command": "trivy image web",
+      "result": "findings",
+      "notes": "Alpine 3.21.3 EOSL: 3 Critical, 74 High (F-31)"
+    },
+    {
+      "command": "npx playwright test (Podman services, API image on .NET 8.0.34)",
+      "result": "pass",
+      "notes": "20/20 in 8.9 s; MinIO/ClamAV not exercised"
+    },
+    {
+      "command": "gh read-only",
+      "result": "findings",
+      "notes": "last runs green; repo public; no branch protection; Dependabot alerts and secret scanning disabled (F-30)"
+    },
+    {
+      "command": "glab read-only",
+      "result": "info",
+      "notes": "last pipeline green 2026-07-28; develop unprotected, 1 commit behind GitHub"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (first build)",
+      "result": "pass",
+      "notes": "102/102"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (after QA reject 1)",
+      "result": "pass",
+      "notes": "167/167"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (after QA reject 2)",
+      "result": "pass",
+      "notes": "193/193"
+    },
+    {
+      "command": "sh -c 'python3 -I .../guard_bash.py || exit 2' with block/allow/missing-interpreter input",
+      "result": "pass",
+      "notes": "exit 2 / 0 / 2"
+    },
+    {
+      "command": "hook inside Claude Code PreToolUse runner",
+      "result": "not-run",
+      "notes": "hook not registered; registration awaits owner"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (after QA reject 3)",
+      "result": "pass",
+      "notes": "209/209"
+    },
+    {
+      "command": "curl api.github.com/repos/duochou042004/{Social-development,eng-lms} (unauthenticated)",
+      "result": "info",
+      "notes": "both public; Social-development default main; branches develop, main, preventive, none protected"
+    },
+    {
+      "command": "gh repo view; gh api .../branches/develop/protection (after owner excluded gh from sandbox)",
+      "result": "info",
+      "notes": "PUBLIC default=main; develop: Branch not protected (404)"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (governance alignment)",
+      "result": "pass",
+      "notes": "245/245"
+    },
+    {
+      "command": "live hook check: git branch -D nonexistent-guardtest-branch; git merge nonexistent-guardtest-ref",
+      "result": "pass",
+      "notes": "both blocked by the registered PreToolUse hook"
+    },
+    {
+      "command": "podman --version (excluded from sandbox)",
+      "result": "pass",
+      "notes": "5.4.2"
+    },
+    {
+      "command": "gh api repos/duochou042004/Social-development/branches/{main,develop}/protection",
+      "result": "info",
+      "notes": "both 404 Branch not protected (2026-11-30)"
+    },
+    {
+      "command": "gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed,deleteBranchOnMerge",
+      "result": "info",
+      "notes": "merge/squash/rebase all allowed; deleteBranchOnMerge false"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (merge cleanup commands added)",
+      "result": "pass",
+      "notes": "252/252"
+    },
+    {
+      "command": "gh api user --jq .login",
+      "result": "info",
+      "notes": "duochou042004: agents run gh as the owner's account"
+    },
+    {
+      "command": "verdict_only.py in a throwaway repo (6 cases: verdict only, edited decision, other file, edited old evidence, new key, unchanged)",
+      "result": "pass",
+      "notes": "6/6 as expected"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (approval blocks)",
+      "result": "pass",
+      "notes": "273/273"
+    },
+    {
+      "command": "hook fed gh comment/api commands with RELEASE-APPROVED or event APPROVE in --body-file, -F<file>, -F body=@file, --input file",
+      "result": "pass",
+      "notes": "all 4 blocked (exit 2)"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (approval blocks after QA reject)",
+      "result": "pass",
+      "notes": "289/289 including 10 fixture-file cases"
+    },
+    {
+      "command": "live: gh pr comment 999999 --body-file $TMPDIR/<marker file>",
+      "result": "pass",
+      "notes": "blocked by the registered hook with the RELEASE-APPROVED reason (file resolved through $TMPDIR)"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (attached -f/-F values)",
+      "result": "pass",
+      "notes": "291/291"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (token rules)",
+      "result": "pass",
+      "notes": "306/306"
+    },
+    {
+      "command": "live check of the token block",
+      "result": "not-run",
+      "notes": "a failed block would print the token; covered by the test table only"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py (final)",
+      "result": "pass",
+      "notes": "307/307"
+    }
+  ],
+  "independentQA": [
+    {
+      "task": "H-1",
+      "date": "2026-11-30",
+      "reviewer": "separate subagent that did not author the H-1 changes",
+      "result": "reject pending listed factual corrections; all corrections applied by the author, not re-reviewed",
+      "reRun": "gitleaks (tree, history, GitHub mirror), trivy fs, trivy image (both), semgrep, osv-scanner, gh/glab checks: all numbers reproduced",
+      "corrections": "F-32 alias wording, F-31 semgrep scope, baseline row 24 wording, runbook semgrep/gitleaks/env-file/second-shell/$SCRATCH notes, progress.json evidence",
+      "notVerifiedByQA": "E2E 20/20 (reviewer not allowed to start containers); 22-character fixture length (would require reading the value)"
+    },
+    {
+      "task": "H-2",
+      "date": "2026-11-30",
+      "reviewer": "separate subagent that did not author H-2",
+      "result": "accept; one wording fix (prefix-deny example) applied",
+      "notes": "Owner decision recorded as proposed (D-09); rollout note added that .claude/agents|hooks|skills are sandbox-masked from Bash"
+    },
+    {
+      "task": "H-4",
+      "date": "2026-11-30",
+      "reviewer": "same subagent",
+      "result": "accept with doc corrections 1-4 applied",
+      "reRun": "settings validated against schemastore schema (0 errors); permissions diff vs template empty; sandbox strict subset of template; ~/.claude/settings.json unmodified",
+      "corrections": "!.env.example masked by sandbox; stricter only while user tier empty; allowLocalBinding insufficient for Linux E2E; guide reminder examples copied"
+    },
+    {
+      "task": "H-3",
+      "date": "2026-11-30",
+      "reviewer": "same subagent",
+      "result": "reject: checker false FAIL inside sandbox, empty prompt passed, path-parsing bugs (8 items)",
+      "followUp": "author fixed all 8; second review pass (separate subagent): accept, 8/8 fixed; its 4 minor gaps (CRLF byte count, committed+dirty, git failure, branch type) then fixed by the author and re-tested, not re-reviewed"
+    },
+    {
+      "task": "H-2-impl",
+      "date": "2026-11-30",
+      "reviewer": "general-purpose subagent acting as verifier (did not author the change), pass 1",
+      "result": "reject",
+      "reRun": "test table 102/102; 64 adversarial spellings (41 allowed that should block); 23 everyday commands (5 false positives); registration line fail-closed verified; runbook/skill consistency verified",
+      "corrections": "redirections counted as refspecs; heads/main short refs; bash -lc/-xc/-c --; shell keywords; wrapper options; dotnet ef option values and dotnet-ef; --volumes=value; podman-remote and global options; cheap indirect-execution fixes; quote-unaware substitution and heredoc false positives; AGENTS.md overclaim; README overclaims and known limits; verdict field names; write-protected wording",
+      "notVerifiedByQA": "no real push or deletion; hook not run in the live hook runner"
+    },
+    {
+      "task": "H-2-impl",
+      "date": "2026-11-30",
+      "reviewer": "same verifier subagent resumed, pass 2",
+      "result": "reject",
+      "reRun": "test table 167/167; first-pass set 57/64 blocked (rest documented limits or invalid syntax); 38 new adversarial spellings (17 allowed); 29 everyday commands (4 false positives); registration line re-verified; doc corrections checked",
+      "corrections": "BLOCKING: checkout/switch earlier in the same command ignored for bare/HEAD pushes; digit before redirection popped so 'dotnet ef database update 0 > log' passed. NON-BLOCKING: .sh file name treated as shell for heredoc; $(git branch --show-current), -c push.autoSetupRemote, --help false positives; known-limits list incomplete",
+      "notVerifiedByQA": "checkout bypass confirmed only in a throwaway bare repo; EF redirect from bash semantics; hook not run in the live hook runner",
+      "authorFollowUp": "all corrections applied after pass 2 (branch tracking, fd-only digit stripping, command-position shell detection, -o values, script -c, coproc, time -p, sudo -u git, xargs {} refspecs, dotnet tool run dotnet-ef, --help, narrowed -c push rule, docs section 8); test table 193/193; NOT re-reviewed: the two-reject limit is reached and a third pass needs the owner"
+    },
+    {
+      "task": "H-2-impl",
+      "date": "2026-11-30",
+      "reviewer": "same verifier subagent resumed, pass 3 (owner approved a third pass)",
+      "result": "reject",
+      "reRun": "test table 193/193; pass-1 and pass-2 sets re-run (all fixed or documented); 35 new spellings (19 allowed that should block, 1 blocking class); 12 realistic commands (2 blocked)",
+      "corrections": "BLOCKING: --track/-t checkout records origin/develop so a following bare/HEAD push to develop passed (confirmed in a throwaway repo). NON-BLOCKING: wrapped shells reading quoted heredocs not detected; more known limits (cd to other worktree, rebase <upstream> <branch>, push in $() after checkout, quoted-command wrappers, shell long options, find -name git); -h as an option value short-circuited the check; podman volume rm --help false positive",
+      "notVerifiedByQA": "no container, database or real remote touched; hook not run in the live hook runner",
+      "authorFollowUp": "all corrections applied: last path component of switched names compared with protected branches; wrapper and keyword prefixes in heredoc shell detection; help honoured only when not an option value; --help allowed for container commands; section 8 limits extended; test table 209/209; NOT re-reviewed"
+    },
+    {
+      "task": "H-2-impl",
+      "date": "2026-11-30",
+      "reviewer": "same verifier subagent resumed, final pass under the owner's guard-task acceptance rule",
+      "result": "accept",
+      "reRun": "test table 245/245; 49 spot-check spellings (pass-3 item, topic allow-list, mirror rule, merge, 14 ordinary commands) as expected; 8 edge cases; settings JSON valid with all 32 template deny and 3 ask entries plus the owner additions; docs compared with files",
+      "corrections": "non-blocking: branch-protection wording inconsistent; gh pr merge not denied (owner decision); git pull without --ff-only; README section 8 wording (topic branch, mirror trust); CLAUDE_CODE_SETTINGS stricter-only wording; D-10 status",
+      "notVerifiedByQA": "branch protection could not be read in the verifier's sandbox (author checked: 404 on both); no real push",
+      "authorFollowUp": "all documentation corrections applied; gh pr merge deny left to the owner"
+    },
+    {
+      "task": "D-12",
+      "date": "2026-11-30",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "not applicable (uncommitted)",
+      "result": "reject",
+      "corrections": "BEHIND only reported under branch protection (use compare API); owner approval writable by agent; progress.json freshness gameable; headSha undefined for uncommitted reviews; gh --delete-branch behaviour misdescribed (switches to base, git branch -D, worktree remove); branch protection described as active; settings doc sentence order",
+      "notVerifiedByQA": "no live PR; gh behaviour from v2.106.0 source"
+    },
+    {
+      "task": "D-12",
+      "date": "2026-11-30",
+      "reviewer": "same verifier, pass 2",
+      "headSha": "not applicable (uncommitted)",
+      "result": "accept",
+      "reRun": "test table 252/252; compare API behind_by semantics verified on public commits; gh review/comment fields from source; pass-1 corrections present and consistent",
+      "corrections": "owner approval not technically distinguishable (agents use owner's gh account); 'only added lines' rule breaks on updated bump; gh pr checks exit 8; governance clean-up wording",
+      "authorFollowUp": "all applied: process-only approval rule stated (agents never write RELEASE-APPROVED or approve), verdict_only.py JSON comparison (6/6 tests), exit-code note, wording; NOT re-reviewed (documentation-task rule)"
+    },
+    {
+      "task": "D-13",
+      "date": "2026-11-30",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "not applicable (uncommitted)",
+      "result": "reject",
+      "reRun": "273/273; 30 approval spellings (5 allowed); 15 ordinary gh commands (1 false positive)",
+      "corrections": "BLOCKING: body/input files given as $TMPDIR or relative paths after cd not read. Non-blocking: --approve=true; GraphQL event as variable; read-only --jq false positive; docs claimed the gh token is unreadable",
+      "authorFollowUp": "all applied: $VAR/~/cd resolution with fail-closed on unreadable files, truthy --approve, review-mutation check, write-subcommand scope, docs; 289/289; live check passed; awaiting re-check"
+    },
+    {
+      "task": "D-13",
+      "date": "2026-11-30",
+      "reviewer": "same verifier, pass 2",
+      "headSha": "not applicable (uncommitted)",
+      "result": "accept",
+      "reRun": "289/289; pass-1 44 cases as expected; 23 new cases with TMPDIR set and unset, identical; docs match",
+      "corrections": "non-blocking: attached short-option value -fevent=APPROVE not parsed",
+      "authorFollowUp": "fixed (attached -f/-F values split), 2 cases added, 291/291; NOT re-reviewed"
+    },
+    {
+      "task": "D-14",
+      "date": "2026-11-30",
+      "reviewer": "verifier subagent (not the author)",
+      "headSha": "not applicable (uncommitted)",
+      "result": "accept",
+      "reRun": "306/306; 24 token spellings (22 blocked); 15 ordinary auth/config commands allowed; docs match",
+      "corrections": "non-blocking: --show-token=true; gh alias missing from token limits",
+      "authorFollowUp": "both applied (truthy --show-token, doc row), 307/307; NOT re-reviewed"
+    }
+  ]
+}

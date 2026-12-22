@@ -1,0 +1,162 @@
+{
+  "independentQA": [
+    {
+      "task": "T1.5",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (independent qa-review session; not the author), pass 1",
+      "headSha": "f7a8f5fb108ca3a3b422dfe27d4ecdb29a3b5e84",
+      "result": "accept",
+      "reRun": "5 files in diff; PyYAML parse: 6 port entries in 5 services all 127.0.0.1; CRLF lines 68/110 unchanged, edited lines kept their endings; dotnet test 232/12/0; web lint and tsc -b exit 0; progress.json valid; no emoji",
+      "scope": "none outside plan; ci.yml service ports are Actions service containers, correctly untouched",
+      "corrections": [
+        "1 (non-blocking) branch.baseCommit should be 1e1aef7",
+        "2 (non-blocking) status notes for R-09 in docs/RISK_AND_ISSUES.md and docs/PROJECT_REVIEW.md:310",
+        "3 (non-blocking) F-22 table row should say fixed T1.5"
+      ],
+      "notVerifiedByQA": "podman-compose config (podman missing in reviewer sandbox; PyYAML used); dotnet build, web build, audits not re-run (no code or dependency change); CI (no gh); live remote reachability",
+      "authorFollowUp": "1-3 applied in f6d9665"
+    },
+    {
+      "task": "T1.5",
+      "date": "2026-12-02",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2",
+      "headSha": "f6d966547d36c0cea2bf8740e1a19eebda0c6988",
+      "result": "accept",
+      "reRun": "f7a8f5f..f6d9665 four files (PROJECT_REVIEW, RISK_AND_ISSUES, AUDIT_FINDINGS, progress.json); docker-compose.yml unchanged; progress.json valid; git diff --check clean; corrections 1-3 verified; pass-1 checks still hold (no code change)",
+      "scope": "none outside plan",
+      "corrections": [],
+      "notVerifiedByQA": "CI on f6d9665 (no gh); podman-compose config; live remote reachability; build and audits not re-run"
+    },
+    {
+      "task": "HANDOVER-7",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent resumed (not the author)",
+      "headSha": "5ac729e5288dea353c50c6650925f57408b04a98",
+      "result": "accept",
+      "reRun": "3 files in ed94ef8..5ac729e; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3996 bytes; 13 prompt paths exist; develop = ed94ef8; dotnet test 232/12/0; progress.json valid; no emoji",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking, no change) T1.5 QA verdicts: kept in evidence.session7.independentQA entries 1-2",
+        "2 (non-blocking) prompt is 4 bytes under the limit; shorten before any future edit"
+      ],
+      "notVerifiedByQA": "gh facts (PR 72 merge, CI on e4dc503) and the get_usage value"
+    },
+    {
+      "task": "T1.7",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (independent, not the author), pass 1",
+      "headSha": "d4f1c8f543fd020137da58725f82389b502702a3",
+      "result": "accept",
+      "condition": "GitHub CI green on the PR head with the SIXLABORS_LICENSE_KEY secret",
+      "reRun": "9 files, no .cs; vulnerable list clean for API and Tests; Debug build 0 errors 1 license warning; tests 232/12/0; Release no key fails (No Six Labors license found); Release with fake placeholder reaches the license parser; placeholder not echoed in build output; -p override wins; targets file read (build/, not buildTransitive); podman/docker secret syntax checked in man pages",
+      "scope": "none outside plan",
+      "corrections": [
+        "1 runbook E2E podman build needs --secret (applied 6e2f0e6)",
+        "2 GitLab protected-variable caveat (applied 6e2f0e6)",
+        "3 owner proposal: verify skill Debug fallback (recorded in currentTask.ownerProposals)"
+      ],
+      "notVerifiedByQA": "CI runs (no gh); Release with the real key; podman build (sandbox blocks podman); web steps (web unchanged)"
+    },
+    {
+      "task": "T1.7",
+      "date": "2026-12-02",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2",
+      "headSha": "6e2f0e6a3a5bb99e193863c1abc25d7f472bdb4b",
+      "result": "accept",
+      "condition": "GitHub CI green on the PR head with the secret",
+      "reRun": "d4f1c8f..6e2f0e6 two files (LOCAL_VERIFICATION, progress.json); no code, csproj, CI or Dockerfile change; progress.json parses; corrections 1-3 verified",
+      "scope": "none",
+      "corrections": [],
+      "notVerifiedByQA": "CI runs on 6e2f0e6; Release and image build with the real key"
+    },
+    {
+      "task": "HANDOVER-7B",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent resumed (not the author)",
+      "headSha": "03d97840f4a789c47e5199f4e5c3bc8b4a122b3a",
+      "result": "accept",
+      "reRun": "3 files in ac10b4a..03d9784; progress.json valid; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3817 bytes, 16 paths exist; develop at ac10b4a; Debug build 0 errors 1 license warning; Debug tests 232/12/0; no emoji, key referenced by name only",
+      "scope": "none",
+      "corrections": [],
+      "notVerifiedByQA": "gh facts (CI run 46905356656, secret list, PR 74 state) and the get_usage value"
+    },
+    {
+      "task": "NPM-WS-2026-12",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (independent, not the author)",
+      "headSha": "e926abd918ebdb16c220327c9b518a1bbcdec418",
+      "result": "accept",
+      "reRun": "diff progress.json and web/package-lock.json only; ws entry 3 lines; ^7.5.10 satisfied; npm ci 0, npm ls single path to ws@7.5.14, npm audit --omit=dev and full audit 0 vulnerabilities, lint 0, tsc -b 0, build 0, playwright list 20 tests; progress.json valid; no emoji or secrets",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking) branch.baseCommit to fdbb31b: applied in the merge record",
+        "2 CI run ID and result for the PR head: recorded in the merge record (merge-pr gate 4 reads CI directly)"
+      ],
+      "notVerifiedByQA": "CI and E2E on the PR head (no gh); backend not re-run (unchanged); advisory text not fetched"
+    },
+    {
+      "task": "HANDOVER-7C",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent resumed (not the author)",
+      "headSha": "13be7479d9672da76c3339dc21141c1d817d445d",
+      "result": "accept",
+      "reRun": "3 files in 82567f8..13be747; progress.json valid; check_handover 5 PASS and only the expected branch.working FAIL; prompt 3723 bytes, 15 paths exist; develop at 82567f8; G1 whole word in GOAL; corrections 1-2 of the ws review applied; no emoji or secrets",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking, for session 8) in the G1 evidence cite the ROADMAP threshold (175+ tests) next to the actual count (232)"
+      ],
+      "notVerifiedByQA": "CI on c2c64aa, PR 76 merge and the get_usage value (no gh)"
+    },
+    {
+      "task": "OWNER-DECISIONS-7",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "de5457aad2a1dbc187da52aeffaae82351655593",
+      "result": "accept",
+      "reRun": "3 files; check_handover 5 PASS and the expected branch.working FAIL; prompt 3962 bytes, 16 paths; decision rows 6 columns; progress.json valid; G1 whole word in GOAL; no emoji or secrets",
+      "scope": "none",
+      "corrections": [
+        "1 nextTask.precondition cites D-24 (applied 139657a)",
+        "2 stale open-items clause in handoff (applied 139657a)",
+        "3 D-26 excludes skill scripts and QA independence rules; independent QA for every .claude/ edit (applied 139657a)",
+        "4 note: prompt at 3962 of 4000 bytes; .claude/skills likely write-denied in the sandbox"
+      ],
+      "notVerifiedByQA": "owner chat answers"
+    },
+    {
+      "task": "OWNER-DECISIONS-7",
+      "date": "2026-12-02",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2",
+      "headSha": "139657aaf357cbd3a25eb72ac136d59947ddc069",
+      "result": "accept",
+      "reRun": "2 files (RISK_DECISION_LOG 1 line, progress.json 2 lines); prompt unchanged; progress.json valid; D-26 row 6 columns; check_handover only the expected FAIL",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking, for session 8) align progress.json decisions D-26 summary with the narrower RISK_DECISION_LOG wording"
+      ],
+      "notVerifiedByQA": "owner chat answers"
+    },
+    {
+      "task": "HANDOVER-PROMPT-FIX",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (not the author)",
+      "headSha": "3f9def65bd6efa39a248708320884adcecefc8fb",
+      "result": "accept",
+      "reRun": "2 files (prompt START step 2; progress.json baseCommit 1d93e13 and note); check_handover 5 PASS and only the expected branch.working FAIL; prompt 3851 bytes, 15 paths; G1 in GOAL; progress.json valid",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking) moot: the prompt-fix PR 79 is merged in session 7, before session 8 starts",
+        "2 (non-blocking) evidence recorded below in evidence.session7.checks"
+      ],
+      "notVerifiedByQA": "PR 77/78 merge state on GitHub (no gh)"
+    }
+  ],
+  "checks": [
+    {
+      "cmd": "python3 -I .claude/skills/handover/scripts/check_handover.py on develop",
+      "date": "2026-12-02",
+      "result": "fail then pass",
+      "detail": "after PR 78 (1d93e13): 1 FAIL, prompt named the deleted branch docs/owner-decisions-2026-12-02 as a path; fixed in PR 79 (3f9def6): only the expected branch.working FAIL while the branch is open, 0 FAIL on develop after merge"
+    }
+  ]
+}
