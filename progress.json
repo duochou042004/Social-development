@@ -10,41 +10,42 @@
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/t3-5-send-ack-server",
     "base": "develop",
-    "baseCommit": "7282912",
+    "baseCommit": "e9aab10",
     "committed": true,
-    "note": "Session 17 merge record and handover on chore/record-pr-107-merge; after its merge the work continues on develop (branch.working). Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
+    "note": "T3.5 server part (first of the T3.5 pull requests). Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.4",
-    "title": "Read receipts and per-user unread",
+    "id": "T3.5",
+    "title": "Acknowledged idempotent send and client queue/reconnect rewrite",
     "findings": [
-      "F-06"
+      "F-07"
     ],
-    "status": "done 2026-12-22: PR 107 merged (7282912) after QA accept at 76840f9 and a75660e (verdicts in evidence.session17.independentQA) and green CI on 0ee2f43",
-    "plan": "Spec: ROADMAP T3.4, AUDIT_FINDINGS F-06, DEVELOPMENT_PLAN S2. (1) Tests first: un-skip the two F-06 tests; ReadReceiptTests runs ChatHub with the real services. (2) MarkMessageReadAsync, new MarkMessagesReadAsync (one bulk update instead of one per message) and TrackViewAsync return ReadReceiptResult (conversation, changed, may broadcast); null means refused. (3) ChatHub.MessageRead, MarkConversationAsRead and the channel view endpoint send viewer/read events only when the receipt allows it and the two hub methods reset the reader's own unread count for an accepted read. (4) GetUnreadMessagesAsync selects by the user's ViewedBy; groups and channels start at JoinedAt; newest 500. (5) Message payloads leave out viewers with receipts off. (6) A late 'delivered' does not overwrite 'read'. (7) Web: always report reads (the server applies the setting) and keep the own unread badge when somebody else reads. Out of scope: schema, storing the setting per read, F-27 double send, unread bookkeeping of forwards (T3.10), packages. Rollback: revert the PR; no data or schema change.",
+    "status": "in progress: server part in review (branch fix/t3-5-send-ack-server)",
+    "plan": "Spec: ROADMAP T3.5, AUDIT_FINDINGS F-07, DEVELOPMENT_PLAN S3, ADR-0003. Split into pull requests with one concern each. PR 1 (server, this branch): (1) tests first: un-skip the two F-07 tests, new SendAckTests with fault injection; (2) SendMessage and SendMediaMessage return SendAck after the insert, stable error codes, MessageError kept for older clients and now also sent for an unknown conversation; (3) CreateMessageAsync returns the stored message for a repeated (sender, TempId), also when the insert hits a duplicate key; a retry is announced only to the caller; (4) a failure after the insert is logged and still acknowledged as sent. PR 2 (client): queue on any failure or missing connection, items removed only on a matching ack, user ID in each item, visible failed state with manual retry, withAutomaticReconnect with bounded backoff and jitter, manual reconnect. PR 3 (index): unique partial index on (senderId, tempId), only after the owner decides how and when it is created on existing data. Out of scope: outbox, hub rate limits and DTO validation (T3.6), forwards (T3.10), packages. Rollback: revert the PR; no data or schema change in PR 1 and PR 2.",
     "acceptanceCriteria": [
-      "A privacy-off user clears unread without viewer/read events",
-      "Group members read independently in either order",
-      "Mismatched message/conversation IDs change nothing and create no events",
-      "Tests cover one-to-one, group, channel, privacy on/off, repeated reads and multiple devices, and fail on the old code",
-      "The two F-06 tests run and pass",
-      "Contracts keep their methods, events and payload fields; no schema, package or unrelated change; verify skill passes in Debug"
+      "S3-1: fault-injection tests prove that at-least-once transport produces exactly one stored message (server; attempts at the same moment need the index of PR 3)",
+      "S3-2: messages sent with an online browser and a disconnected hub enter the queue (client)",
+      "S3-3: queue entries are deleted only after the matching server acknowledgement (client)",
+      "S3-4: messages reach a visible failed state after bounded retries and can be retried manually (client)",
+      "PR 1: an acknowledgement says sent only when the message is stored, and a failure after the insert does not turn it into failed when recipients could not be told; a retry repeats no unread count, push or recipient event",
+      "PR 1: the two F-07 tests run and pass, and fail on the old code",
+      "Contracts change only additively; no schema, index, package or unrelated change in PR 1; verify skill passes in Debug"
     ],
     "evidence": [
       {
-        "cmd": "test-first proof: ReadReceiptTests (without the two uses of the new MarkMessagesReadAsync) and the two un-skipped F-06 tests on the code of ff3c885 in a scratch copy",
+        "cmd": "test-first proof: the two un-skipped F-07 tests on the product code of e9aab10",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "as expected 28 failed / 3 passed; the 3 cover behavior that was already right (MarkConversationAsRead with receipts on)"
+        "detail": "as expected 2 failed (no MessageError for an unknown conversation; a retry stored a second message). SendAckTests needs the new SendAck type and does not compile on the old code"
       },
       {
-        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off), on develop b4db65a plus this change",
+        "cmd": "dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (restore and build included)",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 353 passed / 15 skipped / 0 failed (was 321/17)"
+        "detail": "0 errors, only the expected Six Labors license warnings (D-26); 369 passed / 13 skipped / 0 failed (was 353/15)"
       },
       {
         "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
@@ -59,31 +60,25 @@
         "detail": "exit 0; found 0 vulnerabilities"
       },
       {
-        "cmd": "ToQueryString probe of the hidden-viewer query for SQL Server with 3,000 viewers (scratch copy)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "one JSON parameter read with OPENJSON, so the 2,100 parameter limit does not apply"
-      },
-      {
         "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
       },
       {
-        "cmd": "web changes in a browser",
+        "cmd": "concurrent sends against a real MongoDB unique index",
         "date": "2026-12-22",
         "result": "not-run",
-        "detail": "no frontend test covers them; only lint, type-check and build ran"
+        "detail": "the index does not exist yet; ConcurrentRetry_WithTheUniqueIndex_StoresOneMessage uses the in-memory store's emulation"
       },
       {
-        "cmd": "merge-pr PR 107 (fix/t3-4-receipts-per-user)",
+        "cmd": "test-first proof for QA correction 1: SqlFailureRightAfterTheInsert_IsStillAcknowledgedAsSent on 7038c86",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 0ee2f43 (runs 51054219701 and 51054206649; backend job 157633766968: Release build 0 warnings, 368 passed / 5 skipped), behind_by 0, mergeStateStatus CLEAN, verdict_only.py a75660e 0ee2f43 PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #107 into develop (merge commit 7282912, 2026-12-22T12:15:17Z, https://github.com/duochou042004/Social-development/pull/107). Deleted branch fix/t3-4-receipts-per-user on origin and locally; working copy on develop at 7282912. get_usage after the merge: context 348,933 tokens"
+        "detail": "as expected 1 failed: the acknowledgement was failed for a stored message; passes with the reply built before the insert"
       }
     ],
-    "selfCheck": "Two existing characterization tests changed on purpose: opening a conversation with nothing unread now resets the count, and MessageRead no longer accepts a message without checking its conversation. Residuals (AUDIT_FINDINGS F-06): ViewedBy does not store the setting at read time; group and channel viewCount counts private readers without naming them; the global Status of a group message still turns read with the first reader. If saving the privacy setting fails, the web client shows it as off while the server still has it on; the server value decides, as it already did for opening a conversation. One extra SQL query per message that has viewers (N+1, R-13). Bulk reads use UpdateMany; real MongoDB is exercised only by the CI E2E job. QA pass 1 added residuals, recorded in AUDIT_FINDINGS F-06 and FEATURE_MAP_AND_CONTRACTS."
+    "selfCheck": "Scope: hub, message service, DTOs, tests and docs only. No schema, index or package change. The result type of two hub methods is new; request and events are unchanged."
   },
   "completed": [
     {
@@ -2831,6 +2826,92 @@
           "result": "pass",
           "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 63ba427 (runs 51051272710 and 51051259259; backend job 157623727535: 336 passed / 7 skipped), behind_by 0, mergeStateStatus CLEAN, verdict_only.py b384701 63ba427 PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #106 into develop (merge commit b4db65a, 2026-12-22T12:05:49Z, https://github.com/duochou042004/Social-development/pull/106). Deleted branch on origin and locally. get_usage after the merge: context 322,026 tokens"
         }
+      ],
+      "t34Task": [
+        {
+          "cmd": "test-first proof: ReadReceiptTests (without the two uses of the new MarkMessagesReadAsync) and the two un-skipped F-06 tests on the code of ff3c885 in a scratch copy",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "as expected 28 failed / 3 passed; the 3 cover behavior that was already right (MarkConversationAsRead with receipts on)"
+        },
+        {
+          "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off), on develop b4db65a plus this change",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 353 passed / 15 skipped / 0 failed (was 321/17)"
+        },
+        {
+          "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "no vulnerable packages in either project"
+        },
+        {
+          "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "exit 0; found 0 vulnerabilities"
+        },
+        {
+          "cmd": "ToQueryString probe of the hidden-viewer query for SQL Server with 3,000 viewers (scratch copy)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "one JSON parameter read with OPENJSON, so the 2,100 parameter limit does not apply"
+        },
+        {
+          "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+        },
+        {
+          "cmd": "web changes in a browser",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no frontend test covers them; only lint, type-check and build ran"
+        },
+        {
+          "cmd": "merge-pr PR 107 (fix/t3-4-receipts-per-user)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 0ee2f43 (runs 51054219701 and 51054206649; backend job 157633766968: Release build 0 warnings, 368 passed / 5 skipped), behind_by 0, mergeStateStatus CLEAN, verdict_only.py a75660e 0ee2f43 PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #107 into develop (merge commit 7282912, 2026-12-22T12:15:17Z, https://github.com/duochou042004/Social-development/pull/107). Deleted branch fix/t3-4-receipts-per-user on origin and locally; working copy on develop at 7282912. get_usage after the merge: context 348,933 tokens"
+        }
+      ]
+    },
+    "session18": {
+      "independentQA": [
+        {
+          "task": "T3.5 PR 1 (server)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "7038c864eb66a37d8d7e28a3b1ad8ba764e830cc",
+          "result": "reject",
+          "reRun": "368 passed / 13 skipped in Debug; the two un-skipped F-07 tests fail on the old code; vulnerable listing, web lint, tsc and audit clean; line endings intact; own probes on SQL failure after the insert, muted, banned and removed senders, edited and deleted messages",
+          "criteria": "all verified except: a failure after the insert does not turn the acknowledgement into failed (the DTO was mapped with SQL queries after the insert)",
+          "scope": "none",
+          "corrections": "2 blocking (build the reply so that nothing after the insert can fail the send; add the test), 3 non-blocking documentation notes; all applied",
+          "notVerifiedByQA": "Release build, Redis tests, E2E, GitHub facts, real MongoDB, npm ci and web build, owner decision D-34 (relayed)"
+        },
+        {
+          "task": "T3.5 PR 1 (server)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "7b78105776761fd872fb07640dee8cf47105046f",
+          "result": "accept",
+          "reRun": "369 passed / 13 skipped in Debug; the new test fails with the MessageService.cs of 7038c86; own probe of SQL failure after the insert is acknowledged as sent; reply equals the stored message field by field",
+          "criteria": "all PR 1 criteria verified; S3-1 for sequential retries, attempts at the same moment need the index (PR 3)",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "Release build, Redis tests, E2E, GitHub facts, real MongoDB behavior, npm ci and web build, owner decision D-34 (relayed)"
+        }
+      ],
+      "handoverVerification": [
+        {
+          "cmd": "check_handover.py; git status; dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (sandbox prefixes)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "5 PASS; develop at e9aab10 (PR 108 merged), clean tree (sandbox masks only); 353 passed / 15 skipped as recorded"
+        }
       ]
     }
   },
@@ -3029,6 +3110,12 @@
       "id": "D-33",
       "summary": "UNBAN-BY-BANNED-ADMIN is fixed before T3.4",
       "status": "decided by the owner 2026-12-22 (note in the session 17 goal)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-34",
+      "summary": "T3.5 before backlog CHANNEL-BAN-SUBSCRIPTION",
+      "status": "decided by the owner 2026-12-22 (\"Go with T3.5\", relayed by session 17)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],

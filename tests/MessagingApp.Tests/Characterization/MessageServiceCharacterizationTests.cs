@@ -568,7 +568,7 @@ public class MessageServiceCharacterizationTests
         Assert.Equal(message.Id, Assert.Single(unreadForOther).Id);
     }
 
-    [Fact(Skip = "F-07: TempId is not deduplicated; a retried send stores a second message (T3.5, ADR-0003)")]
+    [Fact]
     public async Task CreateMessage_RetriedWithTheSameTempId_ReturnsTheFirstMessage()
     {
         var alice = AddUser(_db, "Alice");

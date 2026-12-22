@@ -63,9 +63,60 @@ public class MessageService : IMessageService
 
     public async Task<MessageDto> CreateMessageAsync(Guid senderId, SendMessageRequest request)
     {
+        if (await FindStoredSendAsync(senderId, request) is { } stored)
+        {
+            return stored;
+        }
+
         var message = await BuildMessageAsync(senderId, request);
-        await InsertAndDispatchAsync(message);
-        return await MapToMessageDtoAsync(message);
+        // Before the insert: once the message is stored, nothing may make this send look failed.
+        var dto = await MapToMessageDtoAsync(message);
+        try
+        {
+            await InsertAndDispatchAsync(message);
+        }
+        catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+        {
+            // Another attempt of the same send was stored after the lookup above.
+            if (await FindStoredSendAsync(senderId, request) is { } winner)
+            {
+                return winner;
+            }
+
+            throw;
+        }
+
+        dto.Id = message.Id;
+        return dto;
+    }
+
+    // The message an earlier attempt of this send stored, or null (ADR-0003).
+    private async Task<MessageDto?> FindStoredSendAsync(Guid senderId, SendMessageRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.TempId))
+        {
+            return null;
+        }
+
+        var stored = await _mongoContext.Messages
+            .Find(Builders<Message>.Filter.And(
+                Builders<Message>.Filter.Eq(m => m.SenderId, senderId),
+                Builders<Message>.Filter.Eq(m => m.TempId, request.TempId)))
+            .FirstOrDefaultAsync();
+
+        if (stored == null)
+        {
+            return null;
+        }
+
+        if (stored.ConversationId != request.ConversationId)
+        {
+            throw new ArgumentException("The client message ID was already used in another conversation.", nameof(request.TempId));
+        }
+
+        var dto = await MapToMessageDtoAsync(stored);
+        dto.IsRetry = true;
+        return dto;
     }
 
     // Internal command: not reachable from model binding, so clients cannot forge system messages (F-04).
@@ -140,7 +191,8 @@ public class MessageService : IMessageService
 
         var message = new Message
         {
-            TempId = request.TempId,
+            // A blank key must not make unrelated sends look like retries of each other.
+            TempId = string.IsNullOrWhiteSpace(request.TempId) ? null : request.TempId,
             ConversationId = request.ConversationId,
             GroupId = groupId,
             SenderId = senderId,

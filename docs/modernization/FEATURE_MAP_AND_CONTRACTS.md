@@ -61,9 +61,23 @@ Error shapes are mixed: `ProblemDetails` from the global handler and model valid
 Client-to-server methods: `SendMessage(SendMessageRequest)`, `SendMediaMessage(...)`,
 `EditMessage`, `DeleteMessage`, `AddReaction`, `RemoveReaction`, `ForwardMessage`,
 `ForwardMessages`, `TypingIndicator`, `MessageRead`, `MarkConversationAsRead`, `JoinGroup`,
-`LeaveGroup`, `NotifyLogout`. All return `Task` with no payload; failures surface at most as a
-`MessageError` event; `MarkConversationAsRead`, `MessageRead`, `TypingIndicator` and a
-not-found `SendMessage` fail silently (F-07).
+`LeaveGroup`, `NotifyLogout`. `SendMessage` and `SendMediaMessage` return a `SendAck` (below);
+the others return no payload, and their failures surface at most as a `MessageError` event;
+`MarkConversationAsRead`, `MessageRead` and `TypingIndicator` fail silently.
+
+Send acknowledgement (T3.5, F-07, ADR-0003; additive, older clients ignore the result):
+`SendAck { clientMessageId, messageId, status, createdAt, error }`. `clientMessageId` repeats the
+request's `tempId`, which stays the field name on the wire. `status` is `sent` only when the
+message is stored, also when telling the recipients failed afterwards; otherwise `failed` (not
+known to be stored) with
+`error` `not_found`, `forbidden`, `invalid_request`, `unauthenticated` or `server_error`. Only
+`server_error` is worth an automatic retry. A refused or failed send still raises `MessageError`,
+now also for an unknown conversation. Clients should send a unique `tempId` (UUID) with every
+message and repeat it on a retry: the server then returns the stored message, sends `MessageSent`
+to the caller only, and does not notify recipients again. The key belongs to one sender and one
+conversation; using it in another conversation is refused with `invalid_request`. A retry returns
+the message as it is now (edited text, or the deleted placeholder). A sender who has lost the
+conversation since the first attempt gets `not_found`, although that attempt was stored.
 
 Send command boundary (T3.1, F-04): `SendMessageRequest` no longer has `groupId`,
 `isSystemMessage` or `systemMessageType`, and `isForwarded` is ignored when it comes from client
@@ -91,7 +105,9 @@ Delivery semantics today (facts, not intent):
   handler order with no sequence number. Scheduled posts reset `CreatedAt` at publish.
 - **Delivery**: at-most-once realtime push; missed messages are re-sent on next connect from
   `GetPendingMessagesForUserAsync` (last 30 days, max 500, by `DeliveredTo`/`ViewedBy`).
-- **Idempotency**: none server-side; client dedupes by message `id` and `tempId`.
+- **Idempotency**: a send is identified by sender and `tempId` (T3.5). The server looks for a
+  stored message first; two attempts that run at the same moment can still both be stored until
+  the unique index of ADR-0003 exists. Sends without `tempId` are not deduplicated.
 - **Read state**: per-user `ViewedBy` decides what is unread; the global `Status` is only for the
   sender's ticks (T3.4, F-06). `MarkConversationAsRead` and an accepted `MessageRead` reset the
   caller's unread count for the whole conversation, so send `MessageRead` only for an open one. `MessageViewersUpdated`, `ConversationMarkedAsRead`,
