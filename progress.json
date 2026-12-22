@@ -37,7 +37,8 @@
       "Audit section 8 row 2, scenarios of section 4.1: S1, S3 (SHA) and S4 fail, S2 warns, S0 passes",
       "The checks of section 5.3 with corrections 2 and 3 of section 10: currentTask.phase has fixed values and nextStep exists; session numbers are compared; a reading recorded before the handover is a defined case",
       "Phase 1 review, pass 2, correction 1: the DONE WHEN alternative in template.md also requires the last handoffHistory entry to be from this session",
-      "Phase 1 review, pass 2, correction 2: step 1 of the handover skill says that unverified work is recorded as such"
+      "Phase 1 review, pass 2, correction 2: step 1 of the handover skill says that unverified work is recorded as such",
+      "D-38, audit section 6: the handover skill says to read context use at start, before each loop, before QA, after the merge and at handover, and to start a loop only if tokensUsed plus the expected loop cost (first value 110K) stays at or below 300K; other documents only point to it"
     ],
     "evidence": [],
     "selfCheck": "not started"
@@ -3529,6 +3530,12 @@
       "summary": "Audit phases 1 to 3 approved in order; phase 4 after measuring; one task loop per session; owner applies hooks and scripts; realtime counts as risky; Brevo, Cloudflare and GitLab connectors not needed",
       "status": "decided by the owner 2026-12-22 (session 20)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-38",
+      "summary": "CONTEXT-HANDOFF phase 2 also adds two text rules to the skills: context readings at phase boundaries and a budget check before a loop; the phase 4 hook stays undecided",
+      "status": "decided by the owner 2026-12-22 (session 21)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -3711,10 +3718,10 @@
   "nextTask": {
     "id": "CONTEXT-HANDOFF",
     "title": "Context and handoff, phase 2: validators compare the record with git",
-    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.3, 8 (row 2) and 10",
+    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.3, 6, 8 (row 2) and 10",
     "precondition": "Phase 1 pull request merged. Then phase 3, then T3.6"
   },
-  "handoff": "Session 21 checked the audit (corrections in its section 10) and merged phase 1 of CONTEXT-HANDOFF (PR 113, 1f9230f): policy and checklist only in the handover skill, prompt template split, testing frequency rule in the verify skill. Next: phase 2 (validators), which the owner applies.",
+  "handoff": "Session 21 checked the audit (corrections in its section 10) and merged phase 1 of CONTEXT-HANDOFF (PR 113, 1f9230f): policy and checklist only in the handover skill, prompt template split, testing frequency rule in the verify skill. Next: phase 2 (validators), which the owner applies. The owner added the two text rules of audit section 6 to phase 2 (D-38).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
