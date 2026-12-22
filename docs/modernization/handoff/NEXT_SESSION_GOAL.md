@@ -1,30 +1,33 @@
-/goal Continue the Social-development modernization as session 21. Work only from repository files; there is no chat history or memory from earlier sessions.
+Continue the Social-development modernization as session 21. Work only from repository files; there is no chat history. (Owner: paste this as a normal message, not with /goal. The task starts with a discussion, and /goal would judge every line below as a finish condition.)
 
 START
-1. Read AGENTS.md, then with jq only phase, branch, currentTask, blockers, nextTask, handoff and context from progress.json (228 KB; never print it whole), sections 1 and the last session entries of 2 in docs/modernization/HANDOFF.md, and docs/modernization/README.md. Read source by line range, in small commands. On another device do docs/runbooks/NEW_DEVICE_SETUP.md first.
-2. Run git status / branch / log. Work continues on branch fix/t3-6-rate-limits (pushed, handover records only, no PR yet; base develop 4622a74). Never reset, clean or overwrite. Commit and push topic branches per D-19 (docs/git-governance.md); git push origin <branch> as the first word of its own command. develop and main are protected (ruleset 28564515).
-3. Verify the handover record first (docs/harness/README.md section 4): python3 -I .claude/skills/handover/scripts/check_handover.py, git status matches progress.json, spot re-run dotnet test of tests/MessagingApp.Tests in Debug with -m:1 -p:EnableSourceControlManagerQueries=false (recorded 375 passed / 16 skipped; CI runs more with Redis and MongoDB).
-4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md (dotnet needs DOTNET_CLI_HOME and XDG_RUNTIME_DIR under $TMPDIR) and HANDOFF.md section 2 (gh only as the first word of a one-line command, without pipes, redirects or heredocs, PR text with --body-file; the verifier cannot run gh; containers are unreachable from sandboxed commands). Masked hidden files (.env.example, .bashrc, .idea) are not edits. Release builds need SIXLABORS_LICENSE_KEY, which agents never have: follow the verify skill (Debug locally; Release evidence from CI). Keep CRLF/LF as they are.
+1. AGENTS.md is loaded already. Read docs/harness/CONTEXT_HANDOFF_AUDIT.md in full; it is the spec. From progress.json (230 KB) read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last two session entries in docs/modernization/HANDOFF.md section 2. Open other files only when a step needs them, by line range.
+2. Branch chore/context-handoff (pushed, no PR yet; base develop 4622a74) holds the audit and handover records only. Never reset, clean or overwrite.
+3. Verify the record: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, and that 4622a74 is in develop. Call get_usage and note the value before and after this section; the audit predicts that orientation gets cheaper.
+4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Masked hidden files (.env.example, .bashrc) are not edits. Bash cannot write .claude/.
 
 GOAL
-1. T3.6 (docs/modernization/ROADMAP.md; findings F-03, F-13, F-19, F-26 in docs/modernization/AUDIT_FINDINGS.md): OTP attempt budget, Redis-backed limits, trusted proxy IP, hub rate-limit filter, replace AspNetCoreRateLimit, decide verify-otp.
-   a. Split it into one PR per concern; write the split, plan and acceptance criteria in progress.json currentTask. Start with F-03 (OTP attempts), failing test first.
-   b. Per PR: update FEATURE_MAP_AND_CONTRACTS.md and AUDIT_FINDINGS.md where behavior changes, verify skill plus npm test, push and read CI, independent QA, PR, merge-pr.
-2. D-21: the Stop hook (.claude/hooks/handover_stop_check.py) checks that GOAL names progress.json nextTask.id and branch.working exists. Keep both current in every merge record.
+1. CONTEXT-HANDOFF, step 1: settle the design with the owner before changing anything. Challenge the audit first: it was written by one session and not independently reviewed. Then discuss, one topic at a time with a recommendation:
+   a. Is one task loop per session acceptable, given about 88K startup and about 96K orientation?
+   b. Which phases of section 8 to approve, and their order.
+   c. Who writes and applies hook and script changes (D-26).
+   d. The testing rule in section 5.5: which changes count as risky.
+   e. Which connectors and plugins this project needs.
+   Record the answers in docs/modernization/RISK_DECISION_LOG.md and progress.json.
+2. Step 2: implement only the approved phases, one pull request each: plan, change, verify skill, independent QA, PR into develop, merge-pr.
+3. Afterwards T3.6 (docs/modernization/ROADMAP.md), on a new branch from develop.
 
 OPEN OWNER DECISIONS
-- K-17 (media volume or S3) before the first .NET 10 deployment; not blocking.
-- Backlog RECORDS-SIZE (move closed evidence out of progress.json): proposed, not approved.
-- Backlog SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE and SESSION-USER-MISMATCH: order not decided.
+- Audit section 9; K-17 (media volume or S3) before the first .NET 10 deployment.
+- Backlog order: SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE, SESSION-USER-MISMATCH.
 
 GUARDRAILS
-- Gates G0, G1 and G2 approved; Phase 3 tasks only until G3. No feature work, no schema or index change without the owner, one concern per PR (SWASHBUCKLE-10, xunit v3 and Test SDK 18 are separate). Preserve contracts in docs/modernization/FEATURE_MAP_AND_CONTRACTS.md.
-- No destructive DB/migration/volume commands. Never print secret values; never read SIXLABORS_LICENSE_KEY. Never fetch the F-29 commit contents.
-- Never claim an unrun check passed. No emoji (repository rule).
-- No GitHub/GitLab issues, comments, pipelines or PRs into main without explicit owner approval.
+- No implementation before the owner approves a phase. Keep the 250K/300K/400K thresholds. Do not loosen hooks, permissions or the sandbox.
+- No product code in this task. No destructive commands, no secret values, never read SIXLABORS_LICENSE_KEY.
+- Never claim an unrun check passed. No emoji. No issues, comments or PRs into main without the owner's approval.
 
 HANDOVER
-Call get_usage after every merge and record context.tokensUsed. At 250K finish the current task loop and hand over; at 300K start no new work; by 400K hand over with the handover skill (.claude/skills/handover/SKILL.md).
+Call get_usage before each phase, before QA and after each merge. At 250K finish the current loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
 
 DONE WHEN
-The first T3.6 pull request is merged with merge-pr after an independent QA accept and green CI, and progress.json names the next task.
+The owner's decisions are recorded, every phase approved for this session is merged with an independent QA accept and green CI, and progress.json names the next task.

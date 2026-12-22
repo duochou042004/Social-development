@@ -212,7 +212,12 @@ Handover checklist:
   locally. New backlog CHANNEL-MEMBER-UNSUBSCRIBE and BANNED-LEGACY-ROWS. The owner asked why context
   fills early: measured in `progress.json` `evidence.session20.contextInvestigation`, proposal
   RECORDS-SIZE. Read `progress.json` by key with `jq`, not whole. Context 199K after the merge; T3.6
-  would cross 250K, so the session handed over (D-21). Next: T3.6.
+  would cross 250K, so the session handed over (D-21).
+- Session 20, continued: the owner asked for an audit of context use and handoff
+  (`docs/harness/CONTEXT_HANDOFF_AUDIT.md`, proposal, no implementation changed) and put this work before
+  T3.6 (D-36). The roadmap is not approved yet. Context 288K. Next: CONTEXT-HANDOFF, then T3.6. Branch
+  `fix/t3-6-rate-limits` holds only the first session 20 handover record, which is also on
+  `chore/context-handoff`; branch T3.6 from `develop` again.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
