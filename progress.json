@@ -24,7 +24,7 @@
       "F-06"
     ],
     "status": "implemented on fix/t3-4-receipts-per-user; waiting for independent QA",
-    "plan": "Spec: ROADMAP T3.4, AUDIT_FINDINGS F-06, DEVELOPMENT_PLAN S2. (1) Tests first: un-skip the two F-06 tests; ReadReceiptTests runs ChatHub with the real services. (2) MarkMessageReadAsync, new MarkMessagesReadAsync (one bulk update instead of one per message) and TrackViewAsync return ReadReceiptResult (conversation, changed, may broadcast); null means refused. (3) ChatHub.MessageRead, MarkConversationAsRead and the channel view endpoint send viewer/read events only when the receipt allows it and always reset the reader's own unread count for an accepted read. (4) GetUnreadMessagesAsync selects by the user's ViewedBy; groups and channels start at JoinedAt; newest 500. (5) Message payloads leave out viewers with receipts off. (6) A late 'delivered' does not overwrite 'read'. (7) Web: always report reads (the server applies the setting) and keep the own unread badge when somebody else reads. Out of scope: schema, storing the setting per read, F-27 double send, unread bookkeeping of forwards (T3.10), packages. Rollback: revert the PR; no data or schema change.",
+    "plan": "Spec: ROADMAP T3.4, AUDIT_FINDINGS F-06, DEVELOPMENT_PLAN S2. (1) Tests first: un-skip the two F-06 tests; ReadReceiptTests runs ChatHub with the real services. (2) MarkMessageReadAsync, new MarkMessagesReadAsync (one bulk update instead of one per message) and TrackViewAsync return ReadReceiptResult (conversation, changed, may broadcast); null means refused. (3) ChatHub.MessageRead, MarkConversationAsRead and the channel view endpoint send viewer/read events only when the receipt allows it and the two hub methods reset the reader's own unread count for an accepted read. (4) GetUnreadMessagesAsync selects by the user's ViewedBy; groups and channels start at JoinedAt; newest 500. (5) Message payloads leave out viewers with receipts off. (6) A late 'delivered' does not overwrite 'read'. (7) Web: always report reads (the server applies the setting) and keep the own unread badge when somebody else reads. Out of scope: schema, storing the setting per read, F-27 double send, unread bookkeeping of forwards (T3.10), packages. Rollback: revert the PR; no data or schema change.",
     "acceptanceCriteria": [
       "A privacy-off user clears unread without viewer/read events",
       "Group members read independently in either order",
@@ -77,7 +77,7 @@
         "detail": "no frontend test covers them; only lint, type-check and build ran"
       }
     ],
-    "selfCheck": "Two existing characterization tests changed on purpose: opening a conversation with nothing unread now resets the count, and MessageRead no longer accepts a message without checking its conversation. Residuals (AUDIT_FINDINGS F-06): ViewedBy does not store the setting at read time; group and channel viewCount counts private readers without naming them; the global Status of a group message still turns read with the first reader. If saving the privacy setting fails, the web client shows it as off while the server still has it on; the server value decides, as it already did for opening a conversation. One extra SQL query per message that has viewers (N+1, R-13). Bulk reads use UpdateMany; real MongoDB is exercised only by the CI E2E job."
+    "selfCheck": "Two existing characterization tests changed on purpose: opening a conversation with nothing unread now resets the count, and MessageRead no longer accepts a message without checking its conversation. Residuals (AUDIT_FINDINGS F-06): ViewedBy does not store the setting at read time; group and channel viewCount counts private readers without naming them; the global Status of a group message still turns read with the first reader. If saving the privacy setting fails, the web client shows it as off while the server still has it on; the server value decides, as it already did for opening a conversation. One extra SQL query per message that has viewers (N+1, R-13). Bulk reads use UpdateMany; real MongoDB is exercised only by the CI E2E job. QA pass 1 added residuals, recorded in AUDIT_FINDINGS F-06 and FEATURE_MAP_AND_CONTRACTS."
   },
   "completed": [
     {
@@ -2733,6 +2733,18 @@
           "scope": "none",
           "corrections": "none blocking; two findings from code reading that existed before, for the backlog: 1 a banned channel member who is also a subscriber keeps read access, and subscribing has no ban check; 2 a post scheduled before the ban of its author is still published",
           "notVerifiedByQA": "GitHub CI; Release build; two-node Redis tests and E2E; SQL Server behavior; HTTP 403 read in code only; owner decision D-33 (relayed)"
+        },
+        {
+          "task": "T3.4",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 1",
+          "headSha": "76840f982728b0ffca35385ad5844a8cb858c44b",
+          "result": "accept",
+          "reRun": "Debug build 0 errors / 1 expected warning; 353 passed / 15 skipped; old code 29 failed / 3 passed of 32 (kept the two-device test); vulnerable listing, web lint, tsc, build and audit clean; own probes on hidden readers, repeated and overlapping reads; rendered MongoDB filter and update as intended; line endings intact",
+          "criteria": "all 6 verified",
+          "scope": "none",
+          "corrections": "6 non-blocking, documentation and residuals (applied, re-checked in pass 2)",
+          "notVerifiedByQA": "real MongoDB and SQL Server; web changes in a browser; Release build; two-node Redis tests and E2E; GitHub facts"
         }
       ],
       "unbanTask": [

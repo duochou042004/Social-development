@@ -93,11 +93,12 @@ Delivery semantics today (facts, not intent):
   `GetPendingMessagesForUserAsync` (last 30 days, max 500, by `DeliveredTo`/`ViewedBy`).
 - **Idempotency**: none server-side; client dedupes by message `id` and `tempId`.
 - **Read state**: per-user `ViewedBy` decides what is unread; the global `Status` is only for the
-  sender's ticks (T3.4, F-06). `MessageRead` and `MarkConversationAsRead` always reset the caller's
-  unread count when accepted. `MessageViewersUpdated`, `ConversationMarkedAsRead`,
+  sender's ticks (T3.4, F-06). `MarkConversationAsRead` and an accepted `MessageRead` reset the
+  caller's unread count for the whole conversation, so send `MessageRead` only for an open one. `MessageViewersUpdated`, `ConversationMarkedAsRead`,
   `MessageStatusUpdated` with `read`, and `PostViewed` are sent once per reader and message, and not
   at all when the reader has read receipts off or the message is not in the given conversation;
-  such readers are also left out of `viewedBy` in message payloads. Clients should report reads
+  such readers are also left out of `viewedBy` in message payloads. When two devices of one user read
+  overlapping messages at the same time, a batch can repeat an ID: treat these events as idempotent. Clients should report reads
   whatever the setting is: the server applies it.
 - **Reconnect**: client-side `onclose` retry every 5 s; groups rejoined in `OnConnectedAsync`.
 

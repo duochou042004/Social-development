@@ -214,8 +214,9 @@ broadcast), and `ChatHub.MessageRead`, `MarkConversationAsRead` and the channel 
 viewer and read events only when it allows them: never for a reader with receipts off, a repeated
 read, a sender's own message, or a message that is not in the given conversation (nothing is stored
 then). Unread messages are those without the user in `ViewedBy`; groups and channels count from when
-the user joined, and one call handles the newest 500. Every accepted read resets the reader's own
-unread count. Three related leaks were closed: `PostViewed` ignored the setting and the
+the user joined, and one call handles the newest 500. An accepted `MessageRead` and every
+`MarkConversationAsRead` reset the reader's own unread count (the channel view endpoint does not).
+Three related leaks were closed: `PostViewed` ignored the setting and the
 channel/post match, message payloads listed readers with receipts off in `viewedBy` (in one-to-one
 chats also through `viewCount`), and the web client cleared its own unread badge when somebody else
 read the conversation.
@@ -223,6 +224,13 @@ Residual: `ViewedBy` does not store the setting at the time of reading, so turni
 later shows earlier private reads, and turning them off hides earlier public ones; group and
 channel `viewCount` still counts readers with receipts off, without naming them; the global
 `Status` still turns "read" in a group with the first reader (display of the sender's ticks only).
+Also residual (independent QA, 2026-12-22): a post recorded first by the channel view endpoint is
+already viewed, so a later read neither sets its `Status` to "read" nor sends
+`MessageViewersUpdated`; opening a conversation that holds a message still marked "sent" sends
+`MessageStatusUpdated` with "delivered" also for a reader with receipts off, which can show when a
+one-to-one chat was opened (existed before; usually the message was delivered on connect); and group
+messages that somebody else read before this change count as unread once more, so the first open
+after deployment can announce up to 500 old messages as just viewed.
 
 ### F-07 Message loss and duplication (R-03, re-confirmed)
 
