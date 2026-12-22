@@ -18,7 +18,7 @@ namespace MessagingApp.Tests.Characterization;
 // mismatch with MongoDB semantics cannot hide behind a passing test.
 //
 // Limits (documented, not hidden): no indexes, no unique constraints, no
-// transactions, single-document updates only, no projection. $addToSet and $inc on
+// transactions, no projection. $addToSet and $inc on
 // a field holding an explicit BSON null succeed here but fail in MongoDB (not
 // reachable today: the list fields are [BsonIgnoreIfNull], ViewCount is an int).
 // Sort ties keep insertion order here; MongoDB does not guarantee that. Provider-real
@@ -68,7 +68,15 @@ internal sealed class InMemoryMessageStore
                 It.IsAny<UpdateOptions>(),
                 It.IsAny<CancellationToken>()))
             .Returns((FilterDefinition<Message> filter, UpdateDefinition<Message> update, UpdateOptions? _, CancellationToken _)
-                => Task.FromResult(UpdateOne(filter, update)));
+                => Task.FromResult(Update(filter, update, many: false)));
+        collection
+            .Setup(c => c.UpdateManyAsync(
+                It.IsAny<FilterDefinition<Message>>(),
+                It.IsAny<UpdateDefinition<Message>>(),
+                It.IsAny<UpdateOptions>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((FilterDefinition<Message> filter, UpdateDefinition<Message> update, UpdateOptions? _, CancellationToken _)
+                => Task.FromResult(Update(filter, update, many: true)));
 
         Collection = collection.Object;
 
@@ -186,23 +194,23 @@ internal sealed class InMemoryMessageStore
         return new ListCursor(result);
     }
 
-    private UpdateResult UpdateOne(FilterDefinition<Message> filter, UpdateDefinition<Message> update)
+    private UpdateResult Update(FilterDefinition<Message> filter, UpdateDefinition<Message> update, bool many)
     {
         var renderedFilter = filter.Render(Args());
         var renderedUpdate = update.Render(Args()).AsBsonDocument;
 
         lock (_sync)
         {
-            var target = _documents.FirstOrDefault(d => BsonFilter.Matches(d, renderedFilter));
-            if (target == null)
+            var targets = _documents.Where(d => BsonFilter.Matches(d, renderedFilter)).Take(many ? int.MaxValue : 1).ToList();
+            var modified = 0;
+            foreach (var target in targets)
             {
-                return new UpdateResult.Acknowledged(0, 0, null);
+                var before = target.DeepClone();
+                BsonUpdate.Apply(target, renderedUpdate);
+                modified += before.Equals(target) ? 0 : 1;
             }
 
-            var before = target.DeepClone();
-            BsonUpdate.Apply(target, renderedUpdate);
-            var modified = before.Equals(target) ? 0 : 1;
-            return new UpdateResult.Acknowledged(1, modified, null);
+            return new UpdateResult.Acknowledged(targets.Count, modified, null);
         }
     }
 

@@ -300,13 +300,8 @@ export function useChatActions({
   };
 
   const markAsRead = (messageId: string, conversationId: string) => {
-    // Check privacy settings for read receipts
-    const privacySettings = localStorage.getItem('privacySettings');
-    const settings = privacySettings ? JSON.parse(privacySettings) : { readReceipts: true };
-    
-    if (settings.readReceipts) {
-      signalRService.markMessageRead(messageId, conversationId);
-    }
+    // The server applies the user's read receipt setting.
+    signalRService.markMessageRead(messageId, conversationId);
   };
 
   const createConversation = async (participantUserId: string): Promise<string> => {

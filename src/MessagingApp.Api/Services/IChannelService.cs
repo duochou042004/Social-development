@@ -10,5 +10,5 @@ public interface IChannelService
     Task<bool> SubscribeAsync(Guid channelId, Guid currentUserId);
     Task<bool> UnsubscribeAsync(Guid channelId, Guid currentUserId);
     Task<MessageDto?> CreatePostAsync(Guid channelId, Guid currentUserId, ChannelPostRequest request);
-    Task<bool> TrackViewAsync(Guid channelId, string postId, Guid currentUserId);
+    Task<ReadReceiptResult?> TrackViewAsync(Guid channelId, string postId, Guid currentUserId);
 }

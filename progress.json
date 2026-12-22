@@ -5,49 +5,46 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102) and PENDING-MEMBER-ACCESS (PR 104, f8e5076) merged; next T3.4",
+    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), PENDING-MEMBER-ACCESS (PR 104) and UNBAN-BY-BANNED-ADMIN (PR 106, b4db65a) merged; T3.4 in review",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/unban-by-banned-admin",
+    "working": "fix/t3-4-receipts-per-user",
     "base": "develop",
-    "baseCommit": "ff3c885",
+    "baseCommit": "b4db65a",
     "committed": true,
-    "note": "UNBAN-BY-BANNED-ADMIN",
+    "note": "T3.4 (F-06); also carries the merge record of PR 106",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "UNBAN-BY-BANNED-ADMIN",
-    "title": "Refuse group administration by a banned administrator",
-    "findings": [],
-    "status": "implemented on fix/unban-by-banned-admin; waiting for independent QA",
-    "plan": "Spec: backlog UNBAN-BY-BANNED-ADMIN, ordered before T3.4 by the owner (D-33). (1) Tests first: a banned administrator unbans themselves and others; an administrator approves a pending member who is banned. (2) GroupService.UnbanMemberAsync requires the actor not to be banned. (3) The related path in the same backlog item: ApprovePendingMemberAsync refuses a banned pending member (403, as for any user without an open request); the pending list already leaves them out. Out of scope: PENDING-LEGACY-ROWS, APPROVAL-NOTICE, T3.4, schema, packages, frontend. Rollback: revert the PR; no data change.",
+    "id": "T3.4",
+    "title": "Read receipts and per-user unread",
+    "findings": [
+      "F-06"
+    ],
+    "status": "implemented on fix/t3-4-receipts-per-user; waiting for independent QA",
+    "plan": "Spec: ROADMAP T3.4, AUDIT_FINDINGS F-06, DEVELOPMENT_PLAN S2. (1) Tests first: un-skip the two F-06 tests; ReadReceiptTests runs ChatHub with the real services. (2) MarkMessageReadAsync, new MarkMessagesReadAsync (one bulk update instead of one per message) and TrackViewAsync return ReadReceiptResult (conversation, changed, may broadcast); null means refused. (3) ChatHub.MessageRead, MarkConversationAsRead and the channel view endpoint send viewer/read events only when the receipt allows it and the two hub methods reset the reader's own unread count for an accepted read. (4) GetUnreadMessagesAsync selects by the user's ViewedBy; groups and channels start at JoinedAt; newest 500. (5) Message payloads leave out viewers with receipts off. (6) A late 'delivered' does not overwrite 'read'. (7) Web: always report reads (the server applies the setting) and keep the own unread badge when somebody else reads. Out of scope: schema, storing the setting per read, F-27 double send, unread bookkeeping of forwards (T3.10), packages. Rollback: revert the PR; no data or schema change.",
     "acceptanceCriteria": [
-      "Tests reproduce both paths: they fail without the fix and pass with it",
-      "A banned administrator cannot unban themselves or anyone else, and the ban, mute and missing conversation row stay as they are",
-      "A banned pending member cannot be approved and gets no conversation row; after an unban the approval works",
-      "Unbanning by an active owner or administrator works as before, and an unbanned administrator has their rights back",
-      "No contract, schema, package or unrelated change; verify skill passes in Debug"
+      "A privacy-off user clears unread without viewer/read events",
+      "Group members read independently in either order",
+      "Mismatched message/conversation IDs change nothing and create no events",
+      "Tests cover one-to-one, group, channel, privacy on/off, repeated reads and multiple devices, and fail on the old code",
+      "The two F-06 tests run and pass",
+      "Contracts keep their methods, events and payload fields; no schema, package or unrelated change; verify skill passes in Debug"
     ],
     "evidence": [
       {
-        "cmd": "handover verification: check_handover.py; git status; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "cmd": "test-first proof: ReadReceiptTests (without the two uses of the new MarkMessagesReadAsync) and the two un-skipped F-06 tests on the code of ff3c885 in a scratch copy",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "check_handover 5 PASS; develop at ff3c885 (PR 105 merged), clean tree (sandbox masks only); 318 passed / 17 skipped as recorded"
+        "detail": "as expected 28 failed / 3 passed; the 3 cover behavior that was already right (MarkConversationAsRead with receipts on)"
       },
       {
-        "cmd": "test-first proof: the new tests on unfixed code, dotnet test --filter 'FullyQualifiedName~UnbanMember|FullyQualifiedName~ApprovingABanned'",
+        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off), on develop b4db65a plus this change",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "as expected 2 failed / 2 passed: both paths reproduced; the 2 passing tests guard unchanged behavior"
-      },
-      {
-        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 321 passed / 17 skipped / 0 failed (was 318/17)"
+        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 353 passed / 15 skipped / 0 failed (was 321/17)"
       },
       {
         "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
@@ -59,16 +56,28 @@
         "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "lint, tsc and build exit 0; found 0 vulnerabilities"
+        "detail": "exit 0; found 0 vulnerabilities"
+      },
+      {
+        "cmd": "ToQueryString probe of the hidden-viewer query for SQL Server with 3,000 viewers (scratch copy)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "one JSON parameter read with OPENJSON, so the 2,100 parameter limit does not apply"
       },
       {
         "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+      },
+      {
+        "cmd": "web changes in a browser",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no frontend test covers them; only lint, type-check and build ran"
       }
     ],
-    "selfCheck": "Two conditions changed in GroupService. RejectPendingMemberAsync still accepts a banned pending member: rejecting deletes the row and with it the ban, but only an active administrator, who could also unban, can do it; left as is."
+    "selfCheck": "Two existing characterization tests changed on purpose: opening a conversation with nothing unread now resets the count, and MessageRead no longer accepts a message without checking its conversation. Residuals (AUDIT_FINDINGS F-06): ViewedBy does not store the setting at read time; group and channel viewCount counts private readers without naming them; the global Status of a group message still turns read with the first reader. If saving the privacy setting fails, the web client shows it as off while the server still has it on; the server value decides, as it already did for opening a conversation. One extra SQL query per message that has viewers (N+1, R-13). Bulk reads use UpdateMany; real MongoDB is exercised only by the CI E2E job. QA pass 1 added residuals, recorded in AUDIT_FINDINGS F-06 and FEATURE_MAP_AND_CONTRACTS."
   },
   "completed": [
     {
@@ -344,6 +353,16 @@
         "src/MessagingApp.Api/Services/MessageService.cs",
         "tests/MessagingApp.Tests/PendingMemberAccessTests.cs",
         "tests/MessagingApp.Tests/Integration/PendingMemberJoinIntegrationTests.cs"
+      ]
+    },
+    {
+      "id": "UNBAN-BY-BANNED-ADMIN",
+      "date": "2026-12-22",
+      "summary": "PR 106 (b4db65a): a banned administrator can no longer unban themselves or others, and a pending member who is banned cannot be approved. CI 336 passed / 7 skipped; local Debug 321 / 17.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs",
+        "tests/MessagingApp.Tests/PendingMemberAccessTests.cs"
       ]
     }
   ],
@@ -2714,6 +2733,74 @@
           "scope": "none",
           "corrections": "none blocking; two findings from code reading that existed before, for the backlog: 1 a banned channel member who is also a subscriber keeps read access, and subscribing has no ban check; 2 a post scheduled before the ban of its author is still published",
           "notVerifiedByQA": "GitHub CI; Release build; two-node Redis tests and E2E; SQL Server behavior; HTTP 403 read in code only; owner decision D-33 (relayed)"
+        },
+        {
+          "task": "T3.4",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 1",
+          "headSha": "76840f982728b0ffca35385ad5844a8cb858c44b",
+          "result": "accept",
+          "reRun": "Debug build 0 errors / 1 expected warning; 353 passed / 15 skipped; old code 29 failed / 3 passed of 32 (kept the two-device test); vulnerable listing, web lint, tsc, build and audit clean; own probes on hidden readers, repeated and overlapping reads; rendered MongoDB filter and update as intended; line endings intact",
+          "criteria": "all 6 verified",
+          "scope": "none",
+          "corrections": "6 non-blocking, documentation and residuals (applied, re-checked in pass 2)",
+          "notVerifiedByQA": "real MongoDB and SQL Server; web changes in a browser; Release build; two-node Redis tests and E2E; GitHub facts"
+        },
+        {
+          "task": "T3.4",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "a75660edfaf61acd0279beea17a866f64a53cb73",
+          "result": "accept",
+          "reRun": "diff 76840f9..a75660e: documentation and records only; check_handover 5 PASS; gitleaks clean",
+          "criteria": "all 6 verified; the six corrections are stated accurately",
+          "scope": "none",
+          "corrections": "1 optional wording ('normally sent once' in the read state contract; not applied, goes into the merge record)",
+          "notVerifiedByQA": "real MongoDB and SQL Server; web changes in a browser; Release build; two-node Redis tests and E2E; GitHub facts"
+        }
+      ],
+      "unbanTask": [
+        {
+          "cmd": "handover verification: check_handover.py; git status; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "check_handover 5 PASS; develop at ff3c885 (PR 105 merged), clean tree (sandbox masks only); 318 passed / 17 skipped as recorded"
+        },
+        {
+          "cmd": "test-first proof: the new tests on unfixed code, dotnet test --filter 'FullyQualifiedName~UnbanMember|FullyQualifiedName~ApprovingABanned'",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "as expected 2 failed / 2 passed: both paths reproduced; the 2 passing tests guard unchanged behavior"
+        },
+        {
+          "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 321 passed / 17 skipped / 0 failed (was 318/17)"
+        },
+        {
+          "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "no vulnerable packages in either project"
+        },
+        {
+          "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "lint, tsc and build exit 0; found 0 vulnerabilities"
+        },
+        {
+          "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+        },
+        {
+          "cmd": "merge-pr PR 106 (fix/unban-by-banned-admin)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 63ba427 (runs 51051272710 and 51051259259; backend job 157623727535: 336 passed / 7 skipped), behind_by 0, mergeStateStatus CLEAN, verdict_only.py b384701 63ba427 PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #106 into develop (merge commit b4db65a, 2026-12-22T12:05:49Z, https://github.com/duochou042004/Social-development/pull/106). Deleted branch on origin and locally. get_usage after the merge: context 322,026 tokens"
         }
       ]
     }
@@ -3090,7 +3177,7 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102) and F-34 (PR 104, f8e5076) done; next T3.4"
+      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), F-34 (PR 104) and UNBAN-BY-BANNED-ADMIN (PR 106) done; T3.4 in review"
     }
   ],
   "nextTask": {
@@ -3182,7 +3269,7 @@
     {
       "id": "UNBAN-BY-BANNED-ADMIN",
       "note": "GroupService.UnbanMemberAsync does not check that the actor is not banned, so a banned administrator (the ban keeps the role) can unban members, including themselves. From code reading while fixing F-34 (2026-12-22); write a failing test first. Fix: require !IsBanned for the actor. Confirmed by a QA probe (session 16). Related: ApprovePendingMemberAsync accepts a banned pending member and creates a conversation row while they are banned",
-      "status": "in progress: fix/unban-by-banned-admin (session 17, D-33)"
+      "status": "done 2026-12-22 (PR 106, merge commit b4db65a, D-33)"
     },
     {
       "id": "APPROVAL-NOTICE",
@@ -3192,6 +3279,16 @@
     {
       "id": "PENDING-LEGACY-ROWS",
       "note": "F-34 residual: UserGroup rows with IsApproved = false from before the fix may have a UserConversations row (banned, then unbanned) or be the group owner. ConversationService, message search, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync check only the conversation row; owner actions check only Group.OwnerId. Should be rare (the web client offers no ban for pending members). Fix: check the data for such rows with a read-only query, then clean them up (data change, needs the owner) or require IsApproved on these paths",
+      "status": "open"
+    },
+    {
+      "id": "CHANNEL-BAN-SUBSCRIPTION",
+      "note": "QA of PR 106, from code reading, not reproduced: MessageService.CanAccessConversationAsync accepts a UserChannels row alone and GroupService.BanMemberAsync does not remove it, so a banned channel member who is also subscribed can still read the channel, react, and edit or delete own posts; ChannelService.SubscribeAsync has no ban check, so subscribing again recreates the conversation row. Write a failing test first",
+      "status": "open"
+    },
+    {
+      "id": "SCHEDULED-POST-AFTER-BAN",
+      "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). The owner decides the intended behavior first",
       "status": "open"
     }
   ],
@@ -3288,9 +3385,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 310366,
+    "tokensUsed": 322026,
     "date": "2026-12-22",
-    "session": "session 16",
-    "note": "get_usage after the PR 104 merge; over 300K, so no new task and handover in the same record PR"
+    "session": "session 17",
+    "note": "get_usage after the PR 106 merge; over 300K, so T3.4 (already in progress) is finished and the session then hands over"
   }
 }

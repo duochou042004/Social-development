@@ -293,10 +293,13 @@ public class ChatHubCharacterizationTests
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
         _registry.AddConnection(_bob.Id, "conn-bob");
+        _messages
+            .Setup(m => m.MarkMessageReadAsync("msg-9", conversation.Id, _alice.Id))
+            .ReturnsAsync(new ReadReceiptResult(conversation.Id, Changed: true, MayBroadcast: true));
 
         await Hub().MessageRead("msg-9", conversation.Id);
 
-        _messages.Verify(m => m.MarkMessageReadAsync("msg-9", _alice.Id), Times.Once);
+        _conversations.Verify(c => c.ResetUnreadCountAsync(conversation.Id, _alice.Id), Times.Once);
         Assert.Equal(
             new[]
             {
@@ -314,11 +317,15 @@ public class ChatHubCharacterizationTests
     }
 
     [Fact]
-    public async Task MessageRead_MarksBeforeCheckingTheConversationAndSendsNothingWhenItIsNotFound()
+    public async Task MessageRead_SendsNothingWhenTheConversationIsNotFound()
     {
-        await Hub().MessageRead("msg-9", Guid.NewGuid());
+        var conversationId = Guid.NewGuid();
+        _messages
+            .Setup(m => m.MarkMessageReadAsync("msg-9", conversationId, _alice.Id))
+            .ReturnsAsync(new ReadReceiptResult(conversationId, Changed: true, MayBroadcast: true));
 
-        _messages.Verify(m => m.MarkMessageReadAsync("msg-9", _alice.Id), Times.Once);
+        await Hub().MessageRead("msg-9", conversationId);
+
         Assert.Empty(_clients.Sends);
     }
 
@@ -335,12 +342,15 @@ public class ChatHubCharacterizationTests
                 new() { Id = "m-delivered", Status = "delivered", SenderId = _bob.Id },
             });
 
+        _messages
+            .Setup(m => m.MarkMessagesReadAsync(It.IsAny<IReadOnlyCollection<string>>(), conversation.Id, _alice.Id))
+            .ReturnsAsync(new ReadReceiptResult(conversation.Id, Changed: true, MayBroadcast: true));
+
         await Hub().MarkConversationAsRead(conversation.Id);
 
         _messages.Verify(m => m.UpdateMessageStatusAsync("m-sent", "delivered"), Times.Once);
         _messages.Verify(m => m.UpdateMessageStatusAsync("m-delivered", It.IsAny<string>()), Times.Never);
-        _messages.Verify(m => m.MarkMessageReadAsync("m-sent", _alice.Id), Times.Once);
-        _messages.Verify(m => m.MarkMessageReadAsync("m-delivered", _alice.Id), Times.Once);
+        _messages.Verify(m => m.MarkMessagesReadAsync(new[] { "m-sent", "m-delivered" }, conversation.Id, _alice.Id), Times.Once);
         _conversations.Verify(c => c.ResetUnreadCountAsync(conversation.Id, _alice.Id), Times.Once);
         Assert.Equal(
             new[]
@@ -354,7 +364,7 @@ public class ChatHubCharacterizationTests
     }
 
     [Fact]
-    public async Task MarkConversationAsRead_WithNothingUnread_SendsNothingAndDoesNotResetUnread()
+    public async Task MarkConversationAsRead_WithNothingUnread_SendsNothingButResetsTheUnreadCount()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
         _messages
@@ -364,7 +374,7 @@ public class ChatHubCharacterizationTests
         await Hub().MarkConversationAsRead(conversation.Id);
 
         Assert.Empty(_clients.Sends);
-        _conversations.Verify(c => c.ResetUnreadCountAsync(It.IsAny<Guid>(), It.IsAny<Guid>()), Times.Never);
+        _conversations.Verify(c => c.ResetUnreadCountAsync(conversation.Id, _alice.Id), Times.Once);
     }
 
     // ---- forward ------------------------------------------------------------------
@@ -475,12 +485,12 @@ public class ChatHubCharacterizationTests
         Assert.Empty(_clients.Method("MentionReceived"));
     }
 
-    [Fact(Skip = "F-06: MessageRead ignores the MarkMessageReadAsync result and broadcasts anyway (T3.4)")]
+    [Fact]
     public async Task MessageRead_WhenTheReadIsRejected_BroadcastsNothing()
     {
         var conversation = GivenConversation("OneToOne", _alice, _bob);
         _registry.AddConnection(_bob.Id, "conn-bob");
-        _messages.Setup(m => m.MarkMessageReadAsync("other-conversation-msg", _alice.Id)).ReturnsAsync(false);
+        _messages.Setup(m => m.MarkMessageReadAsync("other-conversation-msg", conversation.Id, _alice.Id)).ReturnsAsync((ReadReceiptResult?)null);
 
         await Hub().MessageRead("other-conversation-msg", conversation.Id);
 

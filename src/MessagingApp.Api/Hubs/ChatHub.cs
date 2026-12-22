@@ -773,6 +773,8 @@ public class ChatHub : Hub
             
             if (unreadMessages.Count == 0)
             {
+                // Messages can be read or deleted without the counter being reset.
+                await _conversationService.ResetUnreadCountAsync(conversationId, userId.Value);
                 _logger.LogInformation("No unread messages in conversation {ConversationId} for user {UserId}",
                     conversationId, userId.Value);
                 return;
@@ -799,11 +801,18 @@ public class ChatHub : Hub
                         }
                     }
                 }
-                
-                await _messageService.MarkMessageReadAsync(message.Id, userId.Value);
             }
 
+            var receipt = await _messageService.MarkMessagesReadAsync(
+                unreadMessages.Select(m => m.Id).ToList(), conversationId, userId.Value);
+
             await _conversationService.ResetUnreadCountAsync(conversationId, userId.Value);
+
+            // Read receipts off, or another device of this user was first (F-06).
+            if (receipt is not { ShouldBroadcast: true })
+            {
+                return;
+            }
 
             // Resolve viewer display name once for the broadcast.
             var viewerName = conversation.Participants.FirstOrDefault(p => p.Id == userId.Value)?.DisplayName
@@ -861,7 +870,19 @@ public class ChatHub : Hub
             _logger.LogInformation("Marking message {MessageId} as read by user {UserId}", 
                 messageId, userId.Value);
 
-            await _messageService.MarkMessageReadAsync(messageId, userId.Value);
+            var receipt = await _messageService.MarkMessageReadAsync(messageId, conversationId, userId.Value);
+            if (receipt == null)
+            {
+                return;
+            }
+
+            await _conversationService.ResetUnreadCountAsync(receipt.ConversationId, userId.Value);
+
+            // Read receipts off, or already read, for example on another device (F-06).
+            if (!receipt.ShouldBroadcast)
+            {
+                return;
+            }
 
             var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
             if (conversation == null)

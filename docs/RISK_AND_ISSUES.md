@@ -25,7 +25,7 @@ No confirmed Critical issue was found in the reviewed baseline. The High issues 
 | ID | Severity | Area | Issue |
 | --- | --- | --- | --- |
 | R-01 | High | Trust boundary | Clients can create fake system messages and arbitrary mention notifications |
-| R-02 | High | Privacy/correctness | Read-receipt privacy is bypassed; group unread/read state is globally modeled |
+| R-02 | High | Privacy/correctness | Read-receipt privacy is bypassed; group unread/read state is globally modeled (fixed: T3.4) |
 | R-03 | High | Reliability | Offline/reconnect path can silently lose or duplicate messages |
 | R-04 | High | Realtime/scale | Presence supports one connection per user and is process-local (fixed: T3.2, T3.2b) |
 | R-05 | High | Privacy | User search/profile APIs disclose email and phone data broadly |

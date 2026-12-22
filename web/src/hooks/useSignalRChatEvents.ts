@@ -94,17 +94,13 @@ export function useSignalRChatEvents({
           return [...prev, messageToAdd];
         });
         
-        // Only send read receipt if privacy settings allow
-        const privacySettings = localStorage.getItem('privacySettings');
-        const settings = privacySettings ? JSON.parse(privacySettings) : { readReceipts: true };
-        
-        if (settings.readReceipts && message.senderId !== user?.id) {
+        // Always report the read: the server clears the unread count and applies the
+        // user's read receipt setting before it tells anyone else.
+        if (message.senderId !== user?.id) {
           signalRService.markMessageRead(message.id, message.conversationId);
           console.log('🔖 Marking message as read:', message.id);
-        } else if (message.senderId === user?.id) {
-          console.log('📤 Not marking own message as read');
         } else {
-          console.log('🔒 Read receipts disabled, not marking as read');
+          console.log('📤 Not marking own message as read');
         }
       }
 
@@ -357,20 +353,13 @@ export function useSignalRChatEvents({
         )
       );
 
+      // Someone else read these messages, so this user's own unread count stays.
       setConversations((prev) =>
-        prev.map(conv => {
-          if (conv.id === data.conversationId) {
-            if (conv.lastMessage && data.messageIds.includes(conv.lastMessage.id)) {
-              return {
-                ...conv,
-                lastMessage: { ...conv.lastMessage, status: 'read' as const, readAt: data.readAt },
-                unreadCount: 0
-              };
-            }
-            return { ...conv, unreadCount: 0 };
-          }
-          return conv;
-        })
+        prev.map(conv =>
+          conv.id === data.conversationId && conv.lastMessage && data.messageIds.includes(conv.lastMessage.id)
+            ? { ...conv, lastMessage: { ...conv.lastMessage, status: 'read' as const, readAt: data.readAt } }
+            : conv
+        )
       );
     });
 

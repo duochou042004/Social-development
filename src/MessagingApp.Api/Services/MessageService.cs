@@ -18,10 +18,12 @@ public interface IMessageService
     Task<bool> CanAccessConversationAsync(Guid userId, Guid conversationId);
     Task<List<MessageDto>> GetConversationMessagesAsync(Guid conversationId, Guid userId, int skip = 0, int limit = 50);
     Task<bool> UpdateMessageStatusAsync(string messageId, string status);
-    Task<bool> MarkMessageReadAsync(string messageId, Guid userId);
+    // Null means refused: unknown or unpublished message, another conversation, or no access.
+    Task<ReadReceiptResult?> MarkMessageReadAsync(string messageId, Guid conversationId, Guid userId);
+    Task<ReadReceiptResult?> MarkMessagesReadAsync(IReadOnlyCollection<string> messageIds, Guid conversationId, Guid userId);
     Task<bool> MarkDeliveredAsync(string messageId, Guid userId);
     Task<bool> SetMessagePinnedAsync(string messageId, bool isPinned);
-    Task<bool> TrackViewAsync(string messageId, Guid userId);
+    Task<ReadReceiptResult?> TrackViewAsync(string messageId, Guid conversationId, Guid userId);
     Task<MessageDto?> GetLastMessageAsync(Guid conversationId);
     Task<List<MessageDto>> GetUnreadMessagesAsync(Guid conversationId, Guid userId);
     Task<List<MessageDto>> GetPendingMessagesForUserAsync(Guid userId);
@@ -31,6 +33,13 @@ public interface IMessageService
     Task<MessageDto?> AddReactionAsync(string messageId, Guid userId, string emoji);
     Task<MessageDto?> RemoveReactionAsync(string messageId, Guid userId, string emoji);
     Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50, Guid? senderId = null, string? type = null);
+}
+
+// Outcome of an accepted read. Changed is false when the user had already viewed the messages;
+// MayBroadcast is false when the reader has read receipts off or reads their own message (F-06).
+public sealed record ReadReceiptResult(Guid ConversationId, bool Changed, bool MayBroadcast)
+{
+    public bool ShouldBroadcast => Changed && MayBroadcast;
 }
 
 public class MessageService : IMessageService
@@ -439,6 +448,11 @@ public class MessageService : IMessageService
         {
             update = update.Set(m => m.ReadAt, DateTime.UtcNow);
         }
+        else
+        {
+            // A late delivery must not undo a read from another device.
+            filter &= Builders<Message>.Filter.Ne(m => m.Status, "read");
+        }
 
         var result = await _mongoContext.Messages.UpdateOneAsync(filter, update);
 
@@ -447,41 +461,78 @@ public class MessageService : IMessageService
         return result.ModifiedCount > 0;
     }
 
-    public async Task<bool> MarkMessageReadAsync(string messageId, Guid userId)
+    public async Task<ReadReceiptResult?> MarkMessageReadAsync(string messageId, Guid conversationId, Guid userId)
+    {
+        var message = await FindViewableMessageAsync(messageId, conversationId, userId);
+        if (message == null)
+        {
+            return null;
+        }
+
+        if (message.SenderId == userId)
+        {
+            // Senders are listed as viewers of their own message, but that is not a receipt.
+            await _mongoContext.Messages.UpdateOneAsync(
+                Builders<Message>.Filter.Eq(m => m.Id, messageId),
+                Builders<Message>.Update.AddToSet(m => m.ViewedBy, userId));
+            return new ReadReceiptResult(message.ConversationId, Changed: false, MayBroadcast: false);
+        }
+
+        return await RecordViewsAsync(new[] { messageId }, message.ConversationId, userId, markRead: true);
+    }
+
+    public async Task<ReadReceiptResult?> MarkMessagesReadAsync(IReadOnlyCollection<string> messageIds, Guid conversationId, Guid userId)
+    {
+        if (!await CanAccessConversationAsync(userId, conversationId))
+        {
+            return null;
+        }
+
+        return await RecordViewsAsync(messageIds, conversationId, userId, markRead: true);
+    }
+
+    // The stored message decides the conversation; an ID pair that does not match is refused (F-06).
+    private async Task<Message?> FindViewableMessageAsync(string messageId, Guid conversationId, Guid userId)
     {
         var message = await _mongoContext.Messages.Find(Builders<Message>.Filter.Eq(m => m.Id, messageId)).FirstOrDefaultAsync();
-        if (!MessageVisibilityRules.IsPublished(message)
-            || !await CanAccessConversationAsync(userId, message!.ConversationId))
-        {
-            return false;
-        }
+        return MessageVisibilityRules.IsPublished(message)
+            && message!.ConversationId == conversationId
+            && await CanAccessConversationAsync(userId, conversationId)
+                ? message
+                : null;
+    }
 
-        // Privacy: if reader has disabled read receipts, do not propagate read status
-        // back to the sender. We still record locally that the message was viewed
-        // (so unread counters work for the reader), but skip the global Status flip.
-        var reader = await _dbContext.Users.AsNoTracking()
+    // ViewedBy is the per-user read state. A reader with read receipts off is recorded there, so
+    // their own unread state is right, but the global Status stays and nothing may be broadcast.
+    // Messages already viewed are filtered out in the update itself, so when several devices read
+    // at the same time a view counts once and only one of them reports a change.
+    private async Task<ReadReceiptResult> RecordViewsAsync(IReadOnlyCollection<string> messageIds, Guid conversationId, Guid userId, bool markRead)
+    {
+        var showsReceipts = await _dbContext.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.ShowReadReceipts })
+            .Select(u => u.ShowReadReceipts)
             .FirstOrDefaultAsync();
 
-        var isFirstView = message.SenderId != userId && (message.ViewedBy == null || !message.ViewedBy.Contains(userId));
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.In(m => m.Id, messageIds),
+            Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
+            Builders<Message>.Filter.Ne(m => m.SenderId, userId),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false),
+            Builders<Message>.Filter.Not(
+                Builders<Message>.Filter.AnyEq(m => m.ViewedBy, userId)));
 
-        var update = Builders<Message>.Update.AddToSet(m => m.ViewedBy, userId);
-
-        if (isFirstView)
-        {
-            update = update.Inc(m => m.ViewCount, 1);
-        }
-
-        if (message.SenderId != userId && reader?.ShowReadReceipts != false)
+        var update = Builders<Message>.Update
+            .AddToSet(m => m.ViewedBy, userId)
+            .Inc(m => m.ViewCount, 1);
+        if (markRead && showsReceipts)
         {
             update = update
                 .Set(m => m.Status, "read")
                 .Set(m => m.ReadAt, DateTime.UtcNow);
         }
 
-        var result = await _mongoContext.Messages.UpdateOneAsync(Builders<Message>.Filter.Eq(m => m.Id, messageId), update);
-        return result.ModifiedCount > 0;
+        var result = await _mongoContext.Messages.UpdateManyAsync(filter, update);
+        return new ReadReceiptResult(conversationId, result.ModifiedCount > 0, showsReceipts);
     }
 
     public async Task<bool> SetMessagePinnedAsync(string messageId, bool isPinned)
@@ -518,27 +569,15 @@ public class MessageService : IMessageService
         return result.ModifiedCount > 0;
     }
 
-    public async Task<bool> TrackViewAsync(string messageId, Guid userId)
+    public async Task<ReadReceiptResult?> TrackViewAsync(string messageId, Guid conversationId, Guid userId)
     {
-        var message = await _mongoContext.Messages.Find(Builders<Message>.Filter.Eq(m => m.Id, messageId)).FirstOrDefaultAsync();
-        if (!MessageVisibilityRules.IsPublished(message)
-            || message!.SenderId == userId
-            || !await CanAccessConversationAsync(userId, message.ConversationId))
+        var message = await FindViewableMessageAsync(messageId, conversationId, userId);
+        if (message == null || message.SenderId == userId)
         {
-            return false;
+            return null;
         }
 
-        if (message.ViewedBy?.Contains(userId) == true)
-        {
-            return true;
-        }
-
-        var update = Builders<Message>.Update
-            .AddToSet(m => m.ViewedBy, userId)
-            .Inc(m => m.ViewCount, 1);
-
-        var result = await _mongoContext.Messages.UpdateOneAsync(Builders<Message>.Filter.Eq(m => m.Id, messageId), update);
-        return result.ModifiedCount > 0;
+        return await RecordViewsAsync(new[] { messageId }, message.ConversationId, userId, markRead: false);
     }
 
     public async Task<MessageDto?> GetLastMessageAsync(Guid conversationId)
@@ -566,14 +605,44 @@ public class MessageService : IMessageService
 
     public async Task<List<MessageDto>> GetUnreadMessagesAsync(Guid conversationId, Guid userId)
     {
-        var filter = Builders<Message>.Filter.And(
+        if (!await CanAccessConversationAsync(userId, conversationId))
+        {
+            return new List<MessageDto>();
+        }
+
+        var filters = new List<FilterDefinition<Message>>
+        {
             Builders<Message>.Filter.Eq(m => m.ConversationId, conversationId),
             Builders<Message>.Filter.Ne(m => m.SenderId, userId),
-            Builders<Message>.Filter.Ne(m => m.Status, "read"),
-            Builders<Message>.Filter.Eq(m => m.IsScheduled, false)
-        );
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, false),
+            Builders<Message>.Filter.Not(
+                Builders<Message>.Filter.AnyEq(m => m.ViewedBy, userId))
+        };
 
-        var messages = await _mongoContext.Messages.Find(filter).ToListAsync();
+        var isOneToOne = await _dbContext.Conversations
+            .AnyAsync(c => c.Id == conversationId && c.Type == "OneToOne");
+        if (isOneToOne)
+        {
+            // Only the one recipient can set this status; it covers messages read before ViewedBy existed.
+            filters.Add(Builders<Message>.Filter.Ne(m => m.Status, "read"));
+        }
+        else
+        {
+            // History from before the user joined was never unread for them.
+            var joinedAt = await _dbContext.UserConversations
+                .Where(uc => uc.ConversationId == conversationId && uc.UserId == userId)
+                .Select(uc => uc.JoinedAt)
+                .FirstOrDefaultAsync();
+            filters.Add(Builders<Message>.Filter.Gte(m => m.CreatedAt, DateTime.SpecifyKind(joinedAt, DateTimeKind.Utc)));
+        }
+
+        // Newest first and bounded, like GetPendingMessagesForUserAsync.
+        var messages = await _mongoContext.Messages
+            .Find(Builders<Message>.Filter.And(filters))
+            .SortByDescending(m => m.CreatedAt)
+            .Limit(500)
+            .ToListAsync();
+        messages.Reverse();
 
         var dtos = new List<MessageDto>();
         foreach (var m in messages)
@@ -856,6 +925,16 @@ public class MessageService : IMessageService
                 .ToListAsync())
                 .ToDictionary(u => u.Id, u => (u.DisplayName, u.AvatarUrl));
 
+        // Viewers with read receipts off are not shown to anyone (F-06).
+        var viewers = m.ViewedBy ?? new List<Guid>();
+        var hiddenViewers = viewers.Count == 0
+            ? new List<Guid>()
+            : await _dbContext.Users
+                .AsNoTracking()
+                .Where(u => !u.ShowReadReceipts && EF.Parameter(viewers).Contains(u.Id))
+                .Select(u => u.Id)
+                .ToListAsync();
+
         var dto = new MessageDto
         {
             Id = m.Id,
@@ -878,8 +957,9 @@ public class MessageService : IMessageService
             IsPinned = m.IsPinned,
             IsSystemMessage = m.IsSystemMessage,
             SystemMessageType = m.SystemMessageType,
-            ViewCount = m.ViewCount,
-            ViewedBy = m.ViewedBy ?? new List<Guid>(),
+            // In a one-to-one chat the count alone would tell that the other person read it.
+            ViewCount = m.GroupId == null ? Math.Max(0, m.ViewCount - hiddenViewers.Count(id => id != m.SenderId)) : m.ViewCount,
+            ViewedBy = viewers.Except(hiddenViewers).ToList(),
             IsDeletedForEveryone = m.IsDeletedForEveryone,
             CreatedAt = m.CreatedAt,
             ScheduledAt = m.ScheduledAt,
