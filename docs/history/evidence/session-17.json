@@ -1,0 +1,146 @@
+{
+  "independentQA": [
+    {
+      "task": "UNBAN-BY-BANNED-ADMIN",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "b3847017b3f2aab1ef329b073d4f356b3f2260e1",
+      "result": "accept",
+      "reRun": "Debug build 0 errors / 1 expected warning; 321 passed / 17 skipped; unfixed code 2 failed / 2 passed on the intended assertions; own probe: a banned administrator is refused on every group action; vulnerable listing clean; web lint, tsc, build and audit clean; check_handover 5 PASS; gitleaks clean",
+      "criteria": "all 5 verified",
+      "scope": "none",
+      "corrections": "none blocking; two findings from code reading that existed before, for the backlog: 1 a banned channel member who is also a subscriber keeps read access, and subscribing has no ban check; 2 a post scheduled before the ban of its author is still published",
+      "notVerifiedByQA": "GitHub CI; Release build; two-node Redis tests and E2E; SQL Server behavior; HTTP 403 read in code only; owner decision D-33 (relayed)"
+    },
+    {
+      "task": "T3.4",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 1",
+      "headSha": "76840f982728b0ffca35385ad5844a8cb858c44b",
+      "result": "accept",
+      "reRun": "Debug build 0 errors / 1 expected warning; 353 passed / 15 skipped; old code 29 failed / 3 passed of 32 (kept the two-device test); vulnerable listing, web lint, tsc, build and audit clean; own probes on hidden readers, repeated and overlapping reads; rendered MongoDB filter and update as intended; line endings intact",
+      "criteria": "all 6 verified",
+      "scope": "none",
+      "corrections": "6 non-blocking, documentation and residuals (applied, re-checked in pass 2)",
+      "notVerifiedByQA": "real MongoDB and SQL Server; web changes in a browser; Release build; two-node Redis tests and E2E; GitHub facts"
+    },
+    {
+      "task": "T3.4",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+      "headSha": "a75660edfaf61acd0279beea17a866f64a53cb73",
+      "result": "accept",
+      "reRun": "diff 76840f9..a75660e: documentation and records only; check_handover 5 PASS; gitleaks clean",
+      "criteria": "all 6 verified; the six corrections are stated accurately",
+      "scope": "none",
+      "corrections": "1 optional wording ('normally sent once' in the read state contract; not applied, goes into the merge record)",
+      "notVerifiedByQA": "real MongoDB and SQL Server; web changes in a browser; Release build; two-node Redis tests and E2E; GitHub facts"
+    },
+    {
+      "task": "PR107-MERGE-RECORD",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 1",
+      "headSha": "2e43d13b8d7d5437154701ec215b44dc06213bbf",
+      "result": "accept",
+      "reRun": "7282912 parents b4db65a and 0ee2f43, same tree as 0ee2f43; origin branches checked with git ls-remote; check_handover 5 PASS + expected branch.working FAIL; prompt 3870 characters; gitleaks clean",
+      "criteria": "all 5 verified",
+      "scope": "none",
+      "corrections": "none",
+      "notVerifiedByQA": "GitHub gate results, CI totals, get_usage figure, working note on gh event listen"
+    }
+  ],
+  "unbanTask": [
+    {
+      "cmd": "handover verification: check_handover.py; git status; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "check_handover 5 PASS; develop at ff3c885 (PR 105 merged), clean tree (sandbox masks only); 318 passed / 17 skipped as recorded"
+    },
+    {
+      "cmd": "test-first proof: the new tests on unfixed code, dotnet test --filter 'FullyQualifiedName~UnbanMember|FullyQualifiedName~ApprovingABanned'",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "as expected 2 failed / 2 passed: both paths reproduced; the 2 passing tests guard unchanged behavior"
+    },
+    {
+      "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 321 passed / 17 skipped / 0 failed (was 318/17)"
+    },
+    {
+      "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "no vulnerable packages in either project"
+    },
+    {
+      "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "lint, tsc and build exit 0; found 0 vulnerabilities"
+    },
+    {
+      "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+    },
+    {
+      "cmd": "merge-pr PR 106 (fix/unban-by-banned-admin)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 63ba427 (runs 51051272710 and 51051259259; backend job 157623727535: 336 passed / 7 skipped), behind_by 0, mergeStateStatus CLEAN, verdict_only.py b384701 63ba427 PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #106 into develop (merge commit b4db65a, 2026-12-22T12:05:49Z, https://github.com/duochou042004/Social-development/pull/106). Deleted branch on origin and locally. get_usage after the merge: context 322,026 tokens"
+    }
+  ],
+  "t34Task": [
+    {
+      "cmd": "test-first proof: ReadReceiptTests (without the two uses of the new MarkMessagesReadAsync) and the two un-skipped F-06 tests on the code of ff3c885 in a scratch copy",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "as expected 28 failed / 3 passed; the 3 cover behavior that was already right (MarkConversationAsRead with receipts on)"
+    },
+    {
+      "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off), on develop b4db65a plus this change",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 353 passed / 15 skipped / 0 failed (was 321/17)"
+    },
+    {
+      "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "no vulnerable packages in either project"
+    },
+    {
+      "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "exit 0; found 0 vulnerabilities"
+    },
+    {
+      "cmd": "ToQueryString probe of the hidden-viewer query for SQL Server with 3,000 viewers (scratch copy)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "one JSON parameter read with OPENJSON, so the 2,100 parameter limit does not apply"
+    },
+    {
+      "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
+    },
+    {
+      "cmd": "web changes in a browser",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "no frontend test covers them; only lint, type-check and build ran"
+    },
+    {
+      "cmd": "merge-pr PR 107 (fix/t3-4-receipts-per-user)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 0ee2f43 (runs 51054219701 and 51054206649; backend job 157633766968: Release build 0 warnings, 368 passed / 5 skipped), behind_by 0, mergeStateStatus CLEAN, verdict_only.py a75660e 0ee2f43 PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #107 into develop (merge commit 7282912, 2026-12-22T12:15:17Z, https://github.com/duochou042004/Social-development/pull/107). Deleted branch fix/t3-4-receipts-per-user on origin and locally; working copy on develop at 7282912. get_usage after the merge: context 348,933 tokens"
+    }
+  ]
+}

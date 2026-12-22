@@ -269,6 +269,9 @@ block [D-]). `PreCompact` can block [D-], but blocking near a full window risks 
 - `HANDOFF.md` keeps the environment facts and working notes that still hold. The session log moves to
   `docs/history/`; the outdated sections 3 and 4 go with it.
 - Expected effect: `progress.json` from 225 KB to about 80 KB [E].
+- Done in session 23 (phase 3): `progress.json` went from 246,661 bytes to about 30 KB, `HANDOFF.md` from 28,703 to
+  about 5 KB. The closed task, backlog, risk and blocker entries are in `docs/history/progress-archive.json`, the
+  session log in `docs/history/SESSION_LOG.md`. The `handover` skill keeps two sessions live.
 
 ### 5.3 Validators
 

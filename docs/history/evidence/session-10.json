@@ -1,0 +1,78 @@
+{
+  "independentQA": [
+    {
+      "task": "T2.2",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+      "headSha": "e01b63b",
+      "result": "accept",
+      "reRun": "restore exit 0; Debug build --no-incremental 0 errors, 1 warning (Six Labors notice); tests 244 total, 232 passed, 12 skipped, 0 failed (net10.0); --vulnerable empty for API and Tests; no 8.0.x/channel 8/net8/sdk:8/aspnet:8/RollForward left in CI, src, tests, README, compose; no OpenApi use in .cs; no emoji",
+      "scope": "none outside the plan",
+      "corrections": [
+        "K-05 row said Closed although the change is not deployed; reword like K-01 (non-blocking)"
+      ],
+      "notVerifiedByQA": "Docker image build and non-root start (no Docker socket; G2 Compose smoke); Release build (no license key; CI); CI runs (no gh); frontend (unchanged, optional); author's EF Noop and dotnet run checks"
+    },
+    {
+      "task": "T2.2",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill, pass 2; not the author)",
+      "headSha": "35f4950",
+      "result": "accept",
+      "reRun": "diff e01b63b..35f4950: only RISK_DECISION_LOG.md K-05 row and progress.json (pass 1 verdict, currentTask.status); progress.json valid; build/tests not re-run (no code, csproj, CI or Dockerfile change since pass 1)",
+      "scope": "none",
+      "corrections": [],
+      "notVerifiedByQA": "as pass 1"
+    },
+    {
+      "task": "PR86-MERGE-RECORD",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+      "headSha": "759fd18",
+      "result": "accept",
+      "reRun": "diff ff15613..759fd18 touches only progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; ff15613 is the PR 86 merge (parents 9e30ba5, bc9b19e); progress.json valid, nextTask T2.3, branch.working develop exists; goal 3451 chars, GOAL matches ROADMAP T2.3; check_handover 5 PASS, 1 expected FAIL (record branch checked out)",
+      "scope": "none",
+      "corrections": [],
+      "notVerifiedByQA": "CI run 50485190202, get_usage value and remote spike branch deletion (no gh)"
+    },
+    {
+      "task": "T2.3",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill, pass 1; not the author)",
+      "headSha": "fffbe5d",
+      "result": "reject",
+      "reRun": "contract test 7/7 on a c878570 extract and at fffbe5d; Debug build 0 errors; 239 passed / 12 skipped; --vulnerable empty; FluentValidation 11.11.0 before and after; line endings limited to intended lines. Probe with raw JSON: explicit null fields lost the FluentValidation messages (only the implicit Required error remained)",
+      "scope": "none outside the plan",
+      "corrections": [
+        "1. Keep the 400 identical for explicit null fields: run validators before ModelStateInvalidFilter (global filter, option a) or record an owner-accepted difference (option b)",
+        "2. Add explicit-null contract cases (send-otp email null, login email null with otp 12, register displayName null)",
+        "3. Record the null-field result and the option taken in progress.json"
+      ],
+      "notVerifiedByQA": "CI, Release build, frontend, deprecated listing"
+    },
+    {
+      "task": "T2.3",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill, pass 2; not the author)",
+      "headSha": "d00bd13",
+      "result": "accept",
+      "reRun": "contract tests 11/11 on a c878570 extract and on a d00bd13 extract; 10-request raw-JSON probe (null fields, null plus invalid, {}, null body, malformed JSON, wrong type, valid body with extra property) byte-identical between c878570 and d00bd13 apart from traceId, so the filter runs before ModelStateInvalidFilter; Controllers, AuthControllerTests, validators unchanged from c878570; FluentValidation 11.11.0, no FluentValidation.AspNetCore; Debug build 0 errors; 242 passed / 12 skipped; --vulnerable empty; line endings limited to intended lines",
+      "scope": "none outside the plan",
+      "corrections": [],
+      "notVerifiedByQA": "CI, Release build, frontend, deprecated listing; filter cost on every action not load-tested (one GetService per argument)"
+    },
+    {
+      "task": "PR88-MERGE-RECORD",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+      "headSha": "70fd45d",
+      "result": "accept",
+      "reRun": "diff 88a07f8..70fd45d only progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; 88a07f8 is the PR 88 merge (parents c878570, 087f643); progress.json valid, nextTask T2.4, branch.working develop; goal 3713 chars, GOAL matches ROADMAP T2.4 and the test csproj; check_handover 5 PASS, 1 expected FAIL (record branch checked out)",
+      "scope": "none",
+      "corrections": [
+        "1. HANDOFF.md section 3 still says 'Next task: T1.3' (non-blocking, predates this record): fix at the next HANDOFF edit"
+      ],
+      "notVerifiedByQA": "CI runs, PR 88 merge metadata, get_usage value (no gh)"
+    }
+  ]
+}

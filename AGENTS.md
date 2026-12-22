@@ -71,7 +71,8 @@ Accepted in ADR-0006; details in `docs/harness/README.md`.
 
 ## Context hygiene and handover
 
-- Large historical transcripts live in `docs/history/`; do not load them unless needed.
+- Large historical transcripts and closed records (evidence, session log) live in `docs/history/`; do
+  not load them unless needed.
 - Prefer the curated docs: `docs/modernization/*`, `docs/ARCHITECTURE.md`,
   `docs/RISK_AND_ISSUES.md`, `docs/DEVELOPMENT_PLAN.md`.
 - Never rely on chat history or session memory across sessions; the repository is the record.

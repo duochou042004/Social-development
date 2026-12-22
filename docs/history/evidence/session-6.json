@@ -1,0 +1,232 @@
+{
+  "date": "2026-12-02",
+  "checks": [
+    {
+      "command": "handover record verification (docs/harness/README.md section 4)",
+      "result": "pass",
+      "notes": "git status shows only sandbox masks; branch.uncommitted empty; PR 57 merged (develop 8b47b01); files named in the goal prompt exist. Stale: branch.working named the deleted chore/github-settings-d15-d17 and nextTask.id was not a single ID (both found by reading; the hook in this task would flag them)"
+    },
+    {
+      "command": "dotnet build tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false; dotnet test --no-build",
+      "result": "pass",
+      "notes": "0 errors; 232 passed, 12 skipped, 0 failed (matches recorded)"
+    },
+    {
+      "command": "gh api repos/duochou042004/Social-development/rulesets/28564515",
+      "result": "read",
+      "notes": "active on main and develop: deletion, non_fast_forward, pull_request (merge only, 0 approvals), required_status_checks strict=true: Backend (build + test), Frontend (lint + typecheck + build), E2E (Playwright)"
+    },
+    {
+      "command": "python3 -I docs/harness/d21-staging/hooks/test_handover_stop_check.py",
+      "result": "pass",
+      "notes": "21/21"
+    },
+    {
+      "command": "staged hook against this repository (nextTask.id D-21-IMPLEMENT)",
+      "result": "blocked as designed",
+      "notes": "exit 2: GOAL does not name nextTask D-21-IMPLEMENT; nextTask.id then set to D-21"
+    },
+    {
+      "command": "touch .claude/hooks/probe",
+      "result": "refused",
+      "notes": "Read-only file system (sandbox); files staged for the owner instead"
+    },
+    {
+      "command": "cmp docs/harness/d21-staging/<5 files> .claude/<targets> (after each owner reply)",
+      "result": "not copied",
+      "notes": "four checks 2026-12-02: .claude/hooks has only guard_bash.py and its tests; Read tool outside the sandbox confirms; Terminal panel shows no command"
+    },
+    {
+      "command": "merge-pr PR 58",
+      "result": "merged",
+      "notes": "Merged PR #58 \"chore(harness): D-21 handover enforcement (staged Stop hook, skill trigger, merge-pr gate 5)\" into develop (merge commit 0b5876a, https://github.com/duochou042004/Social-development/pull/58). Deleted branch chore/d21-handover-enforcement on origin and locally; working copy on develop at 0b5876a. Gates: 3/3 checks pass on 18d3695, behind_by 0, CLEAN, verdict_only PASS (6660f9c..18d3695). context.tokensUsed 203330 after the merge"
+    },
+    {
+      "cmd": "dotnet --version (with global.json)",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "10.0.404 resolved under 10.0.100 latestFeature"
+    },
+    {
+      "cmd": "dotnet restore MessagingApp.sln -m:1",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "exit 0"
+    },
+    {
+      "cmd": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "exit 0; 0 errors, 6 warnings, all NU1902/NU1903 ImageSharp 3.1.12 (E-01, unchanged)"
+    },
+    {
+      "cmd": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "exit 0; 232 passed, 12 skipped, 0 failed"
+    },
+    {
+      "cmd": "dotnet list <api and tests csproj> package --vulnerable --include-transitive",
+      "date": "2026-12-02",
+      "result": "findings",
+      "detail": "only SixLabors.ImageSharp 3.1.12 High (E-01 until 2027-03-01, T1.7); unchanged"
+    },
+    {
+      "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build (Node 26.13.1 locally; engines >=24)",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "all exit 0; 290 packages, no EBADENGINE; 1896 modules"
+    },
+    {
+      "cmd": "cd web && npm audit --omit=dev",
+      "date": "2026-12-02",
+      "result": "findings",
+      "detail": "1 High: ws 7.0.0-7.5.13 GHSA-37g9-w4hg-h9qr, fix available. New advisory since 2026-12-01 (0 then); the lockfile dependency entries are unchanged by T1.4 (root engines only), so develop has it too. Not fixed here (T1.4 bumps no dependency); new patch task needed before G1"
+    },
+    {
+      "cmd": "report-job commands locally: dotnet test --collect \"Code Coverage;Format=cobertura\"; gitleaks dir . --redact; per-project vulnerable listing count",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "coverage line-rate 0.249 (232 passed); gitleaks no leaks; listing format matches the '   >' count. dotnet format not run locally (crashes in the sandbox, HANDOFF section 2); runs in CI"
+    },
+    {
+      "cmd": "python3 yaml.safe_load ci.yml and .gitlab-ci.yml",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "both parse; GitHub jobs backend, frontend, e2e, report; required check names unchanged"
+    },
+    {
+      "cmd": "npm install --package-lock-only on a scratch copy",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "lockfile identical to the hand edit (root engines only)"
+    },
+    {
+      "cmd": "GitHub CI run 46886593953 on 0efa773 (PR 69)",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "Backend (build + test), Frontend (lint + typecheck + build), E2E (Playwright), Report gates (non-blocking): all success. Log: .nvmrc resolved to Node 24.22.3; gitleaks tarball sha256 OK; report-gates artifact uploaded (466953 bytes). Runner image ubuntu-26.04. Per-check exit codes are in the job summary, not read (no API for summaries)"
+    },
+    {
+      "cmd": "merge-pr PR 69",
+      "date": "2026-12-02",
+      "result": "merged",
+      "detail": "Merged PR #69 \"ci(t1.4): report-mode gates, pinned toolchains, GitHub Node 24\" into develop (merge commit b968681, https://github.com/duochou042004/Social-development/pull/69). Deleted branch chore/t1-4-ci-report-gates on origin and locally; working copy on develop at b968681. Gates: 4/4 checks pass on e3651a3 (run 46887655099), behind_by 0, CLEAN, verdict_only PASS (ea53fd4..e3651a3). context.tokensUsed 249613 after the merge: handover (250K rule)"
+    },
+    {
+      "cmd": "gh pr list --state open",
+      "date": "2026-12-02",
+      "result": "findings",
+      "detail": "Dependabot PRs 59-68 (npm, /web) opened 2026-12-02 against main, not develop; PR 60 bumps ws 7.5.10 -> 7.5.14 (lockfile resolves 7.5.13 locally per npm audit). Not touched: owner decision"
+    },
+    {
+      "cmd": "D-21-APPLY copy",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "Owner's own copies did not reach this checkout (five checks, including a read outside the sandbox). On the owner's explicit choice the agent typed the exact cp command into the owner's Terminal panel tab c1 (cwd this repository, runs as the owner outside the sandbox). cmp: all five .claude/ targets equal the staged files"
+    },
+    {
+      "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; python3 -I .claude/hooks/test_guard_bash.py; Stop hook on this repo",
+      "date": "2026-12-02",
+      "result": "pass",
+      "detail": "21/21; 307/307; exit 0"
+    },
+    {
+      "cmd": "merge-pr PR 70",
+      "date": "2026-12-02",
+      "result": "merged",
+      "detail": "Merged PR #70 \"chore(handover): session 6 handover; apply D-21 into .claude/ (Stop hook live)\" into develop (merge commit 6cceab1, https://github.com/duochou042004/Social-development/pull/70). Deleted branch chore/handover-session-6 on origin and locally; working copy on develop at 6cceab1. Gates: 4/4 checks pass on 9c2ec02, behind_by 0, CLEAN, verdict_only PASS (13cfb85..9c2ec02)"
+    },
+    {
+      "cmd": "Stop hook (live) on the first stop after PR 70",
+      "date": "2026-12-02",
+      "result": "blocked as designed",
+      "detail": "exit 2: branch.working=chore/handover-session-6 no longer exists (current: develop). Fixed by this merge record (branch.working develop)"
+    }
+  ],
+  "independentQA": [
+    {
+      "task": "D-21-IMPLEMENT",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (qa-review skill, separate context; not the author), pass 1",
+      "headSha": "81acbde08e3fbbda9d2c3244fb1515c27435c6c3",
+      "result": "accept",
+      "reRun": "staged hook tests 21/21; five mutations each caught by one case; extra inputs (CRLF, parentheses, no CLAUDE_PROJECT_DIR, detached HEAD, non-object event) exit 0; hook on the real repo exit 0; settings diff only the Stop entry; SKILL.md diffs match proposal section 2 and gate 5; progress.json valid; no emoji or secrets",
+      "scope": "none",
+      "corrections": "1 HANDOFF section 1 described the hook as active. 2 RISK_DECISION_LOG D-21 'then committed' ambiguous. 3 progress.json handoff stale. 4 staged merge-pr gate 5 sent BLOCKED to update-branch. 5 (reminder) the merge record must set nextTask.id to one ID and rewrite GOAL/DONE WHEN; prompt HANDOVER should name the 250K rule. All non-blocking",
+      "notVerifiedByQA": "ruleset contents and PR/CI state (gh denied); Stop hook exit-2 behaviour live (needs D-21-APPLY); D-21-APPLY",
+      "authorFollowUp": "1-4 applied; 5 goes into the PR 58 merge record"
+    },
+    {
+      "task": "D-21-IMPLEMENT",
+      "date": "2026-12-02",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2",
+      "headSha": "6660f9c73dc04b07f945d7b6cf86c764af95f114",
+      "result": "accept",
+      "reRun": "81acbde..6660f9c one commit, four planned files; diff --check clean; staged hook tests 21/21; hook on the repo exit 0; settings diff only the Stop entry; no emoji",
+      "scope": "none",
+      "corrections": [
+        "1 (cosmetic) HANDOFF section 1 two lines past wrap width",
+        "2 (cosmetic) pass-1 corrections stored as one string"
+      ],
+      "notVerifiedByQA": "ruleset contents, PR 58 CI and mergeability (gh denied); live Stop hook behaviour (needs D-21-APPLY); correction 5 (merge record)"
+    },
+    {
+      "task": "T1.4",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (qa-review skill, separate context; not the author), pass 1",
+      "headSha": "0efa773cd706d0418af0f2640f81153e17836176",
+      "result": "accept",
+      "reRun": "scope 10 files in plan; lockfile root engines only; SDK 10.0.404 under global.json; restore/build 0 errors; tests 232/12; npm ci (Node 26, no EBADENGINE), lint, tsc, build pass; npm audit 1 High ws 7.5.13 on both 0b5876a and HEAD; report-job commands run locally (vulnerable count 2, coverage line-rate produced, gitleaks 0 findings); gitleaks checksum re-fetched and matches; YAML parses; required job names and triggers unchanged; no node20 action left; check_handover and staged hook exit 0",
+      "scope": "none (deviations documented in plan.design)",
+      "corrections": [
+        "1 LOCAL_VERIFICATION report-gates paragraph split the Prerequisites list",
+        "2 LOCAL_VERIFICATION 'GitHub and GitLab CI both use Node 24' not true for GitLab E2E (Playwright image Node)",
+        "3 record the coverage tool deviation from ADR-0005 (Coverlet)"
+      ],
+      "notVerifiedByQA": "GitHub Actions results (no gh); GitLab pipeline; dotnet format (sandbox pipe refused); 'SDK 8 or 9 alone fails' wording (only SDK 10 installed); local E2E",
+      "authorFollowUp": "1-3 applied (3: LOCAL_VERIFICATION note and RISK_DECISION_LOG D-23)"
+    },
+    {
+      "task": "T1.4",
+      "date": "2026-12-02",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2",
+      "headSha": "ea53fd4c6202033cf0e19428ae0eea8971edafb7",
+      "result": "accept",
+      "reRun": "0efa773..ea53fd4 three files (LOCAL_VERIFICATION, RISK_DECISION_LOG, progress.json); corrections 1-3 verified; D-20..D-23 rows 6 columns; progress.json valid; check_handover exit 0 (prompt 3812); staged hook exit 0; Test.Sdk 17.11.1 confirms the bundled collector",
+      "scope": "none",
+      "corrections": [
+        "1 (records only) the pass-1 entry above should say the GitLab E2E Node 24 claim was 'not verifiable' (Playwright image Node unconfirmed), not 'not true'; pass-1 criteria object not copied. Recorded here instead of editing the pass-1 entry, so gate 6 (verdict-only diff) still holds"
+      ],
+      "notVerifiedByQA": "GitHub Actions results (no gh); GitLab pipeline; dotnet format (sandbox pipe refused); local E2E; 'SDK 8 or 9 alone fails' wording"
+    },
+    {
+      "task": "HANDOVER-6 + D-21-APPLY",
+      "date": "2026-12-02",
+      "reviewer": "verifier subagent (qa-review skill, separate context; not the author)",
+      "headSha": "13cfb8543c04cb41dec0221a220fa6f98068ce22",
+      "result": "accept",
+      "reRun": "14 files in scope; five .claude/ blobs identical to b968681:docs/harness/d21-staging/ (hooks are R100 renames); no other .claude/ change; hook tests 21/21; guard tests 307/307; Stop hook exit 0 on the repo, exit 2 with both reasons on a stale scratch repo, exit 0 with stop_hook_active and on non-JSON stdin; check_handover 5/5 (3782 chars); no d21-staging references outside progress.json evidence; no emoji or secrets; no product, CI or dependency change",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking) progress.json completed[] lacks a T1.4 entry"
+      ],
+      "notVerifiedByQA": "GitHub state (PR 70 CI, PR 69 merge on origin, Dependabot PRs, ruleset); the owner's copy procedure (result checked by blob equality); context.tokensUsed; live loading of the Stop hook (session 7)",
+      "authorFollowUp": "1 deferred to the next merge record (session 7), because gate 6 allows only verdict entries after the reviewed head"
+    },
+    {
+      "task": "MERGE-RECORD-PR-70",
+      "date": "2026-12-02",
+      "reviewer": "same verifier subagent resumed (not the author)",
+      "headSha": "e5fee2a0991ffc7f6f9f38a0c9d4f5c8a860665e",
+      "result": "accept",
+      "reRun": "one commit on 6cceab1, two files; merge parents verified (6cceab1, b968681, 0b5876a); progress.json valid; completed T1.4 and D-21 accurate; Stop hook exit 0; check_handover 5 PASS plus the expected branch.working=develop FAIL until merge; prompt 3766",
+      "scope": "none",
+      "corrections": [
+        "1 (non-blocking) PR 70 merge evidence lacks context.tokensUsed"
+      ],
+      "notVerifiedByQA": "GitHub state (gh denied); live hook block (past runtime event); check_handover on develop after merge",
+      "authorFollowUp": "1: context.tokensUsed 323500 measured with get_usage after the QA verdict (the value at the PR 70 merge was not taken); past the 300K soft limit, so session 6 starts no new work after this merge record"
+    }
+  ]
+}

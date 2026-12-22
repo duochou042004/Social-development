@@ -1,0 +1,112 @@
+{
+  "independentQA": [
+    {
+      "task": "T3.2b",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author)",
+      "headSha": "045546dd036e368f1c8c776bacf251bba93ccbf1",
+      "result": "accept",
+      "reRun": "dotnet test Debug 282 passed / 17 skipped; vulnerable listing clean; web lint, tsc, build and npm audit clean; check_handover 5 PASS; no CRLF churn; probe with a fake IDatabase: a late renewal is undone, connection/server/timeout errors count as offline",
+      "criteria": "code and tests support S4 criteria 3 and 4; two-node tests, Release build and CI state not verifiable locally (author-supplied CI log shows 8 of 8 passed)",
+      "scope": "none",
+      "corrections": "4 non-blocking, all applied in the next commit: 1 catch every Redis failure; 2 docs name the missed realtime events during an outage; 3 RISK_AND_ISSUES R-04 status; 4 deterministic race test",
+      "notVerifiedByQA": "two-node tests and Lua against a real Redis; Release build; GitHub CI; E2E"
+    },
+    {
+      "task": "T3.2b",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+      "headSha": "7e709fe9b4329dcc69e116982f8ab47c954a5826",
+      "result": "accept",
+      "reRun": "diff 045546d..7e709fe; dotnet test Debug 284 passed / 17 skipped; mutation runs on a copy: each new test fails without the protection it covers",
+      "criteria": "all 4 pass 1 corrections verified as resolved; S4 criteria 3 and 4 and CI not verifiable locally (scripts and two-node tests unchanged since a9716c9, where the CI log shows 8 of 8 passed)",
+      "scope": "none",
+      "corrections": "none",
+      "notVerifiedByQA": "two-node tests against a real Redis; Release build; GitHub CI for 7e709fe; E2E"
+    },
+    {
+      "task": "PR100-MERGE-RECORD",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+      "headSha": "3132dcf51564f4d527ec81654706b9882db2c4fe",
+      "result": "accept",
+      "reRun": "e76add0 = PR 100 merge (parents e6fbe08, fbcf68b); verdict_only 7e709fe fbcf68b PASS; check_handover 5 PASS + expected branch.working FAIL; prompt 3473 chars; no emoji or secrets; CI log 292/9 with 8 of 8 two-node tests",
+      "criteria": "merge facts, nextTask T3.3 and its precondition, goal prompt and guardrails verified",
+      "scope": "none",
+      "corrections": "1 non-blocking, not applied (would need another verdict): the environment block still describes the 2026-11-30 device; use HANDOFF.md section 2 (session 14) and update the block in the next record",
+      "notVerifiedByQA": "GitHub PR and check states, run IDs, get_usage figure"
+    }
+  ],
+  "T3.2b": {
+    "evidence": [
+      {
+        "cmd": "session 14 handover check: check_handover.py; git status vs branch.uncommitted; gh pr list; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "check_handover 5 PASS; tree clean apart from sandbox masks; PR 99 merged (e6fbe08); 279 passed / 9 skipped as recorded; dotnet 10.0.405, node 26.15.1, Docker 29.10.2, git identity matches"
+      },
+      {
+        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "282 passed / 17 skipped / 0 failed (was 279/9): 3 new tests ran (Redis unavailable, 2 DI registration); 8 two-node Redis tests skipped locally"
+      },
+      {
+        "cmd": "two-node Redis tests, local run",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no Redis inside the sandbox and sandboxed commands cannot reach a container port; evidence comes from the CI backend job"
+      },
+      {
+        "cmd": "new tests against develop (test-first proof)",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "they use the new RedisConnectionRegistry type and do not compile against develop"
+      },
+      {
+        "cmd": "dotnet build MessagingApp.sln -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26)"
+      },
+      {
+        "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "no vulnerable packages in either project"
+      },
+      {
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "all exit 0, found 0 vulnerabilities (frontend unchanged)"
+      },
+      {
+        "cmd": "Release build and test",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "needs SIXLABORS_LICENSE_KEY (D-26); taken from the CI backend job"
+      },
+      {
+        "cmd": "GitHub CI run 51016627019 (push, a9716c9)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Backend (Release build with the CI key, Redis 7.2 service), Frontend, E2E and Report gates green. Backend job log 157505973819: 290 passed / 9 skipped / 299 total, all 8 RedisConnectionRegistryTwoNodeTests ran and passed"
+      },
+      {
+        "cmd": "corrections after QA pass 1: dotnet test tests/MessagingApp.Tests -c Debug (same variables and flags as above)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "284 passed / 17 skipped / 0 failed; 2 new fake-database tests both fail when the post-renewal re-check and the catch-all are removed (mutation run: 2 failed), pass when restored"
+      },
+      {
+        "cmd": "merge-pr PR 100 (fix/t3-2b-redis-presence)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on fbcf68b (runs 51018058736 and 51018069889; backend job 157510795090: 292 passed / 9 skipped / 301 total, 8 of 8 two-node Redis tests passed), behind_by 0, mergeStateStatus CLEAN, verdict_only.py 7e709fe fbcf68b PASS, records in the diff, clean tree (masked .env.example only), no linked worktree. Merged PR #100 into develop (merge commit e76add0, 2026-12-22T09:10:03Z, https://github.com/duochou042004/Social-development/pull/100). Deleted branch fix/t3-2b-redis-presence on origin and locally; working copy on develop at e76add0. get_usage after the merge: context 263,225 tokens"
+      }
+    ],
+    "selfCheck": "S4 criterion 3 met: both nodes return the same IsOnline and SkippedOnline for a user connected to one of them (CI). Criterion 4 met: crashed-node expiry and stale member cleanup tested (CI); connection ordering covered since T3.2 and across nodes here. Without Redis the registration is still ConnectionRegistry (tested). No schema, contract, package or frontend change. Known limits: a crashed node's users stay 'online' for up to 90 s; a hub connection whose OnConnectedAsync throws is never removed (existed before, backlog PRESENCE-FAILED-CONNECT); the GitLab backend job has no Redis, so the two-node tests are skipped there.",
+    "plan": "Spec: ROADMAP T3.2b, DEVELOPMENT_PLAN S4 criteria 3-4, ADR-0004 points 2-4, D-31. (1) IConnectionRegistry becomes async (AddConnectionAsync, RemoveConnectionAsync, IsOnlineAsync) because presence is checked per participant inside hub loops and a blocking Redis call there would hold thread-pool threads; the in-memory ConnectionRegistry keeps its sync methods and stays the default without Redis; the 16 IsOnline call sites, 1 add and 2 removes only gain await. (2) New RedisConnectionRegistry (IConnectionRegistry + BackgroundService): one sorted set per user, connection ID scored by expiry on the Redis clock (Lua TIME), TTL 90 s, heartbeat 30 s renews this node's connections, each write drops expired members and renews the key TTL, a renewal that races a disconnect is undone. Redis down: answer from the node's own connections, log, never throw into the hub. (3) Program.cs registers it only when ConnectionStrings:RedisConnection is set (existing multiplexer, no new package). (4) CI: Redis 7.2 service and MESSAGING_TEST_REDIS in the GitHub backend job. Tests first: two nodes sharing Redis (presence, push decision through NotificationDeliveryService, crashed node expiry, stale cleanup, renewal, recovery after data loss, race), Redis unavailable, DI registration. Out of scope: SignalR group removal (T3.3), GitLab CI, schema, frontend, contracts. Files: ConnectionRegistry.cs, RedisConnectionRegistry.cs, Program.cs, ChatHub.cs, PushNotificationService.cs, Groups/Channels/InviteController.cs, ci.yml, RedisConnectionRegistryTests.cs, docs (ARCHITECTURE, README, AUDIT_FINDINGS, FEATURE_MAP, LOCAL_VERIFICATION, HANDOFF, RISK_AND_ISSUES R-04 status after QA pass 1), progress.json. Acceptance: S4 criteria 3 (two replicas, same presence/push decision) and 4 (stale TTL cleanup tested); single node without Redis unchanged; Debug verify; the Redis tests run (not skipped) and pass in the CI backend job; independent QA accept; CI green. Rollback: revert the merge commit (presence keys expire by themselves)."
+  }
+}

@@ -11,8 +11,8 @@ change must not run it on their own work.
 
 ## Inputs
 
-- Task ID and its acceptance criteria (`progress.json` `currentTask`, or the backlog item in
-  `docs/modernization/ROADMAP.md` / `docs/modernization/HANDOFF.md`).
+- Task ID and its acceptance criteria (`progress.json` `currentTask`, or the item in
+  `docs/modernization/ROADMAP.md` / `progress.json` `backlog`).
 - The plan and allowed scope (`currentTask.plan`, or the caller's message).
 - The executing harness's outputs: diff or `branch.uncommitted` list, evidence, self-check,
   handoff record.

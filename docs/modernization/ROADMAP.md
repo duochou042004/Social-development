@@ -28,7 +28,7 @@ unchanged; Phase 1 may start with T1.1.
 
 ## Phase 0b - Harness, environment and handover setup (owner request, 2026-11-30)
 
-Backlog H-1..H-4 in [HANDOFF.md](HANDOFF.md): record Podman and scanners and run the
+Backlog H-1..H-4 in [SESSION_LOG.md](../history/SESSION_LOG.md): record Podman and scanners and run the
 previously skipped checks; design a harness-to-harness quality framework; build a handover
 skill; configure Claude Code settings. Documentation and read-only checks only, plus agent
 configuration; no product code.

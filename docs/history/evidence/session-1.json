@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-30",
+  "environment": "Debian 13; .NET SDK 10.0.404 / runtime 10.0.15 (no .NET 8); Node 26.13.1, npm 11.20.0; no Docker",
+  "checks": [
+    {
+      "command": "dotnet restore MessagingApp.sln",
+      "result": "pass",
+      "notes": "NuGet audit warnings"
+    },
+    {
+      "command": "dotnet build MessagingApp.sln -c Release --no-restore",
+      "result": "pass",
+      "notes": "0 errors, 7 NuGet audit warnings"
+    },
+    {
+      "command": "dotnet test tests/MessagingApp.Tests -c Release --no-build",
+      "result": "pass",
+      "notes": "175/175 on runtime 10.0.15"
+    },
+    {
+      "command": "dotnet list package --vulnerable --include-transitive",
+      "result": "findings",
+      "notes": "ImageSharp 3.1.12 4 High + 2 Moderate; SignalR.StackExchangeRedis 8.0.29 High; MessagePack 2.5.302 Moderate"
+    },
+    {
+      "command": "dotnet format --verify-no-changes",
+      "result": "fail",
+      "notes": "36 whitespace diagnostics"
+    },
+    {
+      "command": "npm ci",
+      "result": "pass",
+      "notes": "340 packages"
+    },
+    {
+      "command": "npm run lint",
+      "result": "pass"
+    },
+    {
+      "command": "npx tsc -b",
+      "result": "pass"
+    },
+    {
+      "command": "npm run build",
+      "result": "pass",
+      "notes": "1890 modules"
+    },
+    {
+      "command": "npm audit --omit=dev",
+      "result": "findings",
+      "notes": "4 High (axios, follow-redirects, react-router, react-router-dom)"
+    },
+    {
+      "command": "npm audit",
+      "result": "findings",
+      "notes": "20 total: 10 High, 10 Moderate"
+    },
+    {
+      "command": "npx playwright test --list",
+      "result": "pass",
+      "notes": "20 tests in 12 files"
+    },
+    {
+      "command": "npx playwright test",
+      "result": "not-run",
+      "notes": "Docker unavailable (session 1); superseded by session-2 run below"
+    },
+    {
+      "command": "container build/scan, secret scanner, SAST",
+      "result": "not-run",
+      "notes": "Tools unavailable (session 1); superseded by session-2 runs below"
+    }
+  ],
+  "independentQA": {
+    "date": "2026-11-30",
+    "reviewer": "separate agent session that did not author the documents",
+    "scope": "All F-01..F-28 citations, feature-map routes/methods/events, README numbers, secret leakage",
+    "result": "19 verified, 7 partially correct, 1 key fact wrong (F-09 minimum query length), F-23 bundle not individually cited; no secret values in docs",
+    "corrections": "Applied to AUDIT_FINDINGS.md (F-01, F-02, F-05, F-06, F-09, F-13, F-24, F-27), FEATURE_MAP_AND_CONTRACTS.md (hub failure semantics, Admin-only sticker routes) and README.md",
+    "notReproducedByQA": "Advisory/lifecycle facts (network) and dotnet format count were gathered by the author run only"
+  }
+}

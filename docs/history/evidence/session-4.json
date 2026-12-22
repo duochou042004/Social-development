@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-01",
+  "checks": [
+    {
+      "command": "gh pr list --state all --limit 3",
+      "result": "info",
+      "notes": "PR 48 MERGED 2026-11-30T16:58:19Z (develop at a03db9a); nothing to finish"
+    },
+    {
+      "command": "python3 -I .claude/hooks/test_guard_bash.py",
+      "result": "pass",
+      "notes": "307/307 (handover spot re-run)"
+    },
+    {
+      "command": "python3 -I .claude/skills/handover/scripts/check_handover.py (on develop)",
+      "result": "info",
+      "notes": "4 PASS, 1 FAIL: branch.working named the merged and deleted chore/record-pr-47-merge; expected after the merge"
+    },
+    {
+      "command": "gh api repos/duochou042004/Social-development (security_and_analysis, merge settings); gh api .../branches/{main,develop}/protection; gh api .../vulnerability-alerts",
+      "result": "info",
+      "notes": "2026-12-01: main and develop 404 Branch not protected; merge, squash, rebase allowed; delete_branch_on_merge false; Dependabot security updates and all secret scanning settings disabled; vulnerability alerts disabled. K-13/K-15/K-16 stay open"
+    },
+    {
+      "command": "curl api.nuget.org flat container index for the target packages",
+      "result": "info",
+      "notes": "ImageSharp 3.2.1, Microsoft.* 8.0.34 and MessagePack 2.5.303 published"
+    },
+    {
+      "command": "dotnet list <project> package --include-transitive (before/after the NuGet bump)",
+      "result": "info",
+      "notes": "Microsoft.* 8.0.29 -> 8.0.34, EF Core 8.0.34, ImageSharp 3.2.1 (intermediate; reverted to 3.1.12 per D-20); MessagePack resolves 2.5.303 transitively (no direct pin needed); other transitive moves: Azure.Core 1.41.0, Azure.Identity 1.12.1, Microsoft.Data.SqlClient 5.1.9, Microsoft.Identity.Client 4.76.0, Microsoft.Identity.Client.Extensions.Msal 4.65.0, Microsoft.OpenApi 1.6.31, System.Text.Encodings.Web 6.0.1 -> 4.7.2 (shared-framework assembly on net8.0), System.Security.Cryptography.Cng dropped"
+    },
+    {
+      "command": "npm audit fix (no --force) in web/",
+      "result": "pass",
+      "notes": "lockfile only, package.json unchanged; prod: axios 1.18.1 -> 1.21.1, follow-redirects 1.16.0 -> 1.16.3, react-router(-dom) 7.18.1 -> 7.18.7; 33 dev entries changed (typescript-eslint 8.65 -> 8.74 brings nested minimatch 10 -> 11 by its own declared ^11.0.1 range; vite 7.3.6 -> 7.3.8); npm audit and npm audit --omit=dev: 0 vulnerabilities"
+    },
+    {
+      "command": "dotnet restore MessagingApp.sln -m:1",
+      "result": "pass",
+      "notes": "exit 0"
+    },
+    {
+      "command": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+      "result": "fail",
+      "notes": "exit 1, 1 error: ImageSharp 3.2.1 build/SixLabors.ImageSharp.targets runs a license validation task before CoreCompile and fails Release builds without SixLaborsLicenseKey/SixLaborsLicenseFile/sixlabors.lic (Debug continues on error). 3.2.0 ships the same targets. No 3.1.x release fixes the 2026-10-07 advisories (all patched from 3.2.0 or 4.1.2). Owner decision needed; 3.2.0 checked by listing its nupkg from api.nuget.org (not executed): build/SixLabors.ImageSharp.targets and SixLabors.Licensing.dll present"
+    },
+    {
+      "command": "ImageSharp reverted to 3.1.12 (D-20); dotnet restore MessagingApp.sln -m:1",
+      "result": "pass",
+      "notes": "exit 0"
+    },
+    {
+      "command": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false",
+      "result": "pass",
+      "notes": "exit 0; 0 errors, 6 warnings (all NU1902/NU1903 ImageSharp 3.1.12, E-01; the SignalR NU1903 of the baseline is gone; baseline had 7)"
+    },
+    {
+      "command": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+      "result": "pass",
+      "notes": "175/175, 0 skipped"
+    },
+    {
+      "command": "dotnet list <Api|Tests csproj> package --vulnerable --include-transitive (per project)",
+      "result": "findings",
+      "notes": "exit 0 both; only SixLabors.ImageSharp 3.1.12 (4 High, 2 Moderate) under E-01; no SignalR or MessagePack advisory"
+    },
+    {
+      "command": "npm ci",
+      "result": "pass",
+      "notes": "exit 0; 290 installed, 291 audited (lockfile 341 entries incl. 53 optional platform packages; was 340)"
+    },
+    {
+      "command": "npm run lint",
+      "result": "pass",
+      "notes": "exit 0"
+    },
+    {
+      "command": "npx tsc -b",
+      "result": "pass",
+      "notes": "exit 0"
+    },
+    {
+      "command": "npm run build",
+      "result": "pass",
+      "notes": "exit 0; 1896 modules"
+    },
+    {
+      "command": "npm audit --omit=dev; npm audit",
+      "result": "pass",
+      "notes": "0 vulnerabilities in both (baseline 4 High prod, 20 total)"
+    },
+    {
+      "command": "npx playwright test --list",
+      "result": "pass",
+      "notes": "20 tests in 12 files"
+    },
+    {
+      "command": "npx playwright test (local Podman E2E)",
+      "result": "not-run",
+      "notes": "acceptance requires E2E green in CI; CI runs it on the PR"
+    },
+    {
+      "command": "gh event listen ... check_suite.status.changed; gh run watch 46641772578",
+      "result": "info",
+      "notes": "event subscriptions not enabled for this account (HTTP 403); first gh run watch exited 1 early (output not captured), second completed exit 0; PR checks 6/6 SUCCESS incl. E2E (Playwright) on 3bb8504; push run on 8abd830 also green incl. E2E"
+    },
+    {
+      "command": "gh pr merge 49 --merge --delete-branch --match-head-commit 3bb8504",
+      "result": "pass",
+      "notes": "Merged PR #49 \"fix(deps): patch .NET 8 packages to 8.0.34 and npm advisories (T1.1)\" into develop (merge commit 02d06d5, https://github.com/duochou042004/Social-development/pull/49), 2026-12-01T12:02:43Z. Gates: CI 6/6 pass incl. E2E (Playwright), behind_by 0, MERGEABLE, verdict_only PASS (ca8a417..3bb8504), records in diff, clean tree, local head = PR head, 1 worktree. Deleted branch fix/deps-t1-1-2026-12 on origin and locally; working copy on develop at 02d06d5 (= origin/develop)."
+    },
+    {
+      "command": "dotnet test --filter MediaServiceTests.UploadImage (new tests before the source change)",
+      "result": "fail (expected)",
+      "notes": "6 new reject tests failed (TIFF named .png and 5 format/extension mismatches were accepted); 6 new accept tests and 3 existing image tests passed; 9 passed of 15"
+    },
+    {
+      "command": "dotnet build MessagingApp.sln --configuration Release --no-restore -m:1 -p:EnableSourceControlManagerQueries=false (after the change)",
+      "result": "pass",
+      "notes": "first attempt CS0118 ('Configuration' resolves to the MessagingApp.Api.Configuration namespace), fixed by qualifying SixLabors.ImageSharp.Configuration; then 0 errors, 6 warnings (ImageSharp NU190x, E-01)"
+    },
+    {
+      "command": "dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build",
+      "result": "pass",
+      "notes": "187/187 (175 existing + 12 new)"
+    },
+    {
+      "command": "dotnet format whitespace MessagingApp.sln --verify-no-changes --include <2 changed files>",
+      "result": "not-run",
+      "notes": "crashed opening the MSBuild workspace inside the sandbox (exit 1, stack trace); not part of the verification minimum"
+    },
+    {
+      "command": "web: npm ci, npm run lint, npx tsc -b, npm run build, npm audit --omit=dev",
+      "result": "pass",
+      "notes": "all exit 0; 1896 modules; 0 vulnerabilities (web unchanged)"
+    },
+    {
+      "command": "dotnet list <Api|Tests csproj> package --vulnerable --include-transitive",
+      "result": "findings",
+      "notes": "only SixLabors.ImageSharp 3.1.12 (E-01), unchanged"
+    },
+    {
+      "command": "gh pr merge 51 --merge --delete-branch --match-head-commit 563c6a7",
+      "result": "pass",
+      "notes": "Merged PR #51 \"fix(media): restrict image decoders and require format to match extension (T1.2)\" into develop (merge commit cb166e6, https://github.com/duochou042004/Social-development/pull/51), 2026-12-01T12:21:44Z. Gates: CI 6/6 pass incl. E2E (Playwright), behind_by 0, MERGEABLE, verdict_only PASS (dbe2705..563c6a7), records in diff, clean tree, local head = PR head, 1 worktree. Deleted branch fix/imagesharp-decoders-2026-12 on origin and locally; working copy on develop at cb166e6 (= origin/develop). PR 50 (record of PR 49) merged earlier as 530b642, 2026-12-01T12:08:11Z."
+    },
+    {
+      "command": "gh pr merge 52 --merge --delete-branch --match-head-commit 527aec1",
+      "result": "pass",
+      "notes": "Merged PR #52 (record of PR 51) into develop as 9ab7374; CI 3/3 pass incl. E2E, behind_by 0, MERGEABLE, verdict_only PASS (13e6a23..527aec1); branch chore/record-pr-51-merge deleted on origin and locally; develop = origin/develop = 9ab7374"
+    },
+    {
+      "command": "mcp get_usage (owner asked for the handover)",
+      "result": "info",
+      "notes": "context 299,210 tokens at the owner's request; no earlier context check in session 4 (process gap recorded as D-21)"
+    },
+    {
+      "command": "gh pr merge 53 --merge --delete-branch --match-head-commit 7a6258c",
+      "result": "pass",
+      "notes": "Merged PR #53 (session 4 handover) into develop as a2652c1; CI 3/3 pass incl. E2E, behind_by 0, MERGEABLE, verdict_only PASS (861cf2b..7a6258c); branch chore/handover-session-4 deleted on origin and locally"
+    },
+    {
+      "command": "smoke test of the draft Stop hook in a throwaway repository under $TMPDIR",
+      "result": "pass",
+      "notes": "incident case exit 2 with both reasons; stop_hook_active exit 0; fresh record exit 0; T1.30 vs T1.3 exit 2; missing progress.json exit 0 with warning; first regex draft ran past GOAL into OPEN OWNER DECISIONS, fixed to known section names"
+    },
+    {
+      "command": "smoke test of the corrected draft Stop hook (throwaway repository under $TMPDIR)",
+      "result": "pass",
+      "notes": "progress.json list and nextTask string: exit 0 with 'unexpected shape' warning; not a git repository: branch check skipped, exit 0; incident exit 2; fresh exit 0"
+    }
+  ],
+  "independentQA": [
+    {
+      "task": "T1.1",
+      "date": "2026-12-01",
+      "reviewer": "verifier subagent (not the author), pass 1",
+      "headSha": "8abd8308e09c4073808c458f8c54819e7d741696",
+      "result": "accept",
+      "reRun": "diff limited to 6 files, no package.json/CI/Dockerfile/code change; restore exit 0; Release build 0 errors, 6 ImageSharp-only warnings; 175/175; per-project vulnerable listing: only ImageSharp 3.1.12 (E-01), no SignalR/MessagePack; npm ci, lint, tsc, build (1896 modules) exit 0; npm audit and --omit=dev 0 vulnerabilities; lockfile reviewed entry by entry (prod axios 1.21.1, follow-redirects 1.16.3, react-router(-dom) 7.18.7; 33 dev changes within declared ranges; all registry.npmjs.org with sha512; install-script set unchanged); transitive NuGet moves plausible; E-01 advisories checked against GitHub records; contracts unaffected",
+      "corrections": "non-blocking: 1 transitive record missed the Msal move and showed the intermediate ImageSharp 3.2.1; 2 D-20 should mention 4.1.2+ (major) also fixes; 3 observation: SkipMetadata may already avoid ICC parsing (gwg2), 'stays reachable' kept as conservative",
+      "notVerifiedByQA": "E2E (CI not run yet); 3.2.0 targets (not in cache); failed 3.2.1 Release build not reproduced; gh settings read-back (hosts.yml denied in the verifier sandbox)",
+      "authorFollowUp": "1 and 2 applied (records only); 3 left for T1.2/T1.7"
+    },
+    {
+      "task": "T1.1",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author), pass 2 on the committed head",
+      "headSha": "ca8a41776207412905843f735dde2e0c22e7d669",
+      "result": "accept",
+      "reRun": "diff 8abd830..ca8a417 = progress.json and RISK_DECISION_LOG.md only; corrections 1-2 verified; pass-1 record faithful; progress.json parses; no csproj/lockfile/product change so pass-1 build, test and audit results hold; ImageSharp 3.2.0 nupkg listed (not executed): targets byte-identical to 3.2.1",
+      "corrections": "none",
+      "notVerifiedByQA": "E2E (CI runs on the PR); failed 3.2.x Release build not reproduced; gh settings read-back (hosts.yml denied in the verifier sandbox)"
+    },
+    {
+      "task": "RECORD-PR-49",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author)",
+      "headSha": "not applicable (uncommitted on 02d06d5)",
+      "result": "accept",
+      "reRun": "3 files changed, all listed; check_handover 5/5; 02d06d5 = merge of 3bb8504 into develop, tree equal to PR head; branch gone locally and in remote-tracking refs; progress.json JSON comparison with 02d06d5: earlier evidence and QA entries unchanged; T1.2 spec references exist; HANDOFF/README consistent with D-20, E-01, T1.7",
+      "corrections": "none",
+      "notVerifiedByQA": "CI results and GitHub PR state (gh denied in the verifier sandbox); 2026-12-01 branch-protection read-back not re-run"
+    },
+    {
+      "task": "RECORD-PR-49",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author), committed head",
+      "headSha": "f54a1e8e6c12fa9a0bd9d1f800866a2f636b07a6",
+      "result": "accept",
+      "reRun": "diff 02d06d5..f54a1e8 = 3 reviewed files; content equals the accepted version plus the verdict entry, branch.committed and currentTask.status; JSON parses; check_handover 5/5; clean tree",
+      "corrections": "none",
+      "notVerifiedByQA": "CI and GitHub PR state for PR 49 (gh denied in the verifier sandbox); remote branch state from remote-tracking refs only"
+    },
+    {
+      "task": "T1.2",
+      "date": "2026-12-01",
+      "reviewer": "verifier subagent resumed (not the author), pass 1",
+      "headSha": "a6987d910b7298da5aa21d1c45125e35a48032a4",
+      "result": "accept",
+      "reRun": "diff 5 files; restore exit 0; Release build 0 errors, 6 ImageSharp warnings; 187/187; per-project vulnerable listing only ImageSharp (E-01); negative control in $TMPDIR copy with the 530b642 MediaService: 6 new reject tests fail, 9 of 15 pass; probe: restricted Configuration has 5 formats, TIFF/TGA/PBM/QOI throw UnknownImageFormatException for Identify and Load, DecodedImageFormat is the PngFormat.Instance singleton; only decode calls in src use the restricted configuration (message, multi and avatar paths); web npm ci/lint/tsc/build/audit pass",
+      "corrections": "1 F-01 status should say step 4 (license terms) is open and moves with T1.7; 2 observation: extension match will reject real-world mismatches (for example WebP saved as .jpg), mention in the PR",
+      "notVerifiedByQA": "E2E (CI not run yet); dotnet format not re-run; concurrency by reasoning only",
+      "authorFollowUp": "1 applied; 2 stated in the PR description"
+    },
+    {
+      "task": "T1.2",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+      "headSha": "dbe2705d7b90267aa83946c2cb424931078b4d69",
+      "result": "accept",
+      "reRun": "diff a6987d9..dbe2705 = AUDIT_FINDINGS.md (1 line) and progress.json only; correction 1 applied; pass-1 entry faithful; progress.json parses; check_handover 5/5; no code or test change so pass-1 results hold",
+      "corrections": "none",
+      "notVerifiedByQA": "E2E/CI (gh denied in the verifier sandbox); PR description not readable; dotnet format not re-run"
+    },
+    {
+      "task": "RECORD-PR-51",
+      "date": "2026-12-01",
+      "reviewer": "verifier subagent resumed (not the author), committed head",
+      "headSha": "13e6a238bac674eb7f29c131aa0300e1e331a82b",
+      "result": "accept",
+      "reRun": "diff cb166e6..13e6a23 = 3 record files; clean tree; check_handover 5/5; cb166e6 parents 530b642 and 563c6a7, tree equal to 563c6a7, merge 12:21:44Z; branch absent locally and in remote-tracking refs; progress.json JSON comparison: one appended merge entry, earlier evidence and QA entries unchanged; T1.3 spec references exist; HANDOFF and README accurate",
+      "corrections": "none",
+      "notVerifiedByQA": "CI and GitHub PR state for PR 51 and PR 50 mergedAt (gh denied in the verifier sandbox; PR 50 commit date 12:08:10Z vs recorded 12:08:11Z, 1 s, not material); remote deletion checked against remote-tracking refs only"
+    },
+    {
+      "task": "HANDOVER-4",
+      "date": "2026-12-01",
+      "reviewer": "verifier subagent resumed (not the author), pass 1",
+      "headSha": "ae9aa1f9138fa01d72d2ca243465ec7a7c244b6a",
+      "result": "accept",
+      "reRun": "diff 3 files; clean tree; check_handover 5/5; prompt 3686 chars; test_guard_bash 307/307; 9ab7374 parents cb166e6 and 527aec1, tree equal to 527aec1, verdict_only 13e6a23..527aec1 PASS; progress.json JSON comparison: nextTask unchanged, one appended evidence entry, handoffHistory appended, QA entries unchanged; D-07 Proposed; T1.3 GOAL matches ROADMAP",
+      "corrections": "1 START step 2 should state base commit and commit state",
+      "notVerifiedByQA": "CI and GitHub state for PR 52 and the D-15/D-17 read-back (gh denied in the verifier sandbox); remote deletion against remote-tracking refs only",
+      "authorFollowUp": "1 applied"
+    },
+    {
+      "task": "HANDOVER-4",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+      "headSha": "861cf2b18fab0af6a9e4ea539bdbac0eb98b3198",
+      "result": "accept",
+      "reRun": "diff ae9aa1f..861cf2b = NEXT_SESSION_GOAL.md (1 line) and progress.json; correction 1 applied; prompt 3754 chars; check_handover 5/5; pass-1 entry faithful; JSON parses; clean tree",
+      "corrections": "none",
+      "notVerifiedByQA": "CI and GitHub state for PR 52 and this branch's PR; D-15/D-17 read-back (gh denied in the verifier sandbox)"
+    },
+    {
+      "task": "D-21-PROPOSAL",
+      "date": "2026-12-01",
+      "reviewer": "verifier subagent resumed (not the author), pass 1",
+      "headSha": "eb286b2d277bba13d9cf94b6a21b828748353385",
+      "result": "accept",
+      "reRun": "diff 5 files, nothing under .claude/; check_handover 5/5, prompt 3902; a2652c1 parents 9ab7374 and 7a6258c, tree equal to 7a6258c; progress.json earlier evidence and QA unchanged; incident facts at 9ab7374 confirmed; script and registration extracted: JSON valid, 9 smoke cases as stated; GOAL section ends before OPEN OWNER DECISIONS on the real prompt",
+      "corrections": "1 script robustness: non-object progress.json/nextTask/branch raised AttributeError; git failure blocked as 'no longer exists'; add both test cases. 2 Stop-hook semantics unsourced in the repository: cite or mark to be confirmed in rollout step 4",
+      "notVerifiedByQA": "live Stop-hook behaviour; CI and GitHub state for PR 53 (gh denied); get_usage reading",
+      "authorFollowUp": "1 and 2 applied; new cases smoke-tested by the author"
+    },
+    {
+      "task": "D-21-PROPOSAL",
+      "date": "2026-12-01",
+      "reviewer": "same verifier subagent resumed (not the author), committed-head re-check",
+      "headSha": "8a7928df9ad01af5f9ff2c04e662cb6303d578e1",
+      "result": "accept",
+      "reRun": "diff eb286b2..8a7928d = proposal and progress.json; script compiles; 11 smoke cases incl. non-object shapes, non-git directory with fresh and stale prompts, incident, fresh, stop_hook_active, T1.30; corrections 1-2 applied; pass-1 entry faithful; JSON parses; check_handover 5/5",
+      "corrections": "none",
+      "notVerifiedByQA": "live Stop-hook semantics (rollout step 4); CI and GitHub state (gh denied)"
+    }
+  ]
+}

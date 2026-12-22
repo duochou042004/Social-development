@@ -58,12 +58,25 @@ the session summary.
    (status and where it stopped), task/backlog statuses, `evidence` (each command with result;
    "not-run" with reason; independent QA verdicts), `blockers`, `decisions`, `risks`,
    `nextTask`, `handoff` (two or three sentences), `context` (see Readings), and append to
-   `handoffHistory` (`date`, `from` as "session <N>", `prompt`).
+   `handoffHistory` (`date`, `from` as "session <N>", `prompt`). If an earlier session ended without
+   a handover, the next session first appends its missing entry with `from` as
+   "session <N> (no handover)"; otherwise the checker reports a session mismatch.
    `currentTask.phase` is `not-started`, `in-progress` (from the first change until the merge) or
    `done`; `status` stays free text. A task in progress needs `plan`, `acceptanceCriteria` and
    `nextStep` (one concrete action and its file).
-3. **Update `docs/modernization/HANDOFF.md`**: section 2 (current state, verified environment)
-   and section 3 (backlog) must match reality; mark finished items with their evidence location.
+3. **Update `docs/modernization/HANDOFF.md`**: append this session's entry to section 2; correct or
+   remove notes in section 3 that no longer hold.
+   **Archive**, moving values unchanged, so that only the last two sessions stay live: older
+   `evidence.session<N>` to `docs/history/evidence/session-<N>.json`; closed tasks, backlog items,
+   risks and blockers and older `completed` entries to the same list in
+   `docs/history/progress-archive.json`; older section 2 entries to the end of
+   `docs/history/SESSION_LOG.md`. Update pointers to what moved. Then compare with the commit before
+   the move; it must print no LOST line:
+
+   ```bash
+   python3 -I scripts/check_records_archive.py <commit>
+   ```
+
 4. **Write the goal prompt** to `docs/modernization/handoff/NEXT_SESSION_GOAL.md` from
    `template.md` in this folder. Rules: under 4,000 characters; self-contained; point at files
    instead of restating them; keep the sections START, GOAL, GUARDRAILS, HANDOVER, DONE WHEN;

@@ -66,5 +66,5 @@ Versions in use on the old devices (2026-12-03; before the 2026-12-19 reinstall)
    `docs/modernization/handoff/NEXT_SESSION_GOAL.md` (next task in `progress.json` `nextTask`).
 
 Sandbox differences between devices (masked hidden files, blocked paths) are expected; record
-them in `docs/modernization/HANDOFF.md` section 2 rather than changing `.claude/settings.json`
+them in `docs/modernization/HANDOFF.md` section 3 rather than changing `.claude/settings.json`
 (agents never loosen their own sandbox).

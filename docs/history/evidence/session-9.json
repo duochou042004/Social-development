@@ -1,0 +1,58 @@
+{
+  "independentQA": [
+    {
+      "task": "T2.1",
+      "pass": 1,
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+      "headSha": "d913085",
+      "result": "accept",
+      "reRun": "spike e9ad6a2: Debug build 0 errors (Six Labors notice only, no NU1903, --no-incremental shows no CS0618/SYSLIB/ASPDEPR/CS86xx); test 233 passed / 12 skipped / 0 failed; 20+ file:line references, CI lines and Dockerfile statements accurate; progress.json valid, nextTask T2.2, branch exists, 17 G1 entries preserved in evidence.session8.checks; no emoji, non-ASCII or secrets",
+      "scope": "none",
+      "corrections": [
+        "1 Dockerfile item 7: USER $APP_UID with root-owned /app breaks the default FileSystem media provider; add a writable App_Data and a container media-upload smoke",
+        "2 README.md badge .NET-8.0: add as a T2.2 edit",
+        "3 say web/Dockerfile needs no .NET edit"
+      ],
+      "correctionsApplied": "all three in docs/modernization/NET10_BREAKING_CHANGES.md (item 7, new item 8a, section 5); re-check requested (pass 2)",
+      "notVerifiedByQA": "external Microsoft pages and the advisory (no network or gh, plausibility only); spike steps A, B, C1 alone, C2; dotnet-ef pending-model check; gh pr list; Release, container, E2E"
+    },
+    {
+      "task": "T2.1",
+      "pass": 2,
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; not the author; same reviewer as pass 1)",
+      "headSha": "40f18d1",
+      "result": "accept",
+      "reRun": "diff d913085..40f18d1 touches only NET10_BREAKING_CHANGES.md and progress.json; appsettings.json:14-15, MediaObjectStorage.cs:39-44,64,143 and README.md:3 references accurate; progress.json valid, nextTask T2.2; no non-ASCII or secret-like additions; no rebuild (no code change)",
+      "scope": "none",
+      "corrections": [],
+      "notVerifiedByQA": "as pass 1; App_Data ownership fix is for the T2.2 container smoke"
+    },
+    {
+      "task": "PR84-MERGE-RECORD",
+      "date": "2026-12-19",
+      "reviewer": "verifier subagent (independent VH, qa-review skill; not the author)",
+      "headSha": "36d145b",
+      "result": "accept",
+      "reRun": "diff fdf234f..36d145b touches only progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md; fdf234f is the PR 84 merge (parents f60f6ad, ed3c249); progress.json valid, nextTask T2.2, branch.working develop exists; goal 3632 chars, GOAL covers ROADMAP T2.2 and NET10 section 3; check_handover 5 PASS, 1 expected FAIL (record branch checked out)",
+      "scope": "none",
+      "corrections": [],
+      "notVerifiedByQA": "CI run 50434519066, GitHub merge state and get_usage value (no gh); Stop hook not run separately"
+    }
+  ],
+  "checks": [
+    {
+      "cmd": "merge-pr gates for PR 84",
+      "date": "2026-12-19",
+      "result": "pass",
+      "detail": "open, base develop, docs only in Phase 2; CI run 50434519066: Backend, Frontend, E2E and Report gates all SUCCESS; behind_by 0, mergeStateStatus CLEAN; QA accept at 40f18d1, verdict_only.py PASS to ed3c249; records included; clean tree, local head ed3c249, no linked worktree"
+    },
+    {
+      "cmd": "gh pr merge 84 --merge --delete-branch --match-head-commit ed3c249",
+      "date": "2026-12-19",
+      "result": "pass",
+      "detail": "Merged PR #84 \"docs(modernization): T2.1 .NET 9/10 breaking changes and required T2.2 edits\" into develop (merge commit fdf234f, https://github.com/duochou042004/Social-development/pull/84). Deleted branch docs/t2-1-net10-breaking-changes on origin and locally; working copy on develop at fdf234f."
+    }
+  ]
+}
