@@ -341,6 +341,7 @@ internal static class BsonFilter
                 "$lt" => Compare(value, op.Value, c => c < 0),
                 "$lte" => Compare(value, op.Value, c => c <= 0),
                 "$exists" => (value != null) == op.Value.ToBoolean(),
+                "$type" => value != null && (int)value.BsonType == op.Value.ToInt32(),
                 "$not" => op.Value is BsonDocument inner && IsOperatorDocument(inner)
                     ? !MatchOperators(value, inner)
                     : !EqualsMatch(value, op.Value),

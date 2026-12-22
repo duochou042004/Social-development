@@ -24,6 +24,27 @@
    channel post, Web Push subscription status.
 7. Merge `release/x.y.z` into `main`, tag `vX.Y.Z`, merge back into `develop`.
 
+## Duplicate client message IDs (T3.5, D-35)
+
+Startup creates the unique index `senderId_tempId_unique`. If the API logs that it was not created,
+some stored messages share a sender and `tempId`. Run this read-only query, before the release or
+after the error, to list them:
+
+```javascript
+db.messages.aggregate([
+  { $match: { tempId: { $type: "string" } } },
+  { $group: { _id: { senderId: "$senderId", tempId: "$tempId" }, ids: { $push: "$_id" }, count: { $sum: 1 } } },
+  { $match: { count: { $gt: 1 } } }
+], { allowDiskUse: true })
+```
+
+Compare the contents first. A group with an empty or blank `tempId` holds different messages (other
+clients could store one before T3.5): they need `tempId` set to null, not deletion. Both repairs change
+data: the owner decides, after a backup. Then restart the API and check that the error is gone.
+
+The first start with this index waits for it to be built, so with many stored messages the API takes
+longer to become ready.
+
 ## Rollback
 
 | Change type | Rollback |

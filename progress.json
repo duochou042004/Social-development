@@ -5,16 +5,16 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.4 and their follow-ups merged; T3.5 server part merged (PR 109, 6906d86), client part complete on fix/t3-5-send-queue-client, index part waits for the owner",
+    "status": "P3 in progress: T3.1 to T3.4 and their follow-ups merged; T3.5 server and client parts merged (PRs 109, 110), index part (D-35) on fix/t3-5-send-index",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-5-send-queue-client",
+    "working": "fix/t3-5-send-index",
     "base": "develop",
-    "baseCommit": "6906d86",
+    "baseCommit": "1417afe",
     "committed": true,
-    "note": "T3.5 client part, docs and the session 18 handover records. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
+    "note": "T3.5 index part and the session 19 handover records. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-07"
     ],
-    "status": "in progress: server part merged (PR 109, 6906d86); client part complete on fix/t3-5-send-queue-client, waits for independent QA; index part waits for the owner",
+    "status": "in progress: server part (PR 109, 6906d86) and client part (PR 110, 1417afe) merged; index part (D-35) on fix/t3-5-send-index, waits for independent QA",
     "plan": "Spec: ROADMAP T3.5, AUDIT_FINDINGS F-07, DEVELOPMENT_PLAN S3, ADR-0003. Split into pull requests with one concern each. PR 1 (server, this branch): (1) tests first: un-skip the two F-07 tests, new SendAckTests with fault injection; (2) SendMessage and SendMediaMessage return SendAck after the insert, stable error codes, MessageError kept for older clients and now also sent for an unknown conversation; (3) CreateMessageAsync returns the stored message for a repeated (sender, TempId), also when the insert hits a duplicate key; a retry is announced only to the caller; (4) a failure after the insert is logged and still acknowledged as sent. PR 2 (client): queue on any failure or missing connection, items removed only on a matching ack, user ID in each item, visible failed state with manual retry, withAutomaticReconnect with bounded backoff and jitter, manual reconnect. PR 3 (index): unique partial index on (senderId, tempId), only after the owner decides how and when it is created on existing data. Out of scope: outbox, hub rate limits and DTO validation (T3.6), forwards (T3.10), packages. Rollback: revert the PR; no data or schema change in PR 1 and PR 2.",
     "acceptanceCriteria": [
       "S3-1: fault-injection tests prove that at-least-once transport produces exactly one stored message (server; attempts at the same moment need the index of PR 3)",
@@ -36,55 +36,25 @@
     ],
     "evidence": [
       {
-        "cmd": "gh run view 51059265025 (push of 4795b5b), E2E job log",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "Backend, Frontend, E2E and Report gates green; Playwright 23 passed, including the 3 send-queue specs, which ran for the first time"
-      },
-      {
-        "cmd": "test-first proof: 'a message discarded in another tab is not put back by a send in progress' before the fix",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "as expected 1 failed / 15 passed; 16 passed with the fix"
-      },
-      {
-        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm test && npm run build; npm audit --omit=dev",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "exit 0; 19 unit tests passed after the QA corrections (16 before); found 0 vulnerabilities; npm ci ran before the corrections, the lockfile is unchanged"
-      },
-      {
-        "cmd": "test-first proof for QA correction 1: web/tests/storage.test.ts with the indexedDB.ts of d888809",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "as expected the commit-abort test failed; passes with the fix"
-      },
-      {
-        "cmd": "gh run watch 51065801989 (d888809)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "CI green before the QA corrections"
-      },
-      {
         "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "369 passed / 13 skipped / 0 failed; no backend file differs from 6906d86"
+        "detail": "369 passed / 16 skipped / 0 failed (3 new tests need a real MongoDB)"
       },
       {
-        "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "no vulnerable packages in either project"
-      },
-      {
-        "cmd": "Release build and test; Redis tests; Playwright E2E on the final head",
+        "cmd": "ClientMessageIdIndexTests against a real MongoDB; Release build; Redis tests; Playwright E2E",
         "date": "2026-12-22",
         "result": "not-run",
-        "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and a browser; taken from the pull request CI"
+        "detail": "no MongoDB, Redis, license key or browser in the sandbox; taken from the CI run of this branch"
+      },
+      {
+        "cmd": "frontend checks and package audits",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no file under web and no package differs from 1417afe; checked in this session for PR 110"
       }
     ],
-    "selfCheck": "Client part: S3-2, S3-3 and S3-4 are covered by web/tests/sendQueue.test.ts and web/e2e/messaging/send-queue.spec.ts. Review in session 19 found one defect: a message discarded in another tab could be put back or sent by this tab; fixed test-first in sendQueue.ts notify(). QA pass 1 corrections: writes wait for the IndexedDB commit; the banner shows without an open conversation; a refreshed session of another user is refused (api.ts); reloads keep uploads and late messages. Residuals are listed under F-07 in AUDIT_FINDINGS.md. CI files gained one step (npm test); tsconfig.node.json gained the DOM types for the tests. No package, API, schema or index change."
+    "selfCheck": "Index part: MongoDbContext.CreateIndexesAsync creates the index last and logs error code 11000 instead of failing; FindStoredSendAsync repeats the $type condition so the lookup can use the partial index. The CI backend job gained a MongoDB service. Scheduled channel posts carry no tempId, so the index does not affect them. Index addition approved by D-35; no package or API contract change."
   },
   "completed": [
     {
@@ -391,6 +361,17 @@
         "src/MessagingApp.Api/Hubs/ChatHub.cs",
         "src/MessagingApp.Api/Services/MessageService.cs",
         "tests/MessagingApp.Tests/SendAckTests.cs"
+      ]
+    },
+    {
+      "id": "T3.5 (client part)",
+      "date": "2026-12-22",
+      "summary": "PR 110 (1417afe), F-07: every send is stored in a queue and leaves it only on its own SendAck; bounded retries and reconnects end in a visible state with a manual retry. 19 web unit tests, 25 E2E tests.",
+      "artifacts": [
+        "web/src/services/sendQueue.ts",
+        "web/src/services/offlineQueue.ts",
+        "web/src/services/signalr.ts",
+        "web/e2e/messaging/send-queue.spec.ts"
       ]
     }
   ],
@@ -3005,6 +2986,30 @@
           "scope": "none",
           "corrections": "none blocking; notes N8 and N9 (a refused session of another user is retried by the hub and can be accepted once no token is held) go to the backlog in the merge record",
           "notVerifiedByQA": "CI and GitHub facts, Playwright and rendered UI, real browser storage and SignalR, Release build, Redis tests, backend re-run in pass 2"
+        },
+        {
+          "task": "T3.5 PR 3 (index)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "402efd4edbc05071050181ed0fc3977356d2e100",
+          "result": "reject",
+          "reRun": "369 passed / 16 skipped in Debug; own probes with the real MongoDbContext and driver against a stand-in server: index command, error 11000 logged, errors 85, 86 and 13 still thrown, lookup filter",
+          "criteria": "all verified by code and probes, except that the new test class could break other test classes in CI: it used the driver before the Guid serializer was registered",
+          "scope": "none",
+          "corrections": "1 blocking (register the serializer in the test class); notes N1 and N2 (runbook: blank tempId groups, longer first start) applied; N3 (handoff text) goes into the merge record",
+          "notVerifiedByQA": "the 3 tests against a real MongoDB, CI and GitHub facts, Release build, Redis tests, E2E"
+        },
+        {
+          "task": "T3.5 PR 3 (index)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "f34dc45e14e3f006f01895e6babcfedaec7c875f",
+          "result": "accept",
+          "reRun": "369 passed / 16 skipped in Debug; two full runs with MESSAGING_TEST_MONGO on a closed port: only the 3 index tests failed, no serializer error",
+          "criteria": "all verified by code and probes; enforcement and query plan on a real MongoDB taken from CI",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "the 3 index tests against a real MongoDB (condition: passed, not skipped, in CI on this head), CI and GitHub facts, Release build, Redis tests, E2E"
         }
       ],
       "handoverVerification": [
@@ -3017,10 +3022,72 @@
       ],
       "t35ClientTask": [
         {
+          "cmd": "gh run view 51059265025 (push of 4795b5b), E2E job log",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "Backend, Frontend, E2E and Report gates green; Playwright 23 passed, including the 3 send-queue specs, which ran for the first time"
+        },
+        {
+          "cmd": "test-first proof: 'a message discarded in another tab is not put back by a send in progress' before the fix",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "as expected 1 failed / 15 passed; 16 passed with the fix"
+        },
+        {
+          "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm test && npm run build; npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "exit 0; 19 unit tests passed after the QA corrections (16 before); found 0 vulnerabilities; npm ci ran before the corrections, the lockfile is unchanged"
+        },
+        {
+          "cmd": "test-first proof for QA correction 1: web/tests/storage.test.ts with the indexedDB.ts of d888809",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "as expected the commit-abort test failed; passes with the fix"
+        },
+        {
+          "cmd": "gh run watch 51065801989 (d888809)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "CI green before the QA corrections"
+        },
+        {
+          "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "369 passed / 13 skipped / 0 failed; no backend file differs from 6906d86"
+        },
+        {
+          "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "no vulnerable packages in either project"
+        },
+        {
+          "cmd": "Release build and test; Redis tests; Playwright E2E on the final head",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and a browser; taken from the pull request CI"
+        },
+        {
           "cmd": "gh run watch 51067204461 (5f8ff1f)",
           "date": "2026-12-22",
           "result": "pass",
           "detail": "Backend (Release), Frontend, E2E and Report gates green; Playwright 25 passed without retries, including the 5 send-queue specs"
+        },
+        {
+          "cmd": "merge-pr PR 110 (fix/t3-5-send-queue-client)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 4045191 (push and pull request runs), behind_by 0, CLEAN, verdict_only.py 5f8ff1f 4045191 PASS, clean tree (sandbox masks only). Merged PR #110 into develop (merge commit 1417afe, 2026-12-22T13:26:06Z, https://github.com/duochou042004/Social-development/pull/110). Deleted branch on origin and locally. get_usage after the merge: context 259,039 tokens"
+        }
+      ],
+      "t35IndexTask": [
+        {
+          "cmd": "gh run view 51070513804 --log (f34dc45)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "all jobs green; the 3 ClientMessageIdIndexTests passed against mongo:7.0 (QA condition met); backend 387 passed / 3 skipped (Release); Playwright 25 passed"
         }
       ]
     }
@@ -3227,6 +3294,12 @@
       "summary": "T3.5 before backlog CHANNEL-BAN-SUBSCRIPTION",
       "status": "decided by the owner 2026-12-22 (\"Go with T3.5\", relayed by session 17)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-35",
+      "summary": "The unique index on (senderId, tempId) is created at API startup; duplicates are logged and do not stop the API",
+      "status": "decided by the owner 2026-12-22 (\"Create at startup\", session 19)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -3403,16 +3476,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.4 done; T3.5 server part done (PR 109, 6906d86), client and index parts open"
+      "status": "in progress: T3.1 to T3.4 done; T3.5 server and client parts done (PRs 109, 110), index part open"
     }
   ],
   "nextTask": {
     "id": "T3.5",
     "title": "Acknowledged idempotent send and client queue/reconnect rewrite",
     "spec": "docs/modernization/ROADMAP.md T3.5, docs/modernization/AUDIT_FINDINGS.md F-07, docs/DEVELOPMENT_PLAN.md S3 (four acceptance criteria), docs/adr/0003-message-send-acknowledgement-and-idempotency.md",
-    "precondition": "Server part merged (PR 109). Finish the client part on fix/t3-5-send-queue-client: CI E2E, docs, independent QA, PR, merge. Then the unique partial index on (senderId, tempId) with filter tempId of type string, only after the owner answers how it is created on existing data (asked 2026-12-22: A at API startup like the other indexes, logging an error instead of failing on duplicates; B by a script the owner runs in the release)"
+    "precondition": "Server and client parts merged (PRs 109, 110). The unique index is created at API startup (owner decision D-35); it is implemented on fix/t3-5-send-index and needs CI, independent QA, PR and merge. After that: backlog CHANNEL-BAN-SUBSCRIPTION (D-34)"
   },
-  "handoff": "Session 18 verified the handover (353/15) and merged the T3.5 server part (PR 109, 6906d86; QA reject, then accept; CI green). The client part is committed on fix/t3-5-send-queue-client with unit tests, but its E2E specs, QA and docs are open. The owner was asked about the MongoDB index. Context was 364K after the merge, so the session handed over (D-21). Next: finish T3.5.",
+  "handoff": "Session 19 verified the handover (369/13) and merged the T3.5 client part (PR 110, 1417afe). The owner then decided to create the T3.5 index at startup (D-35); that part is on fix/t3-5-send-index. Next after it: CHANNEL-BAN-SUBSCRIPTION.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3516,6 +3589,11 @@
       "id": "SCHEDULED-POST-AFTER-BAN",
       "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). The owner decides the intended behavior first",
       "status": "open"
+    },
+    {
+      "id": "SESSION-USER-MISMATCH",
+      "note": "QA notes N8 and N9 of PR 110, from code reading: when only the hub notices that another user signed in from another tab, the refused refresh is retried (12 attempts and each Reconnect click), which rotates that user's cookie each time; and once the interceptor has cleared the token, a second 401 before the page unloads is accepted as the other user. No message is lost or sent under the wrong name by the hub path. Fix: on a mismatch clear the token, go to /login at once and ignore later refreshes. Fits T3.7 (refresh tokens)",
+      "status": "open"
     }
   ],
   "handoffHistory": [
@@ -3618,12 +3696,17 @@
       "date": "2026-12-22",
       "from": "session 18",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 19",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 364218,
+    "tokensUsed": 259039,
     "date": "2026-12-22",
-    "session": "session 18",
-    "note": "get_usage after the PR 109 merge; over 300K, so the client part was parked on its branch"
+    "session": "session 19",
+    "note": "get_usage after the PR 110 merge; over 250K, so the session handed over"
   }
 }

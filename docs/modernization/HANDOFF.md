@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 18, 2026-12-22)
+## 2. Current state (session 19, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -191,6 +191,16 @@ Handover checklist:
   open. The index part waits for the owner. Working note: Chromium cannot start in the sandbox, so
   E2E runs only in CI; a push to a `fix/` branch starts it without a pull request. Context 364K after
   the merge, so the session handed over (D-21). Next: finish T3.5.
+- Session 19 (2026-12-22): handover record verified (369 / 13 in Debug). T3.5 client part merged
+  through PR 110 (merge commit `1417afe`): every send waits in a stored queue for its own `SendAck`,
+  with bounded retries and reconnects. QA reject at `d888809` (a full disk lost messages; the
+  connection banner was hidden without an open conversation), accept at `5f8ff1f`; CI green, 25 E2E
+  tests. New backlog SESSION-USER-MISMATCH. Working notes: run QA and push CI before opening the pull
+  request; wait for CI with `gh event listen --event com.github.pull_request.check_suite.status.changed.v1
+  --count 2`; `web/src/services/api.ts` has mixed CRLF/LF; the `verify` skill does not list `npm test`
+  yet (the runbook does), and the sandbox cannot write `.claude/skills/`. Context 259K after the
+  merge, so the session handed over (D-21). Next: the T3.5 index part (owner), otherwise
+  CHANNEL-BAN-SUBSCRIPTION.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

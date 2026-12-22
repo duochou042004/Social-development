@@ -17,11 +17,19 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 10
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ping:1}).ok' --quiet" --health-interval 10s --health-timeout 5s --health-retries 10
     env:
       # ImageSharp 3.2+ fails Release builds without a Six Labors license key (D-22).
       SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
       # Runs the two-node presence tests (T3.2b); without it they are skipped.
       MESSAGING_TEST_REDIS: "127.0.0.1:6379"
+      # Runs the client message ID index tests (T3.5); without it they are skipped.
+      MESSAGING_TEST_MONGO: "mongodb://127.0.0.1:27017"
     steps:
       - uses: actions/checkout@v7
 

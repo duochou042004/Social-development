@@ -374,7 +374,7 @@ if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
     var mongoContext = scope.ServiceProvider.GetRequiredService<MongoDbContext>();
-    await mongoContext.CreateIndexesAsync();
+    await mongoContext.CreateIndexesAsync(app.Logger);
 
     // Seed default sticker packs
     var dbContext = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();

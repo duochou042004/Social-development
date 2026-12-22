@@ -122,7 +122,7 @@ SQL owns identity, relationships, authorization membership, roles/settings, refr
 - global status plus per-user delivered/viewed/deleted arrays;
 - scheduling and timestamps.
 
-`Data/MongoDbContext.cs` creates indexes for conversation/time, sender, status, text content, type, group/time, pin state, and mentions.
+`Data/MongoDbContext.cs` creates indexes for conversation/time, sender, status, text content, type, group/time, pin state, and mentions, and a unique partial index on sender and client message ID (`tempId`).
 
 ### Redis
 
@@ -194,7 +194,7 @@ sequenceDiagram
     B->>B: Remove the message from the send queue
 ```
 
-Important current limitation: this is not a durable atomic pipeline. Mongo insert, SQL unread updates, recipient fan-out, delivery status, and push are independent steps. The sender does get an acknowledgement once the message is stored, and a retry with the same `tempId` returns the stored message (T3.5; the unique index for attempts at the same moment is still open).
+Important current limitation: this is not a durable atomic pipeline. Mongo insert, SQL unread updates, recipient fan-out, delivery status, and push are independent steps. The sender does get an acknowledgement once the message is stored, and a retry with the same `tempId` returns the stored message (T3.5).
 
 ### Outgoing send queue
 

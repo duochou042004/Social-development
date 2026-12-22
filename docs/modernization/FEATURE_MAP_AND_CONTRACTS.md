@@ -12,14 +12,14 @@
 | Session refresh / logout | Phase 1 | `refresh-token`, `logout`, HttpOnly cookie | `services/api.ts` interceptor, `authToken.ts` | Integration + E2E | Working; see F-10, F-11 |
 | Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Limited | Working; PII exposure F-09 |
 | One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
-| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 fixed except the unique index (T3.5) |
+| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 fixed (T3.5) |
 | Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Working; F-06 fixed (T3.4) |
 | Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 |
 | Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | None direct | Inconsistent, F-14 |
 | Media (image/video/audio/file), albums | Phase 2 | `MediaController`, `MediaService`, storage, scanner | `MediaPicker`, players, `ImageViewer` | Unit + integration + E2E | Working; F-01 |
 | Stickers, GIFs | Phase 2 | `StickersController`, `GifsController` | `StickerPicker`, `GifPicker` | Unit + integration + E2E | Working |
 | Search in conversation | Phase 2 | `MessagesController.SearchMessages` (regex) | `MessageSearch` | None direct | Working; scan cost |
-| Outgoing send queue (offline and disconnected hub) | Phase 2 | `SendAck` from the hub send methods | `sendQueue.ts`, `offlineQueue.ts`, `indexedDB.ts`, `useOfflineSync`, `ConnectionBanner` | Unit (`web/tests`) + E2E | Working; F-07 fixed except the unique index (T3.5) |
+| Outgoing send queue (offline and disconnected hub) | Phase 2 | `SendAck` from the hub send methods | `sendQueue.ts`, `offlineQueue.ts`, `indexedDB.ts`, `useOfflineSync`, `ConnectionBanner` | Unit (`web/tests`) + E2E | Working; F-07 fixed (T3.5) |
 | Browser notifications (Web Push + email fallback) | Phase 2-3 | `NotificationsController`, `PushNotificationService`, `WebPushSubscriptionService` | `browserNotifications.ts`, `service-worker.js`, `NotificationSettings` | Unit + integration + E2E | Working; channels F-17 |
 | Per-user conversation archive | Later work | `ConversationsController.Delete`, `AddConversationArchiving` migration | Sidebar | E2E | Working |
 | Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 fixed (T3.3); F-34 fixed |
@@ -106,8 +106,9 @@ Delivery semantics today (facts, not intent):
 - **Delivery**: at-most-once realtime push; missed messages are re-sent on next connect from
   `GetPendingMessagesForUserAsync` (last 30 days, max 500, by `DeliveredTo`/`ViewedBy`).
 - **Idempotency**: a send is identified by sender and `tempId` (T3.5). The server looks for a
-  stored message first; two attempts that run at the same moment can still both be stored until
-  the unique index of ADR-0003 exists. Sends without `tempId` are not deduplicated. The web client
+  stored message first, and the unique index `senderId_tempId_unique` stops two attempts that run
+  at the same moment from both being stored (created at startup; missing while old duplicates
+  exist, see `docs/runbooks/RELEASE_AND_ROLLBACK.md`). Sends without `tempId` are not deduplicated. The web client
   gives every message a UUID and repeats it on each automatic or manual retry.
 - **Send queue (web client)**: every send is written to IndexedDB first, with its user ID, and
   removed only on a `SendAck` with status `sent` and the same `clientMessageId`. It is sent when the
