@@ -56,7 +56,8 @@ carries the same object; in every other `GroupDto` the field is `false`.
 Banned channel members (F-35): a ban also removes the channel subscription and lowers
 `subscriberCount`. `POST /api/channels/{id}/subscribe` answers a banned user with the existing 400
 `{ "message": "Cannot subscribe" }`. After an unban the user has member access again but is not
-subscribed until they subscribe again.
+subscribed until they subscribe again (a ban from before this fix kept the subscription row, so
+that user is still subscribed after the unban).
 
 Error shapes are mixed: `ProblemDetails` from the global handler and model validation, ad-hoc
 `{ message }` / `{ error }` bodies from controller catch blocks (R-18).

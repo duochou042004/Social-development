@@ -569,8 +569,9 @@ access check, so rows left by older bans give no access either; a banned user ca
 add views; a ban removes the subscription and lowers `SubscriberCount`. An unbanned member has
 access again as a member and can subscribe again. Residual: a user who was banned and subscribed
 again before the fix still has a conversation row, which keeps the realtime group on connect, the
-conversation list entry, message search and delivery of missed messages; banning them again removes
-it. The same row can remain if a subscribe request runs at the same moment as the ban (no lock). A
+conversation list entry, message search, delivery of missed messages, and the live message, edit,
+delete, reaction and typing events sent to conversation participants; banning them again removes it
+(backlog BANNED-LEGACY-ROWS). The same row can remain if a subscribe request runs at the same moment as the ban (no lock). A
 user who is only a subscriber, without a membership row, cannot be banned (as before).
 
 ### Scanner results that add no new finding

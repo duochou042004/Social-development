@@ -3139,6 +3139,23 @@
           "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 9e3e534 (push and pull request runs), behind_by 0, CLEAN, verdict_only.py f34dc45 9e3e534 PASS, clean tree (sandbox masks only). Merged PR #111 into develop (merge commit 8c1fe89, 2026-12-22T13:40:41Z, https://github.com/duochou042004/Social-development/pull/111). Deleted branch on origin and locally. get_usage after the merge: context 343,196 tokens"
         }
       ]
+    },
+    "session20": {
+      "date": "2026-12-22",
+      "independentQA": [
+        {
+          "task": "CHANNEL-BAN-SUBSCRIPTION",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "908ae52e5cc61be34b145e726715145357ba178c",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 375 passed / 16 skipped; no vulnerable packages; scratch copy without the fix: 3 failed / 3 passed; mutation of the conversation-row guard is caught; four own probes",
+          "criteria": "CB-1 to CB-5 verified (edit path and controller mapping by code reading)",
+          "scope": "none",
+          "corrections": "4 non-blocking: 2 and 3 (documentation) applied, 1 is backlog CHANNEL-MEMBER-UNSUBSCRIBE, 4 is backlog BANNED-LEGACY-ROWS",
+          "notVerifiedByQA": "Release build, Redis and MongoDB tests (CI), SQL Server behaviour, web checks (no web diff)"
+        }
+      ]
     }
   },
   "blockers": [
@@ -3642,6 +3659,16 @@
     {
       "id": "SESSION-USER-MISMATCH",
       "note": "QA notes N8 and N9 of PR 110, from code reading: when only the hub notices that another user signed in from another tab, the refused refresh is retried (12 attempts and each Reconnect click), which rotates that user's cookie each time; and once the interceptor has cleared the token, a second 401 before the page unloads is accepted as the other user. No message is lost or sent under the wrong name by the hub path. Fix: on a mismatch clear the token, go to /login at once and ignore later refreshes. Fits T3.7 (refresh tokens)",
+      "status": "open"
+    },
+    {
+      "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+      "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
+      "status": "open"
+    },
+    {
+      "id": "BANNED-LEGACY-ROWS",
+      "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
       "status": "open"
     }
   ],
