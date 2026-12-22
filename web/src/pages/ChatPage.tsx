@@ -17,6 +17,7 @@ import {
   ForwardMessageModal,
   CreateChannelModal,
   ExploreChannelsModal,
+  ConnectionBanner,
   CreateGroupModal,
   Toast,
   ReadReceiptsModal,
@@ -52,6 +53,7 @@ const ChatPage: React.FC = () => {
     loadMoreMessages,
     editMessage,
     deleteMessage,
+    retryMessage,
     addReaction,
     removeReaction,
     replyToMessage,
@@ -950,6 +952,7 @@ const ChatPage: React.FC = () => {
 
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col w-full h-screen relative">
+        <ConnectionBanner />
         {currentConversationId && currentConversation ? (
           <>
             {/* Chat Header - Sticky at top */}
@@ -1038,6 +1041,7 @@ const ChatPage: React.FC = () => {
               loadingMessages={loadingMessages}
               replyToMessage={replyToMessage}
               deleteMessage={deleteMessage}
+              retryMessage={retryMessage}
               groupMembers={groupMembers}
               typingUsersInCurrentConv={typingUsersInCurrentConv}
               searchHighlightedMessages={searchHighlightedMessages}

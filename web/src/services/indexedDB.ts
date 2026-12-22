@@ -1,24 +1,9 @@
 // IndexedDB wrapper for offline queue
-import type { MessageMetadata } from '../types';
+import type { QueuedMessage } from './sendQueue';
 
 const DB_NAME = 'MessagingAppDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'pendingMessages';
-
-export interface PendingMessage {
-  id: string;
-  conversationId: string;
-  type: 'text' | 'media';
-  content?: string;
-  mediaType?: string;
-  mediaUrl?: string;
-  thumbnailUrl?: string;
-  metadata?: MessageMetadata;
-  replyToMessageId?: string;
-  timestamp: number;
-  retryCount: number;
-  lastRetry?: number;
-}
 
 class IndexedDBService {
   private db: IDBDatabase | null = null;
@@ -44,31 +29,11 @@ class IndexedDBService {
     });
   }
 
-  async addPendingMessage(message: PendingMessage): Promise<void> {
-    if (!this.db) await this.init();
-    return new Promise((resolve, reject) => {
-      const transaction = this.db!.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.add(message);
-
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
-  }
-
-  async getPendingMessages(conversationId?: string): Promise<PendingMessage[]> {
+  async getPendingMessages(): Promise<QueuedMessage[]> {
     if (!this.db) await this.init();
     return new Promise((resolve, reject) => {
       const transaction = this.db!.transaction([STORE_NAME], 'readonly');
-      const store = transaction.objectStore(STORE_NAME);
-      
-      let request: IDBRequest;
-      if (conversationId) {
-        const index = store.index('conversationId');
-        request = index.getAll(conversationId);
-      } else {
-        request = store.getAll();
-      }
+      const request = transaction.objectStore(STORE_NAME).getAll();
 
       request.onsuccess = () => resolve(request.result || []);
       request.onerror = () => reject(request.error);
@@ -79,35 +44,23 @@ class IndexedDBService {
     if (!this.db) await this.init();
     return new Promise((resolve, reject) => {
       const transaction = this.db!.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.delete(id);
+      transaction.objectStore(STORE_NAME).delete(id);
 
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+      // A full disk can undo the write at commit, after the request succeeded.
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
     });
   }
 
-  async updatePendingMessage(message: PendingMessage): Promise<void> {
+  async putPendingMessage(message: QueuedMessage): Promise<void> {
     if (!this.db) await this.init();
     return new Promise((resolve, reject) => {
       const transaction = this.db!.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.put(message);
+      transaction.objectStore(STORE_NAME).put(message);
 
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
-  }
-
-  async clearAll(): Promise<void> {
-    if (!this.db) await this.init();
-    return new Promise((resolve, reject) => {
-      const transaction = this.db!.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.clear();
-
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+      // A full disk can undo the write at commit, after the request succeeded.
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
     });
   }
 }

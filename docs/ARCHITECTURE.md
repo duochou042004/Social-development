@@ -181,8 +181,8 @@ sequenceDiagram
     participant R as Recipient clients
     participant P as Push/email
 
-    B->>B: Add optimistic message
-    B->>H: Invoke SendMessage
+    B->>B: Add optimistic message, store it in the send queue
+    B->>H: Invoke SendMessage (tempId)
     H->>M: Authorize + create
     M->>DB: Insert Mongo message
     M->>P: Best-effort notifications
@@ -190,18 +190,23 @@ sequenceDiagram
     H->>DB: Increment SQL unread counters
     H-->>R: Realtime event(s)
     H->>DB: Mark delivered per recipient
+    H-->>B: SendAck (result of the invocation)
+    B->>B: Remove the message from the send queue
 ```
 
-Important current limitation: this is not a durable atomic pipeline. Mongo insert, SQL unread updates, recipient fan-out, delivery status, and push are independent steps. The client also lacks a durable acknowledgement/idempotency contract.
+Important current limitation: this is not a durable atomic pipeline. Mongo insert, SQL unread updates, recipient fan-out, delivery status, and push are independent steps. The sender does get an acknowledgement once the message is stored, and a retry with the same `tempId` returns the stored message (T3.5; the unique index for attempts at the same moment is still open).
 
-### Offline outgoing queue
+### Outgoing send queue
 
-1. `useChatActions` adds an optimistic UI item.
-2. If `navigator.onLine` is false, a pending message is stored in IndexedDB.
-3. `useOfflineSync` runs on mount, browser `online`, and every 30 seconds.
-4. `offlineQueue` invokes SignalR and deletes the item if the invocation resolves.
+1. `useChatActions` adds an optimistic UI item and stores every message in IndexedDB with its user ID.
+2. `sendQueue.ts` sends stored messages while the hub is connected: after a write, on every
+   (re)connect, and when a retry is due.
+3. A message leaves the queue only on its own `SendAck` with status `sent`. Bounded retries end in a
+   failed state with Retry and Discard.
+4. `useOfflineSync` shows each message's state and the connection state (`ConnectionBanner`).
 
-The queue is browser-local, not currently scoped by user ID, and it does not protect the “browser online but SignalR unavailable” case.
+The queue is local to the browser. Details: "Delivery semantics" in
+`docs/modernization/FEATURE_MAP_AND_CONTRACTS.md`.
 
 ### Incoming/pending delivery
 

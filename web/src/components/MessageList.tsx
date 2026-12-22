@@ -1,5 +1,5 @@
 import React, { type Dispatch, type SetStateAction } from 'react';
-import { Check, CheckCheck, Clock, Eye, FileText, Forward, ImageIcon, Music, Reply as ReplyIcon, Video, MessageSquare, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, CheckCheck, Clock, Eye, FileText, Forward, ImageIcon, Music, Reply as ReplyIcon, Video, MessageSquare, Trash2 } from 'lucide-react';
 import Avatar from './Avatar';
 import DateSeparator from './DateSeparator';
 import MediaMessageBubble from './MediaMessageBubble';
@@ -7,7 +7,7 @@ import { ReactionsDisplay } from './ReactionPicker';
 import { SwipeableMessage } from './SwipeableMessage';
 import { MessageListSkeleton } from './LoadingSkeleton';
 import { TypingIndicator } from './TypingIndicator';
-import { groupMessagesByDate, formatMessageTime } from '../utils';
+import { groupMessagesByDate, formatMessageTime, isUnsent } from '../utils';
 import type { ConversationListItem, GroupMember, Message, User } from '../types';
 
 interface MessageListProps {
@@ -23,6 +23,7 @@ interface MessageListProps {
   loadingMoreMessages: boolean;
   replyToMessage: (message: Message) => void;
   deleteMessage: (messageId: string, deleteForEveryone: boolean) => void;
+  retryMessage: (messageId: string) => void;
   messagesContainerRef: React.RefObject<HTMLDivElement | null>;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   setToastMessage: Dispatch<SetStateAction<string | null>>;
@@ -51,6 +52,7 @@ export const MessageList: React.FC<MessageListProps> = ({
   loadingMoreMessages,
   replyToMessage,
   deleteMessage,
+  retryMessage,
   messagesContainerRef,
   messagesEndRef,
   setToastMessage,
@@ -88,17 +90,19 @@ export const MessageList: React.FC<MessageListProps> = ({
                         const isDeletedForAll = message.isDeletedForEveryone;
 
                         // Album grouping: collapse consecutive same-album image messages
-                        const albumId = message.metadata?.albumId;
+                        // (a failed image stays separate, so it can be retried)
+                        const albumIdOf = (m?: Message) => m?.status === 'failed' ? undefined : m?.metadata?.albumId;
+                        const albumId = albumIdOf(message);
                         let albumImages: Message[] | undefined;
                         if (albumId && message.type === 'image') {
                           const prev = group.messages[msgIndex - 1];
-                          if (prev?.metadata?.albumId === albumId && prev.senderId === message.senderId) {
+                          if (albumIdOf(prev) === albumId && prev.senderId === message.senderId) {
                             return null;
                           }
                           const collected: Message[] = [message];
                           for (let k = msgIndex + 1; k < group.messages.length; k++) {
                             const next = group.messages[k];
-                            if (next.metadata?.albumId === albumId && next.senderId === message.senderId && next.type === 'image') {
+                            if (albumIdOf(next) === albumId && next.senderId === message.senderId && next.type === 'image') {
                               collected.push(next);
                             } else {
                               break;
@@ -267,15 +271,18 @@ export const MessageList: React.FC<MessageListProps> = ({
                                     {formatMessageTime(message.createdAt)}
                                     {message.isEdited && <span className="ml-1">(edited)</span>}
                                   </p>
-                                  {isOwn && currentConversation.type === 'OneToOne' && (
+                                  {isOwn && (currentConversation.type === 'OneToOne' || isUnsent(message)) && (
                                     <span className="text-xs font-bold flex items-center" title={
                                       message.status === 'pending' ? 'Pending' :
+                                      message.status === 'retrying' ? 'Retrying' :
+                                      message.status === 'failed' ? 'Not sent' :
                                       message.status === 'sending' ? 'Đang gửi' :
                                       message.status === 'sent' ? 'Đã gửi' :
                                       message.status === 'delivered' ? 'Đã nhận' :
                                       message.status === 'read' ? 'Đã xem' : ''
                                     }>
-                                      {message.status === 'pending' && <Clock size={12} className="text-orange-500" />}
+                                      {(message.status === 'pending' || message.status === 'retrying') && <Clock size={12} className="text-orange-500" />}
+                                      {message.status === 'failed' && <AlertCircle size={12} className="text-red-600" />}
                                       {message.status === 'sending' && <Clock size={12} className="text-gray-400" />}
                                       {message.status === 'sent' && <Check size={12} className="text-gray-400" />}
                                       {message.status === 'delivered' && <CheckCheck size={12} className="text-gray-600" />}
@@ -298,6 +305,23 @@ export const MessageList: React.FC<MessageListProps> = ({
                                     </button>
                                   )}
                                 </div>
+                                {isOwn && message.status === 'failed' && (
+                                  <div className="mt-1 flex items-center gap-3 text-xs font-bold text-red-600">
+                                    <span>Not sent</span>
+                                    <button type="button" className="underline" onClick={(event) => {
+                                      event.stopPropagation();
+                                      retryMessage(message.id);
+                                    }}>
+                                      Retry
+                                    </button>
+                                    <button type="button" className="underline" onClick={(event) => {
+                                      event.stopPropagation();
+                                      deleteMessage(message.id, false);
+                                    }}>
+                                      Discard
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                               
                               {/* Reactions */}

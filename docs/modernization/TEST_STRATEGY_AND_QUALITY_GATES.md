@@ -8,8 +8,8 @@
 | --- | --- | --- | --- |
 | Backend unit | xUnit, Moq, FakeDistributedCache | 108 `[Fact]`/`[Theory]` methods in 23 top-level files | No `MessageService`, `ChatHub`, `GroupService`, `ChannelService`, `UserService` test files |
 | Backend integration | WebApplicationFactory, `Testing` environment, EF InMemory, fake storage/email | 17 methods in 10 files under `Integration/` (175 executed cases in total including theory rows) | No SQL Server, Mongo, Redis, S3, ClamAV; no SignalR hub tests; no migration test |
-| Frontend unit/component | none | 0 | Auth refresh, offline queue, realtime reducers, receipts untested below E2E |
-| E2E | Playwright (Chromium), full stack in CI | 20 tests / 12 files | Happy paths; no negative authz, multi-device, reconnect, ack loss, privacy |
+| Frontend unit/component | Node test runner (`npm test`, since T3.5) | 19 tests / 3 files | Auth refresh, realtime reducers, receipts untested below E2E; no component tests |
+| E2E | Playwright (Chromium), full stack in CI | 25 tests / 13 files | Mostly happy paths; reconnect and lost acknowledgement covered since T3.5; no negative authz, multi-device, privacy |
 | Static | ESLint, `tsc -b` strict, C# nullable | | No .NET analyzers configured beyond defaults; format not gated |
 | Security | none in CI | | No audit, secret scan, SAST, container scan, SBOM |
 

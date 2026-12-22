@@ -11,6 +11,7 @@ npm ci              # install exact lockfile versions
 npm run dev         # Vite dev server on http://localhost:5173
 npm run lint        # ESLint
 npx tsc -b          # type-check (also part of build)
+npm test            # unit tests (Node test runner)
 npm run build       # type-check + production build into dist/
 npm run preview     # serve dist/ locally
 npm run test:e2e    # Playwright; needs the API and infrastructure running
@@ -35,7 +36,7 @@ E2E variables: `E2E_BASE_URL` (browser origin, default `http://localhost:5173`) 
 | `src/pages/` | Route pages; `ChatPage.tsx` coordinates most chat, group and channel UI |
 | `src/contexts/` | `AuthContext` (session restore via refresh cookie), `ChatContext` |
 | `src/hooks/` | `useChatActions` (sends, optimistic UI), `useSignalRChatEvents`, `useOfflineSync` |
-| `src/services/` | `api.ts` (axios + refresh interceptor), `signalr.ts`, `authToken.ts` (in-memory token), `offlineQueue.ts` + `indexedDB.ts`, `browserNotifications.ts` |
+| `src/services/` | `api.ts` (axios + refresh interceptor), `signalr.ts`, `authToken.ts` (in-memory token), `sendQueue.ts` + `offlineQueue.ts` + `indexedDB.ts` (send queue), `browserNotifications.ts` |
 | `src/stores/` | Zustand UI state |
 | `src/types/` | Shared TypeScript contracts mirroring API DTOs |
 | `public/service-worker.js` | Web Push display and notification click handling |
@@ -43,9 +44,8 @@ E2E variables: `E2E_BASE_URL` (browser origin, default `http://localhost:5173`) 
 
 ## Known limitations
 
-Tracked in `docs/modernization/AUDIT_FINDINGS.md`: the offline queue only engages when
-`navigator.onLine` is false and drops mentions (F-07); SignalR reconnect is a manual 5-second
-loop without `withAutomaticReconnect` (F-07); there are no unit/component tests (F-21); and
+Tracked in `docs/modernization/AUDIT_FINDINGS.md`: unit tests (`npm test`) cover only the send
+queue and message matching, and there are no component tests (F-21); and
 production code contains many `console.*` calls (F-25).
 
 ## Possible lint improvements

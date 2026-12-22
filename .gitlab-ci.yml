@@ -46,6 +46,7 @@ frontend:
     - npm ci --cache .npm --prefer-offline
     - npm run lint
     - npx tsc -b
+    - npm test
     - npm run build
   artifacts:
     expire_in: 7 days

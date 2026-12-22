@@ -34,7 +34,8 @@ export interface Message {
   replyToMessageId?: string;
   replyToMessage?: Message;
   reactions: MessageReaction[];
-  status: 'sending' | 'sent' | 'delivered' | 'read' | 'pending';
+  // pending, sending, retrying and failed exist only on this device, before the server has the message.
+  status: 'pending' | 'sending' | 'retrying' | 'failed' | 'sent' | 'delivered' | 'read';
   isEdited: boolean;
   editedAt?: string;
   isForwarded: boolean;
@@ -64,6 +65,15 @@ export interface SendMessageRequest {
   isForwarded?: boolean;
   tempId?: string;
   mentions?: string[];
+}
+
+// Result of the hub send methods (ADR-0003). sent: stored; failed: not known to be stored.
+export interface SendAck {
+  clientMessageId: string | null;
+  messageId: string | null;
+  status: 'sent' | 'failed';
+  createdAt: string | null;
+  error: string | null;
 }
 
 export interface Conversation {

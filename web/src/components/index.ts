@@ -33,3 +33,4 @@ export { ConversationSidebar } from './ConversationSidebar';
 export { MessageComposer } from './MessageComposer';
 export { MessageList } from './MessageList';
 export { default as NotificationSettings } from './NotificationSettings';
+export { ConnectionBanner } from './ConnectionBanner';

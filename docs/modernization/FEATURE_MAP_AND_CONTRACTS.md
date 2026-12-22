@@ -12,14 +12,14 @@
 | Session refresh / logout | Phase 1 | `refresh-token`, `logout`, HttpOnly cookie | `services/api.ts` interceptor, `authToken.ts` | Integration + E2E | Working; see F-10, F-11 |
 | Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Limited | Working; PII exposure F-09 |
 | One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
-| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 |
+| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 fixed except the unique index (T3.5) |
 | Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Working; F-06 fixed (T3.4) |
 | Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 |
 | Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | None direct | Inconsistent, F-14 |
 | Media (image/video/audio/file), albums | Phase 2 | `MediaController`, `MediaService`, storage, scanner | `MediaPicker`, players, `ImageViewer` | Unit + integration + E2E | Working; F-01 |
 | Stickers, GIFs | Phase 2 | `StickersController`, `GifsController` | `StickerPicker`, `GifPicker` | Unit + integration + E2E | Working |
 | Search in conversation | Phase 2 | `MessagesController.SearchMessages` (regex) | `MessageSearch` | None direct | Working; scan cost |
-| Offline outgoing queue | Phase 2 | (client only) | `offlineQueue.ts`, `indexedDB.ts`, `useOfflineSync` | None | Partial; F-07 |
+| Outgoing send queue (offline and disconnected hub) | Phase 2 | `SendAck` from the hub send methods | `sendQueue.ts`, `offlineQueue.ts`, `indexedDB.ts`, `useOfflineSync`, `ConnectionBanner` | Unit (`web/tests`) + E2E | Working; F-07 fixed except the unique index (T3.5) |
 | Browser notifications (Web Push + email fallback) | Phase 2-3 | `NotificationsController`, `PushNotificationService`, `WebPushSubscriptionService` | `browserNotifications.ts`, `service-worker.js`, `NotificationSettings` | Unit + integration + E2E | Working; channels F-17 |
 | Per-user conversation archive | Later work | `ConversationsController.Delete`, `AddConversationArchiving` migration | Sidebar | E2E | Working |
 | Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 fixed (T3.3); F-34 fixed |
@@ -107,7 +107,15 @@ Delivery semantics today (facts, not intent):
   `GetPendingMessagesForUserAsync` (last 30 days, max 500, by `DeliveredTo`/`ViewedBy`).
 - **Idempotency**: a send is identified by sender and `tempId` (T3.5). The server looks for a
   stored message first; two attempts that run at the same moment can still both be stored until
-  the unique index of ADR-0003 exists. Sends without `tempId` are not deduplicated.
+  the unique index of ADR-0003 exists. Sends without `tempId` are not deduplicated. The web client
+  gives every message a UUID and repeats it on each automatic or manual retry.
+- **Send queue (web client)**: every send is written to IndexedDB first, with its user ID, and
+  removed only on a `SendAck` with status `sent` and the same `clientMessageId`. It is sent when the
+  hub is connected; `navigator.onLine` is not used. A lost or missing acknowledgement, or
+  `server_error`, is retried with backoff (1 s doubling to 30 s, with jitter), 5 attempts in all;
+  any other error code fails at once. A failed message stays visible with Retry and Discard. A
+  message waiting for its retry holds back later ones of the same conversation. Tabs share the
+  queue, and one tab at a time sends (Web Locks).
 - **Read state**: per-user `ViewedBy` decides what is unread; the global `Status` is only for the
   sender's ticks (T3.4, F-06). `MarkConversationAsRead` and an accepted `MessageRead` reset the
   caller's unread count for the whole conversation, so send `MessageRead` only for an open one. `MessageViewersUpdated`, `ConversationMarkedAsRead`,
@@ -116,7 +124,11 @@ Delivery semantics today (facts, not intent):
   such readers are also left out of `viewedBy` in message payloads. When two devices of one user read
   overlapping messages at the same time, a batch can repeat an ID: treat these events as idempotent. Clients should report reads
   whatever the setting is: the server applies it.
-- **Reconnect**: client-side `onclose` retry every 5 s; groups rejoined in `OnConnectedAsync`.
+- **Reconnect**: the web client uses `withAutomaticReconnect`, and the same delays for the first
+  connection: 12 attempts, 1 s doubling to 30 s with jitter (two to four minutes of waiting).
+  Then it stops and shows a manual Reconnect; the browser's `online` event also starts it again.
+  Groups are rejoined in `OnConnectedAsync`. A session refresh that returns another user (signed in
+  from another tab) is refused, so queued messages are not sent under that user's name.
 
 ## 4. Data ownership and contracts
 
