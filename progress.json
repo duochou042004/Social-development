@@ -42,7 +42,7 @@
       "CH-6: Stop hook tests pass and check_handover.py passes on the new prompt"
     ],
     "evidence": [],
-    "selfCheck": "Audit figures were checked against transcripts, git history and a scratch clone; not reviewed by an independent verifier"
+    "selfCheck": "CH-1 to CH-6 met by the author's own check; waiting for the independent verdict"
   },
   "completed": [
     {
@@ -3228,6 +3228,36 @@
           "date": "2026-12-22",
           "result": "pass",
           "detail": "first request, session end and first get_usage match table 3.2; first-edit values not reproduced (audit marks them approximate)"
+        },
+        {
+          "cmd": "dotnet restore, build, test (Debug, sandbox variants, DOTNET_CLI_HOME prefix) on 49b6e88",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped, run as two parallel halves (66/3 and 309/13)"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
+        },
+        {
+          "cmd": "test_handover_stop_check.py; check_handover.py on 49b6e88",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "21/21; all PASS"
+        },
+        {
+          "cmd": "Release build and tests",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no license key for agents; taken from CI"
         }
       ]
     }
@@ -3881,9 +3911,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 146564,
+    "tokensUsed": 166522,
     "date": "2026-12-22",
     "session": "session 21",
-    "note": "get_usage at the first policy edit; 100281 after reading the audit, 138610 when planning started"
+    "note": "get_usage before QA; 100281 after reading the audit, 138610 when planning started, 146564 at the first policy edit"
   }
 }
