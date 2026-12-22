@@ -25,7 +25,7 @@
 | Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 fixed (T3.3); F-34 fixed |
 | Invite links | Phase 3 | `InviteController`, `GroupService` | `InviteJoinPage` | E2E partial | Working; max-use race unverified |
 | Pinned messages, mentions | Phase 3 | `GroupsController` pins, `ChatHub` mentions | `PinnedMessagesBanner` | E2E partial | Mentions member-only since T3.1 (F-04) |
-| Channels: discovery, subscribe, posts, views, scheduled posts | Phase 3 | `ChannelsController`, `ChannelService`, `ChannelPostSchedulerHostedService` | `ExploreChannelsModal`, `CreateChannelModal` | E2E (scheduled posts) | Working; F-16, F-17 |
+| Channels: discovery, subscribe, posts, views, scheduled posts | Phase 3 | `ChannelsController`, `ChannelService`, `ChannelPostSchedulerHostedService` | `ExploreChannelsModal`, `CreateChannelModal` | E2E (scheduled posts) | Working; F-16, F-17; F-35 fixed |
 | Health/readiness | Ops | `/health`, `/health/ready` | n/a | Integration | Working |
 | Test-only OTP readout | E2E support | `GET /api/testing/last-otp` (Development/Testing only) | `web/e2e/support/auth.ts` | Unit + integration | Must stay environment-gated |
 
@@ -52,6 +52,11 @@ Joining by invite when approval is required (F-34): `POST /api/invite/{token}/jo
 list and `settings: null`. Until an administrator approves, the group, its messages, pins and
 `JoinGroup` are refused as for a non-member. The `ConversationAdded` event for such a request
 carries the same object; in every other `GroupDto` the field is `false`.
+
+Banned channel members (F-35): a ban also removes the channel subscription and lowers
+`subscriberCount`. `POST /api/channels/{id}/subscribe` answers a banned user with the existing 400
+`{ "message": "Cannot subscribe" }`. After an unban the user has member access again but is not
+subscribed until they subscribe again.
 
 Error shapes are mixed: `ProblemDetails` from the global handler and model validation, ad-hoc
 `{ message }` / `{ error }` bodies from controller catch blocks (R-18).

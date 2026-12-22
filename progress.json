@@ -20,14 +20,57 @@
   "currentTask": {
     "id": "CHANNEL-BAN-SUBSCRIPTION",
     "title": "A banned channel subscriber can still read the channel",
-    "findings": [],
-    "status": "not started",
-    "plan": "To be written by the next session. QA of PR 106, from code reading, not reproduced: MessageService.CanAccessConversationAsync accepts a UserChannels row alone and GroupService.BanMemberAsync does not remove it, so a banned channel member who is also subscribed can still read the channel, react, and edit or delete own posts; ChannelService.SubscribeAsync has no ban check, so subscribing again recreates the conversation row. Write a failing test first",
-    "acceptanceCriteria": [
-      "To be written with the plan; a failing test comes first"
+    "findings": [
+      "F-35"
     ],
-    "evidence": [],
-    "selfCheck": "T3.5 evidence is in evidence.session19 (t35ClientTask, t35IndexTask, independentQA)"
+    "status": "implemented; waiting for CI and independent QA",
+    "plan": "Confirmed by failing tests first (ChannelBanTests: 3 of 6 failed on the unfixed code). Files: MessageService.CanAccessConversationAsync (a ban overrides a subscription, which also covers rows left by older bans), ChannelService.SubscribeAsync (refuse a banned user with the existing 400; do not add a second conversation row, needed after an unban) and TrackViewAsync (no view from a banned user), GroupService.BanMemberAsync (remove the subscription and lower SubscriberCount; the existing eviction already removes live connections). No schema, route or DTO change. Rollback: revert the PR",
+    "acceptanceCriteria": [
+      "CB-1: a banned channel member with a subscription row cannot access, read, react, delete own posts or add views; also when the row was left by an older ban",
+      "CB-2: a banned member cannot subscribe again (existing 400 answer); no subscription or conversation row is created and the count does not change",
+      "CB-3: a ban removes the subscription, lowers SubscriberCount only when there was one, and evicts the member's open connections",
+      "CB-4: after an unban the member has access and can subscribe again with exactly one conversation row",
+      "CB-5: subscribers who are not members, pending subscribers, members and groups keep their access; no schema or contract change"
+    ],
+    "evidence": [
+      {
+        "cmd": "handover check: check_handover.py; dotnet test Debug on 2896b00",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "all PASS; 369 passed / 16 skipped"
+      },
+      {
+        "cmd": "dotnet test --filter ChannelBanTests on the unfixed code",
+        "date": "2026-12-22",
+        "result": "fail",
+        "detail": "expected: 3 failed / 3 passed; F-35 confirmed"
+      },
+      {
+        "cmd": "dotnet build and dotnet test (Debug, sandbox variants)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "none"
+      },
+      {
+        "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
+      },
+      {
+        "cmd": "Release build and tests",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no license key for agents; taken from CI"
+      }
+    ],
+    "selfCheck": "CB-1 to CB-5 covered by ChannelBanTests and the existing PendingMemberAccessTests; residuals listed under F-35"
   },
   "completed": [
     {

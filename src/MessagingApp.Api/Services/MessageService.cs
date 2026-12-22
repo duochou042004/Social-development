@@ -392,13 +392,19 @@ public class MessageService : IMessageService
                 return false;
             }
 
-            if (conversation.Type == "Channel")
+            var membership = await _dbContext.UserGroups
+                .AsNoTracking()
+                .FirstOrDefaultAsync(ug => ug.GroupId == group.Id && ug.UserId == userId);
+
+            // A ban also overrides a channel subscription (F-35).
+            if (membership?.IsBanned == true)
             {
-                return await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == group.Id && uc.UserId == userId)
-                    || await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
+                return false;
             }
 
-            return await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == group.Id && ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
+            return membership?.IsApproved == true
+                || (conversation.Type == "Channel"
+                    && await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == group.Id && uc.UserId == userId));
         }
 
         return await _dbContext.UserConversations.AnyAsync(uc => uc.ConversationId == conversationId && uc.UserId == userId);

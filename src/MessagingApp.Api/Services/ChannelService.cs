@@ -170,6 +170,9 @@ public class ChannelService : IChannelService
         var channel = await _dbContext.Channels.Include(c => c.Group).FirstOrDefaultAsync(c => c.Id == channelId && !c.Group.IsDeleted);
         if (channel == null) return false;
 
+        var isBanned = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && ug.IsBanned);
+        if (isBanned) return false;
+
         var alreadySubscribed = await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == channelId && uc.UserId == currentUserId);
         if (alreadySubscribed) return true;
 
@@ -180,12 +183,16 @@ public class ChannelService : IChannelService
             NotificationSetting = "All",
             SubscribedAt = DateTime.UtcNow
         });
-        _dbContext.UserConversations.Add(new UserConversation
+        // A member already has the conversation row, for example after an unban.
+        if (!await _dbContext.UserConversations.AnyAsync(uc => uc.ConversationId == channel.Group.ConversationId && uc.UserId == currentUserId))
         {
-            ConversationId = channel.Group.ConversationId,
-            UserId = currentUserId,
-            JoinedAt = DateTime.UtcNow
-        });
+            _dbContext.UserConversations.Add(new UserConversation
+            {
+                ConversationId = channel.Group.ConversationId,
+                UserId = currentUserId,
+                JoinedAt = DateTime.UtcNow
+            });
+        }
         channel.SubscriberCount++;
         await _dbContext.SaveChangesAsync();
         return true;
@@ -254,8 +261,8 @@ public class ChannelService : IChannelService
         var isSubscribed = await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == channelId && uc.UserId == currentUserId);
         if (!isSubscribed) return null;
 
-        var isAdmin = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin"));
-        if (isAdmin) return null;
+        var isAdminOrBanned = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && (ug.IsBanned || ug.Role == "Owner" || ug.Role == "Admin"));
+        if (isAdminOrBanned) return null;
 
         var conversationId = await _dbContext.Groups
             .Where(g => g.Id == channelId)
