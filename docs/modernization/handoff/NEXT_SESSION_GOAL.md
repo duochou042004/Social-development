@@ -7,7 +7,7 @@ START
 4. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 
 GOAL
-1. T3.6 part (c): Redis-backed IP limits replacing AspNetCoreRateLimit (F-19). The plan in progress.json currentTask is a draft: complete it before the first change. Reuse the IAttemptCounter service of part (a); src/MessagingApp.Api/Hubs/HubGuardFilter.cs shows its use.
+1. T3.6 part (c): Redis-backed IP limits replacing AspNetCoreRateLimit (F-19). The plan in progress.json currentTask is a draft: complete it before the first change. Reuse the IAttemptCounter service of part (a); HubGuardFilter shows its use.
 2. When part (c) is merged, T3.6 is done: mark F-03 and F-19 in docs/modernization/AUDIT_FINDINGS.md and take the next row of docs/modernization/ROADMAP.md as nextTask.
 3. Each part: failing test first, change, verify skill, independent QA, PR into develop, merge-pr. These are authentication and realtime changes: keep the full checks.
 4. Start another task only if the budget check allows it; otherwise hand over.
