@@ -2608,6 +2608,18 @@
           "scope": "none",
           "corrections": "1 blocking: leave does send GroupRemoved, fix the test cases and selfCheck (applied); 2 resubscribe in one session loses live posts until reconnect (recorded, backlog CHANNEL-SUBSCRIBER-JOIN); 3 JoinGroup keeps the connection when the re-check throws (applied); 4 lookup time outside AckTimeout (documented); 5 fixed pause in the live test (applied)",
           "notVerifiedByQA": "two-node and Redis tests; Release build; GitHub CI; frontend checks"
+        },
+        {
+          "task": "T3.3",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "d8b5f77b030ffa57439c496ad691f82e0080e2c9",
+          "result": "accept",
+          "reRun": "dotnet test Debug 302 passed / 17 skipped, 3 more full runs identical; suppressing GroupRemoved for a leaver fails exactly the leave case; probe: a throwing JoinGroup re-check leaves the group (fails on ca313be); ChatHub.cs CRLF intact; check_handover 5 PASS",
+          "criteria": "all 6 verified; eviction across nodes not verifiable locally (to be taken from the CI backend job of the PR head)",
+          "scope": "none",
+          "corrections": "1 non-blocking, not applied (would need another verdict): add a committed test for a throwing JoinGroup re-check",
+          "notVerifiedByQA": "two-node and Redis tests; Release build; GitHub CI and PR state; frontend checks (no frontend change)"
         }
       ]
     }
