@@ -107,17 +107,15 @@ public class GroupsController : ControllerBase
             var userId = GetUserId();
             if (userId == null) return Unauthorized();
 
-            var groupBeforeDelete = await _groupService.GetGroupAsync(id, userId.Value);
-            var deleted = await _groupService.DeleteGroupAsync(id, userId.Value);
-            if (!deleted)
+            var formerMemberIds = await _groupService.DeleteGroupAsync(id, userId.Value);
+            if (formerMemberIds == null)
             {
                 return Forbid();
             }
 
-            if (groupBeforeDelete != null)
-            {
-                await NotifyGroupAsync(groupBeforeDelete, "GroupDeleted", id);
-            }
+            // Addressed to the users: their connections have left the SignalR group.
+            await _hubContext.Clients.Users(formerMemberIds.Select(memberId => memberId.ToString()).ToList())
+                .SendAsync("GroupDeleted", id);
 
             return NoContent();
         }

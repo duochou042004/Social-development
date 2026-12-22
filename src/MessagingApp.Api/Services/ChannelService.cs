@@ -9,12 +9,14 @@ public class ChannelService : IChannelService
 {
     private readonly MessagingDbContext _dbContext;
     private readonly IMessageService _messageService;
+    private readonly ConversationGroupEvictor _evictor;
     private readonly ILogger<ChannelService> _logger;
 
-    public ChannelService(MessagingDbContext dbContext, IMessageService messageService, ILogger<ChannelService> logger)
+    public ChannelService(MessagingDbContext dbContext, IMessageService messageService, ConversationGroupEvictor evictor, ILogger<ChannelService> logger)
     {
         _dbContext = dbContext;
         _messageService = messageService;
+        _evictor = evictor;
         _logger = logger;
     }
 
@@ -208,6 +210,7 @@ public class ChannelService : IChannelService
         }
         channel.SubscriberCount = Math.Max(0, channel.SubscriberCount - 1);
         await _dbContext.SaveChangesAsync();
+        await _evictor.EvictAsync(channel.Group.ConversationId, [currentUserId]);
         return true;
     }
 

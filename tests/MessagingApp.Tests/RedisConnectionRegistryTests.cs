@@ -28,6 +28,14 @@ public sealed class RedisFactAttribute : FactAttribute
     }
 }
 
+public sealed class RedisTheoryAttribute : TheoryAttribute
+{
+    public RedisTheoryAttribute()
+    {
+        Skip = new RedisFactAttribute().Skip;
+    }
+}
+
 // T3.2b (F-08, ADR-0004 points 3-4): two API nodes, each with its own multiplexer and
 // registry, share one Redis and give the same presence and push decision.
 public class RedisConnectionRegistryTwoNodeTests : IAsyncLifetime
@@ -89,6 +97,16 @@ public class RedisConnectionRegistryTwoNodeTests : IAsyncLifetime
 
         Assert.True(await _nodeA.IsOnlineAsync(_user));
         Assert.True(await _nodeB.IsOnlineAsync(_user));
+    }
+
+    [RedisFact]
+    public async Task GetConnections_ListsTheConnectionsOfEveryNode()
+    {
+        await _nodeA.AddConnectionAsync(_user, "a1");
+        await _nodeB.AddConnectionAsync(_user, "b1");
+
+        Assert.Equal(["a1", "b1"], (await _nodeA.GetConnectionsAsync(_user)).Order());
+        Assert.Equal(["a1", "b1"], (await _nodeB.GetConnectionsAsync(_user)).Order());
     }
 
     [RedisFact]
@@ -249,6 +267,7 @@ public class RedisConnectionRegistryUnavailableTests
 
         Assert.True(await registry.IsOnlineAsync(user));
         Assert.False(await registry.IsOnlineAsync(Guid.NewGuid()));
+        Assert.Equal(["conn-1"], await registry.GetConnectionsAsync(user));
         Assert.True(await registry.RemoveConnectionAsync(user, "conn-1"));
         Assert.False(await registry.RemoveConnectionAsync(user, "conn-1"));
         Assert.False(await registry.IsOnlineAsync(user));

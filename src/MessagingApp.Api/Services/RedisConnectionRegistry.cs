@@ -66,6 +66,18 @@ public sealed class RedisConnectionRegistry : BackgroundService, IConnectionRegi
             || await TryRedisAsync(async db =>
                 (long)await db.ScriptEvaluateAsync(IsOnlineScript, [KeyFor(userId)]) > 0);
 
+    // Includes expired entries: a live node that missed heartbeats still holds them.
+    public async Task<IReadOnlyCollection<string>> GetConnectionsAsync(Guid userId)
+    {
+        var connectionIds = _local.GetConnections(userId).ToHashSet(StringComparer.Ordinal);
+        await TryRedisAsync(async db =>
+        {
+            connectionIds.UnionWith((await db.SortedSetRangeByRankAsync(KeyFor(userId))).Select(id => id.ToString()));
+            return true;
+        });
+        return connectionIds;
+    }
+
     // One heartbeat: renews every connection this node holds.
     public Task RefreshAsync()
         => Task.WhenAll(_local.Snapshot().Select(async user =>

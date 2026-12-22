@@ -54,6 +54,7 @@
 | F-31 | High | Medium | Container | Web image base `nginx:1.27-alpine` is Alpine 3.21.3, end of support per trivy: 3 Critical / 74 High OS advisories (OpenSSL, curl, libxml2, musl, pcre2, zlib and others); API image (Debian 12, aspnet 8.0.34) has 1 Critical / 38 High, 6 with fixes available | **New** (session 2; extends F-18, R-20) |
 | F-32 | Low | High | Portability | Unqualified image names (`nginx:1.27-alpine` in `web/Dockerfile`; `mongo:7.0`, `redis:7.2-alpine`, `clamav/clamav:1.4` in `docker-compose.yml`) do not resolve under Podman without unqualified-search registries | **New** (session 2) |
 | F-33 | Low | High | CI supply chain | GitHub Actions referenced by mutable tags (8 uses in `ci.yml`), not commit SHAs | **New** (session 2) |
+| F-34 | High | High | Authorization | Group members waiting for approval pass the message-access and `JoinGroup` checks (`IsApproved` is not tested) | **New** (session 15) |
 
 No finding is rated Critical. F-01 and F-03 are the two items most likely to be rated
 Critical once the deployment shape is known (public exposure, proxy behavior).
@@ -187,6 +188,13 @@ message in that group until the connection drops. The same applies to channel un
 **Fix**: on remove/ban/leave/unsubscribe/delete, remove all of the user's connections from the
 SignalR group (requires the multi-connection registry from F-08, or a per-user group plus
 server-side membership filter). Add an integration test with two live connections.
+
+**Status (2026-12-22)**: fixed in T3.3. The hypothesis was confirmed first: a live-connection test
+showed the broadcast still arriving after remove, ban, leave, unsubscribe and delete.
+`ConversationGroupEvictor` now removes every connection of the user on every node after the change
+is committed, and `ChatHub` re-checks membership after joining a group. Residual risk: while Redis
+is unavailable, connections on other nodes are not evicted and stay in the group until they
+reconnect.
 
 ### F-06 Read-receipt privacy and group unread state (R-02, re-confirmed)
 
@@ -468,6 +476,21 @@ clamav. `docker-compose.yml` uses `mongo:7.0`, `redis:7.2-alpine` and
 `upload-artifact@v4`).
 
 **Fix**: pin to full commit SHAs with a version comment, updated by Dependabot (T1.4).
+
+### F-34 Members waiting for approval already have access (New, High)
+
+**Fact** (code reading, 2026-12-22, found during T3.3; not reproduced by a test)
+- `GroupService.JoinByInviteAsync` stores a member who needs approval as a `UserGroup` row with
+  `IsApproved = false`.
+- `MessageService.CanAccessConversationAsync` and the group send check test only `!IsBanned`, not
+  `IsApproved`. So does `GroupService.IsActiveMember`, which guards `GetGroupAsync` and therefore
+  `ChatHub.JoinGroup`.
+
+**Impact**: anyone with an invite link to a group that requires approval can read its history, join
+its realtime broadcasts and probably send, before an administrator approves them.
+
+**Fix**: require `IsApproved` in these checks, with tests for a pending member. Not part of T3.3;
+backlog PENDING-MEMBER-ACCESS.
 
 ### Scanner results that add no new finding
 

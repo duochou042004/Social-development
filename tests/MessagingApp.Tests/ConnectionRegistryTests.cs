@@ -12,6 +12,21 @@ namespace MessagingApp.Tests;
 public class ConnectionRegistryTests
 {
     [Fact]
+    public async Task GetConnections_ListsOnlyTheUsersOpenConnections()
+    {
+        IConnectionRegistry registry = new ConnectionRegistry();
+        var user = Guid.NewGuid();
+        await registry.AddConnectionAsync(user, "phone");
+        await registry.AddConnectionAsync(user, "laptop");
+        await registry.AddConnectionAsync(user, "closed");
+        await registry.RemoveConnectionAsync(user, "closed");
+        await registry.AddConnectionAsync(Guid.NewGuid(), "someone-else");
+
+        Assert.Equal(["laptop", "phone"], (await registry.GetConnectionsAsync(user)).Order());
+        Assert.Empty(await registry.GetConnectionsAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
     public void Unknown_User_IsOffline()
     {
         var registry = new ConnectionRegistry();

@@ -318,10 +318,13 @@ Recommended target pattern: keep current stores, add idempotent commands, an out
 
 Facts confirmed in code that refine the sections above:
 
-- **Membership changes do not touch SignalR groups.** Connections join `conversation:{id}` only
-  in `ChatHub.OnConnectedAsync` and `JoinGroup`; remove/ban/unsubscribe change SQL rows only, so
-  a removed member's open connection keeps receiving group broadcasts until it reconnects
-  (`modernization/AUDIT_FINDINGS.md` F-05).
+- **Losing access empties the SignalR group** (T3.3, `modernization/AUDIT_FINDINGS.md` F-05).
+  Connections join `conversation:{id}` in `ChatHub.OnConnectedAsync` and `JoinGroup`, which
+  re-check membership after joining. After remove, leave, ban, rejection of a pending member,
+  unsubscribe and group delete are committed, `ConversationGroupEvictor` takes all of the user's
+  connections on every node out of the group (IDs from `IConnectionRegistry`). It is best effort:
+  a failure is logged and does not undo the membership change. While Redis is unavailable, only
+  connections on the node that handles the request are evicted.
 - **Three forward paths.** REST `POST /api/messages/{id}/forward` creates messages without
   realtime fan-out or unread updates; hub `ForwardMessage` reuses `SendMessage`; hub
   `ForwardMessages` uses a separate delivery helper that increments unread only for online

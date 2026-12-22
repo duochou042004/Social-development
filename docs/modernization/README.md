@@ -82,17 +82,18 @@ Details and environment limits: [BASELINE_2026-11-30.md](BASELINE_2026-11-30.md)
 | F-02 | High | .NET 8 unsupported; runtime CVE; test/Production runtime mismatch |
 | F-03 | High | OTP brute force bounded only by spoofable, per-instance IP limits |
 | F-04 | High | Clients can forge system messages, mentions, media URLs; suppress push |
-| F-05 | High | Removed/banned members keep receiving group broadcasts |
+| F-05 | High | Removed/banned members keep receiving group broadcasts (fixed: T3.3) |
 | F-06 | High | Read-receipt privacy bypass; global group read status |
 | F-07 | High | Messages can be lost or duplicated around disconnects |
 | F-08 | High | One connection per user, process-local presence |
 | F-09 | High | Email enumeration via 2-character user search; phone/email exposed |
 | F-10 | High | Raw refresh tokens; concurrent rotation succeeds twice |
 | F-11 | High | No forwarded-header handling for cookies behind TLS |
+| F-34 | High | Members waiting for approval can already read the group (session 15) |
 | F-29 | High | Brevo API key still downloadable from a public GitHub pull-request ref (session 2) |
 | F-31 | High | Web image on end-of-support Alpine with Critical/High OS advisories (session 2) |
 
-All 33 findings (F-29..F-33 added in session 2) with evidence, impact and fixes: [AUDIT_FINDINGS.md](AUDIT_FINDINGS.md).
+All 34 findings (F-29..F-33 added in session 2, F-34 in session 15) with evidence, impact and fixes: [AUDIT_FINDINGS.md](AUDIT_FINDINGS.md).
 
 ## 6. Upgrade matrix (short form)
 

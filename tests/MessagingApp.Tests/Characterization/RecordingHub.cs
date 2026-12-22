@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MessagingApp.Api.Hubs;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 
@@ -95,11 +96,20 @@ internal sealed class RecordingGroupManager : IGroupManager
 {
     private readonly Dictionary<string, HashSet<string>> _groups = new();
 
+    // Runs once, just before the next add, to model a change racing a join.
+    public Func<Task>? BeforeNextAdd { get; set; }
+
     public bool Contains(string groupName, string connectionId)
         => _groups.TryGetValue(groupName, out var members) && members.Contains(connectionId);
 
-    public Task AddToGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default)
+    public async Task AddToGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default)
     {
+        if (BeforeNextAdd is { } beforeAdd)
+        {
+            BeforeNextAdd = null;
+            await beforeAdd();
+        }
+
         if (!_groups.TryGetValue(groupName, out var members))
         {
             members = new HashSet<string>();
@@ -107,7 +117,6 @@ internal sealed class RecordingGroupManager : IGroupManager
         }
 
         members.Add(connectionId);
-        return Task.CompletedTask;
     }
 
     public Task RemoveFromGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default)
@@ -119,6 +128,14 @@ internal sealed class RecordingGroupManager : IGroupManager
 
         return Task.CompletedTask;
     }
+}
+
+// IHubContext for services that only change group membership outside a hub call.
+internal sealed class RecordingHubContext(IGroupManager groups) : IHubContext<ChatHub>
+{
+    public IHubClients Clients => throw new NotSupportedException("Only Groups is used.");
+
+    public IGroupManager Groups { get; } = groups;
 }
 
 internal sealed class FakeHubCallerContext : HubCallerContext
