@@ -3154,6 +3154,18 @@
           "scope": "none",
           "corrections": "4 non-blocking: 2 and 3 (documentation) applied, 1 is backlog CHANNEL-MEMBER-UNSUBSCRIBE, 4 is backlog BANNED-LEGACY-ROWS",
           "notVerifiedByQA": "Release build, Redis and MongoDB tests (CI), SQL Server behaviour, web checks (no web diff)"
+        },
+        {
+          "task": "CHANNEL-BAN-SUBSCRIPTION",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "d32acee132391c1d4592e25c4c273341d00e8e7c",
+          "result": "accept",
+          "reRun": "documentation diff 908ae52..d32acee checked against the code; progress.json parses; no code change, so build and tests were not repeated",
+          "criteria": "corrections 2 and 3 and both backlog entries verified; CB-1 to CB-5 from pass 1",
+          "scope": "none",
+          "corrections": "1 non-blocking: limits missing from the pass 1 record, added below",
+          "notVerifiedByQA": "both passes: Release build, Redis, MongoDB and two-node eviction tests (CI), SQL Server behaviour, web checks, the author's handover check on 2896b00, the PR head SHA"
         }
       ]
     }
