@@ -5,52 +5,36 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 and 2 merged (PRs 113, 114), next its phase 3 (process, D-36, D-37), then T3.6",
+    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged (PRs 113, 114, 115), its phase 4 undecided; next T3.6",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "chore/context-handoff-records",
+    "working": "fix/t3-6-abuse-controls",
     "base": "develop",
-    "baseCommit": "bdff240",
+    "baseCommit": "39a497e",
     "committed": true,
-    "note": "Session 22 merge record and handover only; phase 3 continues here. fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
+    "note": "Session 23 merge record and handover only; T3.6 continues here. fix/t3-6-rate-limits (local and origin) holds only an older handover record, and local fix/t3-4-read-receipts superseded copies of the T3.4 commits; the owner may delete them",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "CONTEXT-HANDOFF",
-    "title": "Context and handoff, phase 3: archive closed evidence and the session log",
+    "id": "T3.6",
+    "title": "Abuse controls: OTP attempt budget, shared limits, trusted proxy IP, hub rate limits",
     "findings": [
-      "C-01",
-      "C-02",
-      "C-03",
-      "C-04",
-      "C-05",
-      "C-06",
-      "C-07",
-      "C-08",
-      "C-09"
+      "F-03",
+      "F-13",
+      "F-19",
+      "F-26"
     ],
-    "phase": "in-progress",
-    "status": "phase 3 complete by the author, waiting for independent QA",
-    "plan": [
-      "Move evidence of sessions 1 to 21 unchanged to docs/history/evidence/session-<n>.json; closed tasks, backlog, risks and blockers, the completed list and the outdated environment block to docs/history/progress-archive.json",
-      "Move the HANDOFF.md session log and old sections 3 and 4 to docs/history/SESSION_LOG.md; HANDOFF.md keeps the last two entries and one list of facts and working notes that still hold",
-      "scripts/check_records_archive.py (with a self-test) compares a commit with the working tree; the handover skill runs it at each handover, which keeps two sessions live",
-      "Update every pointer to moved text: AGENTS.md, handover, merge-pr and qa-review skills, harness README, modernization README, ROADMAP, BASELINE, decision log, runbooks, audit 5.2",
-      "Phase 2 review corrections 1 and 2 as text; 3 to 5 in check_handover.py and its test, staged outside .claude/ and applied by the owner before QA",
-      "Rollback: revert the pull request. No product code"
-    ],
+    "phase": "not-started",
+    "status": "not started; next session plans and splits it first",
+    "plan": "To be written by session 24 before the first change. Suggested split, one pull request each: (a) OTP attempt budget and trusted proxy IP (F-03, F-26 verify-otp decision), (b) hub rate-limit filter (F-13), (c) Redis-backed limits replacing AspNetCoreRateLimit (F-19)",
     "acceptanceCriteria": [
-      "Audit section 8 row 3: archived JSON equals the original values (compared by a script), all validators pass, progress.json is below 100 KB",
-      "Audit section 5.2: progress.json keeps the current phase, task, next task, open backlog, open risks and the last two sessions of evidence; HANDOFF.md keeps the facts and working notes that still hold, the session log and outdated sections 3 and 4 move to docs/history/; every pointer to moved text is updated",
-      "Phase 2 review, correction 1: the handover skill says to append 'session <N> (no handover)' to handoffHistory when a session ended without a handover",
-      "Phase 2 review, correction 2: docs/harness/README.md section 8 lists the checker's limits (phase is self-declared, field content is not judged, test results are not proved)",
-      "Phase 2 review, corrections 3 to 5 (script, owner applies): CRLF normalised before the GOAL check, with a test; branch.uncommitted null gives a FAIL line; the session message names the form 'session <N>'"
+      "To be derived from docs/modernization/ROADMAP.md row T3.6 and docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26 when the plan is written"
     ],
-    "nextStep": "Independent QA by the verifier on the head of chore/context-handoff-records, then the pull request into develop",
+    "nextStep": "Read the four findings and the current rate-limit code, then write the split and the plan of the first part in progress.json currentTask",
     "evidence": [],
-    "selfCheck": "all five criteria met by the author's checks; scripts applied by the owner; no product code changed"
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -59,6 +43,16 @@
       "summary": "PR 114 (bdff240): check_handover.py compares the record with git, the prompt and the session; handover skill has the readings and budget rules of D-38",
       "artifacts": [
         ".claude/skills/handover/"
+      ]
+    },
+    {
+      "id": "CONTEXT-HANDOFF phase 3",
+      "date": "2026-12-22",
+      "summary": "PR 115 (39a497e): closed records moved unchanged to docs/history, checked by scripts/check_records_archive.py; phase 2 review corrections applied",
+      "artifacts": [
+        "docs/history/",
+        "scripts/check_records_archive.py",
+        "docs/modernization/HANDOFF.md"
       ]
     }
   ],
@@ -288,7 +282,22 @@
           "notVerifiedByQA": "backend build and tests, web lint, type-check and build, dependency audits (no product code changed); GitHub state and CI; that the owner applied the scripts"
         }
       ],
-      "merge": []
+      "merge": [
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 115 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "merge commit 39a497e; CI green on the head 70c4981 (run 51095811461, including the Release build); context.tokensUsed 235291 after the merge"
+        }
+      ],
+      "handover": [
+        {
+          "cmd": "handover skill text: commit a status change before archiving (QA pass 2 correction)",
+          "date": "2026-12-22",
+          "result": "applied",
+          "detail": "text only (D-26); not yet reviewed, goes with the first T3.6 pull request"
+        }
+      ]
     }
   },
   "blockers": [
@@ -568,12 +577,12 @@
     }
   ],
   "nextTask": {
-    "id": "CONTEXT-HANDOFF",
-    "title": "Context and handoff, phase 3: archive closed evidence and the session log",
-    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.2, 8 (row 3) and 9",
-    "precondition": "Phase 2 merged (PR 114, bdff240). Then T3.6"
+    "id": "T3.6",
+    "title": "Abuse controls: OTP attempt budget, shared limits, trusted proxy IP, hub rate limits",
+    "spec": "docs/modernization/ROADMAP.md row T3.6; docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26",
+    "precondition": "CONTEXT-HANDOFF phase 3 merged (PR 115, 39a497e)"
   },
-  "handoff": "Session 22 merged phase 2 of CONTEXT-HANDOFF (PR 114, bdff240): check_handover.py compares the record with git, the prompt and the session, and the handover skill has the readings and budget rules of D-38. Next: phase 3 (records), with the five non-blocking corrections of the phase 2 review; then T3.6.",
+  "handoff": "Session 23 merged phase 3 of CONTEXT-HANDOFF (PR 115, 39a497e): progress.json is about 35 KB and closed records are in docs/history. Next: T3.6, to be planned and split first. The owner decides verify-otp (F-26) when the plan is ready.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -628,7 +637,7 @@
     {
       "id": "CONTEXT-HANDOFF",
       "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
-      "status": "in progress: phases 1 and 2 done (PRs 113, 114); phase 3 open; phase 4 undecided"
+      "status": "phases 1 to 3 done (PRs 113, 114, 115); phase 4 undecided until the effect of phases 1 to 3 is measured"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -756,12 +765,17 @@
       "date": "2026-12-22",
       "from": "session 22",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 23",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 205551,
+    "tokensUsed": 235291,
     "date": "2026-12-22",
     "session": "session 23",
-    "note": "get_usage before QA; 160350 before the phase 3 loop"
+    "note": "get_usage after the PR 115 merge; 160350 before the loop, 205551 before QA. Loop cost including the merge about 75K"
   }
 }

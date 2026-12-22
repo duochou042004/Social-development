@@ -70,8 +70,9 @@ the session summary.
    `evidence.session<N>` to `docs/history/evidence/session-<N>.json`; closed tasks, backlog items,
    risks and blockers and older `completed` entries to the same list in
    `docs/history/progress-archive.json`; older section 2 entries to the end of
-   `docs/history/SESSION_LOG.md`. Update pointers to what moved. Then compare with the commit before
-   the move; it must print no LOST line:
+   `docs/history/SESSION_LOG.md`. Update pointers to what moved. Commit a status
+   change (for example a backlog item set to done) before you archive that entry; both in one step show
+   as LOST. Then compare with the commit before the move; it must print no LOST line:
 
    ```bash
    python3 -I scripts/check_records_archive.py <commit>
