@@ -1,30 +1,29 @@
-/goal Continue the Social-development modernization as session 20. Work only from repository files; there is no chat history or memory from earlier sessions.
+Continue the Social-development modernization as session 22. Work only from repository files; there is no chat history. (Owner: paste this as a normal message. To use /goal as well, give it only the text under DONE WHEN.)
 
 START
-1. Read in order: AGENTS.md, progress.json, docs/modernization/HANDOFF.md, docs/modernization/README.md. On another device do docs/runbooks/NEW_DEVICE_SETUP.md first.
-2. Run git status / branch / log. Work continues on branch fix/channel-ban-subscription (pushed, handover records only, no PR yet; base develop 8c1fe89). Never reset, clean or overwrite. Commit and push topic branches per D-19 (docs/git-governance.md); git push origin <branch> as the first word of its own command. develop and main are protected (ruleset 28564515).
-3. Verify the handover record first (docs/harness/README.md section 4): python3 -I .claude/skills/handover/scripts/check_handover.py, git status matches progress.json, spot re-run dotnet test of tests/MessagingApp.Tests in Debug with -m:1 -p:EnableSourceControlManagerQueries=false (recorded 369 passed / 16 skipped; CI runs more with Redis and MongoDB).
-4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md (dotnet needs DOTNET_CLI_HOME and XDG_RUNTIME_DIR under $TMPDIR) and HANDOFF.md section 2 (gh only as the first word of a one-line command, without pipes, redirects or heredocs, PR text with --body-file; the verifier cannot run gh; containers are unreachable from sandboxed commands). Masked hidden files (.env.example, .bashrc, .idea) are not edits. Release builds need SIXLABORS_LICENSE_KEY, which agents never have: follow the verify skill (Debug locally; Release evidence from CI). Keep CRLF/LF as they are.
+1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2, and sections 4.1, 5.3, 7, 8 and 10 of docs/harness/CONTEXT_HANDOFF_AUDIT.md. Open other files only when a step needs them, by line range.
+2. The branch is in progress.json branch.working (base develop). Never reset, clean or overwrite.
+3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that the phase 1 pull request named in progress.json is merged into develop, and python3 -I .claude/hooks/test_handover_stop_check.py (21/21 recorded).
+4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Masked hidden files (.env.example, .bashrc) are not edits. Bash cannot write .claude/.
 
 GOAL
-1. CHANNEL-BAN-SUBSCRIPTION (progress.json backlog, order by D-34; T3.5 is complete): a banned channel member who is also subscribed can still read the channel, and can subscribe again. Known only from code reading, so write a failing test first.
-   a. Write plan and acceptance criteria in progress.json currentTask, then the smallest fix (ban and subscribe paths, access check, live SignalR groups through ConversationGroupEvictor).
-   b. Update docs/modernization/FEATURE_MAP_AND_CONTRACTS.md and AUDIT_FINDINGS.md where behavior changes, verify skill plus npm test, push and read CI, independent QA, PR, merge-pr.
-   c. Afterwards T3.6 (docs/modernization/ROADMAP.md) if context allows. Make it nextTask and name it here.
-2. D-21: the Stop hook (.claude/hooks/handover_stop_check.py) checks that GOAL names progress.json nextTask.id and branch.working exists. Keep both current in every merge record.
+1. CONTEXT-HANDOFF phase 2 (validators): the checks of audit section 5.3 with the two corrections of section 10. Copy the acceptance criteria of section 8 row 2 into progress.json currentTask, then plan, change, verify skill, independent QA, PR into develop, merge-pr.
+   Phase 2 changes a script under .claude/ (D-26, D-37): write the new check_handover.py and its test outside .claude/, let the owner review and apply them, and run the test on the applied copy before QA. Do not write the script into .claude/ yourself.
+2. Then hand over. Phase 3 (records) is the next session; T3.6 (docs/modernization/ROADMAP.md) follows it.
 
 OPEN OWNER DECISIONS
-- K-17 (media volume or S3) before the first .NET 10 deployment; not blocking.
-- Backlog SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS and SESSION-USER-MISMATCH: order not decided.
+- Whether the readings at phase boundaries and the budget check (audit sections 6 and 10) move from phase 4 into the skills now.
+- K-17 (media volume or S3) before the first .NET 10 deployment.
+- Backlog order: SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE, SESSION-USER-MISMATCH.
 
 GUARDRAILS
-- Gates G0, G1 and G2 approved; Phase 3 tasks only until G3. No feature work, no schema or index change without the owner, one concern per PR (SWASHBUCKLE-10, xunit v3 and Test SDK 18 are separate). Preserve contracts in docs/modernization/FEATURE_MAP_AND_CONTRACTS.md.
-- No destructive DB/migration/volume commands. Never print secret values; never read SIXLABORS_LICENSE_KEY. Never fetch the F-29 commit contents.
-- Never claim an unrun check passed. No emoji (repository rule).
-- No GitHub/GitLab issues, comments, pipelines or PRs into main without explicit owner approval.
+- Only phases 1 to 3 are approved. Keep the thresholds. Do not loosen hooks, permissions or the sandbox.
+- No product code in this task. No destructive commands, no secret values, never read SIXLABORS_LICENSE_KEY.
+- Never claim an unrun check passed. No emoji. No issues, comments or PRs into main without the owner's approval.
 
 HANDOVER
-Call get_usage after every merge and record context.tokensUsed. At 250K finish the current task loop and hand over; at 300K start no new work; by 400K hand over with the handover skill (.claude/skills/handover/SKILL.md).
+Call get_usage before each phase, before QA and after each merge. At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
 
 DONE WHEN
-CHANNEL-BAN-SUBSCRIPTION is merged with merge-pr after an independent QA accept and green CI, and progress.json names the next task.
+The phase 2 pull request is merged into develop with an independent QA accept and green CI, and progress.json nextTask names the next phase.
+Or: the unfinished state is committed and pushed, and check_handover.py exits 0.

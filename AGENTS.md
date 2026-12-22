@@ -7,9 +7,9 @@ process, this file wins because it reflects accepted decisions in `docs/adr/`.
 
 ## Start of every session
 
-1. Read `progress.json` (current phase, active task, blockers, next task) and
-   `docs/modernization/HANDOFF.md`.
-2. Read `docs/modernization/README.md` and the ADRs relevant to the task.
+1. Read by key from `progress.json` (current phase, active task, blockers, next task) and the last
+   session entry in `docs/modernization/HANDOFF.md` section 2, not the whole files.
+2. Read the task's spec, and `docs/modernization/README.md` and ADRs only where the task needs them.
 3. Run `git status`, `git branch --show-current`, `git log --oneline -10`. Preserve any
    uncommitted work you did not create; ask before touching it.
 
@@ -49,7 +49,8 @@ Accepted in ADR-0006; details in `docs/harness/README.md`.
 - A task is done only when a verifying harness that did not write it accepts it: the `verifier`
   subagent or a separate session, following the `qa-review` skill. The author never records its
   own verdict. At most two reject loops, then ask the owner.
-- Use the `verify` skill for the verification minimum and the `handover` skill at the 300K limit.
+- Use the `verify` skill for the verification minimum and for how often to run checks, and the
+  `handover` skill for the context thresholds.
   A new session first verifies the handover record (`git status` against `branch.uncommitted`,
   files named in the goal prompt, one recorded check re-run) before new work.
 - Work inline first; use a subagent only for independent review. Resume an existing reviewer
@@ -74,14 +75,14 @@ Accepted in ADR-0006; details in `docs/harness/README.md`.
 - Prefer the curated docs: `docs/modernization/*`, `docs/ARCHITECTURE.md`,
   `docs/RISK_AND_ISSUES.md`, `docs/DEVELOPMENT_PLAN.md`.
 - Never rely on chat history or session memory across sessions; the repository is the record.
-- At 250K finish the current task loop and hand over (D-21); at 300K context tokens stop starting
-  new work and hand over; by 400K the handover must be
-  complete. Follow the checklist in `docs/modernization/HANDOFF.md` section 1, which ends with a
-  goal-mode prompt under 4,000 characters in `docs/modernization/handoff/NEXT_SESSION_GOAL.md`.
+- Context thresholds: at 250K tokens finish the current task loop and hand over, at 300K start
+  nothing new, by 400K the handover is complete. The table and the checklist are only in
+  `.claude/skills/handover/SKILL.md`.
 - Agents must not loosen their own sandbox, permissions or hooks; propose such changes to the
   owner instead.
 
 ## Verification commands
 
 See `docs/runbooks/LOCAL_VERIFICATION.md`. Minimum before any PR: backend build + tests,
-frontend lint + type-check + build, and both dependency audits.
+frontend lint + type-check + build, and both dependency audits. How often to run what:
+`.claude/skills/verify/SKILL.md`.

@@ -24,15 +24,8 @@ but `NEXT_SESSION_GOAL.md` still asked the next session to do T1.1, which was al
 
 ## 2. Change 1: widen the skill trigger (`.claude/skills/handover/SKILL.md`, "When")
 
-Replace the table with:
-
-| Situation | Action |
-| --- | --- |
-| < 250K and work continues | Normal work. After each merge-pr, call `get_usage` and record `context.tokensUsed` in the merge evidence. |
-| 250K to 300K | Finish the current task loop, then hand over; start no new task loop. |
-| 300K soft limit | Start no new task. Finish or park the current step, then run this skill. |
-| 400K hard limit | Handover must already be complete. Do no further work. |
-| Owner declines or pauses the next task ("not now", "stop", "later"), or the session ends with no task in progress | Run this skill in the same turn, before the final reply. |
+Replace the table with one that adds the 250K check after each merge and the owner-pause trigger.
+The current table is only in the skill (D-37); the text proposed here is in the git history.
 
 Add one rule under "Steps": every merge record (the `chore/record-pr-<n>-merge` commit) also
 rewrites the GOAL and DONE WHEN sections of `NEXT_SESSION_GOAL.md` for the new `nextTask`. The

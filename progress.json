@@ -5,72 +5,44 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5 and their follow-ups merged; next backlog CHANNEL-BAN-SUBSCRIPTION, then T3.6",
+    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; next CONTEXT-HANDOFF (process, D-36), then T3.6",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/channel-ban-subscription",
+    "working": "chore/context-handoff",
     "base": "develop",
-    "baseCommit": "8c1fe89",
+    "baseCommit": "4622a74",
     "committed": true,
-    "note": "Session 19 handover records only; the task starts here. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
+    "note": "Phase 1 of CONTEXT-HANDOFF with the audit. fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "CHANNEL-BAN-SUBSCRIPTION",
-    "title": "A banned channel subscriber can still read the channel",
+    "id": "CONTEXT-HANDOFF",
+    "title": "Reduce context use and make the session handoff reliable",
     "findings": [
-      "F-35"
+      "C-01",
+      "C-02",
+      "C-03",
+      "C-04",
+      "C-05",
+      "C-06",
+      "C-07",
+      "C-08",
+      "C-09"
     ],
-    "status": "implemented; waiting for CI and independent QA",
-    "plan": "Confirmed by failing tests first (ChannelBanTests: 3 of 6 failed on the unfixed code). Files: MessageService.CanAccessConversationAsync (a ban overrides a subscription, which also covers rows left by older bans), ChannelService.SubscribeAsync (refuse a banned user with the existing 400; do not add a second conversation row, needed after an unban) and TrackViewAsync (no view from a banned user), GroupService.BanMemberAsync (remove the subscription and lower SubscriberCount; the existing eviction already removes live connections). No schema, route or DTO change. Rollback: revert the PR",
+    "status": "phase 1 changed, waiting for independent QA (session 21)",
+    "plan": "Phase 1, text only, on chore/context-handoff with the audit. Files: .claude/skills/handover/SKILL.md, .claude/skills/handover/template.md, .claude/skills/merge-pr/SKILL.md, .claude/skills/verify/SKILL.md, AGENTS.md, docs/modernization/HANDOFF.md section 1, docs/modernization/handoff/NEXT_SESSION_GOAL.md, docs/harness/HANDOVER_TRIGGER_PROPOSAL.md (second copy of the table, missing from the audit's file list), docs/harness/CONTEXT_HANDOFF_AUDIT.md (corrections found in session 21), docs/harness/README.md (one pointer, QA correction 4), progress.json. No hook, script, setting or product code. Not included: readings at phase boundaries and the budget check (audit section 6), which section 8 puts in phase 4. Rollback: revert the pull request. Later phases: one pull request each; the owner applies script changes under .claude/ (phase 2)",
     "acceptanceCriteria": [
-      "CB-1: a banned channel member with a subscription row cannot access, read, react, delete own posts or add views; also when the row was left by an older ban",
-      "CB-2: a banned member cannot subscribe again (existing 400 answer); no subscription or conversation row is created and the count does not change",
-      "CB-3: a ban removes the subscription, lowers SubscriberCount only when there was one, and evicts the member's open connections",
-      "CB-4: after an unban the member has access and can subscribe again with exactly one conversation row",
-      "CB-5: subscribers who are not members, pending subscribers, members and groups keep their access; no schema or contract change"
+      "CH-1: the text meant for /goal holds only checkable results; the template and the current prompt keep it apart from the instructions",
+      "CH-2: the threshold table exists once, in the handover skill; every other current document keeps at most one line and a pointer",
+      "CH-3: template.md names 250K, 300K and 400K",
+      "CH-4: the testing rule of audit section 5.5 is in the verify skill only, with a pointer from AGENTS.md",
+      "CH-5: thresholds and guardrails are unchanged; no step of the HANDOFF.md checklist is lost",
+      "CH-6: Stop hook tests pass and check_handover.py passes on the new prompt"
     ],
-    "evidence": [
-      {
-        "cmd": "handover check: check_handover.py; dotnet test Debug on 2896b00",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "all PASS; 369 passed / 16 skipped"
-      },
-      {
-        "cmd": "dotnet test --filter ChannelBanTests on the unfixed code",
-        "date": "2026-12-22",
-        "result": "fail",
-        "detail": "expected: 3 failed / 3 passed; F-35 confirmed"
-      },
-      {
-        "cmd": "dotnet build and dotnet test (Debug, sandbox variants)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped"
-      },
-      {
-        "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "none"
-      },
-      {
-        "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
-      },
-      {
-        "cmd": "Release build and tests",
-        "date": "2026-12-22",
-        "result": "not-run",
-        "detail": "no license key for agents; taken from CI"
-      }
-    ],
-    "selfCheck": "CB-1 to CB-5 covered by ChannelBanTests and the existing PendingMemberAccessTests; residuals listed under F-35"
+    "evidence": [],
+    "selfCheck": "Pass 1 rejected on CH-5; corrections applied, waiting for pass 2"
   },
   "completed": [
     {
@@ -397,6 +369,17 @@
       "artifacts": [
         "src/MessagingApp.Api/Data/MongoDbContext.cs",
         "tests/MessagingApp.Tests/ClientMessageIdIndexTests.cs"
+      ]
+    },
+    {
+      "id": "CHANNEL-BAN-SUBSCRIPTION",
+      "date": "2026-12-22",
+      "summary": "PR 112 (4622a74), F-35: a ban overrides, removes and blocks a channel subscription",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "src/MessagingApp.Api/Services/ChannelService.cs",
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "tests/MessagingApp.Tests/ChannelBanTests.cs"
       ]
     }
   ],
@@ -3167,6 +3150,141 @@
           "corrections": "1 non-blocking: limits missing from the pass 1 record, added below",
           "notVerifiedByQA": "both passes: Release build, Redis, MongoDB and two-node eviction tests (CI), SQL Server behaviour, web checks, the author's handover check on 2896b00, the PR head SHA"
         }
+      ],
+      "channelBanTask": [
+        {
+          "cmd": "handover check: check_handover.py; dotnet test Debug on 2896b00",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "all PASS; 369 passed / 16 skipped"
+        },
+        {
+          "cmd": "dotnet test --filter ChannelBanTests on the unfixed code",
+          "date": "2026-12-22",
+          "result": "fail",
+          "detail": "expected: 3 failed / 3 passed; F-35 confirmed"
+        },
+        {
+          "cmd": "dotnet build and dotnet test (Debug, sandbox variants)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
+        },
+        {
+          "cmd": "Release build and tests",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no license key for agents; taken from CI"
+        },
+        {
+          "cmd": "CI on 908ae52 (run 51074457239) and PR checks on 3e934f1",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "backend (Release, Redis, MongoDB), frontend, E2E, report gates all green"
+        },
+        {
+          "cmd": "merge-pr PR 112",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "merge commit 4622a74909ae243b576acb970330b575ebe00041; branch deleted on origin and locally"
+        }
+      ],
+      "contextInvestigation": {
+        "date": "2026-12-22",
+        "method": "transcripts of sessions 14 to 19 of this project, deduplicated, main conversation only",
+        "result": [
+          "every session starts at 86K to 89K tokens before any work: system prompt, tool and MCP schemas, skill list, connector instructions, hook text, project instructions, goal prompt",
+          "150K is reached after 3 to 5 model calls: records and source files are read in large combined commands",
+          "the largest single additions are 15K to 40K tokens each; the ten largest make up about half to three quarters of the growth",
+          "40K to 86K characters per session are reads of progress.json (228 KB; evidence of closed sessions is 149 KB of it)",
+          "the model's own output is 48K to 88K tokens per session",
+          "the window is 1M; sessions stop because of the 250K and 300K thresholds in this repository, not because the window is full"
+        ]
+      }
+    },
+    "session21": {
+      "date": "2026-12-22",
+      "contextHandoffPhase1": [
+        {
+          "cmd": "handover check: check_handover.py; test_handover_stop_check.py; 4622a74 in origin/develop",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "all PASS; 21/21; ancestor confirmed"
+        },
+        {
+          "cmd": "audit figures recomputed from the transcripts of sessions 14 to 20",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "first request, session end and first get_usage match table 3.2; first-edit values not reproduced (audit marks them approximate)"
+        },
+        {
+          "cmd": "dotnet restore, build, test (Debug, sandbox variants, DOTNET_CLI_HOME prefix) on 49b6e88",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped, run as two parallel halves (66/3 and 309/13)"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
+        },
+        {
+          "cmd": "test_handover_stop_check.py; check_handover.py on 49b6e88",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "21/21; all PASS"
+        },
+        {
+          "cmd": "Release build and tests",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no license key for agents; taken from CI"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "CONTEXT-HANDOFF phase 1",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "70fb5d5896471f285ee8be01f672e7f9d3837684",
+          "result": "reject",
+          "reRun": "Stop hook tests 21/21; check_handover.py PASS; Debug build 0 errors, 375 passed / 16 skipped; web checks and both audits clean; scratch repository after a simulated merge",
+          "criteria": "CH-1 to CH-4 and CH-6 verified; CH-5 failed: the rule 'Check usage regularly' was lost",
+          "scope": "none",
+          "corrections": "1 blocking (restore the rule), 7 non-blocking; all applied, 8 as a note for phase 2 in audit section 10",
+          "notVerifiedByQA": "transcript figures in audit section 10, /goal behaviour, Release build, 16 skipped tests, CI, external links"
+        },
+        {
+          "task": "CONTEXT-HANDOFF phase 1",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "65e6a7752c5410553dbbd1d88b465bb4a23d6bba",
+          "result": "accept",
+          "reRun": "Stop hook tests 21/21; check_handover.py all PASS; full diff 70fb5d5..65e6a77 read; build and tests not repeated (text only)",
+          "criteria": "CH-1 to CH-6 verified",
+          "scope": "none",
+          "corrections": "3 non-blocking: 1 DONE WHEN alternative must name the session (prompt in the merge record, template in phase 2); 2 skill step 1 must say that unverified work is recorded as such (phase 2); 3 merge record fills in START",
+          "notVerifiedByQA": "transcript figures in audit section 10, /goal behaviour, Release build, 16 skipped tests, CI, the later merge record"
+        }
       ]
     }
   },
@@ -3378,6 +3496,18 @@
       "summary": "The unique index on (senderId, tempId) is created at API startup; duplicates are logged and do not stop the API",
       "status": "decided by the owner 2026-12-22 (\"Create at startup\", session 19)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-36",
+      "summary": "Context and handoff work before T3.6; the roadmap itself is not approved yet",
+      "status": "decided by the owner 2026-12-22 (session 20)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-37",
+      "summary": "Audit phases 1 to 3 approved in order; phase 4 after measuring; one task loop per session; owner applies hooks and scripts; realtime counts as risky; Brevo, Cloudflare and GitLab connectors not needed",
+      "status": "decided by the owner 2026-12-22 (session 20)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -3558,12 +3688,12 @@
     }
   ],
   "nextTask": {
-    "id": "CHANNEL-BAN-SUBSCRIPTION",
-    "title": "A banned channel subscriber can still read the channel",
-    "spec": "progress.json backlog CHANNEL-BAN-SUBSCRIPTION",
-    "precondition": "T3.5 merged (PRs 109, 110, 111). Next by D-34; afterwards T3.6 (ROADMAP)"
+    "id": "CONTEXT-HANDOFF",
+    "title": "Context and handoff, phase 2: validators compare the record with git",
+    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.3, 8 (row 2) and 10",
+    "precondition": "Phase 1 pull request merged. Then phase 3, then T3.6"
   },
-  "handoff": "Session 19 merged the T3.5 client part (PR 110) and, after the owner's decision D-35, the index part (PR 111, 8c1fe89), so T3.5 is complete. Context was 343K after the merge, so the session handed over (D-21). Next: CHANNEL-BAN-SUBSCRIPTION.",
+  "handoff": "Session 21 checked the audit (corrections in its section 10) and did phase 1 of CONTEXT-HANDOFF: policy and checklist only in the handover skill, prompt template split, testing frequency rule in the verify skill. Next: phase 2 (validators), which the owner applies.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3661,7 +3791,7 @@
     {
       "id": "CHANNEL-BAN-SUBSCRIPTION",
       "note": "QA of PR 106, from code reading, not reproduced: MessageService.CanAccessConversationAsync accepts a UserChannels row alone and GroupService.BanMemberAsync does not remove it, so a banned channel member who is also subscribed can still read the channel, react, and edit or delete own posts; ChannelService.SubscribeAsync has no ban check, so subscribing again recreates the conversation row. Write a failing test first",
-      "status": "open"
+      "status": "done (PR 112, 4622a74)"
     },
     {
       "id": "SCHEDULED-POST-AFTER-BAN",
@@ -3681,6 +3811,16 @@
     {
       "id": "BANNED-LEGACY-ROWS",
       "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
+      "status": "open"
+    },
+    {
+      "id": "RECORDS-SIZE",
+      "note": "Proposal, owner decides: move evidence of closed sessions out of progress.json and the session log out of HANDOFF.md section 2 into docs/history/, and change AGENTS.md 'Start of every session' to read selected keys. Check check_handover.py, handover_stop_check.py and verdict_only.py first",
+      "status": "merged into CONTEXT-HANDOFF (phase 3 of the audit roadmap)"
+    },
+    {
+      "id": "CONTEXT-HANDOFF",
+      "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
       "status": "open"
     }
   ],
@@ -3789,12 +3929,17 @@
       "date": "2026-12-22",
       "from": "session 19",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 20",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 343196,
+    "tokensUsed": 166522,
     "date": "2026-12-22",
-    "session": "session 19",
-    "note": "get_usage after the PR 111 merge; over 300K, so no new task was started"
+    "session": "session 21",
+    "note": "get_usage before QA; 100281 after reading the audit, 138610 when planning started, 146564 at the first policy edit"
   }
 }

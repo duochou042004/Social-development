@@ -130,9 +130,9 @@ Deleted branch <headRefName> on origin and locally; working copy is on <base> at
 ```
 
 With the merge record (D-21, `.claude/skills/handover/SKILL.md` "When" and "Steps"): call
-`get_usage` and record `context.tokensUsed` in the merge evidence, and rewrite the GOAL and DONE
-WHEN sections of `docs/modernization/handoff/NEXT_SESSION_GOAL.md` for the new `nextTask`. At
-250K or more, finish the current task loop and hand over instead of starting the next one.
+`get_usage` and record `context.tokensUsed` in the merge evidence, and rewrite the START, GOAL
+and DONE WHEN sections of `docs/modernization/handoff/NEXT_SESSION_GOAL.md` for the new `nextTask`. Then
+act on the reading as the table in that skill says, before starting another task loop.
 
 If a gate failed, report instead: the pull request, the gate that failed, and what is needed.
 For a release merged into `main`, remind the owner that tagging and the back-merge into

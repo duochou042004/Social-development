@@ -16,7 +16,7 @@ mechanisms that make two things hard to skip:
 2. the output is accepted only by a party that did not produce it.
 
 It builds on what already exists: `AGENTS.md` (rules and task loop), `progress.json` (state),
-`docs/modernization/HANDOFF.md` (handover protocol), the runbooks and the roadmap gates. It does
+the `handover` skill (handover protocol), the runbooks and the roadmap gates. It does
 not introduce an orchestration framework.
 
 ## 2. Vocabulary

@@ -1,12 +1,12 @@
 ---
 name: handover
-description: Hand this session over to the next one for the Social-development repository. Use when context use reaches 250K (finish the task loop first) or the 300K soft limit, when the owner asks to end or hand over the session or declines or pauses the next task, when the Stop hook reports a stale handover record, or before stopping with unfinished work. Updates progress.json and HANDOFF.md, writes a goal-mode prompt under 4,000 characters to docs/modernization/handoff/NEXT_SESSION_GOAL.md, and validates it with a script.
+description: Hand this session over to the next one for the Social-development repository. Use when context use reaches 250K (finish the task loop first) or the 300K soft limit, when the owner asks to end or hand over the session or declines or pauses the next task, when the Stop hook reports a stale handover record, or before stopping with unfinished work. Updates progress.json and HANDOFF.md, writes the next-session prompt under 4,000 characters to docs/modernization/handoff/NEXT_SESSION_GOAL.md, and validates it with a script.
 ---
 
 # Session handover
 
-Implements `docs/modernization/HANDOFF.md` section 1. The repository is the only record between
-sessions; never rely on chat history or memory. In the harness model
+This file is the only place for the context thresholds and the handover checklist (D-37); other
+documents keep one line and a pointer here. The repository is the only record between sessions; never rely on chat history or memory. In the harness model
 (`docs/harness/README.md`) this session is the executing harness and the next session verifies
 the handover record before starting new work.
 
@@ -20,8 +20,8 @@ the handover record before starting new work.
 | 400K hard limit | Handover must already be complete. Do no further work. |
 | Owner declines or pauses the next task ("not now", "stop", "later"), or the session ends with no task in progress | Run this skill in the same turn, before the final reply. |
 
-Measure context with the session usage tool when available (`get_usage`, field
-`context.tokensUsed`); otherwise estimate from tool output volume and hand over early when
+Check usage regularly during a task loop, not only after a merge. Measure it with the session usage
+tool when available (`get_usage`, field `context.tokensUsed`); otherwise estimate from tool output volume and hand over early when
 unsure. Also run this skill when the owner asks to stop.
 
 Enforcement (D-21): the `Stop` hook `.claude/hooks/handover_stop_check.py` blocks ending a turn
@@ -34,15 +34,15 @@ the thresholds above stay your responsibility.
 ## Steps
 
 Between handovers: every merge record (the commit that records a merge-pr result, for example
-`chore/record-pr-<n>-merge`) also rewrites the GOAL and DONE WHEN sections of
-`NEXT_SESSION_GOAL.md` for the new `nextTask` and sets `branch.working` to the branch the work
+`chore/record-pr-<n>-merge`) also rewrites the START, GOAL and DONE WHEN sections of
+`NEXT_SESSION_GOAL.md` for the new `nextTask` (START names the branch, the base SHA and the merged
+pull request) and sets `branch.working` to the branch the work
 continues on. The prompt then never lags behind `progress.json`, and a full handover only adds
 the session summary.
 
 1. **Freeze the working tree.** Run `git status --porcelain`, `git branch --show-current`,
-   `git log --oneline -5`. Do not reset, clean, stash or discard anything. Commit only if the
-   owner allowed commits in this session; otherwise every changed or untracked path must be listed
-   in `progress.json` `branch.uncommitted` (directories may be listed once with a trailing `/`).
+   `git log --oneline -5`. Do not reset, clean, stash or discard anything. Commit and push
+   your own work on the topic branch (D-19); every path left uncommitted must be listed in `progress.json` `branch.uncommitted` (directories may be listed once with a trailing `/`).
    Stop any background processes and containers this session started; list any you keep.
 2. **Update `progress.json`** (valid JSON, absolute dates): `updated`, `phase`, `currentTask`
    (status and where it stopped), task/backlog statuses, `evidence` (each command with result;
@@ -55,6 +55,10 @@ the session summary.
    `template.md` in this folder. Rules: under 4,000 characters; self-contained; point at files
    instead of restating them; keep the sections START, GOAL, GUARDRAILS, HANDOVER, DONE WHEN;
    name open owner decisions explicitly; no emoji; no secret values.
+   The owner pastes the prompt as a normal message, never as a whole into `/goal`: `/goal` judges
+   every line as a finish condition, so a reading step can keep a finished session from ending.
+   Only the text under DONE WHEN may go to `/goal`. Write there only results that a command or a
+   pull request can show, no instructions, and always allow a clean handover as an alternative.
 5. **Validate** from the repository root:
 
    ```bash
@@ -75,7 +79,8 @@ the session summary.
    as something to fix unless there is a stated reason.
 6. **Report to the owner**: the prompt path, its length, the checker output, what is uncommitted,
    and the decisions waiting for them. The next session starts from that prompt in this same
-   checkout (uncommitted work does not exist in a fresh worktree).
+   checkout (uncommitted work does not exist in a fresh worktree), or on a new device in a fresh
+   clone after `docs/runbooks/NEW_DEVICE_SETUP.md`.
 
 ## Dry run
 
