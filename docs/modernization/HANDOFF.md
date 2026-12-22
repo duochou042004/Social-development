@@ -13,19 +13,18 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 22 (2026-12-22): handover record verified (checker PASS, Stop hook tests 21/21).
-  CONTEXT-HANDOFF phase 2: `check_handover.py` compares the record with git, the prompt and the session
-  (28 test cases beside it, applied by the owner); `currentTask.phase` has fixed values; the `handover`
-  skill has the readings and the budget check of D-38. Merged through PR 114 (merge commit `bdff240`):
-  QA accept on pass 1 at `1a5b74a` with five non-blocking corrections, now criteria of phase 3; CI
-  green (run 51090526571). Context 180.4K after the merge. Next: phase 3 (records) on
-  `chore/context-handoff-records`, then T3.6.
 - Session 23 (2026-12-22): handover record verified (checker PASS, 28/28). CONTEXT-HANDOFF phase 3: closed
   records moved unchanged to `docs/history/`, checked by `scripts/check_records_archive.py`; the phase 2
   review corrections are applied (checker 32/32, scripts applied by the owner). Merged through PR 115
   (merge commit `39a497e`): QA accept at `8b7fadc`, and at `75ebabd` after four corrections; CI green (run
   51095811461); 375 / 16 locally. New backlog NPM-SEMVER-2026-12. Context 235.3K after the merge; one more
   loop could cross 300K, so the session handed over. Next: T3.6 on `fix/t3-6-abuse-controls`.
+- Session 24 (2026-12-22): handover record verified (checker PASS, 375 / 16). T3.6 split into four parts
+  (D-39). Part (a) merged through PR 116 (merge commit `44a6d77`): five OTP attempts per email, 60 s
+  resend cooldown, client IP only from `Deployment:TrustedProxies`. QA reject at `bd20c1f` (a failed
+  delivery allowed unlimited budgets), accept at `4441533`; CI green (run 51101008660); 404 / 18 locally.
+  The owner decided to remove `verify-otp` (D-40). Context 266.9K after the merge, so the session handed
+  over. Next: T3.6 part (d) on `fix/t3-6-remove-verify-otp`.
 
 ## 3. Environment facts and working notes
 
@@ -44,6 +43,16 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 - The verifier subagent cannot run `gh`; CI facts rest on the author's evidence.
 - Bash cannot write `.claude/skills`, `.claude/hooks` or `.claude/agents`; the Edit tool can. Agents edit only
   skill and documentation text there (D-26); the owner applies hooks and scripts.
+
+- `gh api .../actions/jobs/<id>/logs` needs `--allow-escape-sequences` and no `--jq`; run it in the
+  background and search its output file. Only 3 characterization tests are skipped in CI.
+
+**Backend tests**
+
+- `~/.dotnet` and `~/.nuget` do not exist on this device: use the fresh-device variant of the runbook.
+- After one build, run two `--no-build` runs in parallel (about 8 s): `--filter` with
+  `FullyQualifiedName~MessagingApp.Tests.Integration` and with `!~`.
+- `IpRateLimiting:EnableInTesting` turns the IP limits on in a test host (`ClientIpRateLimitTests`).
 
 **Git in the sandbox**
 
@@ -78,4 +87,5 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 **Open points**
 
 - Media files need a persistent volume or S3 before the first .NET 10 deployment (K-17, owner decision).
-- T3.6 continues on `fix/t3-6-abuse-controls`; `fix/t3-6-rate-limits` holds only an old handover record.
+- `.env.example` lacks the optional `Deployment__TrustedProxies` (masked in the sandbox); the owner can add it.
+- T3.6 continues on `fix/t3-6-remove-verify-otp`; `fix/t3-6-rate-limits` holds only an old handover record.

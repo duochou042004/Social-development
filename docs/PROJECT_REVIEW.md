@@ -257,8 +257,8 @@ The historical `docs/history/PROJECT_STATUS.md` records 20/20 Playwright passing
 
 ### Potential dead or stale elements
 
-- `POST /api/auth/verify-otp` consumes the OTP but does not establish a verified session; a subsequent register/login with that OTP fails. The current UI bypasses this endpoint, making it effectively misleading/dead.
-- `RefreshTokenRequest` remains in `AuthDtos.cs`, although refresh now reads only the cookie.
+- `POST /api/auth/verify-otp` consumes the OTP but does not establish a verified session; a subsequent register/login with that OTP fails. The current UI bypasses this endpoint, making it effectively misleading/dead. Removed on 2026-12-22 (D-40).
+- `RefreshTokenRequest` remains in `AuthDtos.cs`, although refresh now reads only the cookie. Removed on 2026-12-22.
 - `web/README.md` is still the generic Vite template and does not document this application.
 - `scripts/mongo-init.js` creates only an older subset of indexes while runtime code creates a newer, different set.
 - Historical status sections contain superseded “pending” plans and environment-specific notes; they are retained under `docs/history/`, not considered current.

@@ -130,7 +130,7 @@ Items 1–8 are the recommended release gate before exposing the application to 
   - Configure known proxy networks and ignore forwarded headers from other peers.
   - Use Redis-backed security counters.
   - Add normalized-email resend cooldown and validation-attempt limits with generic responses.
-  - Decide whether to remove the misleading standalone `verify-otp` endpoint.
+  - Remove the misleading standalone `verify-otp` endpoint (done in T3.6 part (d), D-40).
 - **Acceptance criteria:**
   - Spoofed headers cannot bypass limits.
   - Limits hold across two instances.

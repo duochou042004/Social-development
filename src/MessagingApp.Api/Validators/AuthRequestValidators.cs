@@ -14,15 +14,6 @@ public class SendOtpRequestValidator : AbstractValidator<SendOtpRequest>
     }
 }
 
-public class VerifyOtpRequestValidator : AbstractValidator<VerifyOtpRequest>
-{
-    public VerifyOtpRequestValidator()
-    {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
-        RuleFor(x => x.Otp).NotEmpty().Length(6);
-    }
-}
-
 public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {
     public RegisterRequestValidator()

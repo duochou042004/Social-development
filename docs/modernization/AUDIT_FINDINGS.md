@@ -154,10 +154,9 @@ owner's, who obtained the key.
 
 **Status (2026-12-22)**: mostly fixed in T3.6 part (a). The hypothesis was confirmed first: with a new
 `X-Real-IP` per request, a test client was never limited. Each code now accepts five attempts per
-normalized email, counted atomically (in Redis when configured) before the comparison, and
-`verify-otp` shares that budget. A new code needs a 60-second wait, also after a failed delivery. Forwarded addresses count only
-from `Deployment:TrustedProxies`. Left: the IP limits are still per instance (part c), and
-`verify-otp` is removed in part (d), decided by the owner (D-40). Residual: an attacker with many addresses can
+normalized email, counted atomically (in Redis when configured) before the comparison. A new code needs a 60-second wait, also after a failed delivery. Forwarded addresses count only
+from `Deployment:TrustedProxies`. Left: the IP limits are still per instance (part c).
+`verify-otp` is removed (part d, D-40), and a sender that throws also leaves no usable code. Residual: an attacker with many addresses can
 still try 5 codes per minute for one email, about 7,200 of 1,000,000 per day.
 Anyone can also use up a known email's code with 5 wrong guesses; its owner must then wait up to 60
 seconds for a new one, and repeating this can keep that person from logging in.
@@ -437,6 +436,8 @@ now reachable from the host only.
   `.github/copilot-instructions.md`.
 - **F-26** dead contracts: `POST /api/auth/verify-otp`; `RefreshTokenRequest`;
   `Microsoft.AspNetCore.OpenApi` package referenced while Swashbuckle provides OpenAPI.
+  **Status (2026-12-22)**: fixed. The package left in Phase 2 (D-29); the endpoint (D-40) and
+  `RefreshTokenRequest` are removed in T3.6 part (d).
 - **F-27** duplicate group delivery: `ChatHub.SendMessage` sends `GroupMessageSent` to the group
   and `ReceiveMessage` per online participant; `useSignalRChatEvents.ts` dedupes by `id`
   (lines 47, 484), but both handlers call `markMessageRead`, doubling `MessageRead` hub calls

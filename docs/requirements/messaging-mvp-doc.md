@@ -400,7 +400,6 @@ Index: conversationId + createdAt
 ### Authentication
 - POST /api/auth/register - Đăng ký
 - POST /api/auth/send-otp - Gửi OTP
-- POST /api/auth/verify-otp - Xác thực OTP
 - POST /api/auth/login - Đăng nhập
 - POST /api/auth/refresh-token - Refresh token
 
