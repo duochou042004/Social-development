@@ -348,6 +348,13 @@ which this SPA does not use. Vite advisories affect the dev server only. Patch a
 
 **Fix**: hub filter with per-user token bucket and explicit validation of every hub command.
 
+**Status (2026-12-22)**: fixed in T3.6 part (b). The hypothesis was confirmed first: 21 sends in a row and a
+5001-character message reached the hub method. `Hubs/HubGuardFilter.cs` now counts every call per user
+in fixed windows (`IAttemptCounter`, in Redis when configured) and applies the validation attributes on
+the hub parameters and on `SendMessageRequest`. Values: `FEATURE_MAP_AND_CONTRACTS.md` section 3. Left: the
+REST `AddReactionRequest` still allows only 10 characters, fewer than some emoji need. Message metadata has no
+limit of its own beyond the 32 KB message size.
+
 ### F-14 Divergent forward implementations (New)
 
 **Fact**

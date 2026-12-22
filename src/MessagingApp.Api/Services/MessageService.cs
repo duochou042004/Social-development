@@ -182,7 +182,7 @@ public class MessageService : IMessageService
             .Select(g => (Guid?)g.Id)
             .FirstOrDefaultAsync();
 
-        // shortcut: one membership query per distinct mention; SignalR's 32 KB message limit bounds the list (rate limits: T3.6).
+        // shortcut: one membership query per distinct mention; the hub allows 100 mentions (F-13).
         var mentions = new List<Guid>();
         foreach (var mentionedId in request.Mentions.Distinct())
         {

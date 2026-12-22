@@ -5,42 +5,43 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; T3.6 part (a) merged (PR 116); next T3.6 part (d)",
+    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; T3.6 parts (a) and (d) merged (PRs 116, 117); T3.6 part (b) in progress",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-6-remove-verify-otp",
+    "working": "fix/t3-6-hub-limits",
     "base": "develop",
-    "baseCommit": "44a6d77",
+    "baseCommit": "9e4783a",
     "committed": true,
-    "note": "Session 24 merge record and handover only; T3.6 part (d) continues here. fix/t3-6-rate-limits (local and origin) holds only an older handover record, and local fix/t3-4-read-receipts superseded copies of the T3.4 commits; the owner may delete them",
+    "note": "T3.6 part (b). fix/t3-6-rate-limits (local and origin) holds only an older handover record, and local fix/t3-4-read-receipts superseded copies of the T3.4 commits; the owner may delete them",
     "uncommitted": []
   },
   "currentTask": {
     "id": "T3.6",
-    "title": "Abuse controls, part (d): remove verify-otp",
+    "title": "Abuse controls, part (b): hub rate limits and hub input validation",
     "findings": [
-      "F-26"
+      "F-13"
     ],
     "phase": "in-progress",
-    "status": "part (d) implemented and verified locally at 81e3cd7; independent QA, CI and merge pending",
+    "status": "part (b): corrections of QA pass 1 applied; second pass, CI and merge pending",
     "split": [
       "(a) done: PR 116",
-      "(d) remove verify-otp (F-26, D-40), next",
-      "(b) hub rate-limit filter and hub input validation (F-13)",
+      "(d) done: PR 117",
+      "(b) hub rate-limit filter and hub input validation (F-13), in progress",
       "(c) Redis-backed limits with the built-in rate limiter, replacing AspNetCoreRateLimit (F-19)"
     ],
-    "plan": "Remove AuthController.VerifyOtp, VerifyOtpRequest, VerifyOtpRequestValidator and the verify-otp rule in appsettings.json. Tests: OtpAbuseIntegrationTests shares the budget over login and register only; AuthValidationContractTests drops its verify-otp case; add a test that the route answers 404. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS F-03 and F-26, ARCHITECTURE or README if they name it. Also from QA pass 2 of part (a): in SendOtp, invalidate the code when the sender throws. Check the other F-26 items (RefreshTokenRequest, Microsoft.AspNetCore.OpenApi) and remove them only if still unused. Rollback: revert the merge commit",
+    "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, group joins and leaves 1000 per 10 s (after QA pass 1), everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "POST /api/auth/verify-otp answers 404 and no code, configuration or current document offers it",
-      "Login and register still share one attempt budget (tests)",
-      "A sender that throws leaves no usable code and keeps the cooldown (failing test first)",
-      "No other route or contract changes"
+      "A user over a limit is refused on every connection and, through Redis, on every node; other users and other kinds of command are not affected",
+      "Every public ChatHub method is covered by a limit (test over all methods)",
+      "Input over the limits never reaches the services; the send methods answer invalid_request with the client message ID",
+      "A rate-limited send answers server_error with the client message ID, so the web queue retries it; TypingIndicator, MessageRead and MarkConversationAsRead stay silent",
+      "Valid calls and all REST contracts are unchanged"
     ],
     "nextStep": "Independent QA of the branch, then open the pull request into develop (merge-pr); record the verdict in progress.json evidence.session25.independentQA",
     "evidence": [],
-    "selfCheck": "All four criteria checked by the author. RefreshTokenRequest was unused and is removed; Microsoft.AspNetCore.OpenApi was already gone (D-29). VerifyOtp_IsGone also proves the route no longer consumes the code"
+    "selfCheck": "All five criteria checked by the author; sharing over nodes rests on the Redis counter tests of part (a), which run in CI only"
   },
   "completed": [
     {
@@ -60,6 +61,15 @@
       "artifacts": [
         "src/MessagingApp.Api/Services/AttemptCounter.cs",
         "docs/guides/DEPLOYMENT_CONFIGURATION.md"
+      ]
+    },
+    {
+      "id": "T3.6 part (d)",
+      "date": "2026-12-22",
+      "summary": "PR 117 (9e4783a): POST /api/auth/verify-otp and RefreshTokenRequest removed (F-26, D-40); a throwing email sender leaves no usable code",
+      "artifacts": [
+        "src/MessagingApp.Api/Controllers/AuthController.cs",
+        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
       ]
     }
   ],
@@ -337,9 +347,40 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "Release build, Redis and MongoDB tests, E2E, CI state (no gh); npm ci not repeated. Residual, not blocking: if the cache itself fails during invalidation, an undelivered code may stay until its 5-minute expiry, still limited to five attempts"
+        },
+        {
+          "task": "T3.6 part (b)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 1",
+          "headSha": "fbf0141ee3de1fe262900c05a4116b4badf37820",
+          "result": "reject",
+          "reRun": "build 0 errors; 452 passed / 17 skipped; web checks and both audits clean; 12 mutations in copies (11 caught); probe over a real hub connection",
+          "criteria": "'valid calls unchanged' failed: automatic JoinGroup calls of the web client could use up the limit of edits and reactions; the others verified, sharing over nodes by reading only",
+          "scope": "none outside the plan; README update missing",
+          "corrections": "6, all applied: own limit for joins, test for the tempId limit of SendMessage, README, residual in D-41 with backlog HUB-ERRORS-IN-WEB, two wording fixes",
+          "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state"
+        },
+        {
+          "task": "T3.6 part (b)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 2",
+          "headSha": "361ee76d0954f81d4672f5f39fe32c53363cda0e",
+          "result": "accept",
+          "reRun": "build 0 errors; 453 passed / 17 skipped; two mutations in copies (tempId limit, join limit), both caught",
+          "criteria": "all verified, except sharing over nodes (needs Redis): the Redis counter tests run in the CI backend job",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state; web checks and audits not repeated (unchanged since pass 1). D-41 is not yet confirmed by the owner"
         }
       ],
-      "merge": [],
+      "merge": [
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 117 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "merge commit 9e4783a; CI green on the head fb8c75c; context.tokensUsed 171020 after the merge"
+        }
+      ],
       "t36PartD": {
         "plan": "Remove AuthController.VerifyOtp, VerifyOtpRequest, VerifyOtpRequestValidator and the verify-otp rule in appsettings.json. Tests: OtpAbuseIntegrationTests shares the budget over login and register only; AuthValidationContractTests drops its verify-otp case; add a test that the route answers 404. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS F-03 and F-26, ARCHITECTURE or README if they name it. Also from QA pass 2 of part (a): in SendOtp, invalidate the code when the sender throws. Check the other F-26 items (RefreshTokenRequest, Microsoft.AspNetCore.OpenApi) and remove them only if still unused. Rollback: revert the merge commit",
         "acceptanceCriteria": [
@@ -390,6 +431,72 @@
             "date": "2026-12-22",
             "result": "not-run",
             "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+          },
+          {
+            "cmd": "CI on 886b2f3 (run 51103678440) and on the head fb8c75c (runs 51104442609 and 51104427840)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "Backend (Release build, Redis and MongoDB tests), Frontend, E2E and report gates all success"
+          }
+        ]
+      },
+      "t36PartB": {
+        "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, group joins and leaves 1000 per 10 s (after QA pass 1), everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
+        "acceptanceCriteria": [
+          "A user over a limit is refused on every connection and, through Redis, on every node; other users and other kinds of command are not affected",
+          "Every public ChatHub method is covered by a limit (test over all methods)",
+          "Input over the limits never reaches the services; the send methods answer invalid_request with the client message ID",
+          "A rate-limited send answers server_error with the client message ID, so the web queue retries it; TypingIndicator, MessageRead and MarkConversationAsRead stay silent",
+          "Valid calls and all REST contracts are unchanged"
+        ],
+        "checks": [
+          {
+            "cmd": "dotnet test, HubGuardIntegrationTests before the fix",
+            "date": "2026-12-22",
+            "result": "fail",
+            "detail": "expected: all 3 failed (5001 characters and the 21st send reached the hub method; invalid commands reached the service); the eviction tests passed with the moved HubSocket"
+          },
+          {
+            "cmd": "dotnet build (Debug, sandbox variant)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "0 errors; no compiler warnings"
+          },
+          {
+            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "49 + 403 = 452 passed, 1 + 16 = 17 skipped, 0 failed; the F-13 characterization test, skipped until now, is replaced by the new tests"
+          },
+          {
+            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "no vulnerable packages"
+          },
+          {
+            "cmd": "lint, tsc -b, npm test, build, npm audit --omit=dev",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "all exit 0; 19 tests; 0 vulnerabilities; npm ci ran earlier in the session, the lockfile is unchanged"
+          },
+          {
+            "cmd": "dotnet build Release; Redis tests; E2E",
+            "date": "2026-12-22",
+            "result": "not-run",
+            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+          },
+          {
+            "cmd": "ManyJoins_DoNotUseUpTheLimitOfOtherCommands before the correction",
+            "date": "2026-12-22",
+            "result": "fail",
+            "detail": "expected: after 250 joins an edit did not reach the service"
+          },
+          {
+            "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "50 + 403 = 453 passed, 1 + 16 = 17 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
           }
         ]
       }
@@ -673,11 +780,11 @@
   ],
   "nextTask": {
     "id": "T3.6",
-    "title": "Abuse controls, next part: remove verify-otp (part d, F-26, D-40)",
+    "title": "Abuse controls, part (b): hub rate limits and hub input validation (F-13)",
     "spec": "docs/modernization/ROADMAP.md row T3.6; docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26",
-    "precondition": "T3.6 part (a) merged (PR 116, 44a6d77)"
+    "precondition": "T3.6 parts (a) and (d) merged (PRs 116 and 117)"
   },
-  "handoff": "Session 24 merged T3.6 part (a) (PR 116, 44a6d77): OTP attempt budget, resend cooldown and trusted proxies. The owner decided to remove verify-otp (D-40): that is part (d), next, on fix/t3-6-remove-verify-otp. Then parts (b) and (c). The owner accepted the values and residual risks of D-39.",
+  "handoff": "Session 25 merged T3.6 part (d) (PR 117, 9e4783a) and continues with part (b) on fix/t3-6-hub-limits. Then part (c).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -737,6 +844,11 @@
     {
       "id": "NPM-SEMVER-2026-12",
       "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
+      "status": "open"
+    },
+    {
+      "id": "HUB-ERRORS-IN-WEB",
+      "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
       "status": "open"
     }
   ],
@@ -873,9 +985,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 124339,
+    "tokensUsed": 253405,
     "date": "2026-12-22",
     "session": "session 25",
-    "note": "get_usage at session start, after reading the record; the budget check for part (d) passed (124K + 110K)"
+    "note": "get_usage before QA of part (b); 171020 before this loop. Finish the loop, then hand over"
   }
 }
