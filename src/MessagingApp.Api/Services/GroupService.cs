@@ -445,6 +445,15 @@ public class GroupService : IGroupService
             _dbContext.UserConversations.Remove(userConversation);
         }
 
+        var subscription = await _dbContext.UserChannels
+            .Include(uc => uc.Channel)
+            .FirstOrDefaultAsync(uc => uc.ChannelId == groupId && uc.UserId == userId);
+        if (subscription != null)
+        {
+            _dbContext.UserChannels.Remove(subscription);
+            subscription.Channel.SubscriberCount = Math.Max(0, subscription.Channel.SubscriberCount - 1);
+        }
+
         await _dbContext.SaveChangesAsync();
         await _evictor.EvictAsync(group.ConversationId, [userId]);
         var actorName = await GetUserDisplayNameAsync(currentUserId);

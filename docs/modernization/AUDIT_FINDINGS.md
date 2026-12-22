@@ -55,6 +55,7 @@
 | F-32 | Low | High | Portability | Unqualified image names (`nginx:1.27-alpine` in `web/Dockerfile`; `mongo:7.0`, `redis:7.2-alpine`, `clamav/clamav:1.4` in `docker-compose.yml`) do not resolve under Podman without unqualified-search registries | **New** (session 2) |
 | F-33 | Low | High | CI supply chain | GitHub Actions referenced by mutable tags (8 uses in `ci.yml`), not commit SHAs | **New** (session 2) |
 | F-34 | High | High | Authorization | Group members waiting for approval pass the message-access and `JoinGroup` checks (`IsApproved` is not tested) | **New** (session 15); fixed (session 16) |
+| F-35 | High | High | Authorization | A banned channel member who is also subscribed keeps reading the channel and can subscribe again | **New** (session 16 QA); fixed (session 20) |
 
 No finding is rated Critical. F-01 and F-03 are the two items most likely to be rated
 Critical once the deployment shape is known (public exposure, proxy behavior).
@@ -550,6 +551,28 @@ who was banned and unbanned has a conversation row, which alone still opens the 
 with its last message, message search, delivery of missed messages and the SignalR group on
 connect; and a pending member who was made owner keeps the owner actions (settings, roles,
 transfer, delete), which check only `Group.OwnerId`.
+
+### F-35 A channel ban does not end a subscription (New, High)
+
+**Fact** (from the QA of PR 106; reproduced by failing tests in session 20):
+
+- `MessageService.CanAccessConversationAsync` accepted a `UserChannels` row on its own, and
+  `GroupService.BanMemberAsync` did not remove that row.
+- `ChannelService.SubscribeAsync` had no ban check and created the conversation row again, which
+  also puts the user back into the SignalR group on the next connect.
+
+**Impact**: a banned member who was subscribed could still read the channel, react, and edit or
+delete own posts.
+
+**Status (2026-12-22)**: fixed in CHANNEL-BAN-SUBSCRIPTION. A ban overrides a subscription in the
+access check, so rows left by older bans give no access either; a banned user cannot subscribe or
+add views; a ban removes the subscription and lowers `SubscriberCount`. An unbanned member has
+access again as a member and can subscribe again. Residual: a user who was banned and subscribed
+again before the fix still has a conversation row, which keeps the realtime group on connect, the
+conversation list entry, message search, delivery of missed messages, and the live message, edit,
+delete, reaction and typing events sent to conversation participants; banning them again removes it
+(backlog BANNED-LEGACY-ROWS). The same row can remain if a subscribe request runs at the same moment as the ban (no lock). A
+user who is only a subscriber, without a membership row, cannot be banned (as before).
 
 ### Scanner results that add no new finding
 
