@@ -6,9 +6,13 @@ Compares progress.json and docs/modernization/HANDOFF.md of a commit with the wo
     (session 1 was recorded in top-level evidence keys; they are the keys of session-1.json);
   - every entry of the record lists is still live or equals an entry in
     docs/history/progress-archive.json;
-  - every line of HANDOFF.md section 2 is still live or in docs/history/SESSION_LOG.md.
+  - every line of HANDOFF.md section 2 is still live or in docs/history/SESSION_LOG.md;
+  - everything the archive files held at that commit is still in them, unchanged.
 Exit 1 with a LOST line otherwise. EDITED lines name live records that changed; that can be
 right, so the reviewer reads them.
+Limits: a change to a state key (STATE below) prints nothing; a live evidence session that lost a
+part, or a line missing from another HANDOFF.md section, is only EDITED; the order of log lines is
+not checked.
 
 Usage: python3 -I scripts/check_records_archive.py <commit before the move> [--repo DIR]
 Read-only. Self-test: python3 -I scripts/check_records_archive.py --self-test
@@ -63,6 +67,29 @@ def check_text(old, new, log):
     return out
 
 
+def check_archive(old, new):
+    """old and new map archive file names to their text; only additions are allowed."""
+    out = []
+    for name, text in old.items():
+        if name not in new:
+            out.append(("LOST", name))
+        elif name == "SESSION_LOG.md":
+            kept = set(new[name].splitlines())
+            out += [("LOST", f"{name}:{n} {line[:80]}")
+                    for n, line in enumerate(text.splitlines(), 1) if line not in kept]
+        elif name == "progress-archive.json":
+            before, after = json.loads(text), json.loads(new[name])
+            for key, value in before.items():
+                if isinstance(value, list):
+                    out += [("LOST", f"{name} {key}[{i}]") for i, item in enumerate(value)
+                            if not any(same(item, x) for x in after.get(key, []))]
+                elif not same(after.get(key), value):
+                    out.append(("LOST", f"{name} {key}"))
+        elif not same(json.loads(new[name]), json.loads(text)):
+            out.append(("LOST", name))
+    return out
+
+
 def self_test():
     old = {"evidence": {"date": "d", "session2": {"n": 1}, "session3": {"n": 3}},
            "tasks": [{"id": "T1", "s": "done"}, {"id": "T2", "s": "open"}], "environment": {"x": 1}}
@@ -79,6 +106,17 @@ def self_test():
     text = "## 2. Log\n- a\n- b\n## 3. Notes\n- c\n"
     assert check_text(text, "## 2. Log\n- b\n## 3. Notes\n- c\n", "- a\n") == []
     assert [x[0] for x in check_text(text, "## 2. Log\n- b\n", "")] == ["LOST", "EDITED", "EDITED"]
+    stored = {"evidence/session-2.json": '{"n": 1}', "SESSION_LOG.md": "- a\n- b\n",
+              "progress-archive.json": '{"tasks": [{"id": "T1"}], "environment": {"x": 1}}'}
+    grown = dict(stored, **{"SESSION_LOG.md": "- a\n- b\n- c\n", "progress-archive.json":
+                            '{"tasks": [{"id": "T0"}, {"id": "T1"}], "environment": {"x": 1}}'})
+    assert check_archive(stored, grown) == []
+    assert check_archive(stored, {}) == [("LOST", name) for name in stored]
+    emptied = {"evidence/session-2.json": "{}", "SESSION_LOG.md": "- a\n",
+               "progress-archive.json": '{"tasks": []}'}
+    assert [x[1] for x in check_archive(stored, emptied)] == [
+        "evidence/session-2.json", "SESSION_LOG.md:2 - b", "progress-archive.json tasks[0]",
+        "progress-archive.json environment"]
     print("self-test passed")
     return 0
 
@@ -99,7 +137,12 @@ def main(argv):
         with open(os.path.join(repo, path), encoding="utf-8") as handle:
             return handle.read()
 
-    folder = "docs/history/evidence"
+    base = "docs/history/"
+    names = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "--name-only", "--full-tree", commit,
+                            f"{base}evidence/", f"{base}progress-archive.json",
+                            f"{base}SESSION_LOG.md"],
+                           check=True, capture_output=True, text=True).stdout.split()
+    folder = f"{base}evidence"
     evidence = {name[len("session-"):-len(".json")]: json.loads(live_file(f"{folder}/{name}"))
                 for name in os.listdir(os.path.join(repo, folder))}
     out = check_json(json.loads(old_file("progress.json")), json.loads(live_file("progress.json")),
@@ -107,6 +150,9 @@ def main(argv):
     handoff = "docs/modernization/HANDOFF.md"
     out += check_text(old_file(handoff), live_file(handoff),
                       live_file("docs/history/SESSION_LOG.md"))
+    out += check_archive({name[len(base):]: old_file(name) for name in names},
+                         {name[len(base):]: live_file(name) for name in names
+                          if os.path.exists(os.path.join(repo, name))})
     for level, what in out:
         print(f"{level}: {what}")
     lost = sum(level == "LOST" for level, _ in out)

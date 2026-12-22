@@ -248,9 +248,34 @@
           "date": "2026-12-22",
           "result": "pass",
           "detail": "32/32 on the applied copy"
+        },
+        {
+          "cmd": "check_records_archive.py --self-test and against 22bd311 after the QA corrections",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "self-test passed; 0 lost, 3 edited"
+        },
+        {
+          "cmd": "check_records_archive.py on a clone with emptied archive files",
+          "date": "2026-12-22",
+          "result": "fail",
+          "detail": "expected: 398 lost (QA correction 1; it passed before the fix)"
         }
       ],
-      "independentQA": [],
+      "independentQA": [
+        {
+          "task": "CONTEXT-HANDOFF phase 3",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 23",
+          "headSha": "8b7fadceec188eee0a88a7d386660f22493c0706",
+          "result": "accept",
+          "reRun": "own comparison script: every value of 22bd311 live or archived unchanged; check_records_archive.py 0 lost; test_check_handover.py 32/32; Stop hook 21/21; guard 307/307; own CRLF, null uncommitted and session form variants; verdict_only.py and Stop hook on the new shape; gitleaks on the diff clean",
+          "criteria": "all verified",
+          "scope": "none outside the plan",
+          "corrections": "4 non-blocking, all applied after this verdict: 1 the archive check did not compare existing archive files; 2 verify skill lacks npm test; 3 limits missing in the script docstring; 4 HANDOFF.md section 2 intro wording",
+          "notVerifiedByQA": "backend and web checks (no product code changed; author's results, CI confirms), GitHub state, that the owner applied the scripts, some working notes (glab, Chromium, dotnet format, gh event listen)"
+        }
+      ],
       "merge": []
     }
   },
@@ -722,9 +747,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 160350,
+    "tokensUsed": 205551,
     "date": "2026-12-22",
     "session": "session 23",
-    "note": "get_usage before the phase 3 loop"
+    "note": "get_usage before QA; 160350 before the phase 3 loop"
   }
 }

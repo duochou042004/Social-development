@@ -28,7 +28,7 @@ numbers (errors, warnings, tests passed/failed/skipped, vulnerabilities by sever
 2. `dotnet build MessagingApp.sln --configuration Release --no-restore`
 3. `dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build`
 4. `dotnet list MessagingApp.sln package --vulnerable --include-transitive`
-5. `cd web && npm ci && npm run lint && npx tsc -b && npm run build`
+5. `cd web && npm ci && npm run lint && npx tsc -b && npm test && npm run build`
 6. `cd web && npm audit --omit=dev`
 
 Release builds need the Six Labors license key (`SIXLABORS_LICENSE_KEY`, D-22), which agents

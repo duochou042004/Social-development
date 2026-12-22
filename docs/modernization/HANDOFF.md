@@ -10,7 +10,7 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 
 ## 2. Session log (last two sessions)
 
-At handover, append the new entry and move the oldest one unchanged to the end of
+At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
 - Session 22 (2026-12-22): handover record verified (checker PASS, Stop hook tests 21/21).
