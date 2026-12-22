@@ -5,16 +5,16 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), PENDING-MEMBER-ACCESS (PR 104) and UNBAN-BY-BANNED-ADMIN (PR 106, b4db65a) merged; T3.4 in review",
+    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), PENDING-MEMBER-ACCESS (PR 104), UNBAN-BY-BANNED-ADMIN (PR 106) and T3.4 (PR 107, 7282912) merged; next T3.5",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-4-receipts-per-user",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "b4db65a",
+    "baseCommit": "7282912",
     "committed": true,
-    "note": "T3.4 (F-06); also carries the merge record of PR 106",
+    "note": "Session 17 merge record and handover on chore/record-pr-107-merge; after its merge the work continues on develop (branch.working). Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-06"
     ],
-    "status": "implemented on fix/t3-4-receipts-per-user; waiting for independent QA",
+    "status": "done 2026-12-22: PR 107 merged (7282912) after QA accept at 76840f9 and a75660e (verdicts in evidence.session17.independentQA) and green CI on 0ee2f43",
     "plan": "Spec: ROADMAP T3.4, AUDIT_FINDINGS F-06, DEVELOPMENT_PLAN S2. (1) Tests first: un-skip the two F-06 tests; ReadReceiptTests runs ChatHub with the real services. (2) MarkMessageReadAsync, new MarkMessagesReadAsync (one bulk update instead of one per message) and TrackViewAsync return ReadReceiptResult (conversation, changed, may broadcast); null means refused. (3) ChatHub.MessageRead, MarkConversationAsRead and the channel view endpoint send viewer/read events only when the receipt allows it and the two hub methods reset the reader's own unread count for an accepted read. (4) GetUnreadMessagesAsync selects by the user's ViewedBy; groups and channels start at JoinedAt; newest 500. (5) Message payloads leave out viewers with receipts off. (6) A late 'delivered' does not overwrite 'read'. (7) Web: always report reads (the server applies the setting) and keep the own unread badge when somebody else reads. Out of scope: schema, storing the setting per read, F-27 double send, unread bookkeeping of forwards (T3.10), packages. Rollback: revert the PR; no data or schema change.",
     "acceptanceCriteria": [
       "A privacy-off user clears unread without viewer/read events",
@@ -75,6 +75,12 @@
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "no frontend test covers them; only lint, type-check and build ran"
+      },
+      {
+        "cmd": "merge-pr PR 107 (fix/t3-4-receipts-per-user)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 0ee2f43 (runs 51054219701 and 51054206649; backend job 157633766968: Release build 0 warnings, 368 passed / 5 skipped), behind_by 0, mergeStateStatus CLEAN, verdict_only.py a75660e 0ee2f43 PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #107 into develop (merge commit 7282912, 2026-12-22T12:15:17Z, https://github.com/duochou042004/Social-development/pull/107). Deleted branch fix/t3-4-receipts-per-user on origin and locally; working copy on develop at 7282912. get_usage after the merge: context 348,933 tokens"
       }
     ],
     "selfCheck": "Two existing characterization tests changed on purpose: opening a conversation with nothing unread now resets the count, and MessageRead no longer accepts a message without checking its conversation. Residuals (AUDIT_FINDINGS F-06): ViewedBy does not store the setting at read time; group and channel viewCount counts private readers without naming them; the global Status of a group message still turns read with the first reader. If saving the privacy setting fails, the web client shows it as off while the server still has it on; the server value decides, as it already did for opening a conversation. One extra SQL query per message that has viewers (N+1, R-13). Bulk reads use UpdateMany; real MongoDB is exercised only by the CI E2E job. QA pass 1 added residuals, recorded in AUDIT_FINDINGS F-06 and FEATURE_MAP_AND_CONTRACTS."
@@ -363,6 +369,17 @@
         "src/MessagingApp.Api/Services/GroupService.cs",
         "tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs",
         "tests/MessagingApp.Tests/PendingMemberAccessTests.cs"
+      ]
+    },
+    {
+      "id": "T3.4",
+      "date": "2026-12-22",
+      "summary": "PR 107 (7282912), F-06: viewer and read events follow the reader's setting and are sent only for a new read of a message in the given conversation; unread state is per user (ViewedBy); readers with receipts off are left out of message payloads; the web client always reports reads. CI 368 passed / 5 skipped; local Debug 353 / 15.",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "src/MessagingApp.Api/Hubs/ChatHub.cs",
+        "tests/MessagingApp.Tests/ReadReceiptTests.cs",
+        "docs/modernization/AUDIT_FINDINGS.md (F-06 status and residuals)"
       ]
     }
   ],
@@ -3177,16 +3194,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), F-34 (PR 104) and UNBAN-BY-BANNED-ADMIN (PR 106) done; T3.4 in review"
+      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100), T3.3 (PR 102), F-34 (PR 104), UNBAN-BY-BANNED-ADMIN (PR 106) and T3.4 (PR 107, 7282912) done; next T3.5"
     }
   ],
   "nextTask": {
-    "id": "T3.4",
-    "title": "Read receipts and per-user unread",
-    "spec": "docs/modernization/ROADMAP.md T3.4, docs/modernization/AUDIT_FINDINGS.md F-06, docs/DEVELOPMENT_PLAN.md S2 (four acceptance criteria)",
-    "precondition": "T1.3 merged. Two skipped F-06 tests are ready to un-skip: ChatHubCharacterizationTests (MessageRead_WhenTheReadIsRejected_BroadcastsNothing) and MessageServiceCharacterizationTests (GetUnreadMessages_InGroup_IsPerUser). No schema change without the owner"
+    "id": "T3.5",
+    "title": "Acknowledged idempotent send and client queue/reconnect rewrite",
+    "spec": "docs/modernization/ROADMAP.md T3.5, docs/modernization/AUDIT_FINDINGS.md F-07, docs/DEVELOPMENT_PLAN.md S3 (four acceptance criteria), docs/adr/0003-message-send-acknowledgement-and-idempotency.md",
+    "precondition": "T3.1 merged. Two skipped F-07 tests are ready to un-skip: ChatHubCharacterizationTests (SendMessage_UnknownConversation_ReportsAnErrorToTheCaller) and MessageServiceCharacterizationTests (CreateMessage_RetriedWithTheSameTempId_ReturnsTheFirstMessage). ADR-0003 adds a unique partial MongoDB index; confirm with the owner how it is created on existing data before that part"
   },
-  "handoff": "Session 16 verified the handover (302/17) and fixed F-34 before T3.4 by owner decision (D-32; PR 104, f8e5076; QA accept twice, CI green). New backlog: UNBAN-BY-BANNED-ADMIN (confirmed by a QA probe), PENDING-LEGACY-ROWS, APPROVAL-NOTICE. Context was 310K after the merge, so the session handed over (D-21). Next: T3.4.",
+  "handoff": "Session 17 verified the handover (318/17), fixed UNBAN-BY-BANNED-ADMIN first by owner order (D-33; PR 106, b4db65a) and delivered T3.4 (PR 107, 7282912; QA accept twice, CI green). New backlog: CHANNEL-BAN-SUBSCRIPTION, SCHEDULED-POST-AFTER-BAN. Context was 349K after the merge, so the session handed over (D-21). Next: T3.5.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3382,12 +3399,17 @@
       "date": "2026-12-22",
       "from": "session 16",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 17",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 322026,
+    "tokensUsed": 348933,
     "date": "2026-12-22",
     "session": "session 17",
-    "note": "get_usage after the PR 106 merge; over 300K, so T3.4 (already in progress) is finished and the session then hands over"
+    "note": "get_usage after the PR 107 merge; over 300K, so no new task and handover in the same record PR"
   }
 }

@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 16, 2026-12-22)
+## 2. Current state (session 17, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -172,6 +172,16 @@ Handover checklist:
   APPROVAL-NOTICE. Integration tests that send realtime events need
   `ConnectionStrings:RedisConnection` set to an empty string when they run without Redis. Context 310K after the merge, so the
   session handed over (D-21). Next: T3.4.
+- Session 17 (2026-12-22): handover record verified (318 / 17 in Debug). UNBAN-BY-BANNED-ADMIN fixed
+  before T3.4 by owner order (D-33), merged through PR 106 (merge commit `b4db65a`). T3.4 merged
+  through PR 107 (merge commit `7282912`): `ReadReceiptResult` decides whether viewer/read events
+  are sent, unread state is per user; residuals under F-06 in `AUDIT_FINDINGS.md`. QA accept at
+  `76840f9` and `a75660e`; CI green (368 passed / 5 skipped; locally 353 / 15). New backlog:
+  CHANNEL-BAN-SUBSCRIPTION, SCHEDULED-POST-AFTER-BAN. Working notes: `git rebase` is refused in the
+  sandbox (the `.env.example` mask counts as an unstaged change), so branch from the updated
+  `develop` before committing; to wait for CI run `gh event listen` in the background (each pull
+  request push starts two runs). Context 349K after the merge, so the session handed over (D-21).
+  Next: T3.5.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
