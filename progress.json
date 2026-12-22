@@ -5,72 +5,34 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5 and their follow-ups merged; next backlog CHANNEL-BAN-SUBSCRIPTION, then T3.6",
+    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; next T3.6",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/channel-ban-subscription",
+    "working": "fix/t3-6-rate-limits",
     "base": "develop",
-    "baseCommit": "8c1fe89",
+    "baseCommit": "4622a74",
     "committed": true,
-    "note": "Session 19 handover records only; the task starts here. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
+    "note": "Session 20 handover records only; T3.6 starts here. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "CHANNEL-BAN-SUBSCRIPTION",
-    "title": "A banned channel subscriber can still read the channel",
+    "id": "T3.6",
+    "title": "OTP attempt budget, Redis-backed limits, trusted proxy IP, hub rate-limit filter",
     "findings": [
-      "F-35"
+      "F-03",
+      "F-13",
+      "F-19",
+      "F-26"
     ],
-    "status": "implemented; waiting for CI and independent QA",
-    "plan": "Confirmed by failing tests first (ChannelBanTests: 3 of 6 failed on the unfixed code). Files: MessageService.CanAccessConversationAsync (a ban overrides a subscription, which also covers rows left by older bans), ChannelService.SubscribeAsync (refuse a banned user with the existing 400; do not add a second conversation row, needed after an unban) and TrackViewAsync (no view from a banned user), GroupService.BanMemberAsync (remove the subscription and lower SubscriberCount; the existing eviction already removes live connections). No schema, route or DTO change. Rollback: revert the PR",
+    "status": "not started",
+    "plan": "To be written by the next session, split into one PR per concern; security fixes start with a failing test",
     "acceptanceCriteria": [
-      "CB-1: a banned channel member with a subscription row cannot access, read, react, delete own posts or add views; also when the row was left by an older ban",
-      "CB-2: a banned member cannot subscribe again (existing 400 answer); no subscription or conversation row is created and the count does not change",
-      "CB-3: a ban removes the subscription, lowers SubscriberCount only when there was one, and evicts the member's open connections",
-      "CB-4: after an unban the member has access and can subscribe again with exactly one conversation row",
-      "CB-5: subscribers who are not members, pending subscribers, members and groups keep their access; no schema or contract change"
+      "To be written with the plan"
     ],
-    "evidence": [
-      {
-        "cmd": "handover check: check_handover.py; dotnet test Debug on 2896b00",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "all PASS; 369 passed / 16 skipped"
-      },
-      {
-        "cmd": "dotnet test --filter ChannelBanTests on the unfixed code",
-        "date": "2026-12-22",
-        "result": "fail",
-        "detail": "expected: 3 failed / 3 passed; F-35 confirmed"
-      },
-      {
-        "cmd": "dotnet build and dotnet test (Debug, sandbox variants)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped"
-      },
-      {
-        "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "none"
-      },
-      {
-        "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
-      },
-      {
-        "cmd": "Release build and tests",
-        "date": "2026-12-22",
-        "result": "not-run",
-        "detail": "no license key for agents; taken from CI"
-      }
-    ],
-    "selfCheck": "CB-1 to CB-5 covered by ChannelBanTests and the existing PendingMemberAccessTests; residuals listed under F-35"
+    "evidence": [],
+    "selfCheck": "CHANNEL-BAN-SUBSCRIPTION evidence is in evidence.session20"
   },
   "completed": [
     {
@@ -397,6 +359,17 @@
       "artifacts": [
         "src/MessagingApp.Api/Data/MongoDbContext.cs",
         "tests/MessagingApp.Tests/ClientMessageIdIndexTests.cs"
+      ]
+    },
+    {
+      "id": "CHANNEL-BAN-SUBSCRIPTION",
+      "date": "2026-12-22",
+      "summary": "PR 112 (4622a74), F-35: a ban overrides, removes and blocks a channel subscription",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "src/MessagingApp.Api/Services/ChannelService.cs",
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "tests/MessagingApp.Tests/ChannelBanTests.cs"
       ]
     }
   ],
@@ -3167,7 +3140,69 @@
           "corrections": "1 non-blocking: limits missing from the pass 1 record, added below",
           "notVerifiedByQA": "both passes: Release build, Redis, MongoDB and two-node eviction tests (CI), SQL Server behaviour, web checks, the author's handover check on 2896b00, the PR head SHA"
         }
-      ]
+      ],
+      "channelBanTask": [
+        {
+          "cmd": "handover check: check_handover.py; dotnet test Debug on 2896b00",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "all PASS; 369 passed / 16 skipped"
+        },
+        {
+          "cmd": "dotnet test --filter ChannelBanTests on the unfixed code",
+          "date": "2026-12-22",
+          "result": "fail",
+          "detail": "expected: 3 failed / 3 passed; F-35 confirmed"
+        },
+        {
+          "cmd": "dotnet build and dotnet test (Debug, sandbox variants)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (expected Six Labors notice); 375 passed / 16 skipped"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable --include-transitive (API, tests)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "exit 0; 19 unit tests; 0 vulnerabilities"
+        },
+        {
+          "cmd": "Release build and tests",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no license key for agents; taken from CI"
+        },
+        {
+          "cmd": "CI on 908ae52 (run 51074457239) and PR checks on 3e934f1",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "backend (Release, Redis, MongoDB), frontend, E2E, report gates all green"
+        },
+        {
+          "cmd": "merge-pr PR 112",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "merge commit 4622a74909ae243b576acb970330b575ebe00041; branch deleted on origin and locally"
+        }
+      ],
+      "contextInvestigation": {
+        "date": "2026-12-22",
+        "method": "transcripts of sessions 14 to 19 of this project, deduplicated, main conversation only",
+        "result": [
+          "every session starts at 86K to 89K tokens before any work: system prompt, tool and MCP schemas, skill list, connector instructions, hook text, project instructions, goal prompt",
+          "150K is reached after 3 to 5 model calls: records and source files are read in large combined commands",
+          "the largest single additions are 15K to 40K tokens each; the ten largest make up about half to three quarters of the growth",
+          "40K to 86K characters per session are reads of progress.json (228 KB; evidence of closed sessions is 149 KB of it)",
+          "the model's own output is 48K to 88K tokens per session",
+          "the window is 1M; sessions stop because of the 250K and 300K thresholds in this repository, not because the window is full"
+        ]
+      }
     }
   },
   "blockers": [
@@ -3558,12 +3593,12 @@
     }
   ],
   "nextTask": {
-    "id": "CHANNEL-BAN-SUBSCRIPTION",
-    "title": "A banned channel subscriber can still read the channel",
-    "spec": "progress.json backlog CHANNEL-BAN-SUBSCRIPTION",
-    "precondition": "T3.5 merged (PRs 109, 110, 111). Next by D-34; afterwards T3.6 (ROADMAP)"
+    "id": "T3.6",
+    "title": "OTP attempt budget, Redis-backed limits, trusted proxy IP, hub rate-limit filter",
+    "spec": "docs/modernization/ROADMAP.md T3.6; findings F-03, F-13, F-19, F-26 in AUDIT_FINDINGS.md",
+    "precondition": "CHANNEL-BAN-SUBSCRIPTION merged (PR 112). Large: split into one PR per concern"
   },
-  "handoff": "Session 19 merged the T3.5 client part (PR 110) and, after the owner's decision D-35, the index part (PR 111, 8c1fe89), so T3.5 is complete. Context was 343K after the merge, so the session handed over (D-21). Next: CHANNEL-BAN-SUBSCRIPTION.",
+  "handoff": "Session 20 confirmed and fixed F-35 (PR 112, 4622a74) and measured why context fills early (evidence.session20.contextInvestigation, backlog RECORDS-SIZE). Context was 199K; T3.6 would cross 250K, so the session handed over (D-21). Next: T3.6.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3661,7 +3696,7 @@
     {
       "id": "CHANNEL-BAN-SUBSCRIPTION",
       "note": "QA of PR 106, from code reading, not reproduced: MessageService.CanAccessConversationAsync accepts a UserChannels row alone and GroupService.BanMemberAsync does not remove it, so a banned channel member who is also subscribed can still read the channel, react, and edit or delete own posts; ChannelService.SubscribeAsync has no ban check, so subscribing again recreates the conversation row. Write a failing test first",
-      "status": "open"
+      "status": "done (PR 112, 4622a74)"
     },
     {
       "id": "SCHEDULED-POST-AFTER-BAN",
@@ -3682,6 +3717,11 @@
       "id": "BANNED-LEGACY-ROWS",
       "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
       "status": "open"
+    },
+    {
+      "id": "RECORDS-SIZE",
+      "note": "Proposal, owner decides: move evidence of closed sessions out of progress.json and the session log out of HANDOFF.md section 2 into docs/history/, and change AGENTS.md 'Start of every session' to read selected keys. Check check_handover.py, handover_stop_check.py and verdict_only.py first",
+      "status": "proposed"
     }
   ],
   "handoffHistory": [
@@ -3789,12 +3829,17 @@
       "date": "2026-12-22",
       "from": "session 19",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 20",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 343196,
+    "tokensUsed": 199467,
     "date": "2026-12-22",
-    "session": "session 19",
-    "note": "get_usage after the PR 111 merge; over 300K, so no new task was started"
+    "session": "session 20",
+    "note": "get_usage after the PR 112 merge; T3.6 would cross 250K, so it was not started"
   }
 }

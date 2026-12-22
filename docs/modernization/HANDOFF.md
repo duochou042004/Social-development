@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 19, 2026-12-22)
+## 2. Current state (session 20, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -206,6 +206,13 @@ Handover checklist:
   passed / 3 skipped; locally 369 / 16). The CI backend job now has a MongoDB service; tests marked
   `MongoFact` run only there. Context 343K after the merge, so the session handed over (D-21). Next:
   CHANNEL-BAN-SUBSCRIPTION.
+- Session 20 (2026-12-22): handover record verified (369 / 16 in Debug). CHANNEL-BAN-SUBSCRIPTION merged
+  through PR 112 (merge commit `4622a74`): F-35 was confirmed by failing tests; a ban now overrides,
+  removes and blocks a channel subscription. QA accept at `908ae52` and `d32acee`; CI green; 375 / 16
+  locally. New backlog CHANNEL-MEMBER-UNSUBSCRIBE and BANNED-LEGACY-ROWS. The owner asked why context
+  fills early: measured in `progress.json` `evidence.session20.contextInvestigation`, proposal
+  RECORDS-SIZE. Read `progress.json` by key with `jq`, not whole. Context 199K after the merge; T3.6
+  would cross 250K, so the session handed over (D-21). Next: T3.6.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
