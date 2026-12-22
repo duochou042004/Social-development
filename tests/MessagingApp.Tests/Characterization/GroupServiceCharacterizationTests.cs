@@ -190,6 +190,39 @@ public class GroupServiceCharacterizationTests
         Assert.NotNull(await Service.GetGroupAsync(_group.Id, _member.Id));
     }
 
+    // A ban keeps the role, so the role alone must not authorize the actor.
+    [Fact]
+    public async Task UnbanMember_ByABannedAdmin_IsRefusedForThemselvesAndForOthers()
+    {
+        var request = new MuteGroupMemberRequest();
+        Assert.True(await Service.BanMemberAsync(_group.Id, _owner.Id, _member.Id, request));
+        Assert.True(await Service.BanMemberAsync(_group.Id, _owner.Id, _admin.Id, request));
+
+        Assert.False(await Service.UnbanMemberAsync(_group.Id, _admin.Id, _admin.Id));
+        Assert.False(await Service.UnbanMemberAsync(_group.Id, _admin.Id, _member.Id));
+
+        foreach (var user in new[] { _admin, _member })
+        {
+            var membership = await MembershipAsync(user);
+            Assert.True(membership!.IsBanned);
+            Assert.Equal(DateTime.MaxValue, membership.MutedUntil);
+            Assert.False(await HasConversationRowAsync(user));
+        }
+    }
+
+    [Fact]
+    public async Task UnbanMember_ByTheOwner_GivesABannedAdminTheirRightsBack()
+    {
+        var request = new MuteGroupMemberRequest();
+        Assert.True(await Service.BanMemberAsync(_group.Id, _owner.Id, _member.Id, request));
+        Assert.True(await Service.BanMemberAsync(_group.Id, _owner.Id, _admin.Id, request));
+
+        Assert.True(await Service.UnbanMemberAsync(_group.Id, _owner.Id, _admin.Id));
+
+        Assert.True(await HasConversationRowAsync(_admin));
+        Assert.True(await Service.UnbanMemberAsync(_group.Id, _admin.Id, _member.Id));
+    }
+
     // ---- SignalR group membership (T3.3, F-05) -------------------------------------
 
     private string GroupName => $"conversation:{_group.ConversationId}";
