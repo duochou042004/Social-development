@@ -9,6 +9,14 @@ Checks (exit 1 if any FAIL):
   4. The prompt has the required sections.
   5. Every `git status` entry is listed in progress.json branch.uncommitted
      (or the tree is clean and the branch is marked committed).
+  6. branch.baseCommit is a commit SHA that exists and is an ancestor of HEAD.
+  7. The GOAL section of the prompt names nextTask.id (same rule as the Stop hook).
+  8. currentTask.phase is one of TASK_PHASES; a task in progress has a plan, acceptance
+     criteria, a next step and a handoff text.
+  9. context.tokensUsed is recorded (WARN above 300K) and belongs to the session of the last
+     handoffHistory entry. One session later is a WARN: the running session has recorded a
+     reading before its handover.
+Test counts and other evidence cannot be proved here; the receiver re-runs one check.
 
 Usage: check_handover.py [--prompt PATH] [--limit N] [--repo DIR]
 Read-only: it never writes files or changes git state.
@@ -21,9 +29,15 @@ import stat
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True  # keep this script read-only when it imports the hook
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../hooks"))
+from handover_stop_check import goal_section  # noqa: E402
+
 REQUIRED_KEYS = ["updated", "phase", "branch", "currentTask", "evidence", "blockers",
                  "decisions", "risks", "nextTask", "handoff", "handoffHistory"]
 REQUIRED_SECTIONS = ["START", "GOAL", "GUARDRAILS", "HANDOVER", "DONE WHEN"]
+TASK_PHASES = ["not-started", "in-progress", "done"]
+SOFT_LIMIT = 300_000  # tokens; the policy is in ../SKILL.md
 # Repository-relative paths: something/with/slash or a file name with a known extension.
 PATH_RE = re.compile(
     r"(?<![\w@/.-])((?:\.?[\w-]+/)+[\w.-]*|[\w.-]+\.(?:md|json|yml|yaml|sln|ts|tsx|cs|csproj|py|sh))(?![\w/-])")
@@ -97,6 +111,85 @@ def covered(entry, listed):
     return False
 
 
+def section(progress, key):
+    """progress[key] as an object; {} when it is missing or has another type."""
+    value = progress.get(key)
+    return value if isinstance(value, dict) else {}
+
+
+def filled(value):
+    """True for a non-blank string or a list with at least one non-blank entry."""
+    if isinstance(value, list):
+        return any(filled(item) for item in value)
+    return isinstance(value, str) and bool(value.strip())
+
+
+def session_number(text):
+    """The number in free text such as "session 7 (second handover)", or None."""
+    match = re.search(r"\bsession (\d+)", str(text))
+    return int(match.group(1)) if match else None
+
+
+def check_base(repo, progress):
+    base = str(section(progress, "branch").get("baseCommit", ""))
+    if not re.fullmatch(r"[0-9a-f]{7,40}", base):
+        return "FAIL", f"branch.baseCommit is not a commit SHA: {base or '(missing)'}"
+    if git(repo, "rev-parse", "--verify", "--quiet", base + "^{commit}").returncode != 0:
+        return "FAIL", f"branch.baseCommit {base} does not exist"
+    if git(repo, "merge-base", "--is-ancestor", base, "HEAD").returncode != 0:
+        return "FAIL", f"branch.baseCommit {base} is not an ancestor of HEAD"
+    return "PASS", f"branch.baseCommit {base} is an ancestor of HEAD"
+
+
+def check_next_task(progress, prompt):
+    next_id = str(section(progress, "nextTask").get("id") or "").strip()
+    if not next_id:
+        return "FAIL", "nextTask.id is missing"
+    named = re.search(rf"(?<![\w.-]){re.escape(next_id)}(?![\w-]|\.\w)", goal_section(prompt))
+    return ("PASS" if named else "FAIL",
+            f"prompt GOAL {'names' if named else 'does not name'} nextTask {next_id}")
+
+
+def check_task(progress):
+    task = section(progress, "currentTask")
+    phase = task.get("phase")
+    if phase not in TASK_PHASES:
+        return "FAIL", f"currentTask.phase is {phase!r}, not one of {', '.join(TASK_PHASES)}"
+    if phase == "in-progress":
+        fields = {f"currentTask.{k}": task.get(k)
+                  for k in ("plan", "acceptanceCriteria", "nextStep")}
+        fields["handoff"] = progress.get("handoff")
+        empty = [name for name, value in fields.items() if not filled(value)]
+        if empty:
+            return "FAIL", f"task in progress without {', '.join(empty)}"
+    return "PASS", f"currentTask.phase {phase} has the fields it needs"
+
+
+def check_context(progress):
+    context = section(progress, "context")
+    used = context.get("tokensUsed")
+    if type(used) is not int or used <= 0:
+        return [("FAIL", "context.tokensUsed is missing or not a positive number")]
+    results = [("WARN" if used > SOFT_LIMIT else "PASS", f"context.tokensUsed {used}"
+                + (f" is above the soft limit {SOFT_LIMIT}" if used > SOFT_LIMIT else ""))]
+    history = progress.get("handoffHistory")
+    last = history[-1] if isinstance(history, list) and history else None
+    handed = session_number(last.get("from")) if isinstance(last, dict) else None
+    reading = session_number(context.get("session"))
+    if handed is None or reading is None:
+        results.append(("FAIL", "no session number in context.session or in the last "
+                                "handoffHistory entry"))
+    elif reading == handed:
+        results.append(("PASS", f"context reading and last handover are both session {handed}"))
+    elif reading == handed + 1:
+        results.append(("WARN", f"session {reading} recorded a reading but no handover yet; "
+                                "append its handoffHistory entry when it hands over"))
+    else:
+        results.append(("FAIL", f"context reading is from session {reading}, "
+                                f"last handover from session {handed}"))
+    return results
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=".")
@@ -113,7 +206,10 @@ def main():
     progress = None
     try:
         with open(os.path.join(repo, "progress.json"), encoding="utf-8") as f:
-            progress = json.load(f)
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("not a JSON object")
+        progress = data
         missing = [k for k in REQUIRED_KEYS if k not in progress]
         add("FAIL" if missing else "PASS",
             "progress.json keys" + (f" missing: {', '.join(missing)}" if missing else " present"))
@@ -192,6 +288,13 @@ def main():
         cur = git(repo, "branch", "--show-current").stdout.decode().strip()
         if branch.get("working") and branch.get("working") != cur:
             add("FAIL", f"progress.json branch.working={branch.get('working')} but current branch is {cur}")
+
+        # 6 to 9. the record against git, the prompt and itself
+        out.append(check_base(repo, progress))
+        if prompt is not None:
+            out.append(check_next_task(progress, prompt))
+        out.append(check_task(progress))
+        out.extend(check_context(progress))
 
     for level, msg in out:
         print(f"{level}: {msg}")

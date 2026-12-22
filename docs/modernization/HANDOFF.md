@@ -252,7 +252,11 @@ Verified environment facts (2026-11-30, session 2; details in
   figures were recomputed and hold; three corrections to phases 1 and 2 are in its section 10.
   CONTEXT-HANDOFF phase 1: thresholds and checklist only in the `handover` skill, prompt template
   separates instructions from the finish condition, testing frequency rule in the `verify` skill.
-  Next: phase 2 (validators; the owner applies the script).
+  Merged through PR 113 (merge commit `1f9230f`): QA reject on pass 1 (the rule "check usage
+  regularly" was lost, restored), accept on pass 2 at `65e6a77`; CI green (run 51085800964).
+  Context 200.0K after the merge; one more loop would cross 250K, so the session handed over.
+  Next: phase 2 (validators; the owner applies the script; plus the two text rules of D-38) on
+  `chore/context-handoff-validators`.
 
 ## 3. Backlog (owner requests from 2026-11-30)
 

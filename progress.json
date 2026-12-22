@@ -5,21 +5,21 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; next CONTEXT-HANDOFF (process, D-36), then T3.6",
+    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phase 1 merged (PR 113), next its phases 2 and 3 (process, D-36, D-37), then T3.6",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "chore/context-handoff",
+    "working": "chore/context-handoff-validators",
     "base": "develop",
-    "baseCommit": "4622a74",
+    "baseCommit": "1f9230f",
     "committed": true,
-    "note": "Phase 1 of CONTEXT-HANDOFF with the audit. fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
+    "note": "Session 21 merge record plus phase 2 of CONTEXT-HANDOFF (session 22). fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
     "uncommitted": []
   },
   "currentTask": {
     "id": "CONTEXT-HANDOFF",
-    "title": "Reduce context use and make the session handoff reliable",
+    "title": "Context and handoff, phase 2: validators compare the record with git",
     "findings": [
       "C-01",
       "C-02",
@@ -31,18 +31,92 @@
       "C-08",
       "C-09"
     ],
-    "status": "phase 1 changed, waiting for independent QA (session 21)",
-    "plan": "Phase 1, text only, on chore/context-handoff with the audit. Files: .claude/skills/handover/SKILL.md, .claude/skills/handover/template.md, .claude/skills/merge-pr/SKILL.md, .claude/skills/verify/SKILL.md, AGENTS.md, docs/modernization/HANDOFF.md section 1, docs/modernization/handoff/NEXT_SESSION_GOAL.md, docs/harness/HANDOVER_TRIGGER_PROPOSAL.md (second copy of the table, missing from the audit's file list), docs/harness/CONTEXT_HANDOFF_AUDIT.md (corrections found in session 21), docs/harness/README.md (one pointer, QA correction 4), progress.json. No hook, script, setting or product code. Not included: readings at phase boundaries and the budget check (audit section 6), which section 8 puts in phase 4. Rollback: revert the pull request. Later phases: one pull request each; the owner applies script changes under .claude/ (phase 2)",
+    "status": "phase 2 implemented and applied by the owner (session 22); awaiting independent QA",
+    "plan": "Files: check_handover.py and new test_check_handover.py under .claude/skills/handover/scripts/ (staged in docs/harness/staged/, applied by the owner, staged copies then removed); handover SKILL.md and template.md; one-line pointers in merge-pr and verify skills only if needed; progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md. Design: currentTask.phase is not-started, in-progress or done; in-progress needs plan, acceptanceCriteria, nextStep and handoff. baseCommit must be a hex SHA that exists and is an ancestor of HEAD. The prompt GOAL must name nextTask.id (same rule as the Stop hook). context.session number equals the last handoffHistory number: PASS; exactly one higher (running session recorded a reading before its handover): WARN; anything else: FAIL. tokensUsed missing: FAIL, above 300000: WARN. Tests: scenarios S0, S1, S2, S3 (SHA), S4, S5, S6, S8 and the boundary cases in throwaway repositories. Rollback: revert the pull request",
     "acceptanceCriteria": [
-      "CH-1: the text meant for /goal holds only checkable results; the template and the current prompt keep it apart from the instructions",
-      "CH-2: the threshold table exists once, in the handover skill; every other current document keeps at most one line and a pointer",
-      "CH-3: template.md names 250K, 300K and 400K",
-      "CH-4: the testing rule of audit section 5.5 is in the verify skill only, with a pointer from AGENTS.md",
-      "CH-5: thresholds and guardrails are unchanged; no step of the HANDOFF.md checklist is lost",
-      "CH-6: Stop hook tests pass and check_handover.py passes on the new prompt"
+      "Audit section 8 row 2, scenarios of section 4.1: S1, S3 (SHA) and S4 fail, S2 warns, S0 passes",
+      "The checks of section 5.3 with corrections 2 and 3 of section 10: currentTask.phase has fixed values and nextStep exists; session numbers are compared; a reading recorded before the handover is a defined case",
+      "Phase 1 review, pass 2, correction 1: the DONE WHEN alternative in template.md also requires the last handoffHistory entry to be from this session",
+      "Phase 1 review, pass 2, correction 2: step 1 of the handover skill says that unverified work is recorded as such",
+      "D-38, audit section 6: the handover skill says to read context use at start, before each loop, before QA, after the merge and at handover, and to start a loop only if tokensUsed plus the expected loop cost (first value 110K) stays at or below 300K; other documents only point to it"
     ],
-    "evidence": [],
-    "selfCheck": "Pass 1 rejected on CH-5; corrections applied, waiting for pass 2"
+    "evidence": [
+      {
+        "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "21/21 (handover verification)"
+      },
+      {
+        "cmd": "test_check_handover.py in a scratch mirror of .claude, old checker",
+        "date": "2026-12-22",
+        "result": "fail",
+        "detail": "2/28, expected: the test fails before the change"
+      },
+      {
+        "cmd": "test_check_handover.py in a scratch mirror of .claude, staged checker",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "28/28"
+      },
+      {
+        "cmd": "cmp of the applied scripts with the staged copies",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "both identical; staged copies then removed"
+      },
+      {
+        "cmd": "python3 -I .claude/skills/handover/scripts/test_check_handover.py",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "28/28 on the applied copy"
+      },
+      {
+        "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; test_guard_bash.py",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "21/21; 307/307"
+      },
+      {
+        "cmd": "dotnet restore, build (Debug, sandbox variants)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "0 errors, 1 expected Six Labors license warning"
+      },
+      {
+        "cmd": "dotnet test (Debug), two complementary filters in parallel",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "375 passed / 16 skipped (66/3 characterization, 309/13 rest)"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable, both projects",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "19 tests passed; 0 vulnerabilities"
+      },
+      {
+        "cmd": "dotnet build --configuration Release",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no Six Labors key for agents (D-22); take it from CI"
+      }
+    ],
+    "selfCheck": [
+      "Audit section 8 row 2: met (S0, S1, S2, S3 SHA, S4 in test_check_handover.py, 28/28 on the applied copy)",
+      "Section 5.3 with corrections 2 and 3: met (phase values and nextStep, session numbers, reading before handover is a WARN)",
+      "DONE WHEN alternative names the session: met (template.md)",
+      "Step 1 records unverified work: met (SKILL.md)",
+      "D-38 readings and budget check: met (SKILL.md; template.md and merge-pr only point to it)"
+    ],
+    "phase": "in-progress",
+    "nextStep": "Independent QA of the branch head with the verifier subagent; then record the verdict in progress.json and open the pull request into develop"
   },
   "completed": [
     {
@@ -380,6 +454,17 @@
         "src/MessagingApp.Api/Services/ChannelService.cs",
         "src/MessagingApp.Api/Services/GroupService.cs",
         "tests/MessagingApp.Tests/ChannelBanTests.cs"
+      ]
+    },
+    {
+      "id": "CONTEXT-HANDOFF phase 1",
+      "date": "2026-12-22",
+      "summary": "PR 113 (1f9230f): context policy and handover checklist in one place, prompt template split, testing frequency rule",
+      "artifacts": [
+        ".claude/skills/handover/SKILL.md",
+        ".claude/skills/handover/template.md",
+        ".claude/skills/verify/SKILL.md",
+        "docs/harness/CONTEXT_HANDOFF_AUDIT.md"
       ]
     }
   ],
@@ -3258,6 +3343,18 @@
           "date": "2026-12-22",
           "result": "not-run",
           "detail": "no license key for agents; taken from CI"
+        },
+        {
+          "cmd": "CI on PR 113 head 9f04b12 (run 51085800964)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "backend (Release), frontend, E2E, report gates all green"
+        },
+        {
+          "cmd": "merge-pr PR 113",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "Merged PR #113 into develop (merge commit 1f9230f766753ab390bd4c2b4ccb93d885d1a0fd); branch chore/context-handoff deleted on origin and locally; context.tokensUsed 200006"
         }
       ],
       "independentQA": [
@@ -3284,6 +3381,91 @@
           "scope": "none",
           "corrections": "3 non-blocking: 1 DONE WHEN alternative must name the session (prompt in the merge record, template in phase 2); 2 skill step 1 must say that unverified work is recorded as such (phase 2); 3 merge record fills in START",
           "notVerifiedByQA": "transcript figures in audit section 10, /goal behaviour, Release build, 16 skipped tests, CI, the later merge record"
+        }
+      ]
+    },
+    "session22": {
+      "date": "2026-12-22",
+      "contextHandoffPhase2": [
+        {
+          "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "21/21 (handover verification)"
+        },
+        {
+          "cmd": "test_check_handover.py in a scratch mirror of .claude, old checker",
+          "date": "2026-12-22",
+          "result": "fail",
+          "detail": "2/28, expected: the test fails before the change"
+        },
+        {
+          "cmd": "test_check_handover.py in a scratch mirror of .claude, staged checker",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "28/28"
+        },
+        {
+          "cmd": "cmp of the applied scripts with the staged copies",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "both identical; staged copies then removed"
+        },
+        {
+          "cmd": "python3 -I .claude/skills/handover/scripts/test_check_handover.py",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "28/28 on the applied copy"
+        },
+        {
+          "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; test_guard_bash.py",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "21/21; 307/307"
+        },
+        {
+          "cmd": "dotnet restore, build (Debug, sandbox variants)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 expected Six Labors license warning"
+        },
+        {
+          "cmd": "dotnet test (Debug), two complementary filters in parallel",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "375 passed / 16 skipped (66/3 characterization, 309/13 rest)"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "19 tests passed; 0 vulnerabilities"
+        },
+        {
+          "cmd": "dotnet build --configuration Release",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no Six Labors key for agents (D-22); take it from CI"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "CONTEXT-HANDOFF phase 2",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 22",
+          "headSha": "1a5b74adaba0237395820a3d3557fd5ba14cfca9",
+          "result": "accept",
+          "reRun": "test_check_handover.py 28/28 (2/28 against the old checker); Stop hook tests 21/21; guard tests 307/307; check_handover.py no FAIL; four mutants each caught; about 40 own record variants; base, nextTask and context checks replayed over 60 progress.json commits: no false FAIL",
+          "criteria": "all five verified",
+          "scope": "none",
+          "corrections": "5 non-blocking, moved to phase 3: 1 say in the skill what to do when a session died without a handover (append 'session <N> (no handover)'); 2 list the checker limits in docs/harness/README.md section 8 (phase is self-declared, field content not judged, test results not proved); 3 normalise CRLF before the GOAL check, with a test; 4 branch.uncommitted null gives a traceback instead of a FAIL line (older code); 5 name the form 'session <N>' in the message or ignore case. 3 to 5 change the script or its test, which the owner applies",
+          "notVerifiedByQA": "backend and web checks (no product code changed; author's results, CI confirms), Release build, that the owner applied the scripts, get_usage readings"
         }
       ]
     }
@@ -3508,6 +3690,12 @@
       "summary": "Audit phases 1 to 3 approved in order; phase 4 after measuring; one task loop per session; owner applies hooks and scripts; realtime counts as risky; Brevo, Cloudflare and GitLab connectors not needed",
       "status": "decided by the owner 2026-12-22 (session 20)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-38",
+      "summary": "CONTEXT-HANDOFF phase 2 also adds two text rules to the skills: context readings at phase boundaries and a budget check before a loop; the phase 4 hook stays undecided",
+      "status": "decided by the owner 2026-12-22 (session 21)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -3690,10 +3878,10 @@
   "nextTask": {
     "id": "CONTEXT-HANDOFF",
     "title": "Context and handoff, phase 2: validators compare the record with git",
-    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.3, 8 (row 2) and 10",
+    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.3, 6, 8 (row 2) and 10",
     "precondition": "Phase 1 pull request merged. Then phase 3, then T3.6"
   },
-  "handoff": "Session 21 checked the audit (corrections in its section 10) and did phase 1 of CONTEXT-HANDOFF: policy and checklist only in the handover skill, prompt template split, testing frequency rule in the verify skill. Next: phase 2 (validators), which the owner applies.",
+  "handoff": "Session 21 checked the audit (corrections in its section 10) and merged phase 1 of CONTEXT-HANDOFF (PR 113, 1f9230f): policy and checklist only in the handover skill, prompt template split, testing frequency rule in the verify skill. Next: phase 2 (validators), which the owner applies. The owner added the two text rules of audit section 6 to phase 2 (D-38).",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3821,7 +4009,7 @@
     {
       "id": "CONTEXT-HANDOFF",
       "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
-      "status": "open"
+      "status": "in progress: phase 1 done (PR 113); phases 2 and 3 open; phase 4 undecided"
     }
   ],
   "handoffHistory": [
@@ -3934,12 +4122,17 @@
       "date": "2026-12-22",
       "from": "session 20",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 21",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 166522,
+    "tokensUsed": 150527,
     "date": "2026-12-22",
-    "session": "session 21",
-    "note": "get_usage before QA; 100281 after reading the audit, 138610 when planning started, 146564 at the first policy edit"
+    "session": "session 22",
+    "note": "get_usage before QA; 88858 at session start, 137294 after the skill text edits"
   }
 }

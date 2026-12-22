@@ -392,7 +392,7 @@ Three points change an approved phase:
    task is in progress. Phase 2 must first define `currentTask.phase` with fixed values, and `nextStep`.
 
 Also, the readings at phase boundaries and the budget check (section 6) are plain text but are listed in
-phase 4, so phases 1 to 3 alone do not fix C-01.
+phase 4, so phases 1 to 3 alone do not fix C-01. The owner moved both into phase 2 (D-38).
 
 First measurement of selective reading (session 21): first request 84.8K, 138.6K when planning started,
 about 146K at the first policy edit. The median in 3.2 was about 183K.
