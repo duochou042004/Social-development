@@ -359,6 +359,18 @@
           "scope": "none outside the plan; README update missing",
           "corrections": "6, all applied: own limit for joins, test for the tempId limit of SendMessage, README, residual in D-41 with backlog HUB-ERRORS-IN-WEB, two wording fixes",
           "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state"
+        },
+        {
+          "task": "T3.6 part (b)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 2",
+          "headSha": "361ee76d0954f81d4672f5f39fe32c53363cda0e",
+          "result": "accept",
+          "reRun": "build 0 errors; 453 passed / 17 skipped; two mutations in copies (tempId limit, join limit), both caught",
+          "criteria": "all verified, except sharing over nodes (needs Redis): the Redis counter tests run in the CI backend job",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state; web checks and audits not repeated (unchanged since pass 1). D-41 is not yet confirmed by the owner"
         }
       ],
       "merge": [
