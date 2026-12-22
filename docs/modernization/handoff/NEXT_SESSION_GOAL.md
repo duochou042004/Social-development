@@ -8,7 +8,7 @@ START
 
 GOAL
 1. T3.6 part (d): remove POST /api/auth/verify-otp (F-26; owner decision D-40 in docs/modernization/RISK_DECISION_LOG.md). Plan and acceptance criteria are in progress.json currentTask; they include one follow-up of the part (a) review: invalidate the OTP when the email sender throws.
-2. Then, one part per loop: (b) hub rate-limit filter and hub input validation (F-13), (c) Redis-backed limits replacing AspNetCoreRateLimit (F-19). Write the plan of a part in currentTask before its first change. IAttemptCounter in src/MessagingApp.Api/Services/AttemptCounter.cs is there for reuse.
+2. Then, one part per loop: (b) hub rate-limit filter and hub input validation (F-13), (c) Redis-backed limits replacing AspNetCoreRateLimit (F-19). Write the plan of a part in currentTask before its first change. Reuse the IAttemptCounter service of part (a).
 3. Each part: failing test first, change, verify skill, independent QA, PR into develop, merge-pr. These are authentication and realtime changes: keep the full checks.
 4. Start another part only if the budget check allows it; otherwise hand over.
 
