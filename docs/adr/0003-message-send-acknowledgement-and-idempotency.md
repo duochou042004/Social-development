@@ -30,3 +30,9 @@ messages (F-07, R-03).
   duplicate `(SenderId, TempId)` must be detected first (dry-run query in the runbook).
 - Side effects after insert (unread, push) become idempotent consumers (outbox, roadmap Phase 3).
 - Fault-injection tests are required before acceptance.
+
+## Implementation notes (T3.5, 2026-12-22)
+
+- Messages without a key are stored with `tempId: null`, so "where `TempId` exists" would match
+  them all and allow one such message per sender. The partial filter must be
+  `{ tempId: { $type: "string" } }`; the server stores a blank key as null.

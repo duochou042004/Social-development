@@ -245,6 +245,15 @@ after deployment can announce up to 500 old messages as just viewed.
 - **New detail**: `offlineQueueService.queueTextMessage(conversationId, content, replyToMessageId)`
   drops `mentions` for queued messages.
 
+**Status (2026-12-22)**: server part fixed in T3.5 (first PR): `SendMessage` and
+`SendMediaMessage` return a `SendAck` once the message is stored, a retry with the same `TempId`
+returns the stored message without notifying recipients again, and a failure after the insert no
+longer reports the send as failed. Open: the unique index of ADR-0003 (owner decision; until then
+two attempts running at the same moment can both be stored) and the client part. Residual: if the
+API or SQL Server fails between the insert and the fan-out, a retry does not repeat the fan-out; recipients get
+the message from the pending redelivery on their next connect, without an unread count or push
+(outbox, ADR-0003 consequences).
+
 **Fix**: as R-03 / S3 and [ADR-0003](../adr/0003-message-send-acknowledgement-and-idempotency.md).
 
 ### F-08 Single-connection, process-local presence (R-04, re-confirmed)
