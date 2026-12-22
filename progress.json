@@ -3272,6 +3272,18 @@
           "scope": "none",
           "corrections": "1 blocking (restore the rule), 7 non-blocking; all applied, 8 as a note for phase 2 in audit section 10",
           "notVerifiedByQA": "transcript figures in audit section 10, /goal behaviour, Release build, 16 skipped tests, CI, external links"
+        },
+        {
+          "task": "CONTEXT-HANDOFF phase 1",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "65e6a7752c5410553dbbd1d88b465bb4a23d6bba",
+          "result": "accept",
+          "reRun": "Stop hook tests 21/21; check_handover.py all PASS; full diff 70fb5d5..65e6a77 read; build and tests not repeated (text only)",
+          "criteria": "CH-1 to CH-6 verified",
+          "scope": "none",
+          "corrections": "3 non-blocking: 1 DONE WHEN alternative must name the session (prompt in the merge record, template in phase 2); 2 skill step 1 must say that unverified work is recorded as such (phase 2); 3 merge record fills in START",
+          "notVerifiedByQA": "transcript figures in audit section 10, /goal behaviour, Release build, 16 skipped tests, CI, the later merge record"
         }
       ]
     }
