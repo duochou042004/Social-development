@@ -215,7 +215,7 @@ Handover checklist:
   would cross 250K, so the session handed over (D-21).
 - Session 20, continued: the owner asked for an audit of context use and handoff
   (`docs/harness/CONTEXT_HANDOFF_AUDIT.md`, proposal, no implementation changed) and put this work before
-  T3.6 (D-36). The roadmap is not approved yet. Context 288K. Next: CONTEXT-HANDOFF, then T3.6. Branch
+  T3.6 (D-36). Phases 1 to 3 are approved (D-37). Context about 293K. Next: CONTEXT-HANDOFF, then T3.6. Branch
   `fix/t3-6-rate-limits` holds only the first session 20 handover record, which is also on
   `chore/context-handoff`; branch T3.6 from `develop` again.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,

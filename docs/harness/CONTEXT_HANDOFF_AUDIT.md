@@ -1,7 +1,8 @@
 # Audit: context management and safe handoff
 
-> Date: 2026-12-22 (session 20, after the PR 112 handover). Status: **proposal, waiting for owner
-> review**. Nothing in the implementation, hooks, skills, settings or policy was changed.
+> Date: 2026-12-22 (session 20, after the PR 112 handover). Status: **phases 1 to 3 approved by the
+> owner (D-37), not implemented yet**; phase 4 is decided after phases 1 to 3 are measured. The audit itself
+> changed no implementation, hook, skill, setting or policy.
 > Claude Code 2.1.354, Claude desktop app, 1M context window.
 
 Evidence labels: **[M]** measured in this audit; **[E]** estimate; **[D]** official documentation,
@@ -297,8 +298,8 @@ Requested by the owner on 2026-12-22, for phase 1:
 - While working, the author runs only the tests for what changed.
 - Before review, the author runs the full verification minimum once. After corrections, run again only
   what the corrections affect.
-- Risky changes (authentication and authorization, data, migrations, dependencies, CI) keep the full
-  checks, as often as needed.
+- Risky changes (authentication and authorization, data, migrations, dependencies, CI, realtime
+  delivery) keep the full checks, as often as needed.
 - Unchanged: the independent review, CI on every push, a failing test before a fix, and the check that
   the next session re-runs.
 
@@ -368,7 +369,7 @@ Not verified:
 - Whether reading selected keys of `progress.json` lowers orientation cost. Session 21 will show it.
 - Seven sessions on one project are a small sample.
 
-Owner decisions:
+Owner decisions (all answered on 2026-12-22, D-37):
 
 1. Approve the roadmap, all of it or by phase.
 2. Phases 2 and 4 change scripts and a hook: may the agent write them for review, or does the owner apply them?

@@ -31,10 +31,10 @@
       "C-08",
       "C-09"
     ],
-    "status": "audit written; waiting for the owner's approval of the roadmap",
-    "plan": "First settle the open questions of audit section 9 with the owner; then one pull request per approved phase, starting with phase 1",
+    "status": "design approved (D-37); phase 1 not started",
+    "plan": "One pull request per approved phase, phase 1 first; the owner applies script changes under .claude/ (phase 2)",
     "acceptanceCriteria": [
-      "Per phase, in audit section 8; copy the approved ones here before starting"
+      "Phase 1: see audit section 8, row 1; copy here with the plan before starting"
     ],
     "evidence": [],
     "selfCheck": "Audit figures were checked against transcripts, git history and a scratch clone; not reviewed by an independent verifier"
@@ -3424,6 +3424,12 @@
       "summary": "Context and handoff work before T3.6; the roadmap itself is not approved yet",
       "status": "decided by the owner 2026-12-22 (session 20)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-37",
+      "summary": "Audit phases 1 to 3 approved in order; phase 4 after measuring; one task loop per session; owner applies hooks and scripts; realtime counts as risky; Brevo, Cloudflare and GitLab connectors not needed",
+      "status": "decided by the owner 2026-12-22 (session 20)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -3607,9 +3613,9 @@
     "id": "CONTEXT-HANDOFF",
     "title": "Reduce context use and make the session handoff reliable",
     "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5 to 9",
-    "precondition": "Owner answers the decisions in section 9 before any implementation. Afterwards T3.6"
+    "precondition": "Design settled (D-37): phases 1 to 3 approved, in order; phase 4 later. Afterwards T3.6"
   },
-  "handoff": "Session 20 fixed F-35 (PR 112, 4622a74) and audited context use and handoff at the owner's request (docs/harness/CONTEXT_HANDOFF_AUDIT.md). The owner put this work before T3.6 (D-36) but has not approved the roadmap. Next: settle the design with the owner, then phase 1.",
+  "handoff": "Session 20 fixed F-35 (PR 112, 4622a74) and audited context use and handoff (docs/harness/CONTEXT_HANDOFF_AUDIT.md). The owner put this work before T3.6 (D-36) and approved phases 1 to 3 (D-37). Next: phase 1.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3736,7 +3742,7 @@
     },
     {
       "id": "CONTEXT-HANDOFF",
-      "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). The owner approves the phases first",
+      "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
       "status": "open"
     }
   ],
