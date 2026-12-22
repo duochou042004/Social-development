@@ -136,28 +136,59 @@ public class ChatHub : Hub
         }
     }
 
-    public async Task SendMessage(SendMessageRequest request)
+    // The result is the sender's acknowledgement (ADR-0003): Sent only once the message is stored,
+    // Failed when that is not known; a retry with the same TempId is always safe. MessageError is
+    // also sent for clients that ignore the result.
+    public async Task<SendAck> SendMessage(SendMessageRequest request)
     {
         var userId = GetUserId();
         if (!userId.HasValue)
         {
             _logger.LogWarning("SendMessage called by unauthorized user");
-            return;
+            return FailedAck(request, SendAckErrors.Unauthenticated);
         }
 
+        ConversationDto? conversation;
+        MessageDto message;
         try
         {
-            var conversation = await _conversationService.GetConversationByIdAsync(
+            conversation = await _conversationService.GetConversationByIdAsync(
                 request.ConversationId, userId.Value);
 
             if (conversation == null)
             {
                 _logger.LogWarning("Conversation not found: {ConversationId}", request.ConversationId);
-                return;
+                await Clients.Caller.SendAsync("MessageError", "Failed to send message");
+                return FailedAck(request, SendAckErrors.NotFound);
             }
 
             // Create message only after authorization has been confirmed.
-            var message = await _messageService.CreateMessageAsync(userId.Value, request);
+            message = await _messageService.CreateMessageAsync(userId.Value, request);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending message");
+            await Clients.Caller.SendAsync("MessageError", "Failed to send message");
+            return FailedAck(request, ex switch
+            {
+                UnauthorizedAccessException => SendAckErrors.Forbidden,
+                // FormatException: a reply target that is not a message ID.
+                ArgumentException or FormatException => SendAckErrors.InvalidRequest,
+                _ => SendAckErrors.ServerError,
+            });
+        }
+
+        var ack = new SendAck(request.TempId, message.Id, SendAck.Sent, message.CreatedAt, null);
+
+        // The message is stored: a failure from here on must not make the sender send it again.
+        try
+        {
+            if (message.IsRetry)
+            {
+                _logger.LogInformation("Retried send of message {MessageId}", message.Id);
+                await Clients.Caller.SendAsync("MessageSent", message);
+                return ack;
+            }
 
             if (conversation.Type is "Group" or "Channel")
             {
@@ -270,10 +301,14 @@ public class ChatHub : Hub
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error sending message");
-            await Clients.Caller.SendAsync("MessageError", "Failed to send message");
+            _logger.LogError(ex, "Message {MessageId} is stored, but telling its recipients failed", message.Id);
         }
+
+        return ack;
     }
+
+    private static SendAck FailedAck(SendMessageRequest request, string error)
+        => new(request.TempId, null, SendAck.Failed, null, error);
 
     public async Task JoinGroup(Guid groupId)
     {
@@ -328,31 +363,18 @@ public class ChatHub : Hub
     }
 
     // Phase 2: Send media message
-    public async Task SendMediaMessage(Guid conversationId, string mediaUrl, string type, string? thumbnailUrl, MessageMetadataDto? metadata, string? replyToMessageId, string? tempId)
+    public async Task<SendAck> SendMediaMessage(Guid conversationId, string mediaUrl, string type, string? thumbnailUrl, MessageMetadataDto? metadata, string? replyToMessageId, string? tempId)
     {
-        var userId = GetUserId();
-        if (!userId.HasValue) return;
-
-        try
+        return await SendMessage(new SendMessageRequest
         {
-            var request = new SendMessageRequest
-            {
-                ConversationId = conversationId,
-                Type = type,
-                MediaUrl = mediaUrl,
-                ThumbnailUrl = thumbnailUrl,
-                Metadata = metadata,
-                ReplyToMessageId = replyToMessageId,
-                TempId = tempId
-            };
-
-            await SendMessage(request);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error sending media message");
-            await Clients.Caller.SendAsync("MessageError", "Failed to send media message");
-        }
+            ConversationId = conversationId,
+            Type = type,
+            MediaUrl = mediaUrl,
+            ThumbnailUrl = thumbnailUrl,
+            Metadata = metadata,
+            ReplyToMessageId = replyToMessageId,
+            TempId = tempId
+        });
     }
 
     // Phase 2: Edit message

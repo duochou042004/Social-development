@@ -20,6 +20,7 @@ public class SendMessageRequest
     // Set only by the server's forward commands; never bound from client JSON (F-04).
     [JsonIgnore]
     public bool IsForwarded { get; set; } = false;
+    // Client message ID: a retry with the same value returns the stored message (ADR-0003).
     public string? TempId { get; set; }
     public List<Guid> Mentions { get; set; } = new();
 }
@@ -45,6 +46,23 @@ public class MessageReactionDto
     public string? UserAvatarUrl { get; set; }
     public string Emoji { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+}
+
+// Result of the hub send methods. Sent means stored; Failed means not known to be stored (ADR-0003).
+public sealed record SendAck(string? ClientMessageId, string? MessageId, string Status, DateTime? CreatedAt, string? Error)
+{
+    public const string Sent = "sent";
+    public const string Failed = "failed";
+}
+
+// Stable codes clients may branch on. Only ServerError is worth an automatic retry.
+public static class SendAckErrors
+{
+    public const string Unauthenticated = "unauthenticated";
+    public const string NotFound = "not_found";
+    public const string Forbidden = "forbidden";
+    public const string InvalidRequest = "invalid_request";
+    public const string ServerError = "server_error";
 }
 
 public class MessageDto
@@ -79,6 +97,9 @@ public class MessageDto
     public DateTime? ScheduledAt { get; set; }
     public bool IsScheduled { get; set; }
     public DateTime? ReadAt { get; set; }
+    // True when a retried send found its message already stored; recipients were told by the first attempt.
+    [JsonIgnore]
+    public bool IsRetry { get; set; }
 }
 
 public class UpdateMessageStatusRequest

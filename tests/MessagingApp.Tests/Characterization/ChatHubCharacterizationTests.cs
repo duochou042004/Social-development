@@ -497,7 +497,7 @@ public class ChatHubCharacterizationTests
         Assert.Empty(_clients.Sends);
     }
 
-    [Fact(Skip = "F-07: SendMessage returns silently when the conversation is not found (T3.5, ADR-0003)")]
+    [Fact]
     public async Task SendMessage_UnknownConversation_ReportsAnErrorToTheCaller()
     {
         await Hub().SendMessage(new SendMessageRequest { ConversationId = Guid.NewGuid(), Content = "lost" });

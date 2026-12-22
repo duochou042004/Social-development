@@ -1,3 +1,5 @@
+using System.Net;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using MessagingApp.Api.Data;
@@ -6,6 +8,9 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver;
+using MongoDB.Driver.Core.Clusters;
+using MongoDB.Driver.Core.Connections;
+using MongoDB.Driver.Core.Servers;
 using Moq;
 
 namespace MessagingApp.Tests.Characterization;
@@ -17,8 +22,8 @@ namespace MessagingApp.Tests.Characterization;
 // uses are supported; anything else throws NotSupportedException so a silent
 // mismatch with MongoDB semantics cannot hide behind a passing test.
 //
-// Limits (documented, not hidden): no indexes, no unique constraints, no
-// transactions, no projection. $addToSet and $inc on
+// Limits (documented, not hidden): no indexes, no unique constraints except _id and the
+// opt-in UniqueClientMessageId, no transactions, no projection. $addToSet and $inc on
 // a field holding an explicit BSON null succeed here but fail in MongoDB (not
 // reachable today: the list fields are [BsonIgnoreIfNull], ViewCount is an int).
 // Sort ties keep insertion order here; MongoDB does not guarantee that. Provider-real
@@ -58,6 +63,12 @@ internal sealed class InMemoryMessageStore
                 It.IsAny<CancellationToken>()))
             .Returns((Message message, InsertOneOptions? _, CancellationToken _) =>
             {
+                if (FailNextInsert is { } failure)
+                {
+                    FailNextInsert = null;
+                    return Task.FromException(failure);
+                }
+
                 Insert(message);
                 return Task.CompletedTask;
             });
@@ -100,6 +111,12 @@ internal sealed class InMemoryMessageStore
     // Runs once, after the next find has read its documents but before the find
     // returns them. Used to interleave a second writer deterministically (F-15).
     public Func<Task>? OnNextFindRead { get; set; }
+
+    // Behaves like a unique partial index on (senderId, tempId) where tempId is a string (ADR-0003).
+    public bool UniqueClientMessageId { get; set; }
+
+    // Thrown by the next insert, before anything is stored.
+    public Exception? FailNextInsert { get; set; }
 
     public int Count
     {
@@ -144,8 +161,27 @@ internal sealed class InMemoryMessageStore
                 throw new InvalidOperationException($"Duplicate _id {message.Id}");
             }
 
+            if (UniqueClientMessageId && document["tempId"].IsString
+                && _documents.Any(d => d["senderId"] == document["senderId"] && d["tempId"] == document["tempId"]))
+            {
+                throw DuplicateKey();
+            }
+
             _documents.Add(document);
         }
+    }
+
+    // The driver has no public constructor for WriteError.
+    private static MongoWriteException DuplicateKey()
+    {
+        var error = (WriteError)Activator.CreateInstance(
+            typeof(WriteError),
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            binder: null,
+            args: [ServerErrorCategory.DuplicateKey, 11000, "E11000 duplicate key error", null],
+            culture: null)!;
+        var connection = new ConnectionId(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017)));
+        return new MongoWriteException(connection, error, writeConcernError: null, innerException: null);
     }
 
     private async Task<IAsyncCursor<Message>> FindAsync(
