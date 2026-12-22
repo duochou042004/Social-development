@@ -2745,6 +2745,18 @@
           "scope": "none",
           "corrections": "6 non-blocking, documentation and residuals (applied, re-checked in pass 2)",
           "notVerifiedByQA": "real MongoDB and SQL Server; web changes in a browser; Release build; two-node Redis tests and E2E; GitHub facts"
+        },
+        {
+          "task": "T3.4",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "a75660edfaf61acd0279beea17a866f64a53cb73",
+          "result": "accept",
+          "reRun": "diff 76840f9..a75660e: documentation and records only; check_handover 5 PASS; gitleaks clean",
+          "criteria": "all 6 verified; the six corrections are stated accurately",
+          "scope": "none",
+          "corrections": "1 optional wording ('normally sent once' in the read state contract; not applied, goes into the merge record)",
+          "notVerifiedByQA": "real MongoDB and SQL Server; web changes in a browser; Release build; two-node Redis tests and E2E; GitHub facts"
         }
       ],
       "unbanTask": [
