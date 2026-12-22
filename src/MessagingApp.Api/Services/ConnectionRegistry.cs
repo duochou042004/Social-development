@@ -6,17 +6,16 @@ namespace MessagingApp.Api.Services;
 // Presence: the set of open SignalR connections per user (F-08, ADR-0004). Routing
 // goes through Clients.User, so this only answers "is the user online". A user stays
 // online until the last of their connections disconnects. Registered as a singleton;
-// safe for concurrent access.
-// shortcut: process-local, so each API node sees only its own connections; T3.2b moves
-// the set to Redis with a heartbeat TTL for multi-node presence.
+// safe for concurrent access. RedisConnectionRegistry shares presence between API nodes
+// when Redis is configured; ConnectionRegistry is the single-node default.
 public interface IConnectionRegistry
 {
-    void AddConnection(Guid userId, string connectionId);
+    Task AddConnectionAsync(Guid userId, string connectionId);
 
     // Removes only this connection; returns false when it was not registered.
-    bool RemoveConnection(Guid userId, string connectionId);
+    Task<bool> RemoveConnectionAsync(Guid userId, string connectionId);
 
-    bool IsOnline(Guid userId);
+    Task<bool> IsOnlineAsync(Guid userId);
 }
 
 public class ConnectionRegistry : IConnectionRegistry
@@ -62,6 +61,34 @@ public class ConnectionRegistry : IConnectionRegistry
             return _connections.ContainsKey(userId);
         }
     }
+
+    public bool Contains(Guid userId, string connectionId)
+    {
+        lock (_lock)
+        {
+            return _connections.TryGetValue(userId, out var set) && set.Contains(connectionId);
+        }
+    }
+
+    public Dictionary<Guid, string[]> Snapshot()
+    {
+        lock (_lock)
+        {
+            return _connections.ToDictionary(user => user.Key, user => user.Value.ToArray());
+        }
+    }
+
+    Task IConnectionRegistry.AddConnectionAsync(Guid userId, string connectionId)
+    {
+        AddConnection(userId, connectionId);
+        return Task.CompletedTask;
+    }
+
+    Task<bool> IConnectionRegistry.RemoveConnectionAsync(Guid userId, string connectionId)
+        => Task.FromResult(RemoveConnection(userId, connectionId));
+
+    Task<bool> IConnectionRegistry.IsOnlineAsync(Guid userId)
+        => Task.FromResult(IsOnline(userId));
 }
 
 // SignalR user id for Clients.User: the NameIdentifier claim (the user's Guid), written

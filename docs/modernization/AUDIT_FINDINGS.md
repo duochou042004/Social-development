@@ -225,8 +225,12 @@ connection ID (ChatHub line 114). Direct sends, typing, read events and push sup
 
 **Status (2026-12-19)**: single-node part fixed in T3.2: `ConnectionRegistry` keeps a set of
 connections per user and a disconnect removes only its own connection ID; user-targeted events
-go through `Clients.User` with `NameIdentifierUserIdProvider`. Presence is still process-local,
-so multi-node presence and push suppression remain open until T3.2b (Redis set with heartbeat TTL).
+go through `Clients.User` with `NameIdentifierUserIdProvider`.
+
+**Status (2026-12-22)**: multi-node part fixed in T3.2b: with Redis configured,
+`RedisConnectionRegistry` keeps connection IDs per user with a 90-second TTL renewed every 30
+seconds, so all nodes give the same presence and push decision and connections of a crashed node
+expire. Two-node tests run against Redis in the CI backend job.
 
 ### F-09 PII exposure and email enumeration (R-05, sharpened)
 

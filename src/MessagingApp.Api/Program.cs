@@ -222,7 +222,6 @@ builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IStickerService, StickerService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
-builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
 builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, NameIdentifierUserIdProvider>();
 builder.Services.AddSingleton<
     IPushNotificationService,
@@ -260,11 +259,17 @@ if (!string.IsNullOrWhiteSpace(redisConnectionString))
         options.InstanceName = "messaging-otp:";
     });
 
-    // Shared multiplexer for the Redis readiness check. AbortOnConnectFail=false so
+    // Shared multiplexer for presence and the readiness check. AbortOnConnectFail=false so
     // a momentarily unavailable Redis does not block API startup.
     var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
     redisOptions.AbortOnConnectFail = false;
     builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(redisOptions));
+
+    // Presence shared by all API nodes; the same instance runs the heartbeat.
+    builder.Services.AddSingleton<RedisConnectionRegistry>();
+    builder.Services.AddSingleton<IConnectionRegistry>(sp => sp.GetRequiredService<RedisConnectionRegistry>());
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<RedisConnectionRegistry>());
+
     builder.Services.AddHealthChecks()
         .AddTypeActivatedCheck<RedisHealthCheck>("redis",
             failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
@@ -273,6 +278,7 @@ if (!string.IsNullOrWhiteSpace(redisConnectionString))
 else
 {
     builder.Services.AddDistributedMemoryCache();
+    builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
 }
 
 // Configure Rate Limiting

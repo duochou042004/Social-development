@@ -12,7 +12,7 @@
 | Session refresh / logout | Phase 1 | `refresh-token`, `logout`, HttpOnly cookie | `services/api.ts` interceptor, `authToken.ts` | Integration + E2E | Working; see F-10, F-11 |
 | Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Limited | Working; PII exposure F-09 |
 | One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
-| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-07, F-08 |
+| Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 |
 | Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Privacy bug F-06 |
 | Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 |
 | Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | None direct | Inconsistent, F-14 |
@@ -96,7 +96,7 @@ Delivery semantics today (facts, not intent):
 | --- | --- | --- |
 | SQL Server (EF Core, 11 migrations) | Users, Conversations, UserConversations (unread, archive), Groups, UserGroups, GroupSettings, GroupInviteLinks, Channels, UserChannels, PinnedMessages, RefreshTokens, StickerPacks/Stickers/UserStickerPacks, MediaAssets, WebPushSubscriptions | Unique email (filtered), unique non-empty phone, one membership row per user/group/channel/conversation, unique invite token, unique storage key, unique push endpoint hash |
 | MongoDB `messages` | Message documents (content, type, media, reply, reactions, mentions, flags, `DeliveredTo`, `ViewedBy`, `DeletedForUsers`, scheduling) | GUIDs stored with `GuidRepresentation.Standard`; indexes created at startup in `MongoDbContext.CreateIndexesAsync` (differs from `scripts/mongo-init.js`) |
-| Redis (optional) | OTP codes (5 min), SignalR backplane | Single-instance fallback when absent |
+| Redis (optional) | OTP codes (5 min), SignalR backplane, presence sets (90 s TTL, T3.2b) | Single-instance fallback when absent |
 | Object storage (filesystem/S3) | Media objects under user/asset keys; legacy `/media/...` files | Stable `/api/media/assets/{uuid}` URLs are embedded in stored messages: any change to URL format is a data migration |
 
 Cross-store consistency boundaries are tabulated in `docs/ARCHITECTURE.md`.
@@ -107,7 +107,7 @@ Cross-store consistency boundaries are tabulated in `docs/ARCHITECTURE.md`.
 | --- | --- | --- |
 | README: ".NET SDK 8 or newer" | Test project needs the .NET 10 SDK; .NET 8 is out of support | README updated in this change to state the real requirement |
 | README badges: ".NET 8.0" | True for API target, not for tests | Leave until migration; noted |
-| README: "scalable realtime delivery", "Redis SignalR backplane for horizontal realtime fan-out" | Group fan-out scales; direct sends, presence and push suppression are process-local (F-08) | Qualified in README in this change |
+| README: "scalable realtime delivery", "Redis SignalR backplane for horizontal realtime fan-out" | Group fan-out scales; direct sends, presence and push suppression were process-local (F-08), fixed by T3.2 and T3.2b | README updated in T3.2b |
 | README hub method list | Omits `ForwardMessage`, `NotifyLogout`; event list omits several events | Section 3 above is authoritative |
 | README verification commands | Omit tests and type-check that CI runs | README updated to point at the verification runbook |
 | `.github/copilot-instructions.md`: Clean Architecture + CQRS, feature-based frontend, Testcontainers | Layered single project, file-type frontend folders, EF InMemory tests | Not an error in code; `docs/ARCHITECTURE.md` already records the deviation. [ADR-0001](../adr/0001-incremental-modernization-not-rewrite.md) records the decision to keep the pragmatic structure |
