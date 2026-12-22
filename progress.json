@@ -2993,6 +2993,18 @@
           "scope": "none",
           "corrections": "2 blocking (wait for the IndexedDB commit; show the banner without an open conversation), 7 notes; both corrections and N2 to N5 and N7 applied; N6 applied for reloads of the same conversation; N1 (overlapping connect calls, existed before, no production path) left",
           "notVerifiedByQA": "CI and GitHub facts, Playwright and rendered UI, real browser storage and SignalR, Release build, Redis tests"
+        },
+        {
+          "task": "T3.5 PR 2 (client)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "5f8ff1fde0dfd4a2ac61260370a74e6951305e2f",
+          "result": "accept",
+          "reRun": "web lint, tsc, 19 unit tests, build, audit clean; no backend diff, so the pass 1 result (369/13) was not repeated; own probes: commit abort, three tabs with server_error (5 sends, no loop), carriedOver with 150 older messages, nameid claim in a real token",
+          "criteria": "all client criteria verified by unit tests, code and probes; rendered UI not run by QA",
+          "scope": "none",
+          "corrections": "none blocking; notes N8 and N9 (a refused session of another user is retried by the hub and can be accepted once no token is held) go to the backlog in the merge record",
+          "notVerifiedByQA": "CI and GitHub facts, Playwright and rendered UI, real browser storage and SignalR, Release build, Redis tests, backend re-run in pass 2"
         }
       ],
       "handoverVerification": [
@@ -3003,7 +3015,14 @@
           "detail": "5 PASS; branch and clean tree as recorded (sandbox masks only); 369 passed / 13 skipped as recorded"
         }
       ],
-      "t35ClientTask": []
+      "t35ClientTask": [
+        {
+          "cmd": "gh run watch 51067204461 (5f8ff1f)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "Backend (Release), Frontend, E2E and Report gates green; Playwright 25 passed without retries, including the 5 send-queue specs"
+        }
+      ]
     }
   },
   "blockers": [
