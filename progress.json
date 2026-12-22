@@ -23,8 +23,8 @@
     "findings": [
       "F-26"
     ],
-    "phase": "not-started",
-    "status": "part (a) merged (PR 116); part (d) not started",
+    "phase": "in-progress",
+    "status": "part (d) implemented and verified locally at 81e3cd7; independent QA, CI and merge pending",
     "split": [
       "(a) done: PR 116",
       "(d) remove verify-otp (F-26, D-40), next",
@@ -38,9 +38,9 @@
       "A sender that throws leaves no usable code and keeps the cooldown (failing test first)",
       "No other route or contract changes"
     ],
-    "nextStep": "Write the failing 404 and throwing-sender tests in tests/MessagingApp.Tests/Integration/OtpAbuseIntegrationTests.cs",
+    "nextStep": "Independent QA of the branch, then open the pull request into develop (merge-pr); record the verdict in progress.json evidence.session25.independentQA",
     "evidence": [],
-    "selfCheck": "not started"
+    "selfCheck": "All four criteria checked by the author. RefreshTokenRequest was unused and is removed; Microsoft.AspNetCore.OpenApi was already gone (D-29). VerifyOtp_IsGone also proves the route no longer consumes the code"
   },
   "completed": [
     {
@@ -319,6 +319,64 @@
             "date": "2026-12-22",
             "result": "pass",
             "detail": "45 + 359 = 404 passed, 1 + 17 = 18 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
+          }
+        ]
+      }
+    },
+    "session25": {
+      "date": "2026-12-22",
+      "independentQA": [],
+      "merge": [],
+      "t36PartD": {
+        "plan": "Remove AuthController.VerifyOtp, VerifyOtpRequest, VerifyOtpRequestValidator and the verify-otp rule in appsettings.json. Tests: OtpAbuseIntegrationTests shares the budget over login and register only; AuthValidationContractTests drops its verify-otp case; add a test that the route answers 404. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS F-03 and F-26, ARCHITECTURE or README if they name it. Also from QA pass 2 of part (a): in SendOtp, invalidate the code when the sender throws. Check the other F-26 items (RefreshTokenRequest, Microsoft.AspNetCore.OpenApi) and remove them only if still unused. Rollback: revert the merge commit",
+        "acceptanceCriteria": [
+          "POST /api/auth/verify-otp answers 404 and no code, configuration or current document offers it",
+          "Login and register still share one attempt budget (tests)",
+          "A sender that throws leaves no usable code and keeps the cooldown (failing test first)",
+          "No other route or contract changes"
+        ],
+        "checks": [
+          {
+            "cmd": "check_handover.py; dotnet test (Debug)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "handover check at f1151a0: all PASS; 404 passed, 18 skipped, 0 failed; matches the session 24 record"
+          },
+          {
+            "cmd": "dotnet test, OtpAbuse and AuthValidationContract before the fix",
+            "date": "2026-12-22",
+            "result": "fail",
+            "detail": "expected: VerifyOtp_IsGone (200 instead of 404) and ThrowingSender (200 instead of 429) failed, 14 passed"
+          },
+          {
+            "cmd": "dotnet build (Debug, sandbox variant)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "0 errors; only the expected Six Labors license warning"
+          },
+          {
+            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "46 + 359 = 405 passed, 1 + 17 = 18 skipped, 0 failed (two new tests, one removed verify-otp case)"
+          },
+          {
+            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "no vulnerable packages"
+          },
+          {
+            "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "all exit 0; 19 tests; 0 vulnerabilities"
+          },
+          {
+            "cmd": "dotnet build Release; Redis tests; E2E",
+            "date": "2026-12-22",
+            "result": "not-run",
+            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
           }
         ]
       }
@@ -802,9 +860,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 266884,
+    "tokensUsed": 124339,
     "date": "2026-12-22",
-    "session": "session 24",
-    "note": "get_usage after the PR 116 merge; 141168 before the loop, 227388 before QA. Loop cost including two QA passes and the merge about 126K"
+    "session": "session 25",
+    "note": "get_usage at session start, after reading the record; the budget check for part (d) passed (124K + 110K)"
   }
 }
