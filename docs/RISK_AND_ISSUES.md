@@ -27,7 +27,7 @@ No confirmed Critical issue was found in the reviewed baseline. The High issues 
 | R-01 | High | Trust boundary | Clients can create fake system messages and arbitrary mention notifications |
 | R-02 | High | Privacy/correctness | Read-receipt privacy is bypassed; group unread/read state is globally modeled |
 | R-03 | High | Reliability | Offline/reconnect path can silently lose or duplicate messages |
-| R-04 | High | Realtime/scale | Presence supports one connection per user and is process-local |
+| R-04 | High | Realtime/scale | Presence supports one connection per user and is process-local (fixed: T3.2, T3.2b) |
 | R-05 | High | Privacy | User search/profile APIs disclose email and phone data broadly |
 | R-06 | High | Abuse prevention | OTP/login rate limiting is spoofable and per-instance |
 | R-07 | High | Session security | Refresh tokens are stored plaintext with no family/reuse handling or cleanup |
@@ -136,6 +136,9 @@ Acceptance:
 - The UI distinguishes pending, retrying, failed, and confirmed messages.
 
 ### R-04 — Connection registry breaks multi-tab/device and horizontal scale
+
+> Status 2026-12-22: fixed by T3.2 (set of connections per user, `Clients.User` routing) and T3.2b
+> (presence shared through Redis). The evidence below describes the code before those tasks.
 
 Evidence:
 

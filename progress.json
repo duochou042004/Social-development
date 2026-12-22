@@ -24,7 +24,7 @@
       "F-08"
     ],
     "status": "in review",
-    "plan": "Spec: ROADMAP T3.2b, DEVELOPMENT_PLAN S4 criteria 3-4, ADR-0004 points 2-4, D-31. (1) IConnectionRegistry becomes async (AddConnectionAsync, RemoveConnectionAsync, IsOnlineAsync) because presence is checked per participant inside hub loops and a blocking Redis call there would hold thread-pool threads; the in-memory ConnectionRegistry keeps its sync methods and stays the default without Redis; the 16 IsOnline call sites, 1 add and 2 removes only gain await. (2) New RedisConnectionRegistry (IConnectionRegistry + BackgroundService): one sorted set per user, connection ID scored by expiry on the Redis clock (Lua TIME), TTL 90 s, heartbeat 30 s renews this node's connections, each write drops expired members and renews the key TTL, a renewal that races a disconnect is undone. Redis down: answer from the node's own connections, log, never throw into the hub. (3) Program.cs registers it only when ConnectionStrings:RedisConnection is set (existing multiplexer, no new package). (4) CI: Redis 7.2 service and MESSAGING_TEST_REDIS in the GitHub backend job. Tests first: two nodes sharing Redis (presence, push decision through NotificationDeliveryService, crashed node expiry, stale cleanup, renewal, recovery after data loss, race), Redis unavailable, DI registration. Out of scope: SignalR group removal (T3.3), GitLab CI, schema, frontend, contracts. Files: ConnectionRegistry.cs, RedisConnectionRegistry.cs, Program.cs, ChatHub.cs, PushNotificationService.cs, Groups/Channels/InviteController.cs, ci.yml, RedisConnectionRegistryTests.cs, docs (ARCHITECTURE, README, AUDIT_FINDINGS, FEATURE_MAP, LOCAL_VERIFICATION, HANDOFF), progress.json. Acceptance: S4 criteria 3 (two replicas, same presence/push decision) and 4 (stale TTL cleanup tested); single node without Redis unchanged; Debug verify; the Redis tests run (not skipped) and pass in the CI backend job; independent QA accept; CI green. Rollback: revert the merge commit (presence keys expire by themselves).",
+    "plan": "Spec: ROADMAP T3.2b, DEVELOPMENT_PLAN S4 criteria 3-4, ADR-0004 points 2-4, D-31. (1) IConnectionRegistry becomes async (AddConnectionAsync, RemoveConnectionAsync, IsOnlineAsync) because presence is checked per participant inside hub loops and a blocking Redis call there would hold thread-pool threads; the in-memory ConnectionRegistry keeps its sync methods and stays the default without Redis; the 16 IsOnline call sites, 1 add and 2 removes only gain await. (2) New RedisConnectionRegistry (IConnectionRegistry + BackgroundService): one sorted set per user, connection ID scored by expiry on the Redis clock (Lua TIME), TTL 90 s, heartbeat 30 s renews this node's connections, each write drops expired members and renews the key TTL, a renewal that races a disconnect is undone. Redis down: answer from the node's own connections, log, never throw into the hub. (3) Program.cs registers it only when ConnectionStrings:RedisConnection is set (existing multiplexer, no new package). (4) CI: Redis 7.2 service and MESSAGING_TEST_REDIS in the GitHub backend job. Tests first: two nodes sharing Redis (presence, push decision through NotificationDeliveryService, crashed node expiry, stale cleanup, renewal, recovery after data loss, race), Redis unavailable, DI registration. Out of scope: SignalR group removal (T3.3), GitLab CI, schema, frontend, contracts. Files: ConnectionRegistry.cs, RedisConnectionRegistry.cs, Program.cs, ChatHub.cs, PushNotificationService.cs, Groups/Channels/InviteController.cs, ci.yml, RedisConnectionRegistryTests.cs, docs (ARCHITECTURE, README, AUDIT_FINDINGS, FEATURE_MAP, LOCAL_VERIFICATION, HANDOFF, RISK_AND_ISSUES R-04 status after QA pass 1), progress.json. Acceptance: S4 criteria 3 (two replicas, same presence/push decision) and 4 (stale TTL cleanup tested); single node without Redis unchanged; Debug verify; the Redis tests run (not skipped) and pass in the CI backend job; independent QA accept; CI green. Rollback: revert the merge commit (presence keys expire by themselves).",
     "evidence": [
       {
         "cmd": "session 14 handover check: check_handover.py; git status vs branch.uncommitted; gh pr list; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
@@ -79,6 +79,12 @@
         "date": "2026-12-22",
         "result": "pass",
         "detail": "Backend (Release build with the CI key, Redis 7.2 service), Frontend, E2E and Report gates green. Backend job log 157505973819: 290 passed / 9 skipped / 299 total, all 8 RedisConnectionRegistryTwoNodeTests ran and passed"
+      },
+      {
+        "cmd": "corrections after QA pass 1: dotnet test tests/MessagingApp.Tests -c Debug (same variables and flags as above)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "284 passed / 17 skipped / 0 failed; 2 new fake-database tests both fail when the post-renewal re-check and the catch-all are removed (mutation run: 2 failed), pass when restored"
       }
     ],
     "selfCheck": "S4 criterion 3 met: both nodes return the same IsOnline and SkippedOnline for a user connected to one of them (CI). Criterion 4 met: crashed-node expiry and stale member cleanup tested (CI); connection ordering covered since T3.2 and across nodes here. Without Redis the registration is still ConnectionRegistry (tested). No schema, contract, package or frontend change. Known limits: a crashed node's users stay 'online' for up to 90 s; a hub connection whose OnConnectedAsync throws is never removed (existed before, backlog PRESENCE-FAILED-CONNECT); the GitLab backend job has no Redis, so the two-node tests are skipped there."
@@ -2466,6 +2472,22 @@
         ],
         "selfCheck": "Diff limited to the plan: ConnectionRegistry.cs (multi-connection set + NameIdentifierUserIdProvider), Program.cs (provider registration), ChatHub (12 sends to Clients.User behind IsOnline; connect/disconnect/logout by connection ID; failed send no longer unregisters; emoji log line replaced), Groups/Channels/Invite controllers (same helper change), tests, AUDIT_FINDINGS F-08 status, ARCHITECTURE row, ROADMAP T3.2b row, progress.json. No schema, contract, frontend or CI change; event names and payloads unchanged. Known limits: presence is process-local until T3.2b; the IsOnline gate keeps delivery bookkeeping as before, so on multi-node a user connected only to another node is treated as offline (as before)."
       }
+    },
+    "session14": {
+      "independentQA": [
+        {
+          "task": "T3.2b",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author)",
+          "headSha": "045546dd036e368f1c8c776bacf251bba93ccbf1",
+          "result": "accept",
+          "reRun": "dotnet test Debug 282 passed / 17 skipped; vulnerable listing clean; web lint, tsc, build and npm audit clean; check_handover 5 PASS; no CRLF churn; probe with a fake IDatabase: a late renewal is undone, connection/server/timeout errors count as offline",
+          "criteria": "code and tests support S4 criteria 3 and 4; two-node tests, Release build and CI state not verifiable locally (author-supplied CI log shows 8 of 8 passed)",
+          "scope": "none",
+          "corrections": "4 non-blocking, all applied in the next commit: 1 catch every Redis failure; 2 docs name the missed realtime events during an outage; 3 RISK_AND_ISSUES R-04 status; 4 deterministic race test",
+          "notVerifiedByQA": "two-node tests and Lua against a real Redis; Release build; GitHub CI; E2E"
+        }
+      ]
     }
   },
   "blockers": [

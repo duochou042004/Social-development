@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using StackExchange.Redis;
 using Xunit;
 
@@ -252,6 +253,58 @@ public class RedisConnectionRegistryUnavailableTests
         Assert.False(await registry.RemoveConnectionAsync(user, "conn-1"));
         Assert.False(await registry.IsOnlineAsync(user));
     }
+}
+
+// Failures and orderings that a real Redis does not produce on demand.
+public class RedisConnectionRegistryFakeDatabaseTests
+{
+    private readonly Mock<IDatabase> _database = new();
+    private readonly RedisConnectionRegistry _registry;
+    private readonly Guid _user = Guid.NewGuid();
+
+    public RedisConnectionRegistryFakeDatabaseTests()
+    {
+        var multiplexer = new Mock<IConnectionMultiplexer>();
+        multiplexer.Setup(m => m.IsConnected).Returns(true);
+        multiplexer.Setup(m => m.GetDatabase(It.IsAny<int>(), It.IsAny<object>())).Returns(_database.Object);
+        _registry = new RedisConnectionRegistry(multiplexer.Object, NullLogger<RedisConnectionRegistry>.Instance);
+    }
+
+    [Fact]
+    public async Task RenewalFinishingAfterTheDisconnect_IsUndone()
+    {
+        var calls = new List<string>();
+        var renewal = new TaskCompletionSource<RedisResult>();
+        SetupScript().Returns(Task.FromResult(RedisResult.Create(1)));
+        _database.Setup(d => d.SortedSetRemoveAsync(It.IsAny<RedisKey>(), It.IsAny<RedisValue>(), It.IsAny<CommandFlags>()))
+            .Callback(() => calls.Add("remove"))
+            .ReturnsAsync(true);
+        await _registry.AddConnectionAsync(_user, "c1");
+        SetupScript().Returns(renewal.Task);
+
+        var refresh = _registry.RefreshAsync();
+        await _registry.RemoveConnectionAsync(_user, "c1");
+        calls.Add("renewed");
+        renewal.SetResult(RedisResult.Create(1));
+        await refresh;
+
+        Assert.Equal(["remove", "renewed", "remove"], calls);
+    }
+
+    // RedisCommandException is not a RedisException.
+    [Fact]
+    public async Task AnyCommandFailure_CountsAsOfflineAndDoesNotThrow()
+    {
+        SetupScript().ThrowsAsync(new RedisCommandException("refused"));
+
+        Assert.False(await _registry.IsOnlineAsync(_user));
+        await _registry.AddConnectionAsync(_user, "c1");
+        Assert.True(await _registry.IsOnlineAsync(_user));
+    }
+
+    private Moq.Language.Flow.ISetup<IDatabase, Task<RedisResult>> SetupScript()
+        => _database.Setup(d => d.ScriptEvaluateAsync(
+            It.IsAny<string>(), It.IsAny<RedisKey[]>(), It.IsAny<RedisValue[]>(), It.IsAny<CommandFlags>()));
 }
 
 public class ConnectionRegistryRegistrationTests

@@ -6,8 +6,8 @@ namespace MessagingApp.Api.Services;
 // sorted set of connection IDs scored by expiry time. The node that holds a connection
 // renews it on every heartbeat, so connections of a crashed node expire after
 // ConnectionTtl. When Redis is unavailable a node answers from its own connections:
-// users connected elsewhere look offline (an extra push, not a missed one), and the
-// next heartbeat restores the shared state.
+// users connected elsewhere look offline, so they get a push instead of the realtime
+// events gated on presence, until the next heartbeat restores the shared state.
 public sealed class RedisConnectionRegistry : BackgroundService, IConnectionRegistry
 {
     // Expiry uses the Redis clock, so clock differences between nodes do not matter.
@@ -121,8 +121,9 @@ public sealed class RedisConnectionRegistry : BackgroundService, IConnectionRegi
     private Task RemoveFromRedisAsync(Guid userId, string connectionId)
         => TryRedisAsync(db => db.SortedSetRemoveAsync(KeyFor(userId), connectionId));
 
-    // Returns false when Redis is down or fails. The IsConnected check avoids waiting for
-    // the command timeout on every call during an outage.
+    // Returns false when Redis is down or fails. Presence is best effort, so no failure may
+    // reach the hub. The IsConnected check avoids waiting for the command timeout on every
+    // call during an outage.
     private async Task<bool> TryRedisAsync(Func<IDatabase, Task<bool>> command)
     {
         if (!_redis.IsConnected)
@@ -134,7 +135,7 @@ public sealed class RedisConnectionRegistry : BackgroundService, IConnectionRegi
         {
             return await command(_redis.GetDatabase());
         }
-        catch (Exception ex) when (ex is RedisException or TimeoutException)
+        catch (Exception ex)
         {
             _logger.LogWarning(ex, "Redis presence command failed");
             return false;

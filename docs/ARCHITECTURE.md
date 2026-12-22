@@ -134,7 +134,8 @@ SQL owns identity, relationships, authorization membership, roles/settings, refr
 - Redis is optional; without it, OTP storage, SignalR and presence are process-local.
 
 If a configured Redis is unavailable, each node answers presence from its own connections only
-(users on other nodes look offline and get a push); the next heartbeat restores the shared state.
+(users on other nodes look offline: they get a push, but miss the realtime events that are sent only
+to online users); the next heartbeat after recovery restores the shared state.
 
 ### Object storage
 
