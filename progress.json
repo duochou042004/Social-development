@@ -370,6 +370,36 @@
           "detail": "text only (D-26); not yet reviewed, goes with the first T3.6 pull request"
         }
       ]
+    },
+    "session24": {
+      "date": "2026-12-22",
+      "independentQA": [
+        {
+          "task": "T3.6 part (a)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 1",
+          "headSha": "bd20c1fa2833cf01ba3a1c53d9d90e7e8aa56b56",
+          "result": "reject",
+          "reRun": "build 0 errors; 400 passed / 18 skipped; web lint, tsc, 19 tests, build ok; both audits clean; mutation tests and a failing-sender experiment in a copy",
+          "criteria": "criterion 3 failed: a failed delivery cleared the cooldown and left the code usable",
+          "scope": "none outside the plan",
+          "corrections": "2 blocking (failed delivery; matching documentation) and 5 non-blocking, all applied in 4441533",
+          "notVerifiedByQA": "Release build, Redis tests, E2E (CI only)"
+        },
+        {
+          "task": "T3.6 part (a)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 2",
+          "headSha": "4441533064dc0fc3f3a82b5e11cab4eb02155bac",
+          "result": "accept",
+          "reRun": "build 0 errors; 404 passed / 18 skipped; failing-sender experiment now 1 code and 429; throwing sender keeps the cooldown; mutation back to the old behavior fails 2 tests; trusted proxy edge cases refused",
+          "criteria": "all verified except the two-node criterion (needs Redis): covered by the CI backend job, where only 3 older characterization tests are skipped",
+          "scope": "none outside the plan",
+          "corrections": "1 non-blocking, deferred to part (d), which edits the same controller: also invalidate the code when the sender throws (not a bypass; BrevoEmailSender does not throw)",
+          "notVerifiedByQA": "CI state, Release build, Redis and MongoDB tests, E2E; frontend and audits not repeated because those files did not change after pass 1"
+        }
+      ],
+      "merge": []
     }
   },
   "blockers": [
