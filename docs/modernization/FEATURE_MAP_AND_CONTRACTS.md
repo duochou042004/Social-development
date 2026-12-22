@@ -94,10 +94,11 @@ conversation since the first attempt gets `not_found`, although that attempt was
 
 Limits and validation (T3.6, F-13): every client call passes `HubGuardFilter`. Per user, over all
 connections and API nodes: 20 sends per 5 seconds, 10 forward calls per minute, 1000 read reports
-(`MessageRead`, `MarkConversationAsRead`) per minute, 200 other calls per 10 seconds. Accepted input:
+(`MessageRead`, `MarkConversationAsRead`) per minute, 1000 `JoinGroup` and
+`LeaveGroup` calls per 10 seconds, 200 other calls per 10 seconds. Accepted input:
 content, edited text and forward comment up to 5000 characters, edited text not blank, reaction up to 32
 characters, at most 50 targets per `ForwardMessages`, 100 mentions, `tempId` up to 128 characters, and
-no missing IDs. A refused call does nothing. The send methods answer with a failed `SendAck`:
+no missing message or target IDs. A refused call does nothing. The send methods answer with a failed `SendAck`:
 `invalid_request` for bad input, `server_error` over a limit, so that existing clients retry it later.
 They and the other methods also raise `MessageError`, except the three that fail silently.
 

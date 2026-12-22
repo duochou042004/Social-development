@@ -26,7 +26,8 @@ What changed is the environment around the code:
 The revalidation also found defects the earlier review missed. The most important are:
 removed or banned members keep receiving group broadcasts while connected (F-05); avatar
 and message image uploads both reach the vulnerable decoder (F-01); OTP has no
-per-email attempt limit (F-03); SignalR hub calls are unthrottled and skip validation (F-13);
+per-email attempt limit (F-03); SignalR hub calls are unthrottled and skip validation
+(F-13, fixed in T3.6 part (b));
 three forward paths behave differently (F-14); and concurrent reactions are lost (F-15).
 
 Recommendation: **targeted fixes now, then a staged refactor. No rewrite.** The defects are

@@ -37,6 +37,8 @@ public class HubGuardIntegrationTests
             new { conversationId, content = "hi", tempId = "many", mentions = Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()) }),
             "many", "invalid_request");
         var longId = new string('i', 129);
+        AssertAck(await socket.InvokeAsync("SendMessage",
+            new { conversationId, content = "hi", tempId = longId }), longId, "invalid_request");
         AssertAck(await socket.InvokeAsync("SendMediaMessage",
             conversationId, "/x", "image", null, null, null, longId), longId, "invalid_request");
 
@@ -97,6 +99,22 @@ public class HubGuardIntegrationTests
         (_, events) = await phone.InvokeAsync("AddReaction", "m1", "+1");
         Assert.Equal(["MessageError"], events);
         _messages.Verify(m => m.AddReactionAsync("m1", It.IsAny<Guid>(), "+1"), Times.Once);
+    }
+
+    // The web client joins every group again on each reload of its conversation list.
+    [Fact]
+    public async Task ManyJoins_DoNotUseUpTheLimitOfOtherCommands()
+    {
+        await using var node = Node();
+        await using var socket = await ConnectAsync(node);
+        for (var i = 0; i < 250; i++)
+        {
+            await socket.InvokeAsync("JoinGroup", Guid.NewGuid());
+        }
+
+        await socket.InvokeAsync("EditMessage", "m1", "text");
+
+        _messages.Verify(m => m.EditMessageAsync("m1", It.IsAny<Guid>(), "text"), Times.Once);
     }
 
     private static Task<(JsonElement? Result, List<string> Events)> SendAsync(HubSocket socket, string tempId)

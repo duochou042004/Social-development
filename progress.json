@@ -24,14 +24,14 @@
       "F-13"
     ],
     "phase": "in-progress",
-    "status": "part (b) implemented and verified locally; independent QA, CI and merge pending",
+    "status": "part (b): corrections of QA pass 1 applied; second pass, CI and merge pending",
     "split": [
       "(a) done: PR 116",
       "(d) done: PR 117",
       "(b) hub rate-limit filter and hub input validation (F-13), in progress",
       "(c) Redis-backed limits with the built-in rate limiter, replacing AspNetCoreRateLimit (F-19)"
     ],
-    "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
+    "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, group joins and leaves 1000 per 10 s (after QA pass 1), everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A user over a limit is refused on every connection and, through Redis, on every node; other users and other kinds of command are not affected",
       "Every public ChatHub method is covered by a limit (test over all methods)",
@@ -347,6 +347,18 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "Release build, Redis and MongoDB tests, E2E, CI state (no gh); npm ci not repeated. Residual, not blocking: if the cache itself fails during invalidation, an undelivered code may stay until its 5-minute expiry, still limited to five attempts"
+        },
+        {
+          "task": "T3.6 part (b)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 1",
+          "headSha": "fbf0141ee3de1fe262900c05a4116b4badf37820",
+          "result": "reject",
+          "reRun": "build 0 errors; 452 passed / 17 skipped; web checks and both audits clean; 12 mutations in copies (11 caught); probe over a real hub connection",
+          "criteria": "'valid calls unchanged' failed: automatic JoinGroup calls of the web client could use up the limit of edits and reactions; the others verified, sharing over nodes by reading only",
+          "scope": "none outside the plan; README update missing",
+          "corrections": "6, all applied: own limit for joins, test for the tempId limit of SendMessage, README, residual in D-41 with backlog HUB-ERRORS-IN-WEB, two wording fixes",
+          "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state"
         }
       ],
       "merge": [
@@ -417,7 +429,7 @@
         ]
       },
       "t36PartB": {
-        "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
+        "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, group joins and leaves 1000 per 10 s (after QA pass 1), everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
         "acceptanceCriteria": [
           "A user over a limit is refused on every connection and, through Redis, on every node; other users and other kinds of command are not affected",
           "Every public ChatHub method is covered by a limit (test over all methods)",
@@ -461,6 +473,18 @@
             "date": "2026-12-22",
             "result": "not-run",
             "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+          },
+          {
+            "cmd": "ManyJoins_DoNotUseUpTheLimitOfOtherCommands before the correction",
+            "date": "2026-12-22",
+            "result": "fail",
+            "detail": "expected: after 250 joins an edit did not reach the service"
+          },
+          {
+            "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
+            "date": "2026-12-22",
+            "result": "pass",
+            "detail": "50 + 403 = 453 passed, 1 + 16 = 17 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
           }
         ]
       }
@@ -808,6 +832,11 @@
     {
       "id": "NPM-SEMVER-2026-12",
       "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
+      "status": "open"
+    },
+    {
+      "id": "HUB-ERRORS-IN-WEB",
+      "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
       "status": "open"
     }
   ],

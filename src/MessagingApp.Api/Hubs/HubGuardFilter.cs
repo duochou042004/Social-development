@@ -18,6 +18,8 @@ public sealed class HubGuardFilter : IHubFilter
     internal static readonly Limit Forwards = new("forward", 10, TimeSpan.FromMinutes(1));
     // A reconnect can deliver 500 pending messages, and the client reports each one it shows.
     internal static readonly Limit Reads = new("read", 1000, TimeSpan.FromMinutes(1));
+    // The web client joins every group again on each reload of its conversation list.
+    internal static readonly Limit Joins = new("join", 1000, TimeSpan.FromSeconds(10));
     internal static readonly Limit Others = new("other", 200, TimeSpan.FromSeconds(10));
 
     private readonly IAttemptCounter _counter;
@@ -34,6 +36,7 @@ public sealed class HubGuardFilter : IHubFilter
         nameof(ChatHub.SendMessage) or nameof(ChatHub.SendMediaMessage) => Sends,
         nameof(ChatHub.ForwardMessage) or nameof(ChatHub.ForwardMessages) => Forwards,
         nameof(ChatHub.MessageRead) or nameof(ChatHub.MarkConversationAsRead) => Reads,
+        nameof(ChatHub.JoinGroup) or nameof(ChatHub.LeaveGroup) => Joins,
         _ => Others,
     };
 
