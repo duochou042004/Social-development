@@ -2891,6 +2891,18 @@
           "scope": "none",
           "corrections": "2 blocking (build the reply so that nothing after the insert can fail the send; add the test), 3 non-blocking documentation notes; all applied",
           "notVerifiedByQA": "Release build, Redis tests, E2E, GitHub facts, real MongoDB, npm ci and web build, owner decision D-34 (relayed)"
+        },
+        {
+          "task": "T3.5 PR 1 (server)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "7b78105776761fd872fb07640dee8cf47105046f",
+          "result": "accept",
+          "reRun": "369 passed / 13 skipped in Debug; the new test fails with the MessageService.cs of 7038c86; own probe of SQL failure after the insert is acknowledged as sent; reply equals the stored message field by field",
+          "criteria": "all PR 1 criteria verified; S3-1 for sequential retries, attempts at the same moment need the index (PR 3)",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "Release build, Redis tests, E2E, GitHub facts, real MongoDB behavior, npm ci and web build, owner decision D-34 (relayed)"
         }
       ],
       "handoverVerification": [
