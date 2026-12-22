@@ -1,3 +1,4 @@
+using MongoDB.Bson;
 using MongoDB.Driver;
 using Microsoft.EntityFrameworkCore;
 using MessagingApp.Api.Configuration;
@@ -101,7 +102,9 @@ public class MessageService : IMessageService
         var stored = await _mongoContext.Messages
             .Find(Builders<Message>.Filter.And(
                 Builders<Message>.Filter.Eq(m => m.SenderId, senderId),
-                Builders<Message>.Filter.Eq(m => m.TempId, request.TempId)))
+                Builders<Message>.Filter.Eq(m => m.TempId, request.TempId),
+                // Without this condition MongoDB does not use the partial unique index.
+                Builders<Message>.Filter.Type(m => m.TempId, BsonType.String)))
             .FirstOrDefaultAsync();
 
         if (stored == null)

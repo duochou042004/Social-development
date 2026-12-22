@@ -40,6 +40,7 @@
 | D-32 | 2026-12-22 | Order in Phase 3: fix F-34 (High, members waiting for approval already have access; backlog PENDING-MEMBER-ACCESS) before T3.4 | Decided by the owner on 2026-12-22, relayed to session 16 in its task from session 15 | Repository owner | AUDIT_FINDINGS F-34, `progress.json` backlog PENDING-MEMBER-ACCESS |
 | D-33 | 2026-12-22 | Order in Phase 3: fix backlog UNBAN-BY-BANNED-ADMIN (a banned administrator can unban themselves and others) before T3.4 | Decided by the owner on 2026-12-22 in the session 17 goal | Repository owner | `progress.json` backlog UNBAN-BY-BANNED-ADMIN |
 | D-34 | 2026-12-22 | Order in Phase 3: T3.5 before backlog CHANNEL-BAN-SUBSCRIPTION (a banned channel subscriber can still read the channel), which stays open | Decided by the owner on 2026-12-22 ("Go with T3.5"), relayed to session 18 in its task from session 17 | Repository owner | `progress.json` backlog CHANNEL-BAN-SUBSCRIPTION |
+| D-35 | 2026-12-22 | The unique partial index on (`senderId`, `tempId`) of ADR-0003 is created at API startup like the other indexes; existing duplicates are logged as an error and do not stop the API | Decided by the owner on 2026-12-22 in session 19 ("Create at startup"). Replaces "in the release job" in the ADR-0003 consequences | Repository owner | ADR-0003, T3.5 |
 
 ## Open risks
 

@@ -52,6 +52,8 @@ reported as skipped unless `MESSAGING_TEST_REDIS` names one (`host:port`). The G
 sets it to its Redis service; locally, start `e2e-redis` (section "Full-stack E2E") and export
 `MESSAGING_TEST_REDIS=127.0.0.1:6379`. Sandboxed commands cannot reach that container, so agents
 record these tests as `not-run` locally and cite the CI backend job.
+The client message ID index tests (`ClientMessageIdIndexTests`, T3.5) work the same way with a real
+MongoDB and `MESSAGING_TEST_MONGO` (connection string); each test drops only the database it created.
 
 ```bash
 dotnet list MessagingApp.sln package --vulnerable --include-transitive

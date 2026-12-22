@@ -248,9 +248,11 @@ after deployment can announce up to 500 old messages as just viewed.
 **Status (2026-12-22)**: server part fixed in T3.5 (first PR): `SendMessage` and
 `SendMediaMessage` return a `SendAck` once the message is stored, a retry with the same `TempId`
 returns the stored message without notifying recipients again, and a failure after the insert no
-longer reports the send as failed. Open: the unique index of ADR-0003 (owner decision; until then
-two attempts running at the same moment can both be stored, and the lookup before each send with a
-key reads through all messages of that sender on the `senderId` index).
+longer reports the send as failed. Index part fixed in T3.5 (third PR, D-35): a
+unique partial index on (`senderId`, `tempId`) is created at startup, so two attempts at the same
+moment store one message, and the lookup before each send uses it. If stored messages already share a
+key, startup logs an error and goes on without the index until they are removed (query in
+`docs/runbooks/RELEASE_AND_ROLLBACK.md`).
 Client part fixed in T3.5 (second PR): every send goes through a stored queue and leaves it only on
 its own acknowledgement; mentions are kept; retries are bounded and end in a visible failed state
 with Retry and Discard; reconnecting is bounded, with a banner and a manual Reconnect. Client

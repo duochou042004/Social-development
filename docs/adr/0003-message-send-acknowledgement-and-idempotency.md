@@ -36,3 +36,6 @@ messages (F-07, R-03).
 - Messages without a key are stored with `tempId: null`, so "where `TempId` exists" would match
   them all and allow one such message per sender. The partial filter must be
   `{ tempId: { $type: "string" } }`; the server stores a blank key as null.
+- The index is created at API startup, not in a release job (owner decision D-35). Existing
+  duplicates are logged and do not stop the API; the index is then missing until they are removed
+  and the API restarts. The lookup must repeat the `$type` condition to use the partial index.

@@ -1,3 +1,4 @@
+using MongoDB.Bson;
 using MongoDB.Driver;
 using MessagingApp.Api.Models;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,7 @@ public class MongoDbContext
     public Task PingAsync(CancellationToken cancellationToken = default) =>
         _database.RunCommandAsync((Command<MongoDB.Bson.BsonDocument>)"{ ping: 1 }", cancellationToken: cancellationToken);
 
-    public async Task CreateIndexesAsync()
+    public async Task CreateIndexesAsync(ILogger logger)
     {
         var indexKeys = Builders<Message>.IndexKeys
             .Ascending(m => m.ConversationId)
@@ -61,5 +62,26 @@ public class MongoDbContext
 
         var mentionIndexKeys = Builders<Message>.IndexKeys.Ascending(m => m.Mentions);
         await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(mentionIndexKeys));
+
+        // One message per sender and client message ID (ADR-0003). Messages without one store null.
+        var clientMessageIdKeys = Builders<Message>.IndexKeys
+            .Ascending(m => m.SenderId)
+            .Ascending(m => m.TempId);
+        try
+        {
+            await Messages.Indexes.CreateOneAsync(new CreateIndexModel<Message>(clientMessageIdKeys, new CreateIndexOptions<Message>
+            {
+                Name = "senderId_tempId_unique",
+                Unique = true,
+                PartialFilterExpression = Builders<Message>.Filter.Type(m => m.TempId, BsonType.String)
+            }));
+        }
+        catch (MongoCommandException ex) when (ex.Code == 11000)
+        {
+            // Old duplicates must not stop the API; sends keep working without the index.
+            logger.LogError(
+                "The unique index senderId_tempId_unique was not created because stored messages share a sender and tempId. "
+                + "Remove the duplicates (docs/runbooks/RELEASE_AND_ROLLBACK.md) and restart; until then a repeated send can be stored twice.");
+        }
     }
 }
