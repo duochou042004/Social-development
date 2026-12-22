@@ -22,7 +22,7 @@ At handover, append the new entry; if more than two remain, move the oldest unch
 - Session 25 (2026-12-22): handover record verified (checker PASS, 404 / 18). T3.6 part (d) merged through
   PR 117 (merge commit `9e4783a`): `verify-otp` and `RefreshTokenRequest` removed, and a throwing email sender
   leaves no usable code; QA accept at `886b2f3`. Part (b) merged through PR 118 (merge commit `d435713`):
-  `HubGuardFilter` limits every hub call per user and validates its arguments (D-41, not yet confirmed by the
+  `HubGuardFilter` limits every hub call per user and validates its arguments (D-41, accepted by the
   owner). QA reject at `fbf0141` (the web client's repeated `JoinGroup` calls shared the limit of edits), accept
   at `361ee76`; CI green on both heads; 453 / 17 locally. New backlog HUB-ERRORS-IN-WEB. Context 277.6K after
   the merge, so the session handed over. Next: T3.6 part (c) on `fix/t3-6-redis-ip-limits`.

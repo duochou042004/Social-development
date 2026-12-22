@@ -647,7 +647,7 @@
     "spec": "docs/modernization/ROADMAP.md row T3.6; docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26",
     "precondition": "T3.6 parts (a), (d) and (b) merged (PRs 116, 117, 118)"
   },
-  "handoff": "Session 25 merged T3.6 part (d) (PR 117, 9e4783a: verify-otp removed) and part (b) (PR 118, d435713: hub limits and validation). Part (c), the Redis-backed IP limits, is next on fix/t3-6-redis-ip-limits; its plan is a draft. The owner has not yet confirmed the values of D-41.",
+  "handoff": "Session 25 merged T3.6 part (d) (PR 117, 9e4783a: verify-otp removed) and part (b) (PR 118, d435713: hub limits and validation). Part (c), the Redis-backed IP limits, is next on fix/t3-6-redis-ip-limits; its plan is a draft. The owner accepted the values of D-41.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",

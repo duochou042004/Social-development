@@ -13,7 +13,6 @@ GOAL
 4. Start another task only if the budget check allows it; otherwise hand over.
 
 OPEN OWNER DECISIONS
-- D-41: the hub limits and input limits of part (b), including the refusal of messages over 5000 characters.
 - K-17 (media volume or S3) before the first .NET 10 deployment.
 - Audit phase 4 (warning hook): decide after the effect of phases 1 to 3 is measured.
 - Backlog order: SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE, SESSION-USER-MISMATCH, NPM-SEMVER-2026-12, HUB-ERRORS-IN-WEB.
