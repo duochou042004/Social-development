@@ -16,7 +16,7 @@ for commands; if they differ, follow the runbook and fix this file.
   corrections affect.
 - Risky changes (authentication and authorization, data, migrations, dependencies, CI, realtime
   delivery) keep the full checks, as often as needed.
-- Unchanged: the independent review, CI on every push, a failing test before a fix, and the
+- Unchanged: the independent review, CI on every push to a pull request, a failing test before a fix, and the
   recorded check that the next session re-runs.
 
 ## Minimum (every code change)

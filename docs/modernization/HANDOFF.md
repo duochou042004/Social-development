@@ -346,5 +346,5 @@ Gate G0 approved (session 3). Done: T1.1 (PR 49), T1.2 (PR 51), T1.3 (PR 55), D-
 loopback, F-22). D-21 applied (handover PR 70). Open owner items: the
 `ws` High advisory and the Dependabot PRs 59-68 that target `main` (owner decides retarget,
 close, or a lockfile patch task into `develop`; G1 needs zero High or a documented exception);
-T1.7 key (D-22) before E-01 expires on 2027-03-01. The Stop hook cannot read context use: call
-`get_usage` after every merge and hand over at 250K or when the owner pauses.
+T1.7 key (D-22) before E-01 expires on 2027-03-01. Handover rules:
+`.claude/skills/handover/SKILL.md`.

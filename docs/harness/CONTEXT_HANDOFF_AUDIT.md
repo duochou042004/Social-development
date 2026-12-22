@@ -386,7 +386,8 @@ Three points change an approved phase:
    of the table. Without it "the table exists once" cannot be met. Included in phase 1.
 2. **Phase 2, session check.** The checker cannot know which session runs it, and the incoming session
    runs it on a record that rightly belongs to the previous one. Compare `context.session` with the last
-   `handoffHistory` entry instead of with "this session".
+   `handoffHistory` entry instead of with "this session". Compare session numbers, because `from` is free
+   text, and define the case where a running session has recorded a reading before its handover.
 3. **Phase 2, task in progress.** `currentTask.status` is free text, so a script cannot tell whether a
    task is in progress. Phase 2 must first define `currentTask.phase` with fixed values, and `nextStep`.
 

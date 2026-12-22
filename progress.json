@@ -32,7 +32,7 @@
       "C-09"
     ],
     "status": "phase 1 changed, waiting for independent QA (session 21)",
-    "plan": "Phase 1, text only, on chore/context-handoff with the audit. Files: .claude/skills/handover/SKILL.md, .claude/skills/handover/template.md, .claude/skills/merge-pr/SKILL.md, .claude/skills/verify/SKILL.md, AGENTS.md, docs/modernization/HANDOFF.md section 1, docs/modernization/handoff/NEXT_SESSION_GOAL.md, docs/harness/HANDOVER_TRIGGER_PROPOSAL.md (second copy of the table, missing from the audit's file list), docs/harness/CONTEXT_HANDOFF_AUDIT.md (corrections found in session 21), progress.json. No hook, script, setting or product code. Not included: readings at phase boundaries and the budget check (audit section 6), which section 8 puts in phase 4. Rollback: revert the pull request. Later phases: one pull request each; the owner applies script changes under .claude/ (phase 2)",
+    "plan": "Phase 1, text only, on chore/context-handoff with the audit. Files: .claude/skills/handover/SKILL.md, .claude/skills/handover/template.md, .claude/skills/merge-pr/SKILL.md, .claude/skills/verify/SKILL.md, AGENTS.md, docs/modernization/HANDOFF.md section 1, docs/modernization/handoff/NEXT_SESSION_GOAL.md, docs/harness/HANDOVER_TRIGGER_PROPOSAL.md (second copy of the table, missing from the audit's file list), docs/harness/CONTEXT_HANDOFF_AUDIT.md (corrections found in session 21), docs/harness/README.md (one pointer, QA correction 4), progress.json. No hook, script, setting or product code. Not included: readings at phase boundaries and the budget check (audit section 6), which section 8 puts in phase 4. Rollback: revert the pull request. Later phases: one pull request each; the owner applies script changes under .claude/ (phase 2)",
     "acceptanceCriteria": [
       "CH-1: the text meant for /goal holds only checkable results; the template and the current prompt keep it apart from the instructions",
       "CH-2: the threshold table exists once, in the handover skill; every other current document keeps at most one line and a pointer",
@@ -42,7 +42,7 @@
       "CH-6: Stop hook tests pass and check_handover.py passes on the new prompt"
     ],
     "evidence": [],
-    "selfCheck": "CH-1 to CH-6 met by the author's own check; waiting for the independent verdict"
+    "selfCheck": "Pass 1 rejected on CH-5; corrections applied, waiting for pass 2"
   },
   "completed": [
     {
@@ -3258,6 +3258,20 @@
           "date": "2026-12-22",
           "result": "not-run",
           "detail": "no license key for agents; taken from CI"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "CONTEXT-HANDOFF phase 1",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "70fb5d5896471f285ee8be01f672e7f9d3837684",
+          "result": "reject",
+          "reRun": "Stop hook tests 21/21; check_handover.py PASS; Debug build 0 errors, 375 passed / 16 skipped; web checks and both audits clean; scratch repository after a simulated merge",
+          "criteria": "CH-1 to CH-4 and CH-6 verified; CH-5 failed: the rule 'Check usage regularly' was lost",
+          "scope": "none",
+          "corrections": "1 blocking (restore the rule), 7 non-blocking; all applied, 8 as a note for phase 2 in audit section 10",
+          "notVerifiedByQA": "transcript figures in audit section 10, /goal behaviour, Release build, 16 skipped tests, CI, external links"
         }
       ]
     }

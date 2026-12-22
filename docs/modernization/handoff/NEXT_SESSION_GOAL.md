@@ -22,7 +22,8 @@ GUARDRAILS
 - Never claim an unrun check passed. No emoji. No issues, comments or PRs into main without the owner's approval.
 
 HANDOVER
-At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
+Call get_usage before each phase, before QA and after each merge. At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
 
 DONE WHEN
 The phase 2 pull request is merged into develop with an independent QA accept and green CI, and progress.json nextTask names the next phase.
+Or: the unfinished state is committed and pushed, and check_handover.py exits 0.

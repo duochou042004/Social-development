@@ -7,9 +7,9 @@ process, this file wins because it reflects accepted decisions in `docs/adr/`.
 
 ## Start of every session
 
-1. Read `progress.json` (current phase, active task, blockers, next task) and
-   `docs/modernization/HANDOFF.md`.
-2. Read `docs/modernization/README.md` and the ADRs relevant to the task.
+1. Read by key from `progress.json` (current phase, active task, blockers, next task) and the last
+   session entry in `docs/modernization/HANDOFF.md` section 2, not the whole files.
+2. Read the task's spec, and `docs/modernization/README.md` and ADRs only where the task needs them.
 3. Run `git status`, `git branch --show-current`, `git log --oneline -10`. Preserve any
    uncommitted work you did not create; ask before touching it.
 
