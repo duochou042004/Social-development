@@ -13,7 +13,7 @@
 | Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Limited | Working; PII exposure F-09 |
 | One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
 | Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 |
-| Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Privacy bug F-06 |
+| Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Working; F-06 fixed (T3.4) |
 | Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 |
 | Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | None direct | Inconsistent, F-14 |
 | Media (image/video/audio/file), albums | Phase 2 | `MediaController`, `MediaService`, storage, scanner | `MediaPicker`, players, `ImageViewer` | Unit + integration + E2E | Working; F-01 |
@@ -92,8 +92,13 @@ Delivery semantics today (facts, not intent):
 - **Delivery**: at-most-once realtime push; missed messages are re-sent on next connect from
   `GetPendingMessagesForUserAsync` (last 30 days, max 500, by `DeliveredTo`/`ViewedBy`).
 - **Idempotency**: none server-side; client dedupes by message `id` and `tempId`.
-- **Read state**: per-user `ViewedBy` plus a global `Status` used for one-to-one ticks and,
-  incorrectly, for group unread selection (F-06).
+- **Read state**: per-user `ViewedBy` decides what is unread; the global `Status` is only for the
+  sender's ticks (T3.4, F-06). `MessageRead` and `MarkConversationAsRead` always reset the caller's
+  unread count when accepted. `MessageViewersUpdated`, `ConversationMarkedAsRead`,
+  `MessageStatusUpdated` with `read`, and `PostViewed` are sent once per reader and message, and not
+  at all when the reader has read receipts off or the message is not in the given conversation;
+  such readers are also left out of `viewedBy` in message payloads. Clients should report reads
+  whatever the setting is: the server applies it.
 - **Reconnect**: client-side `onclose` retry every 5 s; groups rejoined in `OnConnectedAsync`.
 
 ## 4. Data ownership and contracts

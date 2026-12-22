@@ -26,7 +26,7 @@
 | F-03 | High | Medium | Auth | OTP has no per-identifier failed-attempt budget; `verify-otp` is an extra oracle; IP limits trust a spoofable header and are per instance | R-06 (extended) |
 | F-04 | High | High | Trust boundary | Clients can set system/group/mention/media fields; `IsSystemMessage=true` also suppresses push | R-01 |
 | F-05 | High | High | Authorization / realtime | Removed or banned members keep live SignalR group membership and keep receiving group/channel broadcasts until reconnect | **New** |
-| F-06 | High | High | Privacy | Read-receipt privacy bypassed by hub broadcasts; group unread uses one global `Status` | R-02 |
+| F-06 | High | High | Privacy | Read-receipt privacy bypassed by hub broadcasts; group unread uses one global `Status` | R-02; fixed (T3.4) |
 | F-07 | High | High | Delivery | Disconnect path can lose messages; no idempotency on `TempId`; hub swallows failures | R-03 |
 | F-08 | High | High | Realtime | One connection per user, process-local registry | R-04 |
 | F-09 | High | High | Privacy | Any user can enumerate emails via 2-character substring search; other users' email/phone returned | R-05 (sharpened) |
@@ -207,6 +207,22 @@ client-supplied `conversationId` (it only checks that the caller is a member of 
 `GetUnreadMessagesAsync` filters on global `Status != "read"` and is unbounded (lines 456-474).
 
 **Fix**: as R-02 / S2.
+
+**Status (2026-12-22)**: fixed in T3.4 (session 17). `MarkMessageReadAsync`, the new
+`MarkMessagesReadAsync` and `TrackViewAsync` return a `ReadReceiptResult` (conversation, changed, may
+broadcast), and `ChatHub.MessageRead`, `MarkConversationAsRead` and the channel view endpoint send
+viewer and read events only when it allows them: never for a reader with receipts off, a repeated
+read, a sender's own message, or a message that is not in the given conversation (nothing is stored
+then). Unread messages are those without the user in `ViewedBy`; groups and channels count from when
+the user joined, and one call handles the newest 500. Every accepted read resets the reader's own
+unread count. Three related leaks were closed: `PostViewed` ignored the setting and the
+channel/post match, message payloads listed readers with receipts off in `viewedBy` (in one-to-one
+chats also through `viewCount`), and the web client cleared its own unread badge when somebody else
+read the conversation.
+Residual: `ViewedBy` does not store the setting at the time of reading, so turning receipts on
+later shows earlier private reads, and turning them off hides earlier public ones; group and
+channel `viewCount` still counts readers with receipts off, without naming them; the global
+`Status` still turns "read" in a group with the first reader (display of the sender's ticks only).
 
 ### F-07 Message loss and duplication (R-03, re-confirmed)
 

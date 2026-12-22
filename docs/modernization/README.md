@@ -83,7 +83,7 @@ Details and environment limits: [BASELINE_2026-11-30.md](BASELINE_2026-11-30.md)
 | F-03 | High | OTP brute force bounded only by spoofable, per-instance IP limits |
 | F-04 | High | Clients can forge system messages, mentions, media URLs; suppress push |
 | F-05 | High | Removed/banned members keep receiving group broadcasts (fixed: T3.3) |
-| F-06 | High | Read-receipt privacy bypass; global group read status |
+| F-06 | High | Read-receipt privacy bypass; global group read status (fixed: T3.4) |
 | F-07 | High | Messages can be lost or duplicated around disconnects |
 | F-08 | High | One connection per user, process-local presence |
 | F-09 | High | Email enumeration via 2-character user search; phone/email exposed |
