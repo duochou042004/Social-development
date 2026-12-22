@@ -1,7 +1,7 @@
 # Audit: context management and safe handoff
 
 > Date: 2026-12-22 (session 20, after the PR 112 handover). Status: **phases 1 to 3 approved by the
-> owner (D-37), not implemented yet**; phase 4 is decided after phases 1 to 3 are measured. The audit itself
+> owner (D-37)**; progress is in `progress.json` `currentTask`, corrections in section 10; phase 4 is decided after phases 1 to 3 are measured. The audit itself
 > changed no implementation, hook, skill, setting or policy.
 > Claude Code 2.1.354, Claude desktop app, 1M context window.
 
@@ -375,6 +375,26 @@ Owner decisions (all answered on 2026-12-22, D-37):
 2. Phases 2 and 4 change scripts and a hook: may the agent write them for review, or does the owner apply them?
 3. Which phases are done before T3.6? The work as a whole goes first (D-36).
 4. Which connectors and plugins does this project need?
+
+## 10. Corrections from session 21
+
+Session 21 recomputed the first request, session end and first `get_usage` values in 3.2 for sessions
+14 to 20 from the transcripts and compared the record sizes; they hold (session 20 ended at 297.9K).
+Three points change an approved phase:
+
+1. **Phase 1.** The file list lacks `docs/harness/HANDOVER_TRIGGER_PROPOSAL.md`, which holds a second copy
+   of the table. Without it "the table exists once" cannot be met. Included in phase 1.
+2. **Phase 2, session check.** The checker cannot know which session runs it, and the incoming session
+   runs it on a record that rightly belongs to the previous one. Compare `context.session` with the last
+   `handoffHistory` entry instead of with "this session".
+3. **Phase 2, task in progress.** `currentTask.status` is free text, so a script cannot tell whether a
+   task is in progress. Phase 2 must first define `currentTask.phase` with fixed values, and `nextStep`.
+
+Also, the readings at phase boundaries and the budget check (section 6) are plain text but are listed in
+phase 4, so phases 1 to 3 alone do not fix C-01.
+
+First measurement of selective reading (session 21): first request 84.8K, 138.6K when planning started,
+about 146K at the first policy edit. The median in 3.2 was about 183K.
 
 ## Sources
 

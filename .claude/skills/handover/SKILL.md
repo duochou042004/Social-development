@@ -1,12 +1,12 @@
 ---
 name: handover
-description: Hand this session over to the next one for the Social-development repository. Use when context use reaches 250K (finish the task loop first) or the 300K soft limit, when the owner asks to end or hand over the session or declines or pauses the next task, when the Stop hook reports a stale handover record, or before stopping with unfinished work. Updates progress.json and HANDOFF.md, writes a goal-mode prompt under 4,000 characters to docs/modernization/handoff/NEXT_SESSION_GOAL.md, and validates it with a script.
+description: Hand this session over to the next one for the Social-development repository. Use when context use reaches 250K (finish the task loop first) or the 300K soft limit, when the owner asks to end or hand over the session or declines or pauses the next task, when the Stop hook reports a stale handover record, or before stopping with unfinished work. Updates progress.json and HANDOFF.md, writes the next-session prompt under 4,000 characters to docs/modernization/handoff/NEXT_SESSION_GOAL.md, and validates it with a script.
 ---
 
 # Session handover
 
-Implements `docs/modernization/HANDOFF.md` section 1. The repository is the only record between
-sessions; never rely on chat history or memory. In the harness model
+This file is the only place for the context thresholds and the handover checklist (D-37); other
+documents keep one line and a pointer here. The repository is the only record between sessions; never rely on chat history or memory. In the harness model
 (`docs/harness/README.md`) this session is the executing harness and the next session verifies
 the handover record before starting new work.
 
@@ -55,6 +55,10 @@ the session summary.
    `template.md` in this folder. Rules: under 4,000 characters; self-contained; point at files
    instead of restating them; keep the sections START, GOAL, GUARDRAILS, HANDOVER, DONE WHEN;
    name open owner decisions explicitly; no emoji; no secret values.
+   The owner pastes the prompt as a normal message, never as a whole into `/goal`: `/goal` judges
+   every line as a finish condition, so a reading step can keep a finished session from ending.
+   Only the text under DONE WHEN may go to `/goal`. Write there only results that a command or a
+   pull request can show, no instructions.
 5. **Validate** from the repository root:
 
    ```bash
@@ -75,7 +79,8 @@ the session summary.
    as something to fix unless there is a stated reason.
 6. **Report to the owner**: the prompt path, its length, the checker output, what is uncommitted,
    and the decisions waiting for them. The next session starts from that prompt in this same
-   checkout (uncommitted work does not exist in a fresh worktree).
+   checkout (uncommitted work does not exist in a fresh worktree), or on a new device in a fresh
+   clone after `docs/runbooks/NEW_DEVICE_SETUP.md`.
 
 ## Dry run
 

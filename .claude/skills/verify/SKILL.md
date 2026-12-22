@@ -9,6 +9,16 @@ Wraps `docs/runbooks/LOCAL_VERIFICATION.md` as one repeatable step that produces
 the harness contract (`docs/harness/README.md` section 3). The runbook is the source of truth
 for commands; if they differ, follow the runbook and fix this file.
 
+## How often the author runs checks (D-37)
+
+- While working, run only the tests for what changed.
+- Before review, run the full minimum below once. After corrections, run again only what the
+  corrections affect.
+- Risky changes (authentication and authorization, data, migrations, dependencies, CI, realtime
+  delivery) keep the full checks, as often as needed.
+- Unchanged: the independent review, CI on every push, a failing test before a fix, and the
+  recorded check that the next session re-runs.
+
 ## Minimum (every code change)
 
 Run from the repository root, each as its own command, and record the exit status and key

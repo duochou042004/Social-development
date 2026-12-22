@@ -1,9 +1,9 @@
-/goal Continue the Social-development modernization as session <N>. Work only from repository files; there is no chat history or memory from earlier sessions.
+Continue the Social-development modernization as session <N>. Work only from repository files; there is no chat history. (Owner: paste this as a normal message. To use /goal as well, give it only the text under DONE WHEN.)
 
 START
-1. Read in order: AGENTS.md, progress.json, docs/modernization/HANDOFF.md, docs/modernization/README.md. Read other docs only when a task needs them.
-2. Run git status / branch / log. Branch <branch> (from <base>@<sha>). <Commit state: what is committed, what is uncommitted and listed in progress.json branch.uncommitted>. Do not reset, clean, stash-drop or overwrite it. Commit and push topic branches per D-19 (docs/git-governance.md).
-3. Verify the handover record first (docs/harness/README.md section 4): git status matches progress.json, named files exist, spot re-run one recorded check.
+1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2 and <the spec of the task>. Open other files only when a step needs them, by line range.
+2. Branch <branch> (from <base>@<sha>). <Commit state: what is committed, what is uncommitted and listed in progress.json branch.uncommitted>. Never reset, clean or overwrite.
+3. Verify the record before new work (docs/harness/README.md section 4): python3 -I .claude/skills/handover/scripts/check_handover.py, git status, and one recorded check re-run.
 
 GOAL
 <One paragraph: the next task(s) by ID with the spec file for each, in order, each as plan -> implement -> independent QA -> record in progress.json.>
@@ -18,7 +18,7 @@ GUARDRAILS
 - No GitHub/GitLab issues, comments, pipelines or PRs into main without explicit owner approval.
 
 HANDOVER
-Watch context use. At 300K tokens stop starting new work; by 400K hand over with the handover skill (.claude/skills/handover/SKILL.md).
+At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
 
 DONE WHEN
-<Acceptance criteria by task ID, pointing at the spec file; progress.json reflects evidence and the next task.>
+<Only results that a command or a pull request can show, by task ID, for example "PR for <task> merged into develop with green CI and an independent QA accept; progress.json nextTask names <task>". No instructions, no reading steps.>

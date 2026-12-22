@@ -1,30 +1,28 @@
-Continue the Social-development modernization as session 21. Work only from repository files; there is no chat history. (Owner: paste this as a normal message, not with /goal. /goal would judge every line below as a finish condition.)
+Continue the Social-development modernization as session 22. Work only from repository files; there is no chat history. (Owner: paste this as a normal message. To use /goal as well, give it only the text under DONE WHEN.)
 
 START
-1. AGENTS.md is loaded already. Read docs/harness/CONTEXT_HANDOFF_AUDIT.md in full; it is the spec. From progress.json (230 KB) read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last two session entries in docs/modernization/HANDOFF.md section 2. Open other files only when a step needs them, by line range.
-2. Branch chore/context-handoff (pushed, no PR yet; base develop 4622a74) holds the audit and handover records only. Never reset, clean or overwrite.
-3. Verify the record: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, and that 4622a74 is in develop. Call get_usage and note the value before and after this section; the audit predicts that orientation gets cheaper.
+1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2, and sections 4.1, 5.3, 7, 8 and 10 of docs/harness/CONTEXT_HANDOFF_AUDIT.md. Open other files only when a step needs them, by line range.
+2. The branch is in progress.json branch.working (base develop). Never reset, clean or overwrite.
+3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that the phase 1 pull request named in progress.json is merged into develop, and python3 -I .claude/hooks/test_handover_stop_check.py (21/21 recorded).
 4. Sandbox notes: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Masked hidden files (.env.example, .bashrc) are not edits. Bash cannot write .claude/.
 
 GOAL
-1. CONTEXT-HANDOFF: the owner settled the design (D-37 in docs/modernization/RISK_DECISION_LOG.md); do not ask those questions again. Phases 1 to 3 of audit section 8 are approved, in that order. One task loop per session is accepted, so expect one phase per session.
-   a. First challenge the audit: it was written by one session and not independently reviewed. Tell the owner only about errors that change an approved phase.
-   b. Then phase 1 (prompt and policy text, testing rule of section 5.5): copy its acceptance criteria into progress.json currentTask, then plan, change, verify skill, independent QA, PR into develop, merge-pr.
-   c. Phase 2 changes a script under .claude/: write it with tests outside .claude/, the owner reviews and applies it.
-   d. Phase 4 (warning hook) is not approved; decide it with the owner after phases 1 to 3 are measured.
-2. Afterwards T3.6 (docs/modernization/ROADMAP.md), on a new branch from develop.
+1. CONTEXT-HANDOFF phase 2 (validators): the checks of audit section 5.3 with the two corrections of section 10. Copy the acceptance criteria of section 8 row 2 into progress.json currentTask, then plan, change, verify skill, independent QA, PR into develop, merge-pr.
+   Phase 2 changes a script under .claude/ (D-26, D-37): write the new check_handover.py and its test outside .claude/, let the owner review and apply them, and run the test on the applied copy before QA. Do not write the script into .claude/ yourself.
+2. Then hand over. Phase 3 (records) is the next session; T3.6 (docs/modernization/ROADMAP.md) follows it.
 
 OPEN OWNER DECISIONS
+- Whether the readings at phase boundaries and the budget check (audit sections 6 and 10) move from phase 4 into the skills now.
 - K-17 (media volume or S3) before the first .NET 10 deployment.
 - Backlog order: SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE, SESSION-USER-MISMATCH.
 
 GUARDRAILS
-- Only phases 1 to 3 are approved. Keep the 250K/300K/400K thresholds. Do not loosen hooks, permissions or the sandbox.
+- Only phases 1 to 3 are approved. Keep the thresholds. Do not loosen hooks, permissions or the sandbox.
 - No product code in this task. No destructive commands, no secret values, never read SIXLABORS_LICENSE_KEY.
 - Never claim an unrun check passed. No emoji. No issues, comments or PRs into main without the owner's approval.
 
 HANDOVER
-Call get_usage before each phase, before QA and after each merge. At 250K finish the current loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
+At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete (.claude/skills/handover/SKILL.md).
 
 DONE WHEN
-Phase 1 is merged with an independent QA accept and green CI, and progress.json names the next phase or task.
+The phase 2 pull request is merged into develop with an independent QA accept and green CI, and progress.json nextTask names the next phase.

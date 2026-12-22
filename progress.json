@@ -14,7 +14,7 @@
     "base": "develop",
     "baseCommit": "4622a74",
     "committed": true,
-    "note": "Session 20 handover records and the audit report only. fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
+    "note": "Phase 1 of CONTEXT-HANDOFF with the audit. fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
     "uncommitted": []
   },
   "currentTask": {
@@ -31,10 +31,15 @@
       "C-08",
       "C-09"
     ],
-    "status": "design approved (D-37); phase 1 not started",
-    "plan": "One pull request per approved phase, phase 1 first; the owner applies script changes under .claude/ (phase 2)",
+    "status": "phase 1 changed, waiting for independent QA (session 21)",
+    "plan": "Phase 1, text only, on chore/context-handoff with the audit. Files: .claude/skills/handover/SKILL.md, .claude/skills/handover/template.md, .claude/skills/merge-pr/SKILL.md, .claude/skills/verify/SKILL.md, AGENTS.md, docs/modernization/HANDOFF.md section 1, docs/modernization/handoff/NEXT_SESSION_GOAL.md, docs/harness/HANDOVER_TRIGGER_PROPOSAL.md (second copy of the table, missing from the audit's file list), docs/harness/CONTEXT_HANDOFF_AUDIT.md (corrections found in session 21), progress.json. No hook, script, setting or product code. Not included: readings at phase boundaries and the budget check (audit section 6), which section 8 puts in phase 4. Rollback: revert the pull request. Later phases: one pull request each; the owner applies script changes under .claude/ (phase 2)",
     "acceptanceCriteria": [
-      "Phase 1: see audit section 8, row 1; copy here with the plan before starting"
+      "CH-1: the text meant for /goal holds only checkable results; the template and the current prompt keep it apart from the instructions",
+      "CH-2: the threshold table exists once, in the handover skill; every other current document keeps at most one line and a pointer",
+      "CH-3: template.md names 250K, 300K and 400K",
+      "CH-4: the testing rule of audit section 5.5 is in the verify skill only, with a pointer from AGENTS.md",
+      "CH-5: thresholds and guardrails are unchanged; no step of the HANDOFF.md checklist is lost",
+      "CH-6: Stop hook tests pass and check_handover.py passes on the new prompt"
     ],
     "evidence": [],
     "selfCheck": "Audit figures were checked against transcripts, git history and a scratch clone; not reviewed by an independent verifier"
@@ -3208,6 +3213,23 @@
           "the window is 1M; sessions stop because of the 250K and 300K thresholds in this repository, not because the window is full"
         ]
       }
+    },
+    "session21": {
+      "date": "2026-12-22",
+      "contextHandoffPhase1": [
+        {
+          "cmd": "handover check: check_handover.py; test_handover_stop_check.py; 4622a74 in origin/develop",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "all PASS; 21/21; ancestor confirmed"
+        },
+        {
+          "cmd": "audit figures recomputed from the transcripts of sessions 14 to 20",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "first request, session end and first get_usage match table 3.2; first-edit values not reproduced (audit marks them approximate)"
+        }
+      ]
     }
   },
   "blockers": [
@@ -3611,11 +3633,11 @@
   ],
   "nextTask": {
     "id": "CONTEXT-HANDOFF",
-    "title": "Reduce context use and make the session handoff reliable",
-    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5 to 9",
-    "precondition": "Design settled (D-37): phases 1 to 3 approved, in order; phase 4 later. Afterwards T3.6"
+    "title": "Context and handoff, phase 2: validators compare the record with git",
+    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.3, 8 (row 2) and 10",
+    "precondition": "Phase 1 pull request merged. Then phase 3, then T3.6"
   },
-  "handoff": "Session 20 fixed F-35 (PR 112, 4622a74) and audited context use and handoff (docs/harness/CONTEXT_HANDOFF_AUDIT.md). The owner put this work before T3.6 (D-36) and approved phases 1 to 3 (D-37). Next: phase 1.",
+  "handoff": "Session 21 checked the audit (corrections in its section 10) and did phase 1 of CONTEXT-HANDOFF: policy and checklist only in the handover skill, prompt template split, testing frequency rule in the verify skill. Next: phase 2 (validators), which the owner applies.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3859,9 +3881,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 288044,
+    "tokensUsed": 146564,
     "date": "2026-12-22",
-    "session": "session 20",
-    "note": "get_usage at the final handover, after the context audit; 199467 after the PR 112 merge"
+    "session": "session 21",
+    "note": "get_usage at the first policy edit; 100281 after reading the audit, 138610 when planning started"
   }
 }

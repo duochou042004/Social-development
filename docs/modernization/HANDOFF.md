@@ -5,37 +5,10 @@
 
 ## 1. Handover protocol (applies to every session)
 
-Thresholds (context window 1M tokens per session):
+The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
+`.claude/skills/handover/SKILL.md` (D-37). Agents without skill support read that file directly.
 
-| Context used | Action |
-| --- | --- |
-| < 250K | Normal work. Update `progress.json` after each task loop; after each merge, record `context.tokensUsed` (`get_usage`) and refresh the goal prompt's GOAL and DONE WHEN (D-21). |
-| 250K to 300K | Finish the current task loop, then hand over; start no new task loop (D-21). |
-| 300K (soft limit) | Stop starting new tasks. Finish or park the current step, then run the handover checklist. |
-| 400K (hard limit) | Handover must be complete. Do no further work in this session. |
-
-Also hand over in the same turn when the owner declines or pauses the next task, or the session
-ends with no task in progress (D-21). The `Stop` hook `.claude/hooks/handover_stop_check.py`
-(active since D-21-APPLY, 2026-12-02) blocks once when the goal prompt's GOAL does not name
-`nextTask.id` or `branch.working` was deleted. Check usage regularly (for example with the session usage tool if available, or by estimating
-from tool output volume). When unsure, hand over early.
-
-Handover checklist:
-
-1. Working tree is in a known state: either committed on the task branch (only if the owner
-   allowed commits) or listed in `progress.json` `branch.uncommitted` (file by file, or a whole new folder once
-   with a trailing `/`).
-2. `progress.json` updated: phase, task statuses, evidence (commands run and results, with
-   "not run" where applicable), blockers, decisions, risks, `nextTask`, `handoff`.
-3. This file updated: section 2 (state) and section 3 (backlog) reflect reality.
-4. A new goal-mode prompt written to `docs/modernization/handoff/NEXT_SESSION_GOAL.md`,
-   under 4,000 characters, self-contained, pointing at files rather than restating them.
-5. Verify the prompt length (`wc -c`) and that every file it names exists.
-6. Start the next session from that prompt in the same checkout, or in a fresh clone on a new
-   device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
-   exist in a fresh worktree), or tell the owner the exact prompt path.
-
-## 2. Current state (session 20, 2026-12-22)
+## 2. Current state (session 21, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -275,6 +248,11 @@ Verified environment facts (2026-11-30, session 2; details in
 | Playwright | 1.61.1 | Chromium headless shell installed in `~/.cache/ms-playwright` |
 | .NET SDK | 10.0.404 | No .NET 8 SDK/runtime on the host; the API image provides runtime 8.0.34 |
 | Node / npm | 26.13.1 / 11.20.0 | |
+- Session 21 (2026-12-22): handover record verified (checker PASS, Stop hook tests 21/21). The audit's
+  figures were recomputed and hold; three corrections to phases 1 and 2 are in its section 10.
+  CONTEXT-HANDOFF phase 1: thresholds and checklist only in the `handover` skill, prompt template
+  separates instructions from the finish condition, testing frequency rule in the `verify` skill.
+  Next: phase 2 (validators; the owner applies the script).
 
 ## 3. Backlog (owner requests from 2026-11-30)
 
