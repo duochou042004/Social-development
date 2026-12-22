@@ -97,7 +97,8 @@ public class MessageDto
     public DateTime? ScheduledAt { get; set; }
     public bool IsScheduled { get; set; }
     public DateTime? ReadAt { get; set; }
-    // True when a retried send found its message already stored; recipients were told by the first attempt.
+    // True when a retried send found its message already stored. Telling recipients was up to the
+    // attempt that stored it.
     [JsonIgnore]
     public bool IsRetry { get; set; }
 }

@@ -69,6 +69,8 @@ public class MessageService : IMessageService
         }
 
         var message = await BuildMessageAsync(senderId, request);
+        // Before the insert: once the message is stored, nothing may make this send look failed.
+        var dto = await MapToMessageDtoAsync(message);
         try
         {
             await InsertAndDispatchAsync(message);
@@ -84,7 +86,8 @@ public class MessageService : IMessageService
             throw;
         }
 
-        return await MapToMessageDtoAsync(message);
+        dto.Id = message.Id;
+        return dto;
     }
 
     // The message an earlier attempt of this send stored, or null (ADR-0003).

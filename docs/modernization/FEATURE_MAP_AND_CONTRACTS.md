@@ -75,7 +75,9 @@ known to be stored) with
 now also for an unknown conversation. Clients should send a unique `tempId` (UUID) with every
 message and repeat it on a retry: the server then returns the stored message, sends `MessageSent`
 to the caller only, and does not notify recipients again. The key belongs to one sender and one
-conversation; using it in another conversation is refused with `invalid_request`.
+conversation; using it in another conversation is refused with `invalid_request`. A retry returns
+the message as it is now (edited text, or the deleted placeholder). A sender who has lost the
+conversation since the first attempt gets `not_found`, although that attempt was stored.
 
 Send command boundary (T3.1, F-04): `SendMessageRequest` no longer has `groupId`,
 `isSystemMessage` or `systemMessageType`, and `isForwarded` is ignored when it comes from client

@@ -45,7 +45,7 @@
         "cmd": "dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (restore and build included)",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "0 errors, only the expected Six Labors license warnings (D-26); 368 passed / 13 skipped / 0 failed (was 353/15)"
+        "detail": "0 errors, only the expected Six Labors license warnings (D-26); 369 passed / 13 skipped / 0 failed (was 353/15)"
       },
       {
         "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
@@ -70,6 +70,12 @@
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "the index does not exist yet; ConcurrentRetry_WithTheUniqueIndex_StoresOneMessage uses the in-memory store's emulation"
+      },
+      {
+        "cmd": "test-first proof for QA correction 1: SqlFailureRightAfterTheInsert_IsStillAcknowledgedAsSent on 7038c86",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "as expected 1 failed: the acknowledgement was failed for a stored message; passes with the reply built before the insert"
       }
     ],
     "selfCheck": "Scope: hub, message service, DTOs, tests and docs only. No schema, index or package change. The result type of two hub methods is new; request and events are unchanged."
@@ -2873,7 +2879,20 @@
       ]
     },
     "session18": {
-      "independentQA": [],
+      "independentQA": [
+        {
+          "task": "T3.5 PR 1 (server)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "7038c864eb66a37d8d7e28a3b1ad8ba764e830cc",
+          "result": "reject",
+          "reRun": "368 passed / 13 skipped in Debug; the two un-skipped F-07 tests fail on the old code; vulnerable listing, web lint, tsc and audit clean; line endings intact; own probes on SQL failure after the insert, muted, banned and removed senders, edited and deleted messages",
+          "criteria": "all verified except: a failure after the insert does not turn the acknowledgement into failed (the DTO was mapped with SQL queries after the insert)",
+          "scope": "none",
+          "corrections": "2 blocking (build the reply so that nothing after the insert can fail the send; add the test), 3 non-blocking documentation notes; all applied",
+          "notVerifiedByQA": "Release build, Redis tests, E2E, GitHub facts, real MongoDB, npm ci and web build, owner decision D-34 (relayed)"
+        }
+      ],
       "handoverVerification": [
         {
           "cmd": "check_handover.py; git status; dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false (sandbox prefixes)",

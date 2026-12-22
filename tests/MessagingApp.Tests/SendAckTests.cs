@@ -140,6 +140,22 @@ public class SendAckTests
     }
 
     [Fact]
+    public async Task SqlFailureRightAfterTheInsert_IsStillAcknowledgedAsSent()
+    {
+        // The push step is the first thing that runs once the message is stored.
+        _push
+            .Setup(p => p.SendToUsersAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PushNotificationPayload>()))
+            .Callback(() => _db.Dispose())
+            .ReturnsAsync(0);
+
+        var ack = await Hub(_alice).SendMessage(Text());
+
+        Assert.Equal((SendAck.Sent, Assert.Single(_store.All()).Id), (ack.Status, ack.MessageId));
+        Assert.Empty(_clients.Method("MessageError"));
+        Assert.Equal(ack.MessageId, Assert.IsType<MessageDto>(Assert.Single(_clients.Method("MessageSent")).Arg()).Id);
+    }
+
+    [Fact]
     public async Task RefusedSends_FailWithAStableCode()
     {
         var group = AddGroup(_db, _alice, whoCanSendMessage: "OnlyAdmins");
