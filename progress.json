@@ -31,7 +31,7 @@
       "C-08",
       "C-09"
     ],
-    "status": "phase 2 in progress (session 22): text rules written, validator and test staged; the owner has not applied them yet, no QA yet",
+    "status": "phase 2 implemented and applied by the owner (session 22); awaiting independent QA",
     "plan": "Files: check_handover.py and new test_check_handover.py under .claude/skills/handover/scripts/ (staged in docs/harness/staged/, applied by the owner, staged copies then removed); handover SKILL.md and template.md; one-line pointers in merge-pr and verify skills only if needed; progress.json, HANDOFF.md, NEXT_SESSION_GOAL.md. Design: currentTask.phase is not-started, in-progress or done; in-progress needs plan, acceptanceCriteria, nextStep and handoff. baseCommit must be a hex SHA that exists and is an ancestor of HEAD. The prompt GOAL must name nextTask.id (same rule as the Stop hook). context.session number equals the last handoffHistory number: PASS; exactly one higher (running session recorded a reading before its handover): WARN; anything else: FAIL. tokensUsed missing: FAIL, above 300000: WARN. Tests: scenarios S0, S1, S2, S3 (SHA), S4, S5, S6, S8 and the boundary cases in throwaway repositories. Rollback: revert the pull request",
     "acceptanceCriteria": [
       "Audit section 8 row 2, scenarios of section 4.1: S1, S3 (SHA) and S4 fail, S2 warns, S0 passes",
@@ -58,11 +58,65 @@
         "date": "2026-12-22",
         "result": "pass",
         "detail": "28/28"
+      },
+      {
+        "cmd": "cmp of the applied scripts with the staged copies",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "both identical; staged copies then removed"
+      },
+      {
+        "cmd": "python3 -I .claude/skills/handover/scripts/test_check_handover.py",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "28/28 on the applied copy"
+      },
+      {
+        "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; test_guard_bash.py",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "21/21; 307/307"
+      },
+      {
+        "cmd": "dotnet restore, build (Debug, sandbox variants)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "0 errors, 1 expected Six Labors license warning"
+      },
+      {
+        "cmd": "dotnet test (Debug), two complementary filters in parallel",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "375 passed / 16 skipped (66/3 characterization, 309/13 rest)"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable, both projects",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "19 tests passed; 0 vulnerabilities"
+      },
+      {
+        "cmd": "dotnet build --configuration Release",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no Six Labors key for agents (D-22); take it from CI"
       }
     ],
-    "selfCheck": "in progress",
+    "selfCheck": [
+      "Audit section 8 row 2: met (S0, S1, S2, S3 SHA, S4 in test_check_handover.py, 28/28 on the applied copy)",
+      "Section 5.3 with corrections 2 and 3: met (phase values and nextStep, session numbers, reading before handover is a WARN)",
+      "DONE WHEN alternative names the session: met (template.md)",
+      "Step 1 records unverified work: met (SKILL.md)",
+      "D-38 readings and budget check: met (SKILL.md; template.md and merge-pr only point to it)"
+    ],
     "phase": "in-progress",
-    "nextStep": "Owner copies docs/harness/staged/check_handover.py and test_check_handover.py to .claude/skills/handover/scripts/; then run the test there and delete docs/harness/staged/"
+    "nextStep": "Independent QA of the branch head with the verifier subagent; then record the verdict in progress.json and open the pull request into develop"
   },
   "completed": [
     {
@@ -3991,9 +4045,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 137294,
+    "tokensUsed": 150527,
     "date": "2026-12-22",
     "session": "session 22",
-    "note": "get_usage after the skill text edits; 88858 at session start"
+    "note": "get_usage before QA; 88858 at session start, 137294 after the skill text edits"
   }
 }
