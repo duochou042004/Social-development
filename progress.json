@@ -2998,6 +2998,18 @@
           "scope": "none",
           "corrections": "1 blocking (register the serializer in the test class); notes N1 and N2 (runbook: blank tempId groups, longer first start) applied; N3 (handoff text) goes into the merge record",
           "notVerifiedByQA": "the 3 tests against a real MongoDB, CI and GitHub facts, Release build, Redis tests, E2E"
+        },
+        {
+          "task": "T3.5 PR 3 (index)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "f34dc45e14e3f006f01895e6babcfedaec7c875f",
+          "result": "accept",
+          "reRun": "369 passed / 16 skipped in Debug; two full runs with MESSAGING_TEST_MONGO on a closed port: only the 3 index tests failed, no serializer error",
+          "criteria": "all verified by code and probes; enforcement and query plan on a real MongoDB taken from CI",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "the 3 index tests against a real MongoDB (condition: passed, not skipped, in CI on this head), CI and GitHub facts, Release build, Redis tests, E2E"
         }
       ],
       "handoverVerification": [
@@ -3068,6 +3080,14 @@
           "date": "2026-12-22",
           "result": "pass",
           "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 4045191 (push and pull request runs), behind_by 0, CLEAN, verdict_only.py 5f8ff1f 4045191 PASS, clean tree (sandbox masks only). Merged PR #110 into develop (merge commit 1417afe, 2026-12-22T13:26:06Z, https://github.com/duochou042004/Social-development/pull/110). Deleted branch on origin and locally. get_usage after the merge: context 259,039 tokens"
+        }
+      ],
+      "t35IndexTask": [
+        {
+          "cmd": "gh run view 51070513804 --log (f34dc45)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "all jobs green; the 3 ClientMessageIdIndexTests passed against mongo:7.0 (QA condition met); backend 387 passed / 3 skipped (Release); Playwright 25 passed"
         }
       ]
     }
