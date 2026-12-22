@@ -2486,6 +2486,18 @@
           "scope": "none",
           "corrections": "4 non-blocking, all applied in the next commit: 1 catch every Redis failure; 2 docs name the missed realtime events during an outage; 3 RISK_AND_ISSUES R-04 status; 4 deterministic race test",
           "notVerifiedByQA": "two-node tests and Lua against a real Redis; Release build; GitHub CI; E2E"
+        },
+        {
+          "task": "T3.2b",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed)",
+          "headSha": "7e709fe9b4329dcc69e116982f8ab47c954a5826",
+          "result": "accept",
+          "reRun": "diff 045546d..7e709fe; dotnet test Debug 284 passed / 17 skipped; mutation runs on a copy: each new test fails without the protection it covers",
+          "criteria": "all 4 pass 1 corrections verified as resolved; S4 criteria 3 and 4 and CI not verifiable locally (scripts and two-node tests unchanged since a9716c9, where the CI log shows 8 of 8 passed)",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "two-node tests against a real Redis; Release build; GitHub CI for 7e709fe; E2E"
         }
       ]
     }
