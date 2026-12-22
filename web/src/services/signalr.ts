@@ -1,13 +1,33 @@
 import * as signalR from '@microsoft/signalr';
-import type { Message, SendMessageRequest, TypingIndicator, MessageMetadata, MessageReaction } from '../types';
+import type { Message, SendAck, SendMessageRequest, TypingIndicator, MessageMetadata, MessageReaction } from '../types';
 import { HUB_URL } from '../config';
-import { authTokenStore } from './authToken';
+import { apiService } from './api';
+import { authTokenStore, isTokenExpiring } from './authToken';
+import { backoffDelay } from './sendQueue';
+
+// idle: signed out. disconnected: automatic attempts are used up; reconnect() starts again.
+export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+// About three minutes with the delays of backoffDelay.
+const MAX_RECONNECT_ATTEMPTS = 12;
+
+const reconnectDelay = (attempt: number): number | null =>
+  attempt < MAX_RECONNECT_ATTEMPTS ? backoffDelay(attempt) : null;
+
+// Read at connection/reconnect time so an HTTP refresh is immediately visible to SignalR. A long
+// outage can outlive the token, so refresh it here instead of failing every attempt.
+async function currentAccessToken(): Promise<string> {
+  const token = authTokenStore.get() ?? '';
+  if (!token || !isTokenExpiring(token)) return token;
+  const { accessToken } = await apiService.refreshSession();
+  authTokenStore.set(accessToken);
+  return accessToken;
+}
 
 class SignalRService {
   private connection: signalR.HubConnection | null = null;
-  private reconnectAttempts = 0;
-  private maxReconnectAttempts = 5;
-  private isIntentionalDisconnect = false;
+  private state: ConnectionState = 'idle';
+  private readonly stateListeners = new Set<(state: ConnectionState) => void>();
 
   async connect(accessToken?: string): Promise<void> {
     if (accessToken) {
@@ -23,55 +43,82 @@ class SignalRService {
       await this.disconnect();
     }
 
-    this.isIntentionalDisconnect = false;
-
-    this.connection = new signalR.HubConnectionBuilder()
+    const connection = new signalR.HubConnectionBuilder()
       .withUrl(HUB_URL, {
-        // Read at connection/reconnect time so an HTTP refresh is immediately
-        // visible to SignalR instead of reusing the token captured at login.
-        accessTokenFactory: () => authTokenStore.get() ?? '',
+        accessTokenFactory: currentAccessToken,
+      })
+      .withAutomaticReconnect({
+        nextRetryDelayInMilliseconds: ({ previousRetryCount }) => reconnectDelay(previousRetryCount),
       })
       .configureLogging(signalR.LogLevel.Information)
       .build();
+    this.connection = connection;
 
-    this.connection.onreconnecting((error) => {
-      console.log('SignalR reconnecting...', error);
-      this.reconnectAttempts++;
-    });
+    connection.onreconnecting(() => this.setState(connection, 'reconnecting'));
+    connection.onreconnected(() => this.setState(connection, 'connected'));
+    // Automatic attempts are used up, or the server refused a reconnect. disconnect() has already
+    // cleared this.connection, so a logout is ignored here.
+    connection.onclose(() => this.setState(connection, 'disconnected'));
 
-    this.connection.onreconnected((connectionId) => {
-      console.log('SignalR reconnected:', connectionId);
-      this.reconnectAttempts = 0;
-    });
+    await this.start(connection);
+  }
 
-    this.connection.onclose((error) => {
-      console.log('SignalR connection closed:', error);
-      
-      if (!this.isIntentionalDisconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
-        console.log('🔄 Attempting to reconnect...');
-        setTimeout(() => this.connect(), 5000);
-      } else if (this.isIntentionalDisconnect) {
-        console.log('🚫 Skipping reconnect - this was an intentional disconnect (logout)');
+  // The first connection is not covered by withAutomaticReconnect, so it gets the same bounded retry.
+  // The connection object and its event handlers stay the same.
+  private async start(connection: signalR.HubConnection): Promise<void> {
+    this.setState(connection, 'connecting');
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await connection.start();
+        this.setState(connection, 'connected');
+        return;
+      } catch (error) {
+        if (this.connection !== connection) return;
+        const delay = reconnectDelay(attempt);
+        if (delay === null) {
+          this.setState(connection, 'disconnected');
+          throw error;
+        }
+        this.setState(connection, 'reconnecting');
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (this.connection !== connection) return;
       }
-    });
-
-    try {
-      await this.connection.start();
-      console.log('SignalR Connected');
-    } catch (error) {
-      console.error('SignalR Connection Error:', error);
-      throw error;
     }
   }
 
+  // Starts again after the automatic attempts are used up. Does nothing in any other state.
+  async reconnect(): Promise<void> {
+    if (!this.connection || this.state !== 'disconnected') return;
+    await this.start(this.connection).catch((error) => console.error('SignalR reconnect failed:', error));
+  }
+
+  isConnected(): boolean {
+    return this.connection?.state === signalR.HubConnectionState.Connected;
+  }
+
+  // Calls the listener with the current state and on every change.
+  onConnectionStateChange(listener: (state: ConnectionState) => void): () => void {
+    this.stateListeners.add(listener);
+    listener(this.state);
+    return () => this.stateListeners.delete(listener);
+  }
+
+  private setState(connection: signalR.HubConnection | null, state: ConnectionState): void {
+    if (this.connection !== connection) return;
+    this.state = state;
+    this.stateListeners.forEach((listener) => listener(state));
+  }
+
   async disconnect(): Promise<void> {
-    if (this.connection) {
+    const connection = this.connection;
+    if (connection) {
+      // First, so that the close below is not taken for a lost connection.
+      this.setState(connection, 'idle');
+      this.connection = null;
       try {
-        this.isIntentionalDisconnect = true;
-        
-        if (this.connection.state === signalR.HubConnectionState.Connected) {
+        if (connection.state === signalR.HubConnectionState.Connected) {
           try {
-            await this.connection.invoke('NotifyLogout');
+            await connection.invoke('NotifyLogout');
             console.log('✅ Notified backend of logout successfully');
             await new Promise(resolve => setTimeout(resolve, 100));
           } catch (invokeError) {
@@ -80,47 +127,44 @@ class SignalRService {
         }
         
         // Remove all event handlers
-        this.connection.off('ReceiveMessage');
-        this.connection.off('MessageSent');
-        this.connection.off('UserTyping');
-        this.connection.off('MessageStatusUpdated');
-        this.connection.off('ConversationMarkedAsRead');
-        this.connection.off('MessageError');
-        this.connection.off('MessageEdited');
-        this.connection.off('MessageDeleted');
-        this.connection.off('ReactionUpdated');
-        this.connection.off('ConversationAdded');
-        this.connection.off('GroupUpdated');
-        this.connection.off('GroupDeleted');
-        this.connection.off('GroupRemoved');
-        this.connection.off('MemberAdded');
-        this.connection.off('MemberRemoved');
-        this.connection.off('MessagePinned');
-        this.connection.off('MessageUnpinned');
-        this.connection.off('ChannelUpdated');
-        this.connection.off('ChannelPostPublished');
-        this.connection.off('PostViewed');
-        this.connection.off('MessageViewersUpdated');
-        this.connection.off('MentionReceived');
-        this.connection.off('GroupNotification');
+        connection.off('ReceiveMessage');
+        connection.off('MessageSent');
+        connection.off('UserTyping');
+        connection.off('MessageStatusUpdated');
+        connection.off('ConversationMarkedAsRead');
+        connection.off('MessageError');
+        connection.off('MessageEdited');
+        connection.off('MessageDeleted');
+        connection.off('ReactionUpdated');
+        connection.off('ConversationAdded');
+        connection.off('GroupUpdated');
+        connection.off('GroupDeleted');
+        connection.off('GroupRemoved');
+        connection.off('MemberAdded');
+        connection.off('MemberRemoved');
+        connection.off('MessagePinned');
+        connection.off('MessageUnpinned');
+        connection.off('ChannelUpdated');
+        connection.off('ChannelPostPublished');
+        connection.off('PostViewed');
+        connection.off('MessageViewersUpdated');
+        connection.off('MentionReceived');
+        connection.off('GroupNotification');
         
-        await this.connection.stop();
+        await connection.stop();
         console.log('SignalR Disconnected');
       } catch (error) {
         console.error('Error disconnecting SignalR:', error);
-      } finally {
-        this.connection = null;
-        this.reconnectAttempts = 0;
       }
     }
   }
 
   // Send message
-  async sendMessage(request: SendMessageRequest): Promise<void> {
+  async sendMessage(request: SendMessageRequest): Promise<SendAck> {
     if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
       throw new Error('SignalR not connected');
     }
-    await this.connection.invoke('SendMessage', request);
+    return this.connection.invoke<SendAck>('SendMessage', request);
   }
 
   // Send media message (Phase 2)
@@ -132,11 +176,11 @@ class SignalRService {
     metadata?: MessageMetadata,
     replyToMessageId?: string,
     tempId?: string
-  ): Promise<void> {
+  ): Promise<SendAck> {
     if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
       throw new Error('SignalR not connected');
     }
-    await this.connection.invoke('SendMediaMessage', conversationId, mediaUrl, type, thumbnailUrl, metadata, replyToMessageId, tempId);
+    return this.connection.invoke<SendAck>('SendMediaMessage', conversationId, mediaUrl, type, thumbnailUrl, metadata, replyToMessageId, tempId);
   }
 
   // Edit message (Phase 2)

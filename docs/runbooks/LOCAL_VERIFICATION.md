@@ -87,7 +87,7 @@ work unchanged inside the sandbox. Outside the sandbox the plain commands above 
 ## Frontend
 
 ```bash
-cd web && npm ci && npm run lint && npx tsc -b && npm run build
+cd web && npm ci && npm run lint && npx tsc -b && npm test && npm run build
 ```
 
 ```bash

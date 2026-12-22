@@ -1,54 +1,53 @@
-import { useEffect } from 'react';
+import { useEffect, type Dispatch, type SetStateAction } from 'react';
 import { offlineQueueService, signalRService } from '../services';
+import { useUiStore } from '../stores/uiStore';
+import { applyAck, isUnsent } from '../utils';
+import type { ConversationListItem, Message } from '../types';
 
-// Flushes queued offline messages when connectivity returns, on mount (if online),
-// and on a 30s interval. Extracted from ChatContext as a single responsibility.
-export function useOfflineSync(isAuthenticated: boolean) {
+interface UseOfflineSyncParams {
+  userId: string | undefined;
+  setMessages: Dispatch<SetStateAction<Message[]>>;
+  setConversations: Dispatch<SetStateAction<ConversationListItem[]>>;
+}
+
+// Runs the send queue for the signed-in user: sends when the hub is connected (not when the
+// browser says it is online) and shows each message's state.
+export function useOfflineSync({ userId, setMessages, setConversations }: UseOfflineSyncParams) {
+  const setConnectionState = useUiStore((s) => s.setConnectionState);
+
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!userId) return;
 
-    const handleOnline = async () => {
-      console.log('🌐 Connection restored, syncing pending messages...');
-      await offlineQueueService.syncPendingMessages(
-        async (convId, content, replyId) => {
-          await signalRService.sendMessage({ conversationId: convId, content, type: 'text', replyToMessageId: replyId });
-        },
-        async (convId, type, mediaUrl, thumbnailUrl, metadata) => {
-          await signalRService.sendMediaMessage(convId, mediaUrl, type, thumbnailUrl, metadata);
-        }
+    const unsubscribeQueue = offlineQueueService.subscribe(({ id, status, ack }) => {
+      const update = (messages: Message[]): Message[] => {
+        if (status === 'discarded') return messages.filter((m) => !(m.tempId === id && isUnsent(m)));
+        if (status === 'sent') return ack ? applyAck(messages, ack) : messages;
+        return messages.map((m) => (m.tempId === id && isUnsent(m) ? { ...m, status } : m));
+      };
+      setMessages(update);
+      setConversations((prev) =>
+        prev.map((conv) => {
+          if (conv.lastMessage?.tempId !== id) return conv;
+          const [lastMessage] = update([conv.lastMessage]);
+          return lastMessage ? { ...conv, lastMessage } : conv;
+        })
       );
-    };
+    });
 
-    const handleOffline = () => {
-      console.log('📵 Connection lost, messages will be queued');
-    };
+    const unsubscribeConnection = signalRService.onConnectionStateChange((state) => {
+      setConnectionState(state);
+      if (state === 'connected') void offlineQueueService.flush();
+    });
 
+    const handleOnline = () => void signalRService.reconnect();
     window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    // Sync on mount if online
-    if (navigator.onLine) {
-      handleOnline();
-    }
-
-    // Periodic sync every 30 seconds
-    const syncInterval = setInterval(() => {
-      if (navigator.onLine && isAuthenticated) {
-        offlineQueueService.syncPendingMessages(
-          async (convId, content, replyId) => {
-            await signalRService.sendMessage({ conversationId: convId, content, type: 'text', replyToMessageId: replyId });
-          },
-          async (convId, type, mediaUrl, thumbnailUrl, metadata) => {
-            await signalRService.sendMediaMessage(convId, mediaUrl, type, thumbnailUrl, metadata);
-          }
-        );
-      }
-    }, 30000);
+    offlineQueueService.setUser(userId);
 
     return () => {
+      unsubscribeQueue();
+      unsubscribeConnection();
       window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-      clearInterval(syncInterval);
+      offlineQueueService.setUser(null);
     };
-  }, [isAuthenticated]);
+  }, [userId, setMessages, setConversations, setConnectionState]);
 }

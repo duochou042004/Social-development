@@ -26,7 +26,7 @@ export default defineConfig([
   {
     // Playwright config + E2E specs run under Node, not the browser, so they need
     // Node globals (e.g. `process`) instead of browser globals.
-    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    files: ['e2e/**/*.ts', 'tests/**/*.ts', 'playwright.config.ts'],
     languageOptions: {
       globals: globals.node,
     },

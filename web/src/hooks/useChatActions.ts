@@ -1,6 +1,7 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { signalRService, apiService, offlineQueueService } from '../services';
 import type { ConversationListItem, Message, MessageMetadata, User } from '../types';
+import { isUnsent, newClientMessageId } from '../utils';
 
 interface UseChatActionsParams {
   replyingTo: Message | null;
@@ -12,8 +13,8 @@ interface UseChatActionsParams {
 }
 
 // Message mutation/actions (send/edit/delete/react/forward/typing/read/etc.),
-// extracted verbatim from ChatContext. Behavior unchanged; the provider passes in
-// the state values, setters, and loader these closures use.
+// extracted from ChatContext; the provider passes in the state values, setters, and
+// loader these closures use. Sends go through the send queue (F-07).
 export function useChatActions({
   replyingTo,
   user,
@@ -22,8 +23,11 @@ export function useChatActions({
   setReplyingTo,
   loadConversations,
 }: UseChatActionsParams) {
+  // Images whose upload failed, by client message ID; the file itself exists only in this page.
+  const failedUploads = useRef(new Map<string, () => Promise<void>>());
+
   const sendMessage = async (conversationId: string, content: string, replyToMessageId?: string, mentions: string[] = []) => {
-    const tempId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const tempId = newClientMessageId();
     
     const optimisticMessage: Message = {
       id: tempId,
@@ -33,7 +37,7 @@ export function useChatActions({
       content,
       mentions,
       type: 'text',
-      status: navigator.onLine ? 'sending' : 'pending',
+      status: signalRService.isConnected() ? 'sending' : 'pending',
       createdAt: new Date().toISOString(),
       reactions: [],
       isEdited: false,
@@ -61,38 +65,14 @@ export function useChatActions({
       });
     });
     
-    try {
-      if (!navigator.onLine) {
-        // Queue for offline
-        await offlineQueueService.queueTextMessage(conversationId, content, replyToMessageId);
-        console.log('📥 Message queued for offline sync');
-        return;
-      }
-
-      await signalRService.sendMessage({
-        conversationId,
-        content,
-        type: 'text',
-        replyToMessageId,
-        mentions,
-        tempId,
-      });
-    } catch (error) {
-      console.error('Failed to send message:', error);
-      
-      // Only queue if truly offline, not just SignalR connection issues
-      if (!navigator.onLine) {
-        await offlineQueueService.queueTextMessage(conversationId, content, replyToMessageId);
-        console.log('📥 Message queued for retry after error');
-        
-        setMessages((prev) => 
-          prev.map(m => m.tempId === tempId ? { ...m, status: 'pending' as const } : m)
-        );
-      } else {
-        // SignalR connection issue - keep optimistic message, will auto-send when reconnected
-        console.log('⏳ Message will auto-send when SignalR reconnects');
-      }
-    }
+    await offlineQueueService.enqueue({
+      id: tempId,
+      conversationId,
+      type: 'text',
+      content,
+      replyToMessageId,
+      mentions,
+    });
   };
 
   const sendMediaMessage = async (
@@ -102,7 +82,7 @@ export function useChatActions({
     thumbnailUrl?: string,
     metadata?: MessageMetadata
   ) => {
-    const tempId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const tempId = newClientMessageId();
     
     const optimisticMessage: Message = {
       id: tempId,
@@ -113,7 +93,7 @@ export function useChatActions({
       mediaUrl,
       thumbnailUrl,
       metadata,
-      status: navigator.onLine ? 'sending' : 'pending',
+      status: signalRService.isConnected() ? 'sending' : 'pending',
       createdAt: new Date().toISOString(),
       reactions: [],
       isEdited: false,
@@ -126,39 +106,16 @@ export function useChatActions({
     setMessages((prev) => [...prev, optimisticMessage]);
     setReplyingTo(null);
     
-    try {
-      if (!navigator.onLine) {
-        // Queue for offline
-        await offlineQueueService.queueMediaMessage(conversationId, type, mediaUrl, thumbnailUrl, metadata);
-        console.log('📥 Media message queued for offline sync');
-        return;
-      }
-
-      await signalRService.sendMediaMessage(
-        conversationId,
-        mediaUrl,
-        type,
-        thumbnailUrl,
-        metadata,
-        replyingTo?.id,
-        tempId
-      );
-    } catch (error) {
-      console.error('Failed to send media message:', error);
-      
-      // Only queue if truly offline, not just SignalR connection issues
-      if (!navigator.onLine) {
-        await offlineQueueService.queueMediaMessage(conversationId, type, mediaUrl, thumbnailUrl, metadata);
-        console.log('📥 Media message queued for retry after error');
-        
-        setMessages((prev) => 
-          prev.map(m => m.tempId === tempId ? { ...m, status: 'pending' as const } : m)
-        );
-      } else {
-        // SignalR connection issue - keep optimistic message, will auto-send when reconnected
-        console.log('⏳ Media message will auto-send when SignalR reconnects');
-      }
-    }
+    await offlineQueueService.enqueue({
+      id: tempId,
+      conversationId,
+      type: 'media',
+      mediaType: type,
+      mediaUrl,
+      thumbnailUrl,
+      metadata,
+      replyToMessageId: replyingTo?.id,
+    });
   };
 
   const sendImageFiles = async (conversationId: string, files: File[]) => {
@@ -176,7 +133,7 @@ export function useChatActions({
     // Build per-file optimistic placeholders with local blob URLs first.
     type Pending = { tempId: string; file: File; previewUrl: string; index: number };
     const pendings: Pending[] = files.map((file, idx) => ({
-      tempId: `temp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 9)}`,
+      tempId: newClientMessageId(),
       file,
       previewUrl: URL.createObjectURL(file),
       index: idx,
@@ -203,54 +160,62 @@ export function useChatActions({
 
     setMessages(prev => [...prev, ...optimisticMessages]);
 
-    // Upload + dispatch sequentially per file so order matches album indices.
-    for (const p of pendings) {
+    const uploadAndQueue = async (p: Pending) => {
+      const setStatus = (status: Message['status']) =>
+        setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, status } : m));
+
+      setStatus('sending');
+      let result;
       try {
-        const result = await apiService.uploadImage(p.file);
-        if (!result.success || !result.mediaUrl) {
-          setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, status: 'pending' as const } : m));
-          URL.revokeObjectURL(p.previewUrl);
-          continue;
-        }
-        const realMediaUrl = result.mediaUrl;
-        const realThumbUrl = result.thumbnailUrl;
-        // Swap blob URL for the uploaded URL so the bubble stops relying on the local blob.
-        setMessages(prev => prev.map(m => m.tempId === p.tempId ? {
-          ...m,
-          mediaUrl: realMediaUrl,
-          thumbnailUrl: realThumbUrl,
-        } : m));
-        URL.revokeObjectURL(p.previewUrl);
-
-        const metadata: MessageMetadata = {
-          width: result.width,
-          height: result.height,
-          size: result.size,
-          mimeType: result.mimeType,
-          ...(albumId ? { albumId, albumIndex: p.index, albumTotal: files.length } : {}),
-        };
-
-        if (!navigator.onLine) {
-          await offlineQueueService.queueMediaMessage(conversationId, 'image', realMediaUrl, realThumbUrl, metadata);
-          setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, status: 'pending' as const } : m));
-          continue;
-        }
-
-        await signalRService.sendMediaMessage(
-          conversationId,
-          realMediaUrl,
-          'image',
-          realThumbUrl,
-          metadata,
-          p.index === 0 ? replyId : undefined,
-          p.tempId
-        );
+        result = await apiService.uploadImage(p.file);
       } catch (err) {
-        console.error('Optimistic image upload failed:', err);
-        setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, status: 'pending' as const } : m));
-        URL.revokeObjectURL(p.previewUrl);
+        console.error('Image upload failed:', err);
       }
+      if (!result?.success || !result.mediaUrl) {
+        failedUploads.current.set(p.tempId, () => uploadAndQueue(p));
+        setStatus('failed');
+        return;
+      }
+
+      const { mediaUrl, thumbnailUrl } = result;
+      const metadata: MessageMetadata = {
+        width: result.width,
+        height: result.height,
+        size: result.size,
+        mimeType: result.mimeType,
+        ...(albumId ? { albumId, albumIndex: p.index, albumTotal: files.length } : {}),
+      };
+      // Swap blob URL for the uploaded URL so the bubble stops relying on the local blob.
+      setMessages(prev => prev.map(m => m.tempId === p.tempId ? { ...m, mediaUrl, thumbnailUrl } : m));
+      URL.revokeObjectURL(p.previewUrl);
+
+      await offlineQueueService.enqueue({
+        id: p.tempId,
+        conversationId,
+        type: 'media',
+        mediaType: 'image',
+        mediaUrl,
+        thumbnailUrl,
+        metadata,
+        replyToMessageId: p.index === 0 ? replyId : undefined,
+      });
+    };
+
+    // Upload + queue sequentially per file so order matches album indices.
+    for (const p of pendings) {
+      await uploadAndQueue(p);
     }
+  };
+
+  // Sends a failed message again, with the same client ID.
+  const retryMessage = async (messageId: string) => {
+    const upload = failedUploads.current.get(messageId);
+    if (upload) {
+      failedUploads.current.delete(messageId);
+      await upload();
+      return;
+    }
+    await offlineQueueService.retry(messageId);
   };
 
   const editMessage = async (messageId: string, newContent: string) => {
@@ -263,6 +228,16 @@ export function useChatActions({
   };
 
   const deleteMessage = async (messageId: string, deleteForEveryone: boolean) => {
+    // A message the server does not have yet is only removed from this device.
+    if (failedUploads.current.delete(messageId)) {
+      setMessages(prev => prev.filter(m => m.id !== messageId));
+      return;
+    }
+    if (await offlineQueueService.discard(messageId)) {
+      await loadConversations();
+      return;
+    }
+
     try {
       await signalRService.deleteMessage(messageId, deleteForEveryone);
     } catch (error) {
@@ -325,6 +300,8 @@ export function useChatActions({
   };
 
   const replyToMessage = (message: Message) => {
+    // Only a stored message has an ID the server can refer to.
+    if (isUnsent(message)) return;
     setReplyingTo(message);
   };
 
@@ -347,6 +324,7 @@ export function useChatActions({
     sendImageFiles,
     editMessage,
     deleteMessage,
+    retryMessage,
     addReaction,
     removeReaction,
     sendTypingIndicator,

@@ -1,6 +1,7 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react';
 import { signalRService, browserNotifications } from '../services';
 import type { ConversationListItem, Message, TypingIndicator, User } from '../types';
+import { confirmMessage } from '../utils';
 
 interface UseSignalRChatEventsParams {
   isAuthenticated: boolean;
@@ -155,7 +156,9 @@ export function useSignalRChatEvents({
       });
       
       const statusPriority: Record<Message['status'], number> = {
+        'failed': 0,
         'pending': 0,
+        'retrying': 0,
         'sending': 1,
         'sent': 2,
         'delivered': 3,
@@ -163,7 +166,10 @@ export function useSignalRChatEvents({
       };
       
       if (currentConversationId === message.conversationId) {
-        setMessages((prev) => {
+        setMessages((current) => {
+          // A group broadcast can arrive before this event, next to the local copy
+          const prev = confirmMessage(current, message).messages;
+
           // First, check if we already have this exact message by ID
           const existingIndex = prev.findIndex(m => m.id === message.id);
           if (existingIndex !== -1) {
@@ -192,8 +198,8 @@ export function useSignalRChatEvents({
             }
           }
           
-          // Fallback: Use heuristic matching
-          if (optimisticIndex === -1) {
+          // Fallback for messages without a client ID: Use heuristic matching
+          if (optimisticIndex === -1 && !message.tempId) {
             optimisticIndex = prev.findIndex(m => {
               // Only check messages in sending/pending state
               if ((m.status !== 'sending' && m.status !== 'pending') || m.conversationId !== message.conversationId) {
@@ -302,7 +308,9 @@ export function useSignalRChatEvents({
       console.log('📨 MessageStatusUpdated received:', data);
       
       const statusPriority: Record<Message['status'], number> = {
+        'failed': 0,
         'pending': 0,
+        'retrying': 0,
         'sending': 1,
         'sent': 2,
         'delivered': 3,
@@ -470,7 +478,10 @@ export function useSignalRChatEvents({
 
     const handleRealtimeGroupMessage = (conversationId: string, message: Message) => {
       if (currentConversationId === conversationId) {
-        setMessages(prev => prev.some(existing => existing.id === message.id) ? prev : [...prev, message]);
+        setMessages(prev => {
+          const confirmed = confirmMessage(prev, message);
+          return confirmed.found ? confirmed.messages : [...confirmed.messages, message];
+        });
         if (message.senderId !== user?.id) {
           signalRService.markMessageRead(message.id, conversationId);
         }

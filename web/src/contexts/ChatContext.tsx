@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { ConversationListItem, Message, MessageMetadata } from '../types';
-import { apiService, signalRService, indexedDBService, browserNotifications } from '../services';
+import { apiService, signalRService, offlineQueueService, browserNotifications } from '../services';
+import { queueStatusOf } from '../services/sendQueue';
+import { applyAck, isUnsent, toLocalMessage, withUnsent } from '../utils';
 import { useAuth } from './AuthContext';
 import { useOfflineSync } from '../hooks/useOfflineSync';
 import { useSignalRChatEvents } from '../hooks/useSignalRChatEvents';
@@ -24,6 +26,7 @@ interface ChatContextType {
   sendImageFiles: (conversationId: string, files: File[]) => Promise<void>;
   editMessage: (messageId: string, newContent: string) => Promise<void>;
   deleteMessage: (messageId: string, deleteForEveryone: boolean) => Promise<void>;
+  retryMessage: (messageId: string) => Promise<void>;
   addReaction: (messageId: string, emoji: string) => Promise<void>;
   removeReaction: (messageId: string, emoji: string) => Promise<void>;
   sendTypingIndicator: (conversationId: string, isTyping: boolean) => void;
@@ -55,8 +58,6 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Load conversations when authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      // Initialize IndexedDB
-      indexedDBService.init().catch(console.error);
       loadConversations();
       // Reassociate an already-approved browser subscription without prompting.
       // Permission requests happen only from the explicit Settings action.
@@ -76,9 +77,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
-  // Monitor online/offline status and sync pending messages
-  useOfflineSync(isAuthenticated);
-
+  // Send queued messages and track the realtime connection
+  useOfflineSync({ userId: user?.id, setMessages, setConversations });
 
   const loadConversations = async () => {
     setLoadingConversations(true);
@@ -101,9 +101,18 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setLoadingMessages(true);
     setError(null);
     try {
+      // Read the queue on both sides of the request: a message can leave or enter it meanwhile.
+      const queuedBefore = skip === 0 ? await offlineQueueService.pending(conversationId) : [];
       const data = await apiService.getMessages(conversationId, skip, 50);
       if (skip === 0) {
-        setMessages(data);
+        const queued = new Map(
+          [...queuedBefore, ...(await offlineQueueService.pending(conversationId))].map(item => [item.id, item])
+        );
+        const local = [...queued.values()].map(item => toLocalMessage(item, queueStatusOf(item)));
+        setMessages([...queued.keys()].reduce((merged, id) => {
+          const ack = offlineQueueService.ackOf(id);
+          return ack ? applyAck(merged, ack) : merged;
+        }, withUnsent(data, local)));
       } else {
         setMessages(prev => [...data, ...prev]);
       }
@@ -117,7 +126,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const loadMoreMessages = async (conversationId: string): Promise<boolean> => {
     try {
-      const currentCount = messages.length;
+      const currentCount = messages.filter(m => !isUnsent(m)).length;
       const olderMessages = await apiService.getMessages(conversationId, currentCount, 50);
       
       if (olderMessages.length > 0) {
