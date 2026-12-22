@@ -23,7 +23,7 @@
     "findings": [
       "F-34"
     ],
-    "status": "implemented on fix/f34-pending-member-access; waiting for independent QA",
+    "status": "QA accept at 2c28687; corrections applied, waiting for the re-check",
     "plan": "Spec: AUDIT_FINDINGS F-34, D-32. (1) Tests first with a UserGroup row that has IsApproved = false. (2) Require IsApproved in MessageService (access, send, push recipients), GroupPermissions, GroupService (IsActiveMember, all actors, role change and ownership targets, pins, notification level), ConversationService and ChannelService (role, member count, post), and the ChatHub.JoinGroup re-check. (3) JoinByInviteAsync answers a pending member with a reduced GroupDto (additive isPendingApproval, no members or settings), so the request still succeeds; the invite page shows that the request was sent instead of opening a chat that answers 403. (4) UnbanMemberAsync gives no conversation row to a member who is still pending. Out of scope: CHANNEL-SUBSCRIBER-JOIN, T3.4, schema, packages. Rollback: revert the PR; no data or schema change.",
     "acceptanceCriteria": [
       "Tests reproduce F-34 with IsApproved = false: they fail without the fix and pass with it",
@@ -75,9 +75,15 @@
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "no frontend test covers it; only lint, type-check and build ran"
+      },
+      {
+        "cmd": "corrections after QA pass 1 (comment and records only): dotnet test tests/MessagingApp.Tests -c Debug (same variables and flags)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "318 passed / 17 skipped / 0 failed"
       }
     ],
-    "selfCheck": "Behavior changes beyond the refusals: member counts in the invite preview and conversation list no longer include pending members; someone who withdraws a request no longer posts 'left the group'; when a request is stored, ConversationAdded and MemberAdded still go to the SignalR group, but no longer a second time to the first 20 members, because the reduced answer lists no members. Muting a pending member is still possible (it only restricts). Residual: a conversation row created before the fix by unbanning a pending member stays."
+    "selfCheck": "Behavior changes beyond the refusals: member counts in the invite preview and conversation list no longer include pending members; someone who withdraws a request no longer posts 'left the group'; when a request is stored, ConversationAdded and MemberAdded still go to the SignalR group, but no longer a second time to the first 20 members, because the reduced answer lists no members. Muting a pending member is still possible (it only restricts). Residual for rows from before the fix (backlog PENDING-LEGACY-ROWS): a conversation row created by unbanning a pending member still opens the conversation entry, search, missed messages and the SignalR group on connect; a pending member already made owner keeps the owner actions. A channel subscriber who also has a pending row and is banned then unbanned no longer gets the conversation row back (very rare)."
   },
   "completed": [
     {
@@ -2648,7 +2654,20 @@
       ]
     },
     "session16": {
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "PENDING-MEMBER-ACCESS",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "2c28687dc8b40015a957cd1e3b0dc3f7ab676859",
+          "result": "accept",
+          "reRun": "Debug build 0 errors / 1 expected warning; 318 passed / 17 skipped; unfixed code 14 failed / 3 passed; six own probes; vulnerable listing clean; web lint, tsc, build and audit clean; check_handover 5 PASS; line endings intact",
+          "criteria": "all 6 verified; two paths remain only for rows from before the fix; repeating a join on a link that reached MaxUses is refused, as before",
+          "scope": "none",
+          "corrections": "none blocking; 1 to 4 factual fixes to records and a comment (applied); 5 subscriber edge case after unban (recorded); 6 approving a banned pending member (recorded, existed before)",
+          "notVerifiedByQA": "Release build, two-node Redis tests, E2E and GitHub CI; invite page notice in a browser; owner decision D-32 (relayed); real data"
+        }
+      ]
     }
   },
   "blockers": [
@@ -3108,12 +3127,17 @@
     },
     {
       "id": "UNBAN-BY-BANNED-ADMIN",
-      "note": "GroupService.UnbanMemberAsync does not check that the actor is not banned, so a banned administrator (the ban keeps the role) can unban members, including themselves. From code reading while fixing F-34 (2026-12-22); write a failing test first. Fix: require !IsBanned for the actor",
+      "note": "GroupService.UnbanMemberAsync does not check that the actor is not banned, so a banned administrator (the ban keeps the role) can unban members, including themselves. From code reading while fixing F-34 (2026-12-22); write a failing test first. Fix: require !IsBanned for the actor. Confirmed by a QA probe (session 16). Related: ApprovePendingMemberAsync accepts a banned pending member and creates a conversation row while they are banned",
       "status": "open"
     },
     {
       "id": "APPROVAL-NOTICE",
-      "note": "GroupsController.ApprovePendingMember sends no realtime event, so a newly approved member sees the group only after a reload and joins its SignalR group only at the next connect. Existed before F-34 (code reading, 2026-12-22)",
+      "note": "GroupsController.ApprovePendingMember sends no realtime event, so a newly approved member sees the group and joins its SignalR group only after a reload or the next message sent in the group. Existed before F-34 (code reading, 2026-12-22)",
+      "status": "open"
+    },
+    {
+      "id": "PENDING-LEGACY-ROWS",
+      "note": "F-34 residual: UserGroup rows with IsApproved = false from before the fix may have a UserConversations row (banned, then unbanned) or be the group owner. ConversationService, message search, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync check only the conversation row; owner actions check only Group.OwnerId. Should be rare (the web client offers no ban for pending members). Fix: check the data for such rows with a read-only query, then clean them up (data change, needs the owner) or require IsApproved on these paths",
       "status": "open"
     }
   ],

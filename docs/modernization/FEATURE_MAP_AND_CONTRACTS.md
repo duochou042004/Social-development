@@ -50,7 +50,8 @@
 Joining by invite when approval is required (F-34): `POST /api/invite/{token}/join` still answers
 200 with a `GroupDto`, now with the additive field `isPendingApproval: true`, an empty `members`
 list and `settings: null`. Until an administrator approves, the group, its messages, pins and
-`JoinGroup` are refused as for a non-member. The field is `false` in every other `GroupDto`.
+`JoinGroup` are refused as for a non-member. The `ConversationAdded` event for such a request
+carries the same object; in every other `GroupDto` the field is `false`.
 
 Error shapes are mixed: `ProblemDetails` from the global handler and model validation, ad-hoc
 `{ message }` / `{ error }` bodies from controller catch blocks (R-18).

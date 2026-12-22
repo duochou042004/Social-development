@@ -495,11 +495,16 @@ backlog PENDING-MEMBER-ACCESS.
 **Status (2026-12-22)**: fixed in PENDING-MEMBER-ACCESS (session 16; D-32). Tests confirmed the
 finding first: a pending member could read, react, send, be mentioned, get pushes, read the pins,
 join the SignalR group and be promoted or made owner. `IsApproved` is now required for all of
-these, for member counts, and for every administrator action. Two related paths were closed too:
+these, for member counts, and for every action that depends on the Admin role. Two related paths were closed too:
 unbanning someone who was pending before the ban no longer creates a conversation row, and joining
-by invite answers a pending member with the group's preview data only (no members or settings).
+by invite answers a pending member with the preview data plus identifiers and basic group fields
+(no members or settings).
 Pending members can still withdraw the request, and can be approved, rejected, removed or banned.
-Residual: a conversation row created earlier by unbanning a pending member is not cleaned up.
+Residual, only for rows left from before the fix (backlog PENDING-LEGACY-ROWS): a pending member
+who was banned and unbanned has a conversation row, which alone still opens the conversation entry
+with its last message, message search, delivery of missed messages and the SignalR group on
+connect; and a pending member who was made owner keeps the owner actions (settings, roles,
+transfer, delete), which check only `Group.OwnerId`.
 
 ### Scanner results that add no new finding
 

@@ -189,7 +189,8 @@ public class GroupDto
     public List<GroupMemberDto> Members { get; set; } = new();
     public int PendingMemberCount { get; set; }
 
-    // Only in the answer to joining by invite: the request is stored, but there is no access yet.
+    // True only when joining by invite needs approval (the answer and its ConversationAdded event):
+    // the request is stored, but there is no access yet.
     public bool IsPendingApproval { get; set; }
 }
 
