@@ -125,14 +125,11 @@ public static class StartupConfigurationValidator
             }
         }
 
-        // A /0 network would let every client choose its own address.
         foreach (var entry in configuration.Deployment.GetTrustedProxies())
         {
-            if (entry.Contains('/')
-                ? !IPNetwork.TryParse(entry, out var network) || network.PrefixLength == 0
-                : !IPAddress.TryParse(entry, out _))
+            if (!IsValidTrustedProxy(entry))
             {
-                errors.Add($"Deployment:TrustedProxies entry '{entry}' must be an IP address or a CIDR network, and not /0.");
+                errors.Add($"Deployment:TrustedProxies entry '{entry}' must be a complete IP address or a CIDR network of at least /8 (IPv4) or /7 (IPv6).");
             }
         }
 
@@ -198,6 +195,21 @@ public static class StartupConfigurationValidator
             "Invalid startup configuration:"
             + Environment.NewLine
             + string.Join(Environment.NewLine, errors.Select(error => $"- {error}")));
+    }
+
+    // Very large networks would let clients choose their own address. The parsers also accept
+    // short IPv4 forms such as "10.0.0", which are more likely a typing error.
+    private static bool IsValidTrustedProxy(string entry)
+    {
+        var isIPv6 = entry.Contains(':');
+        if (!isIPv6 && entry.Count(c => c == '.') != 3)
+        {
+            return false;
+        }
+
+        return entry.Contains('/')
+            ? IPNetwork.TryParse(entry, out var network) && network.PrefixLength >= (isIPv6 ? 7 : 8)
+            : IPAddress.TryParse(entry, out _);
     }
 
     private static Uri? ValidateOrigin(string? value, string key, ICollection<string> errors)

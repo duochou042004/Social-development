@@ -114,7 +114,6 @@ public class AuthControllerTests
 
         var status = Assert.IsType<ObjectResult>(result);
         Assert.Equal(502, status.StatusCode);
-        // The user can ask again at once.
-        otp.Verify(o => o.CancelSendAsync("user@example.com"), Times.Once);
+        otp.Verify(o => o.InvalidateOtpAsync("user@example.com"), Times.Once);
     }
 }

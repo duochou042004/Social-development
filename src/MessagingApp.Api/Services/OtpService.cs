@@ -12,7 +12,7 @@ public interface IOtpService
 
     // Resend cooldown per identifier: false while an earlier request is still cooling down.
     Task<bool> TryStartSendAsync(string identifier);
-    Task CancelSendAsync(string identifier);
+    Task InvalidateOtpAsync(string identifier);
     Task<bool> HasActiveOtpAsync(string identifier);
 }
 
@@ -72,10 +72,10 @@ public class OtpService : IOtpService
             return false;
         }
 
-        // Count before comparing, so parallel guesses cannot exceed the budget. The window
-        // starts after the code was issued, so the counter outlives the code.
+        // Count before comparing, so parallel guesses cannot exceed the budget. The extra
+        // minute keeps the counter alive longer than the code.
         var attempt = await _attempts.IncrementAsync(
-            AttemptsKey(identifier), TimeSpan.FromMinutes(OTP_EXPIRY_MINUTES));
+            AttemptsKey(identifier), TimeSpan.FromMinutes(OTP_EXPIRY_MINUTES + 1));
         if (attempt > MaxAttempts)
         {
             _logger.LogWarning("OTP attempt budget exhausted for {Identifier}", identifier);
@@ -109,7 +109,7 @@ public class OtpService : IOtpService
     public async Task<bool> TryStartSendAsync(string identifier)
         => await _attempts.IncrementAsync(SendKey(identifier), ResendCooldown) == 1;
 
-    public Task CancelSendAsync(string identifier) => _attempts.ResetAsync(SendKey(identifier));
+    public Task InvalidateOtpAsync(string identifier) => _cache.RemoveAsync(CacheKey(identifier));
 
     public async Task<bool> HasActiveOtpAsync(string identifier)
         => await _cache.GetStringAsync(CacheKey(identifier)) is not null;

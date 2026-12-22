@@ -49,7 +49,7 @@ therefore run as a single instance only.
 
 ### Client address behind a reverse proxy
 
-IP rate limits and request logs use the address of the socket peer. The API
+IP rate limits use the address of the socket peer. The API
 reads `X-Forwarded-For` only when that peer is listed in
 `Deployment__TrustedProxies`, and takes the last address in the chain that is not
 itself a trusted proxy. `X-Real-IP` is no longer read.
@@ -58,8 +58,8 @@ itself a trusted proxy. `X-Real-IP` is no longer read.
 `X-Forwarded-For`. Without it, all clients share the limits of the proxy address
 (for example three OTP requests in five minutes for everyone); the API logs a
 warning at startup in Production. List only addresses that you control: any host
-in a listed network can choose the client address. Networks of size `/0` are
-refused. Do not set `IpRateLimiting__RealIpHeader` or
+in a listed network can choose the client address. Networks larger
+than `/8` (IPv4) or `/7` (IPv6) are refused. Do not set `IpRateLimiting__RealIpHeader` or
 `ASPNETCORE_FORWARDEDHEADERS_ENABLED`: both trust headers from every peer.
 
 `Deployment__PublicBaseUrl` controls generated media URLs. It must be the

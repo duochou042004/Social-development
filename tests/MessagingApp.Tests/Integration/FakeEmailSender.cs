@@ -13,13 +13,16 @@ public class FakeEmailSender : IEmailSender
 
     public int OtpEmailsSent => _otpEmailsSent;
 
+    // Delivery to these addresses fails; the code is still captured.
+    public ConcurrentDictionary<string, bool> FailFor { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public string? LastOtpFor(string email) => _otps.TryGetValue(email, out var v) ? v : null;
 
     public Task<bool> SendOtpEmailAsync(string toEmail, string otp)
     {
         _otps[toEmail] = otp;
         Interlocked.Increment(ref _otpEmailsSent);
-        return Task.FromResult(true);
+        return Task.FromResult(!FailFor.ContainsKey(toEmail));
     }
 
     public Task<bool> SendNotificationEmailAsync(string toEmail, string title, string body)

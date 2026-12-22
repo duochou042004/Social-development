@@ -155,10 +155,12 @@ owner's, who obtained the key.
 **Status (2026-12-22)**: mostly fixed in T3.6 part (a). The hypothesis was confirmed first: with a new
 `X-Real-IP` per request, a test client was never limited. Each code now accepts five attempts per
 normalized email, counted atomically (in Redis when configured) before the comparison, and
-`verify-otp` shares that budget. A new code needs a 60-second wait. Forwarded addresses count only
+`verify-otp` shares that budget. A new code needs a 60-second wait, also after a failed delivery. Forwarded addresses count only
 from `Deployment:TrustedProxies`. Left: the IP limits are still per instance (part c), and
-`verify-otp` stays until the owner decides (F-26). Residual: an attacker with many addresses can
+`verify-otp` is removed in part (d), decided by the owner (D-40). Residual: an attacker with many addresses can
 still try 5 codes per minute for one email, about 7,200 of 1,000,000 per day.
+Anyone can also use up a known email's code with 5 wrong guesses; its owner must then wait up to 60
+seconds for a new one, and repeating this can keep that person from logging in.
 
 ### F-04 Client-controlled trusted message fields (R-01, re-confirmed)
 

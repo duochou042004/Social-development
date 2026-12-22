@@ -76,10 +76,13 @@ public class StartupConfigurationValidatorTests
 
     [Theory]
     [InlineData("", true)]
-    [InlineData("10.0.0.0/8; 192.0.2.1;2001:db8::/32 ; ::1", true)]
+    [InlineData("10.0.0.0/8; 192.0.2.1;2001:db8::/32 ; ::1;fd00::/7", true)]
     [InlineData("proxy.internal", false)]
     [InlineData("10.0.0.0/33", false)]
     [InlineData("0.0.0.0/0", false)]
+    [InlineData("0.0.0.0/1;128.0.0.0/1", false)]
+    [InlineData("10.0.0", false)]
+    [InlineData("10", false)]
     [InlineData("10.0.0.0/8;::/0", false)]
     public void TrustedProxies_MustBeAddressesOrNetworks(string trustedProxies, bool valid)
     {

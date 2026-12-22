@@ -57,6 +57,22 @@ public class OtpAbuseIntegrationTests
     }
 
     [Fact]
+    public async Task FailedDelivery_LeavesNoUsableCode_AndKeepsTheCooldown()
+    {
+        var client = _factory.CreateClient();
+        var email = NewEmail();
+        _factory.Email.FailFor[email] = true;
+
+        Assert.Equal(HttpStatusCode.BadGateway, (await SendOtpAsync(client, email)).StatusCode);
+        var code = _factory.Email.LastOtpFor(email)!;
+        var sent = _factory.Email.OtpEmailsSent;
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SendOtpAsync(client, email)).StatusCode);
+        Assert.Equal(sent, _factory.Email.OtpEmailsSent);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RegisterAsync(client, email, code)).StatusCode);
+    }
+
+    [Fact]
     public async Task AfterASuccessfulCode_ANewOneCanBeRequestedAtOnce()
     {
         var client = _factory.CreateClient();

@@ -56,7 +56,8 @@ public class AuthController : ControllerBase
 
             if (!sent)
             {
-                await _otpService.CancelSendAsync(email);
+                // Keep the cooldown: otherwise a failing provider would allow unlimited new budgets.
+                await _otpService.InvalidateOtpAsync(email);
                 return StatusCode(502, new { message = "Failed to deliver OTP email. Please try again later." });
             }
 

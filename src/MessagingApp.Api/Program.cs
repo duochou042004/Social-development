@@ -310,7 +310,7 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Resolve the client address first: request logging and rate limits use it. Without
+// Resolve the client address first, because the rate limits use it. Without
 // configured proxies, forwarded headers are ignored and the socket peer is the client.
 if (deploymentSettings.GetTrustedProxies().Length > 0)
 {

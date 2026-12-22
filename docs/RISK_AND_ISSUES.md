@@ -197,6 +197,10 @@ Acceptance:
 
 ### R-06 — Rate-limit trust and distribution gaps
 
+> Status 2026-12-22: OTP attempt budget, resend cooldown and trusted proxies done in T3.6 part (a)
+> (`docs/modernization/AUDIT_FINDINGS.md` F-03); IP limits are still per instance until part (c).
+> The evidence below describes the earlier state.
+
 Evidence:
 
 - `appsettings.json` configures `RealIpHeader: X-Real-IP`.

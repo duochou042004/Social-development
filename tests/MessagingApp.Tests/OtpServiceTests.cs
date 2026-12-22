@@ -118,14 +118,16 @@ public class OtpServiceTests
     }
 
     [Fact]
-    public async Task ResendCooldown_EndsWithCancelOrASuccessfulCode()
+    public async Task ResendCooldown_EndsWithASuccessfulCode_NotWithInvalidation()
     {
         var service = CreateService();
         Assert.True(await service.TryStartSendAsync("user@example.com"));
         Assert.False(await service.TryStartSendAsync(" User@Example.com "));
 
-        await service.CancelSendAsync("user@example.com");
-        Assert.True(await service.TryStartSendAsync("user@example.com"));
+        var undelivered = await service.GenerateOtpAsync("user@example.com");
+        await service.InvalidateOtpAsync("user@example.com");
+        Assert.False(await service.ValidateOtpAsync("user@example.com", undelivered));
+        Assert.False(await service.TryStartSendAsync("user@example.com"));
 
         var otp = await service.GenerateOtpAsync("user@example.com");
         Assert.True(await service.ValidateOtpAsync("user@example.com", otp));
