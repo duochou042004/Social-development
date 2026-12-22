@@ -347,6 +347,14 @@
         ".claude/skills/verify/SKILL.md",
         "docs/harness/CONTEXT_HANDOFF_AUDIT.md"
       ]
+    },
+    {
+      "id": "CONTEXT-HANDOFF phase 2",
+      "date": "2026-12-22",
+      "summary": "PR 114 (bdff240): check_handover.py compares the record with git, the prompt and the session; handover skill has the readings and budget rules of D-38",
+      "artifacts": [
+        ".claude/skills/handover/"
+      ]
     }
   ],
   "tasks": [

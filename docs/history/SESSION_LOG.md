@@ -348,3 +348,10 @@ Verified environment facts (2026-11-30, session 2; details in
   Context 200.0K after the merge; one more loop would cross 250K, so the session handed over.
   Next: phase 2 (validators; the owner applies the script; plus the two text rules of D-38) on
   `chore/context-handoff-validators`.
+- Session 22 (2026-12-22): handover record verified (checker PASS, Stop hook tests 21/21).
+  CONTEXT-HANDOFF phase 2: `check_handover.py` compares the record with git, the prompt and the session
+  (28 test cases beside it, applied by the owner); `currentTask.phase` has fixed values; the `handover`
+  skill has the readings and the budget check of D-38. Merged through PR 114 (merge commit `bdff240`):
+  QA accept on pass 1 at `1a5b74a` with five non-blocking corrections, now criteria of phase 3; CI
+  green (run 51090526571). Context 180.4K after the merge. Next: phase 3 (records) on
+  `chore/context-handoff-records`, then T3.6.
