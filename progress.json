@@ -3383,6 +3383,91 @@
           "notVerifiedByQA": "transcript figures in audit section 10, /goal behaviour, Release build, 16 skipped tests, CI, the later merge record"
         }
       ]
+    },
+    "session22": {
+      "date": "2026-12-22",
+      "contextHandoffPhase2": [
+        {
+          "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "21/21 (handover verification)"
+        },
+        {
+          "cmd": "test_check_handover.py in a scratch mirror of .claude, old checker",
+          "date": "2026-12-22",
+          "result": "fail",
+          "detail": "2/28, expected: the test fails before the change"
+        },
+        {
+          "cmd": "test_check_handover.py in a scratch mirror of .claude, staged checker",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "28/28"
+        },
+        {
+          "cmd": "cmp of the applied scripts with the staged copies",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "both identical; staged copies then removed"
+        },
+        {
+          "cmd": "python3 -I .claude/skills/handover/scripts/test_check_handover.py",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "28/28 on the applied copy"
+        },
+        {
+          "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; test_guard_bash.py",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "21/21; 307/307"
+        },
+        {
+          "cmd": "dotnet restore, build (Debug, sandbox variants)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "0 errors, 1 expected Six Labors license warning"
+        },
+        {
+          "cmd": "dotnet test (Debug), two complementary filters in parallel",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "375 passed / 16 skipped (66/3 characterization, 309/13 rest)"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "19 tests passed; 0 vulnerabilities"
+        },
+        {
+          "cmd": "dotnet build --configuration Release",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no Six Labors key for agents (D-22); take it from CI"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "CONTEXT-HANDOFF phase 2",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 22",
+          "headSha": "1a5b74adaba0237395820a3d3557fd5ba14cfca9",
+          "result": "accept",
+          "reRun": "test_check_handover.py 28/28 (2/28 against the old checker); Stop hook tests 21/21; guard tests 307/307; check_handover.py no FAIL; four mutants each caught; about 40 own record variants; base, nextTask and context checks replayed over 60 progress.json commits: no false FAIL",
+          "criteria": "all five verified",
+          "scope": "none",
+          "corrections": "5 non-blocking, moved to phase 3: 1 say in the skill what to do when a session died without a handover (append 'session <N> (no handover)'); 2 list the checker limits in docs/harness/README.md section 8 (phase is self-declared, field content not judged, test results not proved); 3 normalise CRLF before the GOAL check, with a test; 4 branch.uncommitted null gives a traceback instead of a FAIL line (older code); 5 name the form 'session <N>' in the message or ignore case. 3 to 5 change the script or its test, which the owner applies",
+          "notVerifiedByQA": "backend and web checks (no product code changed; author's results, CI confirms), Release build, that the owner applied the scripts, get_usage readings"
+        }
+      ]
     }
   },
   "blockers": [
