@@ -8,7 +8,7 @@ import { backoffDelay } from './sendQueue';
 // idle: signed out. disconnected: automatic attempts are used up; reconnect() starts again.
 export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
-// About three minutes with the delays of backoffDelay.
+// Two to four minutes of waiting with the delays of backoffDelay.
 const MAX_RECONNECT_ATTEMPTS = 12;
 
 const reconnectDelay = (attempt: number): number | null =>

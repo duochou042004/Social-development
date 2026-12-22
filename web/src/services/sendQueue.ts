@@ -101,6 +101,7 @@ export class SendQueue {
   // Also used for events of other tabs, which can send this tab's messages.
   notify(event: QueueEvent): void {
     if (event.ack) this.acks.set(event.id, event.ack);
+    if (event.status === 'discarded') this.discarded.add(event.id);
     if (event.userId !== this.userId) return;
     this.listeners.forEach((listener) => listener(event));
   }

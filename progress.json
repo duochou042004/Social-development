@@ -5,7 +5,7 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.4 and their follow-ups merged; T3.5 server part merged (PR 109, 6906d86), client part on fix/t3-5-send-queue-client, index part waits for the owner",
+    "status": "P3 in progress: T3.1 to T3.4 and their follow-ups merged; T3.5 server part merged (PR 109, 6906d86), client part complete on fix/t3-5-send-queue-client, index part waits for the owner",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
@@ -14,7 +14,7 @@
     "base": "develop",
     "baseCommit": "6906d86",
     "committed": true,
-    "note": "T3.5 client part and the session 18 handover records; not merged, no pull request yet. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
+    "note": "T3.5 client part, docs and the session 18 handover records. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-07"
     ],
-    "status": "in progress: server part merged (PR 109, 6906d86); client part committed on fix/t3-5-send-queue-client, not proven end to end, no QA, no PR; index part waits for the owner",
+    "status": "in progress: server part merged (PR 109, 6906d86); client part complete on fix/t3-5-send-queue-client, waits for independent QA; index part waits for the owner",
     "plan": "Spec: ROADMAP T3.5, AUDIT_FINDINGS F-07, DEVELOPMENT_PLAN S3, ADR-0003. Split into pull requests with one concern each. PR 1 (server, this branch): (1) tests first: un-skip the two F-07 tests, new SendAckTests with fault injection; (2) SendMessage and SendMediaMessage return SendAck after the insert, stable error codes, MessageError kept for older clients and now also sent for an unknown conversation; (3) CreateMessageAsync returns the stored message for a repeated (sender, TempId), also when the insert hits a duplicate key; a retry is announced only to the caller; (4) a failure after the insert is logged and still acknowledged as sent. PR 2 (client): queue on any failure or missing connection, items removed only on a matching ack, user ID in each item, visible failed state with manual retry, withAutomaticReconnect with bounded backoff and jitter, manual reconnect. PR 3 (index): unique partial index on (senderId, tempId), only after the owner decides how and when it is created on existing data. Out of scope: outbox, hub rate limits and DTO validation (T3.6), forwards (T3.10), packages. Rollback: revert the PR; no data or schema change in PR 1 and PR 2.",
     "acceptanceCriteria": [
       "S3-1: fault-injection tests prove that at-least-once transport produces exactly one stored message (server; attempts at the same moment need the index of PR 3)",
@@ -36,25 +36,43 @@
     ],
     "evidence": [
       {
-        "cmd": "client part: cd web && npm ci (session 18 server loop) && npm run lint && npx tsc -b && npm test && npm run build",
+        "cmd": "gh run view 51059265025 (push of 4795b5b), E2E job log",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "exit 0; 15 unit tests passed (queue state machine and message matching)"
+        "detail": "Backend, Frontend, E2E and Report gates green; Playwright 23 passed, including the 3 send-queue specs, which ran for the first time"
       },
       {
-        "cmd": "Playwright web/e2e/messaging/send-queue.spec.ts (hub unreachable and reload, lost acknowledgement, refusal and retry)",
+        "cmd": "test-first proof: 'a message discarded in another tab is not put back by a send in progress' before the fix",
         "date": "2026-12-22",
-        "result": "not-run",
-        "detail": "Chromium cannot start in the agent sandbox (socket() not permitted; ~/.cache/ms-playwright not writable); the push of fix/t3-5-send-queue-client starts a CI run that includes it: read the result first"
+        "result": "pass",
+        "detail": "as expected 1 failed / 15 passed; 16 passed with the fix"
       },
       {
-        "cmd": "client part: independent QA, npm audit, docs (contracts, F-07 status)",
+        "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm test && npm run build; npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "exit 0; 16 unit tests passed; found 0 vulnerabilities"
+      },
+      {
+        "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "369 passed / 13 skipped / 0 failed; no backend file differs from 6906d86"
+      },
+      {
+        "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "no vulnerable packages in either project"
+      },
+      {
+        "cmd": "Release build and test; Redis tests; Playwright E2E on the final head",
         "date": "2026-12-22",
         "result": "not-run",
-        "detail": "session handed over over the context limit"
+        "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and a browser; taken from the pull request CI"
       }
     ],
-    "selfCheck": "Client part, to check: send queue in web/src/services/sendQueue.ts (pure), wiring in offlineQueue.ts, connection states in signalr.ts, views in useOfflineSync.ts, ChatContext.loadMessages and MessageList.tsx. CI files gained one step (npm test). No package change."
+    "selfCheck": "Client part: S3-2, S3-3 and S3-4 are covered by web/tests/sendQueue.test.ts and web/e2e/messaging/send-queue.spec.ts. Review in session 19 found one defect: a message discarded in another tab could be put back or sent by this tab; fixed test-first in sendQueue.ts notify(). Residuals are listed under F-07 in AUDIT_FINDINGS.md. CI files gained one step (npm test). No package, API, schema or index change."
   },
   "completed": [
     {
@@ -2949,6 +2967,18 @@
           "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 5f9a863 (runs 51058346668 and 51058341742), behind_by 0, CLEAN, verdict_only.py 7b78105 5f9a863 PASS, clean tree (sandbox masks only). Merged PR #109 into develop (merge commit 6906d86, 2026-12-22T12:36:16Z, https://github.com/duochou042004/Social-development/pull/109). Deleted branch on origin and locally. get_usage after the merge: context 364,218 tokens"
         }
       ]
+    },
+    "session19": {
+      "independentQA": [],
+      "handoverVerification": [
+        {
+          "cmd": "check_handover.py; git status; dotnet test (Debug, sandbox flags)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "5 PASS; branch and clean tree as recorded (sandbox masks only); 369 passed / 13 skipped as recorded"
+        }
+      ],
+      "t35ClientTask": []
     }
   },
   "blockers": [

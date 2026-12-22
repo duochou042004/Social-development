@@ -202,6 +202,25 @@ test('a discarded message is not sent', async (t) => {
   assert.equal(w.statuses('m1').at(-1), 'discarded');
 });
 
+test('a message discarded in another tab is not put back by a send in progress', async (t) => {
+  const w = setup(t);
+  let lose: () => void = () => undefined;
+  w.respond = () => new Promise((_, reject) => { lose = () => reject(new Error('connection closed')); });
+  await w.write('m1');
+  await w.write('m2');
+
+  for (const id of ['m1', 'm2']) {
+    w.items.delete(id);
+    w.queue.notify({ id, userId: 'alice', conversationId: 'conv-1', status: 'discarded' });
+  }
+  lose();
+  await w.settle();
+  await w.advance(60_000);
+
+  assert.deepEqual(w.attempts, ['m1']);
+  assert.equal(w.items.size, 0);
+});
+
 test('backoff doubles, is capped and has jitter', () => {
   assert.deepEqual([0, 1, 2, 10].map((n) => backoffDelay(n, () => 1)), [1_000, 2_000, 4_000, 30_000]);
   assert.equal(backoffDelay(2, () => 0), 2_000);

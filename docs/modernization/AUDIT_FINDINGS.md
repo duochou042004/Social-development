@@ -250,7 +250,15 @@ after deployment can announce up to 500 old messages as just viewed.
 returns the stored message without notifying recipients again, and a failure after the insert no
 longer reports the send as failed. Open: the unique index of ADR-0003 (owner decision; until then
 two attempts running at the same moment can both be stored, and the lookup before each send with a
-key reads through all messages of that sender on the `senderId` index) and the client part.
+key reads through all messages of that sender on the `senderId` index).
+Client part fixed in T3.5 (second PR): every send goes through a stored queue and leaves it only on
+its own acknowledgement; mentions are kept; retries are bounded and end in a visible failed state
+with Retry and Discard; reconnecting is bounded, with a banner and a manual Reconnect. Client
+residuals: an image whose upload fails is kept only by the open page and view, so it is lost on a
+reload or when another conversation is opened; if IndexedDB refuses a write, the message is kept
+only until the page closes; a message discarded while it is being sent can still arrive; unsent
+messages stay in IndexedDB after logout, for that user's next login; queue items from before T3.5
+have no user ID, so they are shown as failed to whoever is signed in and sent only by a manual retry.
 Residual: if the API stops or SQL Server fails between the insert and the fan-out, or MongoDB stores
 the message but its reply is lost, a retry does not repeat the fan-out; recipients get the message
 from the pending redelivery on their next connect, without an unread count or push (outbox,
