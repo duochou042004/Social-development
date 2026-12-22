@@ -2648,6 +2648,18 @@
           "scope": "none",
           "corrections": "1 non-blocking: S2 has four acceptance criteria, the test matrix was missing from nextTask and GOAL (applied, re-checked in pass 2)",
           "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure"
+        },
+        {
+          "task": "PR102-MERGE-RECORD",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 2",
+          "headSha": "a0bb24cbe689722ff5a8c530905e72928dd8617d",
+          "result": "accept",
+          "reRun": "diff 8bd5395..a0bb24c; check_handover 5 PASS + expected branch.working FAIL; prompt 3810 chars; progress.json parses",
+          "criteria": "all verified: four S2 criteria named and covered in GOAL 1",
+          "scope": "none",
+          "corrections": "none",
+          "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure"
         }
       ]
     }
