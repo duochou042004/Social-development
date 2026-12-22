@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver;
 using Moq;
 using Xunit;
@@ -36,6 +38,10 @@ public class ClientMessageIdIndexTests : IAsyncLifetime
     private readonly string _databaseName = $"test_{Guid.NewGuid():N}";
     private readonly Mock<ILogger> _logger = new();
     private MongoDbContext _mongo = null!;
+
+    // Same registration as Program.cs; it must come before the first use of the driver in this process.
+    static ClientMessageIdIndexTests()
+        => BsonSerializer.TryRegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
 
     public Task InitializeAsync()
     {

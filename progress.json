@@ -2986,6 +2986,18 @@
           "scope": "none",
           "corrections": "none blocking; notes N8 and N9 (a refused session of another user is retried by the hub and can be accepted once no token is held) go to the backlog in the merge record",
           "notVerifiedByQA": "CI and GitHub facts, Playwright and rendered UI, real browser storage and SignalR, Release build, Redis tests, backend re-run in pass 2"
+        },
+        {
+          "task": "T3.5 PR 3 (index)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "402efd4edbc05071050181ed0fc3977356d2e100",
+          "result": "reject",
+          "reRun": "369 passed / 16 skipped in Debug; own probes with the real MongoDbContext and driver against a stand-in server: index command, error 11000 logged, errors 85, 86 and 13 still thrown, lookup filter",
+          "criteria": "all verified by code and probes, except that the new test class could break other test classes in CI: it used the driver before the Guid serializer was registered",
+          "scope": "none",
+          "corrections": "1 blocking (register the serializer in the test class); notes N1 and N2 (runbook: blank tempId groups, longer first start) applied; N3 (handoff text) goes into the merge record",
+          "notVerifiedByQA": "the 3 tests against a real MongoDB, CI and GitHub facts, Release build, Redis tests, E2E"
         }
       ],
       "handoverVerification": [
@@ -3453,7 +3465,7 @@
     "spec": "docs/modernization/ROADMAP.md T3.5, docs/modernization/AUDIT_FINDINGS.md F-07, docs/DEVELOPMENT_PLAN.md S3 (four acceptance criteria), docs/adr/0003-message-send-acknowledgement-and-idempotency.md",
     "precondition": "Server and client parts merged (PRs 109, 110). The unique index is created at API startup (owner decision D-35); it is implemented on fix/t3-5-send-index and needs CI, independent QA, PR and merge. After that: backlog CHANNEL-BAN-SUBSCRIPTION (D-34)"
   },
-  "handoff": "Session 19 verified the handover (369/13) and merged the T3.5 client part (PR 110, 1417afe; QA reject, then accept; CI green, 25 E2E). Context was 259K after the merge, so the session handed over (D-21). Next: the T3.5 index part, which waits for the owner; without an answer, CHANNEL-BAN-SUBSCRIPTION.",
+  "handoff": "Session 19 verified the handover (369/13) and merged the T3.5 client part (PR 110, 1417afe). The owner then decided to create the T3.5 index at startup (D-35); that part is on fix/t3-5-send-index. Next after it: CHANNEL-BAN-SUBSCRIPTION.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",

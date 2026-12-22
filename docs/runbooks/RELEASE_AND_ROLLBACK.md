@@ -38,8 +38,12 @@ db.messages.aggregate([
 ], { allowDiskUse: true })
 ```
 
-Removing duplicates changes data: the owner decides which copies go, after a backup. Then restart the
-API and check that the error is gone.
+Compare the contents first. A group with an empty or blank `tempId` holds different messages (other
+clients could store one before T3.5): they need `tempId` set to null, not deletion. Both repairs change
+data: the owner decides, after a backup. Then restart the API and check that the error is gone.
+
+The first start with this index waits for it to be built, so with many stored messages the API takes
+longer to become ready.
 
 ## Rollback
 
