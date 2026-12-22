@@ -315,4 +315,18 @@ public class PendingMemberAccessTests
         Assert.False(HasConversationRow(_pending));
         Assert.Contains(await Groups.GetPendingMembersAsync(_group.Id, _owner.Id), m => m.UserId == _pending.Id);
     }
+
+    // Approving would add the conversation row while the ban still stands.
+    [Fact]
+    public async Task ApprovingABannedPendingMember_IsRefusedUntilTheyAreUnbanned()
+    {
+        Assert.True(await Groups.BanMemberAsync(_group.Id, _owner.Id, _pending.Id, new MuteGroupMemberRequest()));
+
+        Assert.False(await Groups.ApprovePendingMemberAsync(_group.Id, _owner.Id, _pending.Id));
+        Assert.False(HasConversationRow(_pending));
+
+        Assert.True(await Groups.UnbanMemberAsync(_group.Id, _owner.Id, _pending.Id));
+        Assert.True(await Groups.ApprovePendingMemberAsync(_group.Id, _owner.Id, _pending.Id));
+        Assert.True(HasConversationRow(_pending));
+    }
 }

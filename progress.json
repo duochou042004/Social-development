@@ -10,47 +10,44 @@
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/unban-by-banned-admin",
     "base": "develop",
-    "baseCommit": "f8e5076",
+    "baseCommit": "ff3c885",
     "committed": true,
-    "note": "Session 16 merge record and handover on chore/record-pr-104-merge; after its merge the work continues on develop (branch.working)",
+    "note": "UNBAN-BY-BANNED-ADMIN",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "PENDING-MEMBER-ACCESS",
-    "title": "Require approval before a pending member can use a group",
-    "findings": [
-      "F-34"
-    ],
-    "status": "done 2026-12-22: PR 104 merged (f8e5076) after QA accept at 2c28687 and 8b1b644 (verdicts in evidence.session16.independentQA) and green CI on e9459bb",
-    "plan": "Spec: AUDIT_FINDINGS F-34, D-32. (1) Tests first with a UserGroup row that has IsApproved = false. (2) Require IsApproved in MessageService (access, send, push recipients), GroupPermissions, GroupService (IsActiveMember, all actors, role change and ownership targets, pins, notification level), ConversationService and ChannelService (role, member count, post), and the ChatHub.JoinGroup re-check. (3) JoinByInviteAsync answers a pending member with a reduced GroupDto (additive isPendingApproval, no members or settings), so the request still succeeds; the invite page shows that the request was sent instead of opening a chat that answers 403. (4) UnbanMemberAsync gives no conversation row to a member who is still pending. Out of scope: CHANNEL-SUBSCRIBER-JOIN, T3.4, schema, packages. Rollback: revert the PR; no data or schema change.",
+    "id": "UNBAN-BY-BANNED-ADMIN",
+    "title": "Refuse group administration by a banned administrator",
+    "findings": [],
+    "status": "implemented on fix/unban-by-banned-admin; waiting for independent QA",
+    "plan": "Spec: backlog UNBAN-BY-BANNED-ADMIN, ordered before T3.4 by the owner (D-33). (1) Tests first: a banned administrator unbans themselves and others; an administrator approves a pending member who is banned. (2) GroupService.UnbanMemberAsync requires the actor not to be banned. (3) The related path in the same backlog item: ApprovePendingMemberAsync refuses a banned pending member (403, as for any user without an open request); the pending list already leaves them out. Out of scope: PENDING-LEGACY-ROWS, APPROVAL-NOTICE, T3.4, schema, packages, frontend. Rollback: revert the PR; no data change.",
     "acceptanceCriteria": [
-      "Tests reproduce F-34 with IsApproved = false: they fail without the fix and pass with it",
-      "A pending member cannot read, send, react, be mentioned, get pushes, read group data or pins, join the SignalR group, act as an administrator, be promoted or be made owner",
-      "Joining a group that requires approval still succeeds (200, also when repeated) without exposing members, settings or messages; contract changes are additive only",
-      "Approve, reject and withdraw work; an approved member gains access",
-      "Approved, banned and removed members, channel subscribers and one-to-one chats behave as before",
-      "No schema, package or unrelated change; verify skill passes in Debug"
+      "Tests reproduce both paths: they fail without the fix and pass with it",
+      "A banned administrator cannot unban themselves or anyone else, and the ban, mute and missing conversation row stay as they are",
+      "A banned pending member cannot be approved and gets no conversation row; after an unban the approval works",
+      "Unbanning by an active owner or administrator works as before, and an unbanned administrator has their rights back",
+      "No contract, schema, package or unrelated change; verify skill passes in Debug"
     ],
     "evidence": [
       {
         "cmd": "handover verification: check_handover.py; git status; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "check_handover 5 PASS; develop at a8863be, clean tree (sandbox masks only); 302 passed / 17 skipped as recorded"
+        "detail": "check_handover 5 PASS; develop at ff3c885 (PR 105 merged), clean tree (sandbox masks only); 318 passed / 17 skipped as recorded"
       },
       {
-        "cmd": "test-first proof: the new tests in a scratch copy of a8863be (plus the inert DTO field), dotnet test --filter FullyQualifiedName~PendingMember",
+        "cmd": "test-first proof: the new tests on unfixed code, dotnet test --filter 'FullyQualifiedName~UnbanMember|FullyQualifiedName~ApprovingABanned'",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "as expected 14 failed / 3 passed: F-34 reproduced in services, ChatHub.JoinGroup and over HTTP; the 3 passing tests guard unchanged behavior"
+        "detail": "as expected 2 failed / 2 passed: both paths reproduced; the 2 passing tests guard unchanged behavior"
       },
       {
         "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off)",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 318 passed / 17 skipped / 0 failed (was 302/17)"
+        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 321 passed / 17 skipped / 0 failed (was 318/17)"
       },
       {
         "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
@@ -69,27 +66,9 @@
         "date": "2026-12-22",
         "result": "not-run",
         "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
-      },
-      {
-        "cmd": "invite page notice for a pending request in a browser",
-        "date": "2026-12-22",
-        "result": "not-run",
-        "detail": "no frontend test covers it; only lint, type-check and build ran"
-      },
-      {
-        "cmd": "corrections after QA pass 1 (comment and records only): dotnet test tests/MessagingApp.Tests -c Debug (same variables and flags)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "318 passed / 17 skipped / 0 failed"
-      },
-      {
-        "cmd": "merge-pr PR 104 (fix/f34-pending-member-access)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on e9459bb (runs 51026612239 and 51026593834; backend job 157539753711: 333 passed / 7 skipped / 340 total), behind_by 0, mergeStateStatus CLEAN, verdict_only.py 8b1b644 e9459bb PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #104 into develop (merge commit f8e5076, 2026-12-22T09:55:26Z, https://github.com/duochou042004/Social-development/pull/104). Deleted branch fix/f34-pending-member-access on origin and locally; working copy on develop at f8e5076. get_usage after the merge: context 310,366 tokens"
       }
     ],
-    "selfCheck": "Behavior changes beyond the refusals: member counts in the invite preview and conversation list no longer include pending members; someone who withdraws a request no longer posts 'left the group'; when a request is stored, ConversationAdded and MemberAdded still go to the SignalR group, but no longer a second time to the first 20 members, because the reduced answer lists no members. Muting a pending member is still possible (it only restricts). Residual for rows from before the fix (backlog PENDING-LEGACY-ROWS): a conversation row created by unbanning a pending member still opens the conversation entry, search, missed messages and the SignalR group on connect; a pending member already made owner keeps the owner actions. A channel subscriber who also has a pending row and is banned then unbanned no longer gets the conversation row back (very rare)."
+    "selfCheck": "Two conditions changed in GroupService. RejectPendingMemberAsync still accepts a banned pending member: rejecting deletes the row and with it the ban, but only an active administrator, who could also unban, can do it; left as is."
   },
   "completed": [
     {
@@ -2721,6 +2700,22 @@
           "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure, owner decision D-32 (relayed)"
         }
       ]
+    },
+    "session17": {
+      "independentQA": [
+        {
+          "task": "UNBAN-BY-BANNED-ADMIN",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "b3847017b3f2aab1ef329b073d4f356b3f2260e1",
+          "result": "accept",
+          "reRun": "Debug build 0 errors / 1 expected warning; 321 passed / 17 skipped; unfixed code 2 failed / 2 passed on the intended assertions; own probe: a banned administrator is refused on every group action; vulnerable listing clean; web lint, tsc, build and audit clean; check_handover 5 PASS; gitleaks clean",
+          "criteria": "all 5 verified",
+          "scope": "none",
+          "corrections": "none blocking; two findings from code reading that existed before, for the backlog: 1 a banned channel member who is also a subscriber keeps read access, and subscribing has no ban check; 2 a post scheduled before the ban of its author is still published",
+          "notVerifiedByQA": "GitHub CI; Release build; two-node Redis tests and E2E; SQL Server behavior; HTTP 403 read in code only; owner decision D-33 (relayed)"
+        }
+      ]
     }
   },
   "blockers": [
@@ -2912,6 +2907,12 @@
       "id": "D-32",
       "summary": "F-34 (PENDING-MEMBER-ACCESS) is fixed before T3.4",
       "status": "decided by the owner 2026-12-22 (relayed by session 15)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-33",
+      "summary": "UNBAN-BY-BANNED-ADMIN is fixed before T3.4",
+      "status": "decided by the owner 2026-12-22 (note in the session 17 goal)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
@@ -3181,7 +3182,7 @@
     {
       "id": "UNBAN-BY-BANNED-ADMIN",
       "note": "GroupService.UnbanMemberAsync does not check that the actor is not banned, so a banned administrator (the ban keeps the role) can unban members, including themselves. From code reading while fixing F-34 (2026-12-22); write a failing test first. Fix: require !IsBanned for the actor. Confirmed by a QA probe (session 16). Related: ApprovePendingMemberAsync accepts a banned pending member and creates a conversation row while they are banned",
-      "status": "open"
+      "status": "in progress: fix/unban-by-banned-admin (session 17, D-33)"
     },
     {
       "id": "APPROVAL-NOTICE",

@@ -459,7 +459,7 @@ public class GroupService : IGroupService
             .Include(g => g.UserGroups)
             .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
 
-        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && ug.IsApproved)?.Role ?? string.Empty))
+        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved)?.Role ?? string.Empty))
         {
             return false;
         }
@@ -534,7 +534,7 @@ public class GroupService : IGroupService
         if (group == null) return false;
         var actor = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
         if (actor == null || !GroupPermissions.IsElevated(actor.Role)) return false;
-        var pending = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsApproved);
+        var pending = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned && !ug.IsApproved);
         if (pending == null) return false;
 
         pending.IsApproved = true;
