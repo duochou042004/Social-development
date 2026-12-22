@@ -329,13 +329,13 @@ public class ConversationService : IConversationService
             return null;
         }
 
-        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
         return new ConversationGroupInfo
         {
             GroupId = group.Id,
             GroupName = group.Name,
             GroupAvatarUrl = group.AvatarUrl,
-            MemberCount = group.Type == "Channel" ? group.Channel?.SubscriberCount ?? 0 : group.UserGroups.Count(ug => !ug.IsBanned),
+            MemberCount = group.Type == "Channel" ? group.Channel?.SubscriberCount ?? 0 : group.UserGroups.Count(ug => !ug.IsBanned && ug.IsApproved),
             CurrentUserRole = currentMember?.Role
         };
     }

@@ -20,7 +20,7 @@ public static class GroupPermissions
 
     public static bool CanManageGroupInfo(Group group, Guid userId)
     {
-        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
+        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
         if (member == null) return false;
 
         return group.Settings?.WhoCanEditInfo == "AllMembers" || IsElevated(member.Role);
@@ -28,7 +28,7 @@ public static class GroupPermissions
 
     public static bool CanAddMembers(Group group, Guid userId)
     {
-        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
+        var member = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
         if (member == null) return false;
 
         return group.Settings?.WhoCanAddMember == "AllMembers" || IsElevated(member.Role);

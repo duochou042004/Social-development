@@ -22,7 +22,7 @@
 | Offline outgoing queue | Phase 2 | (client only) | `offlineQueue.ts`, `indexedDB.ts`, `useOfflineSync` | None | Partial; F-07 |
 | Browser notifications (Web Push + email fallback) | Phase 2-3 | `NotificationsController`, `PushNotificationService`, `WebPushSubscriptionService` | `browserNotifications.ts`, `service-worker.js`, `NotificationSettings` | Unit + integration + E2E | Working; channels F-17 |
 | Per-user conversation archive | Later work | `ConversationsController.Delete`, `AddConversationArchiving` migration | Sidebar | E2E | Working |
-| Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 fixed (T3.3); F-34 |
+| Groups: roles, members, approval, mute/ban, owner transfer, settings | Phase 3 | `GroupsController`, `GroupService`, `GroupPermissions` | `GroupManagementModal`, `CreateGroupModal`, `ChatPage` | Permissions unit + E2E | Working; F-05 fixed (T3.3); F-34 fixed |
 | Invite links | Phase 3 | `InviteController`, `GroupService` | `InviteJoinPage` | E2E partial | Working; max-use race unverified |
 | Pinned messages, mentions | Phase 3 | `GroupsController` pins, `ChatHub` mentions | `PinnedMessagesBanner` | E2E partial | Mentions member-only since T3.1 (F-04) |
 | Channels: discovery, subscribe, posts, views, scheduled posts | Phase 3 | `ChannelsController`, `ChannelService`, `ChannelPostSchedulerHostedService` | `ExploreChannelsModal`, `CreateChannelModal` | E2E (scheduled posts) | Working; F-16, F-17 |
@@ -46,6 +46,11 @@
 | Notifications | `GET /api/notifications/web-push/configuration`, `GET`/`POST`/`DELETE web-push/subscriptions` |
 | Testing | `GET /api/testing/last-otp` (404 outside Development/Testing) |
 | Health | `GET /health`, `GET /health/ready` (anonymous, rate-limit whitelisted) |
+
+Joining by invite when approval is required (F-34): `POST /api/invite/{token}/join` still answers
+200 with a `GroupDto`, now with the additive field `isPendingApproval: true`, an empty `members`
+list and `settings: null`. Until an administrator approves, the group, its messages, pins and
+`JoinGroup` are refused as for a non-member. The field is `false` in every other `GroupDto`.
 
 Error shapes are mixed: `ProblemDetails` from the global handler and model validation, ad-hoc
 `{ message }` / `{ error }` bodies from controller catch blocks (R-18).

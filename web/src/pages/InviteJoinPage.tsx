@@ -11,6 +11,7 @@ export const InviteJoinPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState('');
+  const [requested, setRequested] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -28,6 +29,10 @@ export const InviteJoinPage: React.FC = () => {
     setError('');
     try {
       const group = await apiService.joinInvite(token);
+      if (group.isPendingApproval) {
+        setRequested(true);
+        return;
+      }
       navigate('/chat', { replace: true, state: { conversationId: group.conversationId } });
     } catch {
       setError('Could not join this group. The link may be expired, revoked, or you may be banned.');
@@ -66,10 +71,11 @@ export const InviteJoinPage: React.FC = () => {
             )}
 
             {error && <p className="font-bold text-red-600">{error}</p>}
+            {requested && <p role="status" className="font-bold text-green-700">Request sent. You can open the group once an administrator approves it.</p>}
 
             <div className="flex gap-2">
               <button onClick={() => navigate('/chat')} className="brutal-btn-white flex-1">Back to chat</button>
-              <button onClick={handleJoin} disabled={!preview.canJoin || joining} className="brutal-btn-primary flex-1 disabled:opacity-50">
+              <button onClick={handleJoin} disabled={!preview.canJoin || joining || requested} className="brutal-btn-primary flex-1 disabled:opacity-50">
                 {joining ? 'Joining...' : 'Join group'}
               </button>
             </div>

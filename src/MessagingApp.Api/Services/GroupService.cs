@@ -263,7 +263,9 @@ public class GroupService : IGroupService
             return false;
         }
 
-        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        // A pending member may only withdraw their own request.
+        var isSelfLeave = currentUserId == userId;
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && (ug.IsApproved || isSelfLeave));
         var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId);
 
         if (currentMember == null || targetMember == null)
@@ -271,7 +273,6 @@ public class GroupService : IGroupService
             return false;
         }
 
-        var isSelfLeave = currentUserId == userId;
         if (targetMember.Role == "Owner")
         {
             return false;
@@ -284,7 +285,7 @@ public class GroupService : IGroupService
 
         var actorName = await GetUserDisplayNameAsync(currentUserId);
         var targetName = await GetUserDisplayNameAsync(userId);
-        if (isSelfLeave)
+        if (isSelfLeave && currentMember.IsApproved)
         {
             await CreateSystemMessageAsync(group, currentUserId, "leave", $"{actorName} left the group");
         }
@@ -323,7 +324,7 @@ public class GroupService : IGroupService
             return false;
         }
 
-        var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
+        var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
         if (targetMember == null || targetMember.Role == "Owner")
         {
             return false;
@@ -349,7 +350,7 @@ public class GroupService : IGroupService
         }
 
         var currentOwner = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && ug.Role == "Owner");
-        var newOwner = group.UserGroups.FirstOrDefault(ug => ug.UserId == request.NewOwnerId && !ug.IsBanned);
+        var newOwner = group.UserGroups.FirstOrDefault(ug => ug.UserId == request.NewOwnerId && !ug.IsBanned && ug.IsApproved);
         if (currentOwner == null || newOwner == null)
         {
             return false;
@@ -404,7 +405,7 @@ public class GroupService : IGroupService
 
         if (group == null) return false;
 
-        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
         var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId && !ug.IsBanned);
         if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !GroupPermissions.CanRemoveMember(currentMember.Role, targetMember.Role))
         {
@@ -427,7 +428,7 @@ public class GroupService : IGroupService
 
         if (group == null) return false;
 
-        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned);
+        var currentMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
         var targetMember = group.UserGroups.FirstOrDefault(ug => ug.UserId == userId);
         if (currentMember == null || targetMember == null || targetMember.Role == "Owner" || !GroupPermissions.CanRemoveMember(currentMember.Role, targetMember.Role))
         {
@@ -458,7 +459,7 @@ public class GroupService : IGroupService
             .Include(g => g.UserGroups)
             .FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
 
-        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId)?.Role ?? string.Empty))
+        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && ug.IsApproved)?.Role ?? string.Empty))
         {
             return false;
         }
@@ -468,7 +469,9 @@ public class GroupService : IGroupService
 
         targetMember.IsBanned = false;
         targetMember.MutedUntil = null;
-        if (!await _dbContext.UserConversations.AnyAsync(uc => uc.UserId == userId && uc.ConversationId == group.ConversationId))
+        // A member who was pending before the ban is pending again, without a conversation row.
+        if (targetMember.IsApproved
+            && !await _dbContext.UserConversations.AnyAsync(uc => uc.UserId == userId && uc.ConversationId == group.ConversationId))
         {
             _dbContext.UserConversations.Add(new UserConversation
             {
@@ -484,7 +487,7 @@ public class GroupService : IGroupService
 
     public async Task<List<GroupMemberDto>> GetBannedMembersAsync(Guid groupId, Guid currentUserId)
     {
-        var canManage = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin") && !ug.IsBanned);
+        var canManage = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin") && !ug.IsBanned && ug.IsApproved);
         if (!canManage) return new List<GroupMemberDto>();
 
         return await _dbContext.UserGroups
@@ -505,7 +508,7 @@ public class GroupService : IGroupService
 
     public async Task<List<GroupMemberDto>> GetPendingMembersAsync(Guid groupId, Guid currentUserId)
     {
-        var canManage = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin") && !ug.IsBanned);
+        var canManage = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && (ug.Role == "Owner" || ug.Role == "Admin") && !ug.IsBanned && ug.IsApproved);
         if (!canManage) return new List<GroupMemberDto>();
 
         return await _dbContext.UserGroups
@@ -562,7 +565,7 @@ public class GroupService : IGroupService
 
         _dbContext.UserGroups.Remove(pending);
         await _dbContext.SaveChangesAsync();
-        // ChatHub.JoinGroup admits pending members, so they may be in the SignalR group.
+        // Safeguard: ChatHub.JoinGroup refuses pending members, so usually there is nothing to evict.
         await _evictor.EvictAsync(group.ConversationId, [userId]);
         return true;
     }
@@ -604,7 +607,7 @@ public class GroupService : IGroupService
             Description = link.Group.Description,
             AvatarUrl = link.Group.AvatarUrl,
             Type = link.Group.Type,
-            MemberCount = link.Group.UserGroups.Count(ug => !ug.IsBanned),
+            MemberCount = CountMembers(link.Group),
             CanJoin = error == null,
             Error = error
         };
@@ -627,6 +630,7 @@ public class GroupService : IGroupService
         if (existing != null)
         {
             if (existing.IsBanned) return null;
+            if (!existing.IsApproved) return MapPendingToDto(link.Group, existing);
             return await GetGroupAsync(link.GroupId, currentUserId);
         }
 
@@ -661,6 +665,7 @@ public class GroupService : IGroupService
         else
         {
             _logger.LogInformation("User {UserId} requested to join group {GroupId} (pending approval)", currentUserId, link.GroupId);
+            return MapPendingToDto(link.Group, membership);
         }
         return await GetGroupAsync(link.GroupId, currentUserId);
     }
@@ -681,7 +686,7 @@ public class GroupService : IGroupService
     public async Task<PinnedMessageDto?> PinMessageAsync(Guid groupId, Guid currentUserId, PinMessageRequest request)
     {
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
-        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
+        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved)?.Role ?? string.Empty))
         {
             return null;
         }
@@ -707,7 +712,7 @@ public class GroupService : IGroupService
     public async Task<bool> UnpinMessageAsync(Guid groupId, Guid currentUserId, string messageId)
     {
         var group = await _dbContext.Groups.Include(g => g.UserGroups).FirstOrDefaultAsync(g => g.Id == groupId && !g.IsDeleted);
-        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role ?? string.Empty))
+        if (group == null || !GroupPermissions.IsElevated(group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved)?.Role ?? string.Empty))
         {
             return false;
         }
@@ -723,7 +728,7 @@ public class GroupService : IGroupService
 
     public async Task<List<PinnedMessageDto>> GetPinnedMessagesAsync(Guid groupId, Guid currentUserId)
     {
-        var canAccess = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned);
+        var canAccess = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
         if (!canAccess) return new List<PinnedMessageDto>();
 
         return await _dbContext.PinnedMessages
@@ -750,7 +755,7 @@ public class GroupService : IGroupService
 
     private static bool IsActiveMember(Group group, Guid userId)
     {
-        return group.UserGroups.Any(ug => ug.UserId == userId && !ug.IsBanned);
+        return group.UserGroups.Any(ug => ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
     }
 
 
@@ -821,6 +826,33 @@ public class GroupService : IGroupService
         };
     }
 
+    private static int CountMembers(Group group)
+    {
+        return group.UserGroups.Count(ug => !ug.IsBanned && ug.IsApproved);
+    }
+
+    // For someone who asked to join: what the invite preview shows, plus the identifiers the
+    // client needs, without members or settings.
+    private static GroupDto MapPendingToDto(Group group, UserGroup membership)
+    {
+        return new GroupDto
+        {
+            Id = group.Id,
+            ConversationId = group.ConversationId,
+            Name = group.Name,
+            Description = group.Description,
+            AvatarUrl = group.AvatarUrl,
+            OwnerId = group.OwnerId,
+            Type = group.Type,
+            IsPublic = group.IsPublic,
+            CreatedAt = group.CreatedAt,
+            MemberCount = CountMembers(group),
+            CurrentUserRole = membership.Role,
+            NotificationLevel = membership.NotificationLevel,
+            IsPendingApproval = true
+        };
+    }
+
     private static GroupDto MapToDto(Group group, Guid currentUserId)
     {
         var currentMember = group.UserGroups.First(ug => ug.UserId == currentUserId);
@@ -873,7 +905,7 @@ public class GroupService : IGroupService
         if (!allowed.Contains(level)) return false;
 
         var membership = await _dbContext.UserGroups
-            .FirstOrDefaultAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned);
+            .FirstOrDefaultAsync(ug => ug.GroupId == groupId && ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved);
         if (membership == null) return false;
 
         membership.NotificationLevel = level;

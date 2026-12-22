@@ -221,7 +221,7 @@ public class ChannelService : IChannelService
             .FirstOrDefaultAsync(c => c.Id == channelId && !c.Group.IsDeleted);
         if (channel == null) return null;
 
-        var canPost = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && !ug.IsBanned && (ug.Role == "Owner" || ug.Role == "Admin"));
+        var canPost = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved && (ug.Role == "Owner" || ug.Role == "Admin"));
         if (!canPost) return null;
 
         var sendRequest = new SendMessageRequest
@@ -272,7 +272,7 @@ public class ChannelService : IChannelService
 
     private static ChannelDto MapToDto(Channel channel, Guid currentUserId)
     {
-        var currentRole = channel.Group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned)?.Role;
+        var currentRole = channel.Group.UserGroups.FirstOrDefault(ug => ug.UserId == currentUserId && !ug.IsBanned && ug.IsApproved)?.Role;
         return new ChannelDto
         {
             Id = channel.Id,

@@ -89,7 +89,7 @@ Details and environment limits: [BASELINE_2026-11-30.md](BASELINE_2026-11-30.md)
 | F-09 | High | Email enumeration via 2-character user search; phone/email exposed |
 | F-10 | High | Raw refresh tokens; concurrent rotation succeeds twice |
 | F-11 | High | No forwarded-header handling for cookies behind TLS |
-| F-34 | High | Members waiting for approval can already read the group (session 15) |
+| F-34 | High | Members waiting for approval can already read the group (session 15; fixed: PENDING-MEMBER-ACCESS) |
 | F-29 | High | Brevo API key still downloadable from a public GitHub pull-request ref (session 2) |
 | F-31 | High | Web image on end-of-support Alpine with Critical/High OS advisories (session 2) |
 

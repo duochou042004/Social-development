@@ -74,7 +74,8 @@ internal static class CharacterizationData
         string role = "Member",
         string notificationLevel = "All",
         DateTime? mutedUntil = null,
-        bool isBanned = false)
+        bool isBanned = false,
+        bool isApproved = true)
     {
         var membership = new UserGroup
         {
@@ -85,9 +86,10 @@ internal static class CharacterizationData
             NotificationLevel = notificationLevel,
             MutedUntil = mutedUntil,
             IsBanned = isBanned,
+            IsApproved = isApproved,
         };
         db.UserGroups.Add(membership);
-        if (!isBanned)
+        if (!isBanned && isApproved)
         {
             db.UserConversations.Add(new UserConversation
             {

@@ -10,51 +10,47 @@
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "develop",
+    "working": "fix/f34-pending-member-access",
     "base": "develop",
-    "baseCommit": "a3ec4e1",
+    "baseCommit": "a8863be",
     "committed": true,
-    "note": "Session 15 merge record and handover on chore/record-pr-102-merge; after its merge the work continues on develop (branch.working)",
+    "note": "PENDING-MEMBER-ACCESS (F-34)",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.3",
-    "title": "Remove connections from SignalR groups on membership loss",
+    "id": "PENDING-MEMBER-ACCESS",
+    "title": "Require approval before a pending member can use a group",
     "findings": [
-      "F-05"
+      "F-34"
     ],
-    "status": "done 2026-12-22: PR 102 merged (a3ec4e1) after QA reject at ca313be and accept at d8b5f77 (verdicts in evidence.session15.independentQA) and green CI on 24a4d0f",
-    "plan": "Spec: ROADMAP T3.3, F-05, ADR-0004 point 2, K-04. (1) IConnectionRegistry.GetConnectionsAsync lists a user's connection IDs (Redis: own connections plus the shared set). (2) New ConversationGroupEvictor (IHubContext<ChatHub> + registry) removes them from conversation:{id}; best effort, bounded wait because the backplane waits 30 s for the node that holds a connection. (3) Services call it after the commit: RemoveMember (remove and leave), BanMember, RejectPendingMember (JoinGroup admits pending members), DeleteGroup, channel Unsubscribe. (4) ChatHub re-checks membership after joining in OnConnectedAsync and JoinGroup, so a removal racing a join leaves nothing behind. (5) DeleteGroupAsync returns the users who lost access and GroupDeleted goes to them with Clients.Users, because channel subscribers received it only through the group. Tests first: the two F-05 tests rewired to the evictor and un-skipped, two connections per user, races, failures, and live WebSocket connections on one node and on two nodes with Redis (CI). Files: ConversationGroupEvictor.cs (new), ConnectionRegistry.cs, RedisConnectionRegistry.cs, GroupService.cs, IGroupService.cs, ChannelService.cs, GroupsController.cs, ChatHub.cs, Program.cs, tests, docs. Out of scope: access of pending members (F-34), schema, packages, frontend. Rollback: revert the PR; no data or contract change.",
+    "status": "implemented on fix/f34-pending-member-access; waiting for independent QA",
+    "plan": "Spec: AUDIT_FINDINGS F-34, D-32. (1) Tests first with a UserGroup row that has IsApproved = false. (2) Require IsApproved in MessageService (access, send, push recipients), GroupPermissions, GroupService (IsActiveMember, all actors, role change and ownership targets, pins, notification level), ConversationService and ChannelService (role, member count, post), and the ChatHub.JoinGroup re-check. (3) JoinByInviteAsync answers a pending member with a reduced GroupDto (additive isPendingApproval, no members or settings), so the request still succeeds; the invite page shows that the request was sent instead of opening a chat that answers 403. (4) UnbanMemberAsync gives no conversation row to a member who is still pending. Out of scope: CHANNEL-SUBSCRIBER-JOIN, T3.4, schema, packages. Rollback: revert the PR; no data or schema change.",
+    "acceptanceCriteria": [
+      "Tests reproduce F-34 with IsApproved = false: they fail without the fix and pass with it",
+      "A pending member cannot read, send, react, be mentioned, get pushes, read group data or pins, join the SignalR group, act as an administrator, be promoted or be made owner",
+      "Joining a group that requires approval still succeeds (200, also when repeated) without exposing members, settings or messages; contract changes are additive only",
+      "Approve, reject and withdraw work; an approved member gains access",
+      "Approved, banned and removed members, channel subscribers and one-to-one chats behave as before",
+      "No schema, package or unrelated change; verify skill passes in Debug"
+    ],
     "evidence": [
       {
-        "cmd": "handover verification: check_handover.py; gh pr list; git status; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "cmd": "handover verification: check_handover.py; git status; DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "check_handover 5 PASS; PR 101 merged; clean tree; 284 passed / 17 skipped as recorded"
+        "detail": "check_handover 5 PASS; develop at a8863be, clean tree (sandbox masks only); 302 passed / 17 skipped as recorded"
       },
       {
-        "cmd": "test-first proof: same dotnet test in a scratch copy with the evictor finding no connections and the hub re-checks off",
+        "cmd": "test-first proof: the new tests in a scratch copy of a8863be (plus the inert DTO field), dotnet test --filter FullyQualifiedName~PendingMember",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "as expected 15 failed / 287 passed / 17 skipped: every new behavior test fails, including all 6 live WebSocket scenarios, which confirms the F-05 hypothesis"
+        "detail": "as expected 14 failed / 3 passed: F-34 reproduced in services, ChatHub.JoinGroup and over HTTP; the 3 passing tests guard unchanged behavior"
       },
       {
-        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg VSTEST_ARTIFACTS_BASE_DIRECTORY=$TMPDIR/vstestbase dotnet test tests/MessagingApp.Tests -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
+        "cmd": "DOTNET_CLI_HOME=$TMPDIR/dotnethome XDG_RUNTIME_DIR=$TMPDIR/xdg dotnet restore, build MessagingApp.sln -c Debug --no-incremental, test --no-build (-m:1, source control queries off)",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "302 passed / 17 skipped / 0 failed (was 284/17): the 2 F-05 tests run; 9 Redis tests and the two-node eviction theory are skipped locally"
-      },
-      {
-        "cmd": "Redis tests (9 two-node presence tests, two-node eviction theory with 6 cases), local run",
-        "date": "2026-12-22",
-        "result": "not-run",
-        "detail": "no Redis inside the sandbox and sandboxed commands cannot reach a container port; evidence comes from the CI backend job"
-      },
-      {
-        "cmd": "dotnet restore; dotnet build MessagingApp.sln -c Debug -m:1 -p:EnableSourceControlManagerQueries=false",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26)"
+        "detail": "0 errors, 1 warning (expected: No Six Labors license found, D-26); 318 passed / 17 skipped / 0 failed (was 302/17)"
       },
       {
         "cmd": "dotnet list <API and Tests csproj> package --vulnerable --include-transitive",
@@ -66,34 +62,22 @@
         "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm run build; npm audit --omit=dev",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "lint, tsc and build exit 0; found 0 vulnerabilities (frontend unchanged)"
+        "detail": "lint, tsc and build exit 0; found 0 vulnerabilities"
       },
       {
-        "cmd": "Release build and test",
+        "cmd": "Release build and test; two-node Redis tests; Playwright E2E",
         "date": "2026-12-22",
         "result": "not-run",
-        "detail": "needs SIXLABORS_LICENSE_KEY (D-26); taken from the CI backend job"
+        "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and containers; taken from CI"
       },
       {
-        "cmd": "GitHub CI run 51021458568 (push, ca313be)",
+        "cmd": "invite page notice for a pending request in a browser",
         "date": "2026-12-22",
-        "result": "pass",
-        "detail": "Backend (Release build with the CI key, Redis 7.2), Frontend, E2E and Report gates green. Backend job 157522243941: 317 passed / 7 skipped / 324 total; all 6 two-node eviction cases and GetConnections_ListsTheConnectionsOfEveryNode ran and passed"
-      },
-      {
-        "cmd": "corrections after QA pass 1: dotnet test tests/MessagingApp.Tests -c Debug (same variables and flags as above)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "302 passed / 17 skipped / 0 failed; leave now asserts GroupRemoved"
-      },
-      {
-        "cmd": "merge-pr PR 102 (fix/t3-3-signalr-group-eviction)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 24a4d0f (runs 51022773383 and 51022823598; backend job 157526901058: 317 passed / 7 skipped / 324 total, 6 of 6 two-node eviction cases and 9 of 9 two-node registry tests passed), behind_by 0, mergeStateStatus CLEAN, verdict_only.py d8b5f77 24a4d0f PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #102 into develop (merge commit a3ec4e1, 2026-12-22T09:33:43Z, https://github.com/duochou042004/Social-development/pull/102). Deleted branch fix/t3-3-signalr-group-eviction on origin and locally; working copy on develop at a3ec4e1. get_usage after the merge: context 272,755 tokens"
+        "result": "not-run",
+        "detail": "no frontend test covers it; only lint, type-check and build ran"
       }
     ],
-    "selfCheck": "Remove, ban, leave, unsubscribe and delete each stop broadcasts to both of the user's live connections, and the user still gets GroupRemoved or GroupDeleted (leave sends GroupRemoved, as before). GroupDeleted now arrives once instead of twice for group members; same event name and payload. No schema, package or frontend change. Known limits: while Redis is unavailable only connections on the handling node are evicted; a removal can take up to 5 s longer when a crashed node's connections are still listed (at most about 90 s after the crash). A subscriber who unsubscribes and subscribes again without reconnecting used to keep live posts and now gets them only after a reconnect, like a first-time subscriber (backlog CHANNEL-SUBSCRIBER-JOIN). With a slow Redis the connection lookup adds its command timeout to the 5 s."
+    "selfCheck": "Behavior changes beyond the refusals: member counts in the invite preview and conversation list no longer include pending members; someone who withdraws a request no longer posts 'left the group'; when a request is stored, ConversationAdded and MemberAdded still go to the SignalR group, but no longer a second time to the first 20 members, because the reduced answer lists no members. Muting a pending member is still possible (it only restricts). Residual: a conversation row created before the fix by unbanning a pending member stays."
   },
   "completed": [
     {
@@ -2662,6 +2646,9 @@
           "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure"
         }
       ]
+    },
+    "session16": {
+      "independentQA": []
     }
   },
   "blockers": [
@@ -2847,6 +2834,12 @@
       "id": "D-31",
       "summary": "T3.2 split: single-node presence and Clients.User routing in T3.2; Redis presence and two-node test in T3.2b; T3.3 depends on T3.2b",
       "status": "approved by the owner in chat on 2026-12-19 (\"I approve the T3.2/T3.2b split (D-31)\"); proposed by the agent (session 13) for testability; independent QA accepted",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-32",
+      "summary": "F-34 (PENDING-MEMBER-ACCESS) is fixed before T3.4",
+      "status": "decided by the owner 2026-12-22 (relayed by session 15)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
@@ -3106,11 +3099,21 @@
     {
       "id": "PENDING-MEMBER-ACCESS",
       "note": "F-34 (High), found during T3.3: MessageService access and send checks and GroupService.IsActiveMember (GetGroupAsync, ChatHub.JoinGroup) do not test IsApproved, so a member waiting for approval can already read the group. From code reading; write a failing test first. Fix: require IsApproved in these checks. Existed before T3.3",
-      "status": "open"
+      "status": "in progress (session 16, before T3.4 by owner decision D-32)"
     },
     {
       "id": "CHANNEL-SUBSCRIBER-JOIN",
       "note": "ChatHub.JoinGroup uses GetGroupAsync, which needs a UserGroup row; channel subscribers have none, so JoinGroup is refused and they get live posts only from the next connect. Since T3.3 this also applies to unsubscribe then subscribe in one session (QA pass 1, from code reading). Fix: let JoinGroup admit channel subscribers, with a hub test; see T3.10 / F-17",
+      "status": "open"
+    },
+    {
+      "id": "UNBAN-BY-BANNED-ADMIN",
+      "note": "GroupService.UnbanMemberAsync does not check that the actor is not banned, so a banned administrator (the ban keeps the role) can unban members, including themselves. From code reading while fixing F-34 (2026-12-22); write a failing test first. Fix: require !IsBanned for the actor",
+      "status": "open"
+    },
+    {
+      "id": "APPROVAL-NOTICE",
+      "note": "GroupsController.ApprovePendingMember sends no realtime event, so a newly approved member sees the group only after a reload and joins its SignalR group only at the next connect. Existed before F-34 (code reading, 2026-12-22)",
       "status": "open"
     }
   ],
