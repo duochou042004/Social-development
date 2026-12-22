@@ -29,10 +29,9 @@ The repository currently implements the Phase 1, Phase 2, and Phase 3 messaging 
 - Channels with public discovery, subscriptions, one-way publishing, reactions, forwarding, and view tracking.
 - Standards-based VAPID Web Push for offline browser notifications, with
   explicit opt-in, expired-subscription cleanup, and email fallback.
-- Redis SignalR backplane for cross-instance group fan-out. Direct user routing,
-  presence and push suppression are still process-local and single-connection per
-  user, so multi-tab/multi-instance behavior is limited (see
-  `docs/modernization/AUDIT_FINDINGS.md`, F-08).
+- Redis SignalR backplane for cross-instance fan-out to groups and to every connection
+  of a user. Presence and push suppression are shared across instances through Redis
+  (without Redis they are process-local).
 
 ## Architecture
 
@@ -317,7 +316,7 @@ SQL Server stores identities, conversations, group/channel metadata, memberships
 
 MongoDB stores message documents, including media metadata, replies, reactions, mentions, pinned status, system message metadata, channel view counts, and read receipt user IDs.
 
-Redis is used as the SignalR backplane so multiple API instances can fan out realtime events consistently.
+Redis is used as the SignalR backplane and for shared presence so multiple API instances can fan out realtime events and suppress push consistently.
 
 ## Git Workflow
 

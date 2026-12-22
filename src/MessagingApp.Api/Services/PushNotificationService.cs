@@ -160,7 +160,7 @@ public sealed class NotificationDeliveryService
     {
         // A connected client receives the same event through SignalR and can
         // show a local browser notification when its tab is hidden.
-        if (_connectionRegistry.IsOnline(userId))
+        if (await _connectionRegistry.IsOnlineAsync(userId))
         {
             return new NotificationDeliveryResult(true, 0, 0, false);
         }

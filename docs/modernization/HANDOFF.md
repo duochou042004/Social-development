@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 13, 2026-12-19)
+## 2. Current state (session 14, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -145,6 +145,14 @@ Handover checklist:
   `evidence` entries in `progress.json` may change (`verdict_only.py`). Context 221K after the
   merge. The owner then reinstalls Debian: the next session is a new device
   (`docs/runbooks/NEW_DEVICE_SETUP.md`). Next: T3.2b.
+- Session 14 (2026-12-22, same device after the Debian reinstall): handover record verified (279
+  passed / 9 skipped in Debug). Toolchain: .NET SDK 10.0.405, Node 26.15.1, Docker 29.10.2, gh
+  logged in; no Podman. Sandbox differences: a plain `git diff --stat` fails with
+  `.env.example: unsupported file type` (the mask is a character device), so pass paths
+  (`git diff --stat -- src tests docs`); `docker` reaches the daemon as the first word, but sandboxed
+  commands cannot connect to a container's published port, so Redis tests run only in CI.
+  T3.2b implemented on `fix/t3-2b-redis-presence`: `RedisConnectionRegistry` (state in
+  `progress.json` `currentTask`).
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

@@ -47,6 +47,12 @@ dotnet build MessagingApp.sln --configuration Release --no-restore
 dotnet test tests/MessagingApp.Tests/MessagingApp.Tests.csproj --configuration Release --no-build
 ```
 
+The two-node presence tests (`RedisConnectionRegistryTwoNodeTests`, T3.2b) need a real Redis and are
+reported as skipped unless `MESSAGING_TEST_REDIS` names one (`host:port`). The GitHub backend job
+sets it to its Redis service; locally, start `e2e-redis` (section "Full-stack E2E") and export
+`MESSAGING_TEST_REDIS=127.0.0.1:6379`. Sandboxed commands cannot reach that container, so agents
+record these tests as `not-run` locally and cite the CI backend job.
+
 ```bash
 dotnet list MessagingApp.sln package --vulnerable --include-transitive
 ```

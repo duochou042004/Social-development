@@ -92,7 +92,7 @@ Key service responsibilities:
 | `MediaService` | Upload validation/scanning, object persistence, ownership rows, range delivery metadata, deletion |
 | `PushNotificationService` | Aggregation, online suppression, Web Push delivery, email fallback |
 | `WebPushSubscriptionService` | Browser subscription validation/storage/removal |
-| `ConnectionRegistry` | In-process presence: set of connections per user (T3.2); events route via `Clients.User` |
+| `ConnectionRegistry` / `RedisConnectionRegistry` | Presence: set of connections per user, in process without Redis (T3.2), shared by all API nodes when Redis is configured (T3.2b); events route via `Clients.User` |
 
 ## Data ownership
 
@@ -128,9 +128,14 @@ SQL owns identity, relationships, authorization membership, roles/settings, refr
 
 - OTP values through `IDistributedCache` with five-minute expiry.
 - SignalR backplane for cross-node group/user transport when configured.
-- Redis is optional; without it, OTP storage and SignalR are process-local.
+- Presence: one sorted set per user (`messaging-presence:{userId}`) of connection IDs scored by
+  expiry on the Redis clock. The node holding a connection renews it every 30 seconds; it expires
+  after 90 seconds without renewal, so connections of a crashed node suppress push for at most that long.
+- Redis is optional; without it, OTP storage, SignalR and presence are process-local.
 
-The current connection/presence registry is not stored in Redis.
+If a configured Redis is unavailable, each node answers presence from its own connections only
+(users on other nodes look offline: they get a push, but miss the realtime events that are sent only
+to online users); the next heartbeat after recovery restores the shared state.
 
 ### Object storage
 
@@ -238,12 +243,12 @@ The conditional Mongo update prevents duplicate publication by multiple workers,
 The SPA explicitly requests notification permission in Settings, registers a service worker/Push API subscription, and stores it through authenticated notification endpoints. Server delivery:
 
 1. aggregates bursts for five seconds by user/conversation;
-2. suppresses push when `ConnectionRegistry` says the user is online;
+2. suppresses push when `IConnectionRegistry` says the user is online on any node;
 3. fans out VAPID pushes to subscriptions;
 4. removes expired endpoints;
 5. uses Brevo email if no browser delivery succeeds.
 
-Presence limitations can make suppression incorrect across tabs/nodes.
+Without Redis, or while it is unavailable, suppression covers only the connections of the deciding node.
 
 ## Authorization boundaries
 

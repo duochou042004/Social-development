@@ -51,7 +51,7 @@ public class InviteController : ControllerBase
         await _hubContext.Clients.Group($"conversation:{group.ConversationId}").SendAsync(eventName, payload);
         foreach (var member in group.Members)
         {
-            if (_connectionRegistry.IsOnline(member.UserId))
+            if (await _connectionRegistry.IsOnlineAsync(member.UserId))
             {
                 await _hubContext.Clients.User(member.UserId.ToString()).SendAsync(eventName, payload);
             }
