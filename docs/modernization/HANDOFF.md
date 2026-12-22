@@ -151,8 +151,11 @@ Handover checklist:
   `.env.example: unsupported file type` (the mask is a character device), so pass paths
   (`git diff --stat -- src tests docs`); `docker` reaches the daemon as the first word, but sandboxed
   commands cannot connect to a container's published port, so Redis tests run only in CI.
-  T3.2b implemented on `fix/t3-2b-redis-presence`: `RedisConnectionRegistry` (state in
-  `progress.json` `currentTask`).
+  T3.2b merged through PR 100 (merge commit `e76add0`): `RedisConnectionRegistry` shares presence
+  between API nodes (90 s TTL, 30 s heartbeat); in-memory stays the default without Redis. QA
+  accept at `045546d` and `7e709fe`; CI green with the 8 two-node tests on Redis (292 passed / 9
+  skipped; locally 284 / 17). Backlog PRESENCE-FAILED-CONNECT (a failed `OnConnectedAsync` leaves
+  the user online). Context 263K after the merge, so the session handed over (D-21). Next: T3.3.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

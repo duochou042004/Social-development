@@ -5,16 +5,16 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 (PR 93) and T3.2 (PR 98, 9527d71) merged; T3.2b in review",
+    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98) and T3.2b (PR 100, e76add0) merged; next T3.3",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-2b-redis-presence",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "e6fbe08",
+    "baseCommit": "e76add0",
     "committed": true,
-    "note": "T3.2b, session 14",
+    "note": "Session 14 merge record and handover on chore/record-pr-100-merge; after its merge the work continues on develop (branch.working)",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-08"
     ],
-    "status": "in review",
+    "status": "done 2026-12-22: PR 100 merged (e76add0) after QA accept at 045546d and 7e709fe (verdicts in evidence.session14.independentQA) and green CI on fbcf68b",
     "plan": "Spec: ROADMAP T3.2b, DEVELOPMENT_PLAN S4 criteria 3-4, ADR-0004 points 2-4, D-31. (1) IConnectionRegistry becomes async (AddConnectionAsync, RemoveConnectionAsync, IsOnlineAsync) because presence is checked per participant inside hub loops and a blocking Redis call there would hold thread-pool threads; the in-memory ConnectionRegistry keeps its sync methods and stays the default without Redis; the 16 IsOnline call sites, 1 add and 2 removes only gain await. (2) New RedisConnectionRegistry (IConnectionRegistry + BackgroundService): one sorted set per user, connection ID scored by expiry on the Redis clock (Lua TIME), TTL 90 s, heartbeat 30 s renews this node's connections, each write drops expired members and renews the key TTL, a renewal that races a disconnect is undone. Redis down: answer from the node's own connections, log, never throw into the hub. (3) Program.cs registers it only when ConnectionStrings:RedisConnection is set (existing multiplexer, no new package). (4) CI: Redis 7.2 service and MESSAGING_TEST_REDIS in the GitHub backend job. Tests first: two nodes sharing Redis (presence, push decision through NotificationDeliveryService, crashed node expiry, stale cleanup, renewal, recovery after data loss, race), Redis unavailable, DI registration. Out of scope: SignalR group removal (T3.3), GitLab CI, schema, frontend, contracts. Files: ConnectionRegistry.cs, RedisConnectionRegistry.cs, Program.cs, ChatHub.cs, PushNotificationService.cs, Groups/Channels/InviteController.cs, ci.yml, RedisConnectionRegistryTests.cs, docs (ARCHITECTURE, README, AUDIT_FINDINGS, FEATURE_MAP, LOCAL_VERIFICATION, HANDOFF, RISK_AND_ISSUES R-04 status after QA pass 1), progress.json. Acceptance: S4 criteria 3 (two replicas, same presence/push decision) and 4 (stale TTL cleanup tested); single node without Redis unchanged; Debug verify; the Redis tests run (not skipped) and pass in the CI backend job; independent QA accept; CI green. Rollback: revert the merge commit (presence keys expire by themselves).",
     "evidence": [
       {
@@ -85,6 +85,12 @@
         "date": "2026-12-22",
         "result": "pass",
         "detail": "284 passed / 17 skipped / 0 failed; 2 new fake-database tests both fail when the post-renewal re-check and the catch-all are removed (mutation run: 2 failed), pass when restored"
+      },
+      {
+        "cmd": "merge-pr PR 100 (fix/t3-2b-redis-presence)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on fbcf68b (runs 51018058736 and 51018069889; backend job 157510795090: 292 passed / 9 skipped / 301 total, 8 of 8 two-node Redis tests passed), behind_by 0, mergeStateStatus CLEAN, verdict_only.py 7e709fe fbcf68b PASS, records in the diff, clean tree (masked .env.example only), no linked worktree. Merged PR #100 into develop (merge commit e76add0, 2026-12-22T09:10:03Z, https://github.com/duochou042004/Social-development/pull/100). Deleted branch fix/t3-2b-redis-presence on origin and locally; working copy on develop at e76add0. get_usage after the merge: context 263,225 tokens"
       }
     ],
     "selfCheck": "S4 criterion 3 met: both nodes return the same IsOnline and SkippedOnline for a user connected to one of them (CI). Criterion 4 met: crashed-node expiry and stale member cleanup tested (CI); connection ordering covered since T3.2 and across nodes here. Without Redis the registration is still ConnectionRegistry (tested). No schema, contract, package or frontend change. Known limits: a crashed node's users stay 'online' for up to 90 s; a hub connection whose OnConnectedAsync throws is never removed (existed before, backlog PRESENCE-FAILED-CONNECT); the GitLab backend job has no Redis, so the two-node tests are skipped there."
@@ -332,6 +338,16 @@
         "src/MessagingApp.Api/Hubs/ChatHub.cs",
         "tests/MessagingApp.Tests/ConnectionRegistryTests.cs",
         "docs/modernization/RISK_DECISION_LOG.md (D-31)"
+      ]
+    },
+    {
+      "id": "T3.2b",
+      "date": "2026-12-22",
+      "summary": "PR 100 (e76add0): with Redis configured, RedisConnectionRegistry shares connection IDs per user between API nodes (sorted set scored by expiry on the Redis clock, 90 s TTL, 30 s heartbeat, stale cleanup), so all nodes give the same presence and push decision; Redis failures fall back to the node's own connections. IConnectionRegistry is async; ConnectionRegistry stays the default without Redis. Redis service in the CI backend job. CI 292 passed / 9 skipped; local Debug 284 / 17 (the 8 two-node tests need Redis).",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/RedisConnectionRegistry.cs",
+        "tests/MessagingApp.Tests/RedisConnectionRegistryTests.cs",
+        ".github/workflows/ci.yml"
       ]
     }
   ],
@@ -2861,16 +2877,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 (PR 93) and T3.2 (PR 98, 9527d71) done; T3.2b in review"
+      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98) and T3.2b (PR 100, e76add0) done; next T3.3"
     }
   ],
   "nextTask": {
-    "id": "T3.2b",
-    "title": "Redis presence set with heartbeat TTL and stale cleanup; two-node test with Redis in CI",
-    "spec": "docs/modernization/ROADMAP.md T3.2b (F-08), DEVELOPMENT_PLAN S4 criteria 3-4, ADR-0004 points 2-4, D-31",
-    "precondition": "T3.2 merged (PR 98); fresh device after the Debian reinstall: docs/runbooks/NEW_DEVICE_SETUP.md first. Adding a Redis service to the CI backend job is part of this task (ADR-0004 consequences)"
+    "id": "T3.3",
+    "title": "Remove connections from SignalR groups on membership loss",
+    "spec": "docs/modernization/ROADMAP.md T3.3, docs/modernization/AUDIT_FINDINGS.md F-05, ADR-0004 point 2, risk K-04",
+    "precondition": "T3.2b merged (PR 100). IConnectionRegistry has no method yet that lists a user's connection IDs. The two skipped F-05 tests in tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs must be rewired to the T3.3 SignalR seam before un-skipping"
   },
-  "handoff": "Session 13 verified the handover (271/9), recorded PRs 94-97 and did T3.2 (F-08, PR 98, 9527d71; QA accept; CI green), splitting the Redis presence part into T3.2b (D-31, approved by the owner 2026-12-19). The owner reinstalls Debian next, so this handover is a device migration: start from docs/runbooks/NEW_DEVICE_SETUP.md in a fresh clone. Next: T3.2b.",
+  "handoff": "Session 14 (Debian reinstall) verified the handover (279/9) and did T3.2b (F-08, PR 100, e76add0; QA accept twice; CI green with the two-node Redis tests). Context was 263K after the merge, so the session handed over (D-21). Next: T3.3.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3016,12 +3032,17 @@
       "date": "2026-12-19",
       "from": "session 13 (device migration: Debian reinstall)",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 14",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 221250,
-    "date": "2026-12-19",
-    "session": "session 13",
-    "note": "get_usage after the PR 98 merge; handover for the device migration follows in the same record PR"
+    "tokensUsed": 263225,
+    "date": "2026-12-22",
+    "session": "session 14",
+    "note": "get_usage after the PR 100 merge; over 250K, so handover follows in the same record PR"
   }
 }
