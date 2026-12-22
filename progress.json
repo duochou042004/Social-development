@@ -2636,6 +2636,18 @@
           "scope": "none",
           "corrections": "1 non-blocking, not applied (would need another verdict): add a committed test for a throwing JoinGroup re-check",
           "notVerifiedByQA": "two-node and Redis tests; Release build; GitHub CI and PR state; frontend checks (no frontend change)"
+        },
+        {
+          "task": "PR102-MERGE-RECORD",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author; same reviewer resumed), pass 1",
+          "headSha": "8bd539520d027fc7f2a150edf24d2c4e14fdcd42",
+          "result": "accept",
+          "reRun": "a3ec4e1 parents 69b16f8 and 24a4d0f, same tree as 24a4d0f; check_handover 5 PASS + expected branch.working FAIL; prompt 3717 chars; no secrets or emoji",
+          "criteria": "all verified except the S2 criteria count",
+          "scope": "none",
+          "corrections": "1 non-blocking: S2 has four acceptance criteria, the test matrix was missing from nextTask and GOAL (applied, re-checked in pass 2)",
+          "notVerifiedByQA": "GitHub facts, CI totals, get_usage figure"
         }
       ]
     }
@@ -3006,7 +3018,7 @@
   "nextTask": {
     "id": "T3.4",
     "title": "Read receipts and per-user unread",
-    "spec": "docs/modernization/ROADMAP.md T3.4, docs/modernization/AUDIT_FINDINGS.md F-06, docs/DEVELOPMENT_PLAN.md S2 (three acceptance criteria)",
+    "spec": "docs/modernization/ROADMAP.md T3.4, docs/modernization/AUDIT_FINDINGS.md F-06, docs/DEVELOPMENT_PLAN.md S2 (four acceptance criteria)",
     "precondition": "T1.3 merged. Two skipped F-06 tests are ready to un-skip: ChatHubCharacterizationTests (MessageRead_WhenTheReadIsRejected_BroadcastsNothing) and MessageServiceCharacterizationTests (GetUnreadMessages_InGroup_IsPerUser). No schema change without the owner"
   },
   "handoff": "Session 15 verified the handover (284/17) and did T3.3 (F-05, PR 102, a3ec4e1; QA reject then accept; CI green with two-node eviction tests on Redis). It found F-34 (High, members waiting for approval already have access; backlog PENDING-MEMBER-ACCESS, order for the owner to decide). Context was 273K after the merge, so the session handed over (D-21). Next: T3.4.",
