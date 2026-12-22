@@ -63,6 +63,16 @@ export function toLocalMessage(item: QueuedMessage, status: Message['status']): 
   };
 }
 
+// Local messages of an open conversation that a freshly loaded page does not know: unsent ones
+// (also images that are still uploading) and ones acknowledged after the server read the page.
+export function carriedOver(
+  current: Message[], loaded: Message[], conversationId: string, ackOf: (id: string) => SendAck | undefined
+): Message[] {
+  const newest = Math.max(0, ...loaded.map((m) => Date.parse(m.createdAt)));
+  return current.filter((m) => m.conversationId === conversationId &&
+    (isUnsent(m) || (!!m.tempId && !!ackOf(m.tempId) && Date.parse(m.createdAt) > newest)));
+}
+
 // Adds local messages to a page loaded from the server, except those the server already has.
 export function withUnsent(loaded: Message[], local: Message[]): Message[] {
   const stored = new Set(loaded.map((m) => m.tempId).filter(Boolean));

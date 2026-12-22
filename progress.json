@@ -51,7 +51,19 @@
         "cmd": "cd web && npm ci && npm run lint && npx tsc -b && npm test && npm run build; npm audit --omit=dev",
         "date": "2026-12-22",
         "result": "pass",
-        "detail": "exit 0; 16 unit tests passed; found 0 vulnerabilities"
+        "detail": "exit 0; 19 unit tests passed after the QA corrections (16 before); found 0 vulnerabilities; npm ci ran before the corrections, the lockfile is unchanged"
+      },
+      {
+        "cmd": "test-first proof for QA correction 1: web/tests/storage.test.ts with the indexedDB.ts of d888809",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "as expected the commit-abort test failed; passes with the fix"
+      },
+      {
+        "cmd": "gh run watch 51065801989 (d888809)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "CI green before the QA corrections"
       },
       {
         "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
@@ -72,7 +84,7 @@
         "detail": "need SIXLABORS_LICENSE_KEY (D-26), Redis and a browser; taken from the pull request CI"
       }
     ],
-    "selfCheck": "Client part: S3-2, S3-3 and S3-4 are covered by web/tests/sendQueue.test.ts and web/e2e/messaging/send-queue.spec.ts. Review in session 19 found one defect: a message discarded in another tab could be put back or sent by this tab; fixed test-first in sendQueue.ts notify(). Residuals are listed under F-07 in AUDIT_FINDINGS.md. CI files gained one step (npm test). No package, API, schema or index change."
+    "selfCheck": "Client part: S3-2, S3-3 and S3-4 are covered by web/tests/sendQueue.test.ts and web/e2e/messaging/send-queue.spec.ts. Review in session 19 found one defect: a message discarded in another tab could be put back or sent by this tab; fixed test-first in sendQueue.ts notify(). QA pass 1 corrections: writes wait for the IndexedDB commit; the banner shows without an open conversation; a refreshed session of another user is refused (api.ts); reloads keep uploads and late messages. Residuals are listed under F-07 in AUDIT_FINDINGS.md. CI files gained one step (npm test); tsconfig.node.json gained the DOM types for the tests. No package, API, schema or index change."
   },
   "completed": [
     {
@@ -2969,7 +2981,20 @@
       ]
     },
     "session19": {
-      "independentQA": [],
+      "independentQA": [
+        {
+          "task": "T3.5 PR 2 (client)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (not the author), pass 1",
+          "headSha": "d88880918df943f1cde9d209e244bef2fca6618b",
+          "result": "reject",
+          "reRun": "web lint, tsc, 16 unit tests, build, audit clean; backend 369 passed / 13 skipped in Debug; own probes with stubbed IndexedDB and SignalR (300 enqueue runs, 500 discards)",
+          "criteria": "S3-3 and S3-4 verified for queued messages; S3-2 failed when IndexedDB undoes a write at commit; the end state of reconnecting was not visible without an open conversation",
+          "scope": "none",
+          "corrections": "2 blocking (wait for the IndexedDB commit; show the banner without an open conversation), 7 notes; both corrections and N2 to N5 and N7 applied; N6 applied for reloads of the same conversation; N1 (overlapping connect calls, existed before, no production path) left",
+          "notVerifiedByQA": "CI and GitHub facts, Playwright and rendered UI, real browser storage and SignalR, Release build, Redis tests"
+        }
+      ],
       "handoverVerification": [
         {
           "cmd": "check_handover.py; git status; dotnet test (Debug, sandbox flags)",

@@ -44,11 +44,11 @@ class IndexedDBService {
     if (!this.db) await this.init();
     return new Promise((resolve, reject) => {
       const transaction = this.db!.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.delete(id);
+      transaction.objectStore(STORE_NAME).delete(id);
 
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+      // A full disk can undo the write at commit, after the request succeeded.
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
     });
   }
 
@@ -56,11 +56,11 @@ class IndexedDBService {
     if (!this.db) await this.init();
     return new Promise((resolve, reject) => {
       const transaction = this.db!.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.put(message);
+      transaction.objectStore(STORE_NAME).put(message);
 
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+      // A full disk can undo the write at commit, after the request succeeded.
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
     });
   }
 }

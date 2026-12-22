@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Browser, type Page, type WebSocketRoute } from '@playwright/test'
-import { API_URL, createUserViaApi, expectOnChatPage, loginViaUi, uniqueEmail, type CreatedUser } from '../support/auth'
+import { API_URL, createUserViaApi, expectOnChatPage, loginViaUi, revealSidebar, uniqueEmail, type CreatedUser } from '../support/auth'
 import { createDirectConversation, messageInThread, openConversationWith, sendMessage, uniqueDisplayName } from '../support/chat'
 
 // F-07 / T3.5: messages survive a disconnected hub and a lost acknowledgement, and a refused
@@ -84,6 +84,8 @@ test.describe('Send queue', () => {
 
       await chat.alicePage.reload()
       await expectOnChatPage(chat.alicePage)
+      // Also shown while no conversation is open.
+      await expect(chat.alicePage.getByText('Connection lost. Reconnecting...')).toBeVisible()
       await openConversationWith(chat.alicePage, chat.bobName)
       await expect(messageInThread(chat.alicePage, chat.text).getByTitle('Pending')).toBeVisible()
 
@@ -122,6 +124,53 @@ test.describe('Send queue', () => {
       expect(await chat.copies(chat.text)).toBe(1)
     } finally {
       await chat.close()
+    }
+  })
+
+  test('a message is sent although the browser cannot store it', async ({ browser, request }) => {
+    const chat = await setup(browser, request, (page) => page.addInitScript(() => {
+      // A full disk: the request succeeds, then the transaction is undone.
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args) {
+        const result = put.apply(this, args)
+        result.addEventListener('success', () => this.transaction.abort())
+        return result
+      }
+    }))
+    try {
+      await sendMessage(chat.alicePage, chat.text)
+      await expect(messageInThread(chat.bobPage, chat.text)).toBeVisible({ timeout: 15000 })
+      expect(await chat.copies(chat.text)).toBe(1)
+    } finally {
+      await chat.close()
+    }
+  })
+
+  test('a page does not go on as the user who signed in from another tab', async ({ browser, request }) => {
+    const alice = await createUserViaApi(request, uniqueEmail('alice'), uniqueDisplayName('Alice'))
+    const bob = await createUserViaApi(request, uniqueEmail('bob'), uniqueDisplayName('Bob'))
+    await createDirectConversation(request, alice.accessToken, bob.userId)
+    const context = await browser.newContext()
+    try {
+      const page = await context.newPage()
+      await loginViaUi(page, request, alice.email)
+      await context.clearCookies()
+      await loginViaUi(await context.newPage(), request, bob.email)
+
+      // Alice's access token stops working, so her page refreshes the session with the shared cookie.
+      await page.route('**/api/messages/**', (route) => route.fulfill({
+        status: 401,
+        headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' },
+      }), { times: 1 })
+      await revealSidebar(page)
+      await page.getByText(bob.displayName).click()
+
+      // The page starts over with Bob's session and Bob's conversations.
+      await expectOnChatPage(page)
+      await revealSidebar(page)
+      await expect(page.getByText(alice.displayName)).toBeVisible()
+    } finally {
+      await context.close()
     }
   })
 

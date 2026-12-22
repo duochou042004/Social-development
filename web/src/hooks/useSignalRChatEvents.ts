@@ -487,7 +487,7 @@ export function useSignalRChatEvents({
         }
       }
       setConversations(prev => prev.map(conv => conv.id === conversationId
-        ? { ...conv, lastMessage: message, unreadCount: currentConversationId === conversationId ? 0 : (conv.unreadCount || 0) + 1 }
+        ? { ...conv, lastMessage: message, unreadCount: currentConversationId === conversationId ? 0 : (conv.unreadCount || 0) + (message.senderId === user?.id ? 0 : 1) }
         : conv
       ));
     };

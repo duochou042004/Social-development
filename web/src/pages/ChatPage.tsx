@@ -952,10 +952,9 @@ const ChatPage: React.FC = () => {
 
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col w-full h-screen relative">
+        <ConnectionBanner />
         {currentConversationId && currentConversation ? (
           <>
-            <ConnectionBanner />
-
             {/* Chat Header - Sticky at top */}
             <div className="border-b-4 border-black bg-[#FDE68A] p-3 sm:p-4 flex-shrink-0">
               <div className="flex items-center gap-2 sm:gap-3">

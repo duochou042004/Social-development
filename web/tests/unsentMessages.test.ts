@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyAck, confirmMessage, withUnsent } from '../src/utils/unsentMessages.ts';
+import { applyAck, carriedOver, confirmMessage, withUnsent } from '../src/utils/unsentMessages.ts';
 import type { Message, SendAck } from '../src/types/index.ts';
 
 const message = (fields: Partial<Message>): Message => ({
@@ -37,4 +37,16 @@ test('a key repeated by somebody else does not replace the local message', () =>
 test('a reloaded page keeps unsent messages and does not repeat stored ones', () => {
   const failed = message({ id: 'other', tempId: 'other', status: 'failed' });
   assert.deepEqual(withUnsent([stored], [local, failed]), [stored, failed]);
+});
+
+test('a reload keeps uploads and messages stored after the page was read, and nothing else', () => {
+  const uploading = message({ id: 'image', tempId: 'image' , status: 'sending' });
+  const late = message({ id: 'late', tempId: 'late', createdAt: '2026-12-22T00:00:05Z' });
+  const old = message({ id: 'old', tempId: 'old', createdAt: '2026-12-21T00:00:00Z' });
+  const received = message({ id: 'received', createdAt: '2026-12-22T00:00:06Z' });
+  const elsewhere = message({ id: 'else', tempId: 'else', conversationId: 'other', status: 'failed' });
+  const ackOf = (id: string) => (id === 'late' || id === 'old' ? ack : undefined);
+
+  assert.deepEqual(
+    carriedOver([old, late, received, uploading, elsewhere], [stored], 'conv', ackOf), [late, uploading]);
 });

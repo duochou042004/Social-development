@@ -255,7 +255,7 @@ Client part fixed in T3.5 (second PR): every send goes through a stored queue an
 its own acknowledgement; mentions are kept; retries are bounded and end in a visible failed state
 with Retry and Discard; reconnecting is bounded, with a banner and a manual Reconnect. Client
 residuals: an image whose upload fails is kept only by the open page and view, so it is lost on a
-reload or when another conversation is opened; if IndexedDB refuses a write, the message is kept
+page reload or when another conversation is opened; if IndexedDB refuses a write, the message is kept
 only until the page closes; a message discarded while it is being sent can still arrive; unsent
 messages stay in IndexedDB after logout, for that user's next login; queue items from before T3.5
 have no user ID, so they are shown as failed to whoever is signed in and sent only by a manual retry.

@@ -3,14 +3,23 @@
 // restoration uses the HttpOnly refresh-token cookie instead.
 let accessToken: string | null = null;
 
-// True when the token has expired or is about to. Unreadable tokens are left to the server.
-export function isTokenExpiring(token: string, now = Date.now()): boolean {
+// Unreadable tokens are left to the server.
+function payloadOf(token: string): { exp?: number; nameid?: string } {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number };
-    return payload.exp !== undefined && payload.exp * 1000 - now < 10_000;
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
   } catch {
-    return false;
+    return {};
   }
+}
+
+// True when the token has expired or is about to.
+export function isTokenExpiring(token: string, now = Date.now()): boolean {
+  const { exp } = payloadOf(token);
+  return exp !== undefined && exp * 1000 - now < 10_000;
+}
+
+export function tokenUserId(token: string): string | undefined {
+  return payloadOf(token).nameid;
 }
 
 export const authTokenStore = {

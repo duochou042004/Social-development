@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Archive, MessageSquare, Settings, X, Users, Radio } from 'lucide-react';
 import Avatar from './Avatar';
 import { ConversationListSkeleton } from './LoadingSkeleton';
+import { ConnectionBanner } from './ConnectionBanner';
 import { SwipeableConversation } from './SwipeableConversation';
 import type { ConversationListItem, User } from '../types';
 
@@ -78,7 +79,9 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
           ? 'sm:-translate-x-full sm:w-0 sm:border-0 sm:opacity-0 sm:pointer-events-none' 
           : 'sm:translate-x-0 sm:w-80 lg:sm:w-96 sm:opacity-100 sm:relative sm:z-auto'}
       `}>
-        <div className="p-3 sm:p-4 flex flex-col h-full">
+        {/* On a phone the open list covers the banner of the chat area */}
+        {isMobileSidebarOpen && <div className="sm:hidden"><ConnectionBanner /></div>}
+        <div className="p-3 sm:p-4 flex flex-col flex-1 min-h-0">
           {/* Header */}
           <div className="mb-3 sm:mb-4">
             <div className="flex items-center justify-between mb-3 sm:mb-4">

@@ -68,6 +68,8 @@ if (typeof BroadcastChannel !== 'undefined') {
     relaying = true;
     offlineQueueService.notify(event.data);
     relaying = false;
+    // Set the retry timer here too, in case that tab is closed.
+    if (event.data.status === 'retrying') void offlineQueueService.flush();
   };
   offlineQueueService.subscribe((event) => {
     if (!relaying) channel.postMessage(event);

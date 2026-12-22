@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, type ReactNode }
 import type { ConversationListItem, Message, MessageMetadata } from '../types';
 import { apiService, signalRService, offlineQueueService, browserNotifications } from '../services';
 import { queueStatusOf } from '../services/sendQueue';
-import { applyAck, isUnsent, toLocalMessage, withUnsent } from '../utils';
+import { applyAck, carriedOver, isUnsent, toLocalMessage, withUnsent } from '../utils';
 import { useAuth } from './AuthContext';
 import { useOfflineSync } from '../hooks/useOfflineSync';
 import { useSignalRChatEvents } from '../hooks/useSignalRChatEvents';
@@ -105,14 +105,17 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const queuedBefore = skip === 0 ? await offlineQueueService.pending(conversationId) : [];
       const data = await apiService.getMessages(conversationId, skip, 50);
       if (skip === 0) {
+        const ackOf = (id: string) => offlineQueueService.ackOf(id);
+        // One that left the queue without an acknowledgement was discarded.
         const queued = new Map(
-          [...queuedBefore, ...(await offlineQueueService.pending(conversationId))].map(item => [item.id, item])
+          [...queuedBefore.filter(item => ackOf(item.id)), ...(await offlineQueueService.pending(conversationId))]
+            .map(item => [item.id, item])
         );
         const local = [...queued.values()].map(item => toLocalMessage(item, queueStatusOf(item)));
-        setMessages([...queued.keys()].reduce((merged, id) => {
-          const ack = offlineQueueService.ackOf(id);
+        setMessages(prev => [...queued.keys()].reduce((merged, id) => {
+          const ack = ackOf(id);
           return ack ? applyAck(merged, ack) : merged;
-        }, withUnsent(data, local)));
+        }, withUnsent(withUnsent(data, carriedOver(prev, data, conversationId, ackOf)), local)));
       } else {
         setMessages(prev => [...data, ...prev]);
       }

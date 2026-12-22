@@ -1,6 +1,6 @@
 import axios, { type AxiosInstance, type AxiosError } from 'axios';
 import { API_BASE_URL } from '../config';
-import { authTokenStore } from './authToken';
+import { authTokenStore, tokenUserId } from './authToken';
 import type {
   AuthResponse,
   LoginRequest,
@@ -163,7 +163,11 @@ class ApiService {
 
   async refreshToken(): Promise<AuthResponse> {
     // Refresh token is sent as an HttpOnly cookie; no body needed.
-    const response = await this.api.post('/auth/refresh-token');
+    const response = await this.api.post<AuthResponse>('/auth/refresh-token');
+    // Tabs share the cookie: another tab can have signed in somebody else, and this page must not
+    // go on as that user.
+    const userId = tokenUserId(authTokenStore.get() ?? '');
+    if (userId && userId !== response.data.user.id) throw new Error('The session belongs to another user');
     return response.data;
   }
 
