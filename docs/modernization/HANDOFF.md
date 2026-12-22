@@ -35,7 +35,7 @@ Handover checklist:
    device after `docs/runbooks/NEW_DEVICE_SETUP.md` (uncommitted work does not
    exist in a fresh worktree), or tell the owner the exact prompt path.
 
-## 2. Current state (session 15, 2026-12-22)
+## 2. Current state (session 16, 2026-12-22)
 
 - Session 1-3 work merged into `develop` through PR 47 (merge commit `190d8b1`, 2026-11-30);
   branch `docs/modernization-assessment` deleted. Topic-branch pushes need no owner confirmation
@@ -163,6 +163,15 @@ Handover checklist:
   PENDING-MEMBER-ACCESS); backlog CHANNEL-SUBSCRIBER-JOIN. `gh pr create` needs a one-line command:
   put the body in a file and use `--body-file`. Context 273K after the merge, so the session handed
   over (D-21). Next: T3.4.
+- Session 16 (2026-12-22): handover record verified (302 / 17 in Debug). F-34 fixed before T3.4 by
+  owner decision (D-32), merged through PR 104 (merge commit `f8e5076`): `IsApproved` is now
+  required for group access, sending, pushes, `JoinGroup` and Admin-role actions (rows from before
+  the fix: PENDING-LEGACY-ROWS); a pending join still answers 200 with a reduced group
+  (`isPendingApproval`). QA accept at `2c28687` and `8b1b644`; CI green (333 passed / 7
+  skipped; locally 318 / 17). New backlog: UNBAN-BY-BANNED-ADMIN (confirmed), PENDING-LEGACY-ROWS,
+  APPROVAL-NOTICE. Integration tests that send realtime events need
+  `ConnectionStrings:RedisConnection` set to an empty string when they run without Redis. Context 310K after the merge, so the
+  session handed over (D-21). Next: T3.4.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.
