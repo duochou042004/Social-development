@@ -274,6 +274,18 @@
           "scope": "none outside the plan",
           "corrections": "4 non-blocking, all applied after this verdict: 1 the archive check did not compare existing archive files; 2 verify skill lacks npm test; 3 limits missing in the script docstring; 4 HANDOFF.md section 2 intro wording",
           "notVerifiedByQA": "backend and web checks (no product code changed; author's results, CI confirms), GitHub state, that the owner applied the scripts, some working notes (glab, Chromium, dotnet format, gh event listen)"
+        },
+        {
+          "task": "CONTEXT-HANDOFF phase 3",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 23; pass 2",
+          "headSha": "75ebabd312fadd951fae2c523cb4579f172d5b25",
+          "result": "accept",
+          "reRun": "check_records_archive.py against 22bd311 0 lost, 3 edited; self-test passed; own comparison found nothing missing; damaged-archive case of pass 1 now 398 lost, exit 1; further damage cases each reported LOST; simulated next handover 0 lost; test_check_handover.py 32/32; Stop hook 21/21; guard 307/307; npm test 19 passed; gitleaks on the diff clean",
+          "criteria": "all verified, pass 1 corrections 1 to 4 verified",
+          "scope": "none outside the plan",
+          "corrections": "1 non-blocking, deferred to the session 23 handover commit: say in the handover skill to commit a status change first and archive afterwards, because doing both in one step is reported as LOST",
+          "notVerifiedByQA": "backend build and tests, web lint, type-check and build, dependency audits (no product code changed); GitHub state and CI; that the owner applied the scripts"
         }
       ],
       "merge": []
