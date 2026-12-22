@@ -24,8 +24,7 @@ public class OtpAbuseIntegrationTests
 
         for (var i = 0; i < 2; i++)
         {
-            var verify = await client.PostAsJsonAsync("/api/auth/verify-otp", new { email, otp = wrong });
-            Assert.Equal(HttpStatusCode.BadRequest, verify.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await RegisterAsync(client, email, wrong)).StatusCode);
             var login = await client.PostAsJsonAsync("/api/auth/login", new { email = email.ToUpperInvariant(), otp = wrong });
             Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
         }
@@ -70,6 +69,37 @@ public class OtpAbuseIntegrationTests
         Assert.Equal(HttpStatusCode.TooManyRequests, (await SendOtpAsync(client, email)).StatusCode);
         Assert.Equal(sent, _factory.Email.OtpEmailsSent);
         Assert.Equal(HttpStatusCode.BadRequest, (await RegisterAsync(client, email, code)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ThrowingSender_LeavesNoUsableCode_AndKeepsTheCooldown()
+    {
+        var client = _factory.CreateClient();
+        var email = NewEmail();
+        _factory.Email.ThrowFor[email] = true;
+
+        Assert.Equal(HttpStatusCode.InternalServerError, (await SendOtpAsync(client, email)).StatusCode);
+        var code = _factory.Email.LastOtpFor(email)!;
+        var sent = _factory.Email.OtpEmailsSent;
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SendOtpAsync(client, email)).StatusCode);
+        Assert.Equal(sent, _factory.Email.OtpEmailsSent);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RegisterAsync(client, email, code)).StatusCode);
+    }
+
+    // Removed in T3.6 part (d), F-26, D-40.
+    [Fact]
+    public async Task VerifyOtp_IsGone_AndDoesNotConsumeTheCode()
+    {
+        var client = _factory.CreateClient();
+        var email = NewEmail();
+        (await SendOtpAsync(client, email)).EnsureSuccessStatusCode();
+        var code = _factory.Email.LastOtpFor(email)!;
+
+        var response = await client.PostAsJsonAsync("/api/auth/verify-otp", new { email, otp = code });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        (await RegisterAsync(client, email, code)).EnsureSuccessStatusCode();
     }
 
     [Fact]

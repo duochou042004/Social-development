@@ -9,12 +9,6 @@ public class SendOtpRequest
     public string Email { get; set; } = string.Empty;
 }
 
-public class VerifyOtpRequest
-{
-    public string Email { get; set; } = string.Empty;
-    public string Otp { get; set; } = string.Empty;
-}
-
 public class RegisterRequest
 {
     public string Email { get; set; } = string.Empty;
@@ -26,12 +20,6 @@ public class LoginRequest
 {
     public string Email { get; set; } = string.Empty;
     public string Otp { get; set; } = string.Empty;
-}
-
-public class RefreshTokenRequest
-{
-    [Required]
-    public string RefreshToken { get; set; } = string.Empty;
 }
 
 public class AuthResponse

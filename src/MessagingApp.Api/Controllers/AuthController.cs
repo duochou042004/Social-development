@@ -52,12 +52,23 @@ public class AuthController : ControllerBase
             }
 
             var otp = await _otpService.GenerateOtpAsync(email);
-            var sent = await _emailSender.SendOtpEmailAsync(email, otp);
+            var sent = false;
+            try
+            {
+                sent = await _emailSender.SendOtpEmailAsync(email, otp);
+            }
+            finally
+            {
+                if (!sent)
+                {
+                    // Also when the sender throws. Keep the cooldown: otherwise a failing
+                    // provider would allow unlimited new budgets.
+                    await _otpService.InvalidateOtpAsync(email);
+                }
+            }
 
             if (!sent)
             {
-                // Keep the cooldown: otherwise a failing provider would allow unlimited new budgets.
-                await _otpService.InvalidateOtpAsync(email);
                 return StatusCode(502, new { message = "Failed to deliver OTP email. Please try again later." });
             }
 
@@ -69,25 +80,6 @@ public class AuthController : ControllerBase
             _logger.LogError(ex, "Error sending OTP");
             return StatusCode(500, new { message = "Failed to send OTP" });
         }
-    }
-
-    [HttpPost("verify-otp")]
-    public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest request)
-    {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ModelState);
-        }
-
-        var email = request.Email.Trim().ToLowerInvariant();
-        var isValid = await _otpService.ValidateOtpAsync(email, request.Otp);
-
-        if (isValid)
-        {
-            return Ok(new { message = "OTP verified successfully" });
-        }
-
-        return BadRequest(new { message = "Invalid or expired OTP" });
     }
 
     [HttpPost("register")]

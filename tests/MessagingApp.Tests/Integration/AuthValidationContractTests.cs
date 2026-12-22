@@ -28,8 +28,6 @@ public class AuthValidationContractTests
             "Email=[The length of 'Email' must be 256 characters or fewer. You entered 257 characters.]" },
         { "send-otp", """{"email":null}""",
             "Email=[The Email field is required.|'Email' must not be empty.]" },
-        { "verify-otp", """{"email":"user@example.com","otp":"12"}""",
-            "Otp=['Otp' must be 6 characters in length. You entered 2 characters.]" },
         { "register", """{"email":"not-an-email","otp":"1","displayName":""}""",
             "DisplayName=['Display Name' must not be empty.|'Display Name' must be between 2 and 100 characters. You entered 0 characters.];" +
             "Email=['Email' is not a valid email address.];" +

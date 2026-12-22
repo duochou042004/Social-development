@@ -33,7 +33,7 @@
 
 | Area | Routes |
 | --- | --- |
-| Auth (anonymous) | `POST /api/auth/send-otp`, `verify-otp`, `register`, `login`, `refresh-token` (cookie), `logout` (cookie) |
+| Auth (anonymous) | `POST /api/auth/send-otp`, `register`, `login`, `refresh-token` (cookie), `logout` (cookie) |
 | Users | `GET /api/users/me`, `PUT /api/users/me`, `GET /api/users/search?q=`, `GET /api/users/{id}`, `POST /api/users/avatar`, `PUT /api/users/me/privacy` |
 | Conversations | `GET /api/conversations`, `GET /api/conversations/{id}`, `POST /api/conversations`, `DELETE /api/conversations/{id}` (archive for caller) |
 | Messages | `GET /api/messages/{conversationId}?skip&limit`, `GET /api/messages/{conversationId}/search`, `PUT /api/messages/{messageId}`, `DELETE /api/messages/{messageId}?deleteForEveryone`, `POST`/`DELETE /api/messages/{messageId}/react`, `POST /api/messages/{messageId}/forward` |
@@ -48,11 +48,11 @@
 | Health | `GET /health`, `GET /health/ready` (anonymous, rate-limit whitelisted) |
 
 OTP limits (F-03, T3.6): an OTP accepts five attempts, counted per normalized email over
-`verify-otp`, `register` and `login` together; after the fifth wrong code it is invalid and these
+`register` and `login` together; after the fifth wrong code it is invalid and these
 endpoints give their existing "invalid OTP" answers. A second `send-otp` for an email within 60
 seconds sends no email: it answers 200 with another `message` while the earlier code is usable, and
 429 `{ "message": ... }` otherwise. A successful code ends the wait; a failed delivery
-(502) does not, and leaves no usable code. The answers do not depend on whether an account exists.
+(502, or 500 when the email sender throws) does not, and leaves no usable code. The answers do not depend on whether an account exists.
 
 Joining by invite when approval is required (F-34): `POST /api/invite/{token}/join` still answers
 200 with a `GroupDto`, now with the additive field `isPendingApproval: true`, an empty `members`
