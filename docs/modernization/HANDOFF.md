@@ -199,7 +199,12 @@ Handover checklist:
   request; wait for CI with `gh event listen --event com.github.pull_request.check_suite.status.changed.v1
   --count 2`; `web/src/services/api.ts` has mixed CRLF/LF; the `verify` skill does not list `npm test`
   yet (the runbook does), and the sandbox cannot write `.claude/skills/`. Context 259K after the
-  merge, so the session handed over (D-21). Next: the T3.5 index part (owner), otherwise
+  merge.
+- Session 19, continued: the owner chose to create the T3.5 index at API startup (D-35). Merged through
+  PR 111 (merge commit `8c1fe89`), so T3.5 is complete. QA reject at `402efd4` (the new test class used
+  the MongoDB driver before the Guid serializer was registered), accept at `f34dc45`; CI green (387
+  passed / 3 skipped; locally 369 / 16). The CI backend job now has a MongoDB service; tests marked
+  `MongoFact` run only there. Context 343K after the merge, so the session handed over (D-21). Next:
   CHANNEL-BAN-SUBSCRIPTION.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security

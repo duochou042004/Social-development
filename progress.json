@@ -5,56 +5,29 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.4 and their follow-ups merged; T3.5 server and client parts merged (PRs 109, 110), index part (D-35) on fix/t3-5-send-index",
+    "status": "P3 in progress: T3.1 to T3.5 and their follow-ups merged; next backlog CHANNEL-BAN-SUBSCRIPTION, then T3.6",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-5-send-index",
+    "working": "fix/channel-ban-subscription",
     "base": "develop",
-    "baseCommit": "1417afe",
+    "baseCommit": "8c1fe89",
     "committed": true,
-    "note": "T3.5 index part and the session 19 handover records. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
+    "note": "Session 19 handover records only; the task starts here. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete it",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.5",
-    "title": "Acknowledged idempotent send and client queue/reconnect rewrite",
-    "findings": [
-      "F-07"
-    ],
-    "status": "in progress: server part (PR 109, 6906d86) and client part (PR 110, 1417afe) merged; index part (D-35) on fix/t3-5-send-index, waits for independent QA",
-    "plan": "Spec: ROADMAP T3.5, AUDIT_FINDINGS F-07, DEVELOPMENT_PLAN S3, ADR-0003. Split into pull requests with one concern each. PR 1 (server, this branch): (1) tests first: un-skip the two F-07 tests, new SendAckTests with fault injection; (2) SendMessage and SendMediaMessage return SendAck after the insert, stable error codes, MessageError kept for older clients and now also sent for an unknown conversation; (3) CreateMessageAsync returns the stored message for a repeated (sender, TempId), also when the insert hits a duplicate key; a retry is announced only to the caller; (4) a failure after the insert is logged and still acknowledged as sent. PR 2 (client): queue on any failure or missing connection, items removed only on a matching ack, user ID in each item, visible failed state with manual retry, withAutomaticReconnect with bounded backoff and jitter, manual reconnect. PR 3 (index): unique partial index on (senderId, tempId), only after the owner decides how and when it is created on existing data. Out of scope: outbox, hub rate limits and DTO validation (T3.6), forwards (T3.10), packages. Rollback: revert the PR; no data or schema change in PR 1 and PR 2.",
+    "id": "CHANNEL-BAN-SUBSCRIPTION",
+    "title": "A banned channel subscriber can still read the channel",
+    "findings": [],
+    "status": "not started",
+    "plan": "To be written by the next session. QA of PR 106, from code reading, not reproduced: MessageService.CanAccessConversationAsync accepts a UserChannels row alone and GroupService.BanMemberAsync does not remove it, so a banned channel member who is also subscribed can still read the channel, react, and edit or delete own posts; ChannelService.SubscribeAsync has no ban check, so subscribing again recreates the conversation row. Write a failing test first",
     "acceptanceCriteria": [
-      "S3-1: fault-injection tests prove that at-least-once transport produces exactly one stored message (server; attempts at the same moment need the index of PR 3)",
-      "S3-2: messages sent with an online browser and a disconnected hub enter the queue (client)",
-      "S3-3: queue entries are deleted only after the matching server acknowledgement (client)",
-      "S3-4: messages reach a visible failed state after bounded retries and can be retried manually (client)",
-      "PR 1: an acknowledgement says sent only when the message is stored, and a failure after the insert does not turn it into failed when recipients could not be told; a retry repeats no unread count, push or recipient event",
-      "PR 1: the two F-07 tests run and pass, and fail on the old code",
-      "Contracts change only additively; no schema, index, package or unrelated change in PR 1; verify skill passes in Debug"
+      "To be written with the plan; a failing test comes first"
     ],
-    "evidence": [
-      {
-        "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
-        "date": "2026-12-22",
-        "result": "pass",
-        "detail": "369 passed / 16 skipped / 0 failed (3 new tests need a real MongoDB)"
-      },
-      {
-        "cmd": "ClientMessageIdIndexTests against a real MongoDB; Release build; Redis tests; Playwright E2E",
-        "date": "2026-12-22",
-        "result": "not-run",
-        "detail": "no MongoDB, Redis, license key or browser in the sandbox; taken from the CI run of this branch"
-      },
-      {
-        "cmd": "frontend checks and package audits",
-        "date": "2026-12-22",
-        "result": "not-run",
-        "detail": "no file under web and no package differs from 1417afe; checked in this session for PR 110"
-      }
-    ],
-    "selfCheck": "Index part: MongoDbContext.CreateIndexesAsync creates the index last and logs error code 11000 instead of failing; FindStoredSendAsync repeats the $type condition so the lookup can use the partial index. The CI backend job gained a MongoDB service. Scheduled channel posts carry no tempId, so the index does not affect them. Index addition approved by D-35; no package or API contract change."
+    "evidence": [],
+    "selfCheck": "T3.5 evidence is in evidence.session19 (t35ClientTask, t35IndexTask, independentQA)"
   },
   "completed": [
     {
@@ -372,6 +345,15 @@
         "web/src/services/offlineQueue.ts",
         "web/src/services/signalr.ts",
         "web/e2e/messaging/send-queue.spec.ts"
+      ]
+    },
+    {
+      "id": "T3.5 (index part)",
+      "date": "2026-12-22",
+      "summary": "PR 111 (8c1fe89), F-07, D-35: unique partial index on (senderId, tempId) created at API startup; duplicates are logged and do not stop the API. T3.5 is complete.",
+      "artifacts": [
+        "src/MessagingApp.Api/Data/MongoDbContext.cs",
+        "tests/MessagingApp.Tests/ClientMessageIdIndexTests.cs"
       ]
     }
   ],
@@ -3084,10 +3066,34 @@
       ],
       "t35IndexTask": [
         {
+          "cmd": "dotnet test tests/MessagingApp.Tests -m:1 -p:EnableSourceControlManagerQueries=false (Debug, restore and build included)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "369 passed / 16 skipped / 0 failed (3 new tests need a real MongoDB)"
+        },
+        {
+          "cmd": "ClientMessageIdIndexTests against a real MongoDB; Release build; Redis tests; Playwright E2E",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no MongoDB, Redis, license key or browser in the sandbox; taken from the CI run of this branch"
+        },
+        {
+          "cmd": "frontend checks and package audits",
+          "date": "2026-12-22",
+          "result": "not-run",
+          "detail": "no file under web and no package differs from 1417afe; checked in this session for PR 110"
+        },
+        {
           "cmd": "gh run view 51070513804 --log (f34dc45)",
           "date": "2026-12-22",
           "result": "pass",
           "detail": "all jobs green; the 3 ClientMessageIdIndexTests passed against mongo:7.0 (QA condition met); backend 387 passed / 3 skipped (Release); Playwright 25 passed"
+        },
+        {
+          "cmd": "merge-pr PR 111 (fix/t3-5-send-index)",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "All gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates pass on 9e3e534 (push and pull request runs), behind_by 0, CLEAN, verdict_only.py f34dc45 9e3e534 PASS, clean tree (sandbox masks only). Merged PR #111 into develop (merge commit 8c1fe89, 2026-12-22T13:40:41Z, https://github.com/duochou042004/Social-development/pull/111). Deleted branch on origin and locally. get_usage after the merge: context 343,196 tokens"
         }
       ]
     }
@@ -3476,16 +3482,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.4 done; T3.5 server and client parts done (PRs 109, 110), index part open"
+      "status": "in progress: T3.1 to T3.5 done (T3.5: PRs 109, 110, 111)"
     }
   ],
   "nextTask": {
-    "id": "T3.5",
-    "title": "Acknowledged idempotent send and client queue/reconnect rewrite",
-    "spec": "docs/modernization/ROADMAP.md T3.5, docs/modernization/AUDIT_FINDINGS.md F-07, docs/DEVELOPMENT_PLAN.md S3 (four acceptance criteria), docs/adr/0003-message-send-acknowledgement-and-idempotency.md",
-    "precondition": "Server and client parts merged (PRs 109, 110). The unique index is created at API startup (owner decision D-35); it is implemented on fix/t3-5-send-index and needs CI, independent QA, PR and merge. After that: backlog CHANNEL-BAN-SUBSCRIPTION (D-34)"
+    "id": "CHANNEL-BAN-SUBSCRIPTION",
+    "title": "A banned channel subscriber can still read the channel",
+    "spec": "progress.json backlog CHANNEL-BAN-SUBSCRIPTION",
+    "precondition": "T3.5 merged (PRs 109, 110, 111). Next by D-34; afterwards T3.6 (ROADMAP)"
   },
-  "handoff": "Session 19 verified the handover (369/13) and merged the T3.5 client part (PR 110, 1417afe). The owner then decided to create the T3.5 index at startup (D-35); that part is on fix/t3-5-send-index. Next after it: CHANNEL-BAN-SUBSCRIPTION.",
+  "handoff": "Session 19 merged the T3.5 client part (PR 110) and, after the owner's decision D-35, the index part (PR 111, 8c1fe89), so T3.5 is complete. Context was 343K after the merge, so the session handed over (D-21). Next: CHANNEL-BAN-SUBSCRIPTION.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3704,9 +3710,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 259039,
+    "tokensUsed": 343196,
     "date": "2026-12-22",
     "session": "session 19",
-    "note": "get_usage after the PR 110 merge; over 250K, so the session handed over"
+    "note": "get_usage after the PR 111 merge; over 300K, so no new task was started"
   }
 }
