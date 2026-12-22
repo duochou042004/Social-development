@@ -325,7 +325,20 @@
     },
     "session25": {
       "date": "2026-12-22",
-      "independentQA": [],
+      "independentQA": [
+        {
+          "task": "T3.6 part (d)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 1",
+          "headSha": "886b2f319481af0c5e3bbbef02ea0e3b14e03051",
+          "result": "accept",
+          "reRun": "build 0 errors; 405 passed / 18 skipped; web lint, tsc, 19 tests, build ok; both audits clean; four mutations in a copy outside the repository, each caught by the tests",
+          "criteria": "all four verified",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "Release build, Redis and MongoDB tests, E2E, CI state (no gh); npm ci not repeated. Residual, not blocking: if the cache itself fails during invalidation, an undelivered code may stay until its 5-minute expiry, still limited to five attempts"
+        }
+      ],
       "merge": [],
       "t36PartD": {
         "plan": "Remove AuthController.VerifyOtp, VerifyOtpRequest, VerifyOtpRequestValidator and the verify-otp rule in appsettings.json. Tests: OtpAbuseIntegrationTests shares the budget over login and register only; AuthValidationContractTests drops its verify-otp case; add a test that the route answers 404. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS F-03 and F-26, ARCHITECTURE or README if they name it. Also from QA pass 2 of part (a): in SendOtp, invalidate the code when the sender throws. Check the other F-26 items (RefreshTokenRequest, Microsoft.AspNetCore.OpenApi) and remove them only if still unused. Rollback: revert the merge commit",
