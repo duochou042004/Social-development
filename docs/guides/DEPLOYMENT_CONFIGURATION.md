@@ -14,6 +14,7 @@ supplied by its environment or secret store.
 | `AllowedHosts` | Semicolon-separated API host names; wildcard `*` is rejected |
 | `Deployment__PublicBaseUrl` | Public HTTPS API origin, without a path |
 | `Deployment__CorsAllowedOrigins` | Semicolon-separated public HTTPS web origins |
+| `Deployment__TrustedProxies` | Optional; semicolon-separated IP addresses or CIDR networks of your reverse proxies (see below) |
 | `MediaStorage__Provider` | `S3` (filesystem storage is rejected in Production) |
 | `MediaStorage__ServiceUrl` | Optional HTTPS S3-compatible endpoint; omit for AWS S3 |
 | `MediaStorage__Region` | S3 signing region |
@@ -43,8 +44,23 @@ supplied by its environment or secret store.
 | `WebPush__AllowedEndpointHosts` | Semicolon-separated browser push-service hosts |
 
 Redis remains optional. Without `ConnectionStrings__RedisConnection`, the API
-uses process-local SignalR and OTP storage and should therefore run as a single
-instance only.
+uses process-local SignalR, OTP storage and OTP attempt counters and should
+therefore run as a single instance only.
+
+### Client address behind a reverse proxy
+
+IP rate limits and request logs use the address of the socket peer. The API
+reads `X-Forwarded-For` only when that peer is listed in
+`Deployment__TrustedProxies`, and takes the last address in the chain that is not
+itself a trusted proxy. `X-Real-IP` is no longer read.
+
+**Behind a proxy, set this value before upgrading** and make the proxy send
+`X-Forwarded-For`. Without it, all clients share the limits of the proxy address
+(for example three OTP requests in five minutes for everyone); the API logs a
+warning at startup in Production. List only addresses that you control: any host
+in a listed network can choose the client address. Networks of size `/0` are
+refused. Do not set `IpRateLimiting__RealIpHeader` or
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED`: both trust headers from every peer.
 
 `Deployment__PublicBaseUrl` controls generated media URLs. It must be the
 browser-reachable API origin, not a container-only service name. CORS origins

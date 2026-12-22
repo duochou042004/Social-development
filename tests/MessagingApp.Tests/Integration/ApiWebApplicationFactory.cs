@@ -19,6 +19,9 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>
 {
     public readonly FakeEmailSender Email = new();
 
+    // Sees the registrations of Program.cs before the test doubles replace them.
+    public Action<IServiceCollection>? BeforeTestDoubles { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         var vapid = GenerateVapidKeys();
@@ -29,6 +32,8 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
+            BeforeTestDoubles?.Invoke(services);
+
             // Remove every EF registration tied to MessagingDbContext (options, the
             // EF8 options-configuration, and the context) to avoid provider clashes.
             var efDescriptors = services.Where(d =>
@@ -49,6 +54,8 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>
             // Single in-memory distributed cache (OTP store) shared across the app.
             RemoveAll<IDistributedCache>(services);
             services.AddDistributedMemoryCache();
+            RemoveAll<IAttemptCounter>(services);
+            services.AddSingleton<IAttemptCounter, InMemoryAttemptCounter>();
 
             // Fake email sender that captures OTPs.
             RemoveAll<IEmailSender>(services);

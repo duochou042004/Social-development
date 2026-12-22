@@ -22,6 +22,7 @@ public class AuthControllerTests
         Mock<IOtpService> otp, Mock<IEmailSender> email, Mock<IAuthService>? auth = null)
     {
         auth ??= new Mock<IAuthService>();
+        otp.Setup(o => o.TryStartSendAsync(It.IsAny<string>())).ReturnsAsync(true);
         var controller = new AuthController(
             auth.Object, otp.Object, email.Object, JwtOptions, NullLogger<AuthController>.Instance)
         {
@@ -113,5 +114,7 @@ public class AuthControllerTests
 
         var status = Assert.IsType<ObjectResult>(result);
         Assert.Equal(502, status.StatusCode);
+        // The user can ask again at once.
+        otp.Verify(o => o.CancelSendAsync("user@example.com"), Times.Once);
     }
 }

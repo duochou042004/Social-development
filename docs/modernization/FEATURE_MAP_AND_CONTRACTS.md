@@ -47,6 +47,13 @@
 | Testing | `GET /api/testing/last-otp` (404 outside Development/Testing) |
 | Health | `GET /health`, `GET /health/ready` (anonymous, rate-limit whitelisted) |
 
+OTP limits (F-03, T3.6): an OTP accepts five attempts, counted per normalized email over
+`verify-otp`, `register` and `login` together; after the fifth wrong code it is invalid and these
+endpoints give their existing "invalid OTP" answers. A second `send-otp` for an email within 60
+seconds sends no email: it answers 200 with another `message` while the earlier code is usable, and
+429 `{ "message": ... }` otherwise. A successful code or a failed delivery (502) ends the wait. The
+answers do not depend on whether an account exists.
+
 Joining by invite when approval is required (F-34): `POST /api/invite/{token}/join` still answers
 200 with a `GroupDto`, now with the additive field `isPendingApproval: true`, an empty `members`
 list and `settings: null`. Until an administrator approves, the group, its messages, pins and

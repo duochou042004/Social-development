@@ -152,6 +152,14 @@ owner's, who obtained the key.
 - Per-normalized-email failed-attempt budget (for example 5) that invalidates the code; resend
   cooldown; shared (Redis) counters; trusted-proxy-only client IP; remove or gate `verify-otp`.
 
+**Status (2026-12-22)**: mostly fixed in T3.6 part (a). The hypothesis was confirmed first: with a new
+`X-Real-IP` per request, a test client was never limited. Each code now accepts five attempts per
+normalized email, counted atomically (in Redis when configured) before the comparison, and
+`verify-otp` shares that budget. A new code needs a 60-second wait. Forwarded addresses count only
+from `Deployment:TrustedProxies`. Left: the IP limits are still per instance (part c), and
+`verify-otp` stays until the owner decides (F-26). Residual: an attacker with many addresses can
+still try 5 codes per minute for one email, about 7,200 of 1,000,000 per day.
+
 ### F-04 Client-controlled trusted message fields (R-01, re-confirmed)
 
 **Fact**

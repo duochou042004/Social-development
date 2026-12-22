@@ -43,11 +43,20 @@ public class AuthController : ControllerBase
 
         try
         {
+            if (!await _otpService.TryStartSendAsync(email))
+            {
+                // The client can go on with the earlier code while that code is usable.
+                return await _otpService.HasActiveOtpAsync(email)
+                    ? Ok(new { message = "An OTP was sent recently. Please check your email." })
+                    : StatusCode(429, new { message = "Please wait a minute before requesting a new OTP." });
+            }
+
             var otp = await _otpService.GenerateOtpAsync(email);
             var sent = await _emailSender.SendOtpEmailAsync(email, otp);
 
             if (!sent)
             {
+                await _otpService.CancelSendAsync(email);
                 return StatusCode(502, new { message = "Failed to deliver OTP email. Please try again later." });
             }
 
