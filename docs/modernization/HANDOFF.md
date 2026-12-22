@@ -156,9 +156,13 @@ Handover checklist:
   accept at `045546d` and `7e709fe`; CI green with the 8 two-node tests on Redis (292 passed / 9
   skipped; locally 284 / 17). Backlog PRESENCE-FAILED-CONNECT (a failed `OnConnectedAsync` leaves
   the user online). Context 263K after the merge, so the session handed over (D-21). Next: T3.3.
-- Session 15 (2026-12-22): handover record verified (284 / 17 in Debug). T3.3 implemented on
-  `fix/t3-3-signalr-group-eviction`: `ConversationGroupEvictor` (state in `progress.json`
-  `currentTask`). New finding F-34 (backlog PENDING-MEMBER-ACCESS).
+- Session 15 (2026-12-22): handover record verified (284 / 17 in Debug). T3.3 merged
+  through PR 102 (merge commit `a3ec4e1`): `ConversationGroupEvictor` takes a user's connections on
+  every node out of the SignalR group when access is lost. QA reject at `ca313be`, accept at
+  `d8b5f77`; CI green (317 passed / 7 skipped; locally 302 / 17). New finding F-34, High (backlog
+  PENDING-MEMBER-ACCESS); backlog CHANNEL-SUBSCRIBER-JOIN. `gh pr create` needs a one-line command:
+  put the body in a file and use `--body-file`. Context 273K after the merge, so the session handed
+  over (D-21). Next: T3.4.
 - Session 6 findings for the owner: `npm audit --omit=dev` now reports 1 High (`ws` 7.5.13,
   GHSA-37g9-w4hg-h9qr, new since 2026-12-01; backlog NPM-WS-2026-12). Dependabot (security
   updates on since D-17) opened PRs 59-68 against `main`, not `develop`; PR 60 is the `ws` fix.

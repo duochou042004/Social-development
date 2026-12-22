@@ -5,16 +5,16 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98) and T3.2b (PR 100, e76add0) merged; T3.3 in review",
+    "status": "P3 in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100) and T3.3 (PR 102, a3ec4e1) merged; next T3.4",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-3-signalr-group-eviction",
+    "working": "develop",
     "base": "develop",
-    "baseCommit": "69b16f8",
+    "baseCommit": "a3ec4e1",
     "committed": true,
-    "note": "T3.3 topic branch from develop 69b16f8",
+    "note": "Session 15 merge record and handover on chore/record-pr-102-merge; after its merge the work continues on develop (branch.working)",
     "uncommitted": []
   },
   "currentTask": {
@@ -23,7 +23,7 @@
     "findings": [
       "F-05"
     ],
-    "status": "implemented on fix/t3-3-signalr-group-eviction; independent QA and PR pending",
+    "status": "done 2026-12-22: PR 102 merged (a3ec4e1) after QA reject at ca313be and accept at d8b5f77 (verdicts in evidence.session15.independentQA) and green CI on 24a4d0f",
     "plan": "Spec: ROADMAP T3.3, F-05, ADR-0004 point 2, K-04. (1) IConnectionRegistry.GetConnectionsAsync lists a user's connection IDs (Redis: own connections plus the shared set). (2) New ConversationGroupEvictor (IHubContext<ChatHub> + registry) removes them from conversation:{id}; best effort, bounded wait because the backplane waits 30 s for the node that holds a connection. (3) Services call it after the commit: RemoveMember (remove and leave), BanMember, RejectPendingMember (JoinGroup admits pending members), DeleteGroup, channel Unsubscribe. (4) ChatHub re-checks membership after joining in OnConnectedAsync and JoinGroup, so a removal racing a join leaves nothing behind. (5) DeleteGroupAsync returns the users who lost access and GroupDeleted goes to them with Clients.Users, because channel subscribers received it only through the group. Tests first: the two F-05 tests rewired to the evictor and un-skipped, two connections per user, races, failures, and live WebSocket connections on one node and on two nodes with Redis (CI). Files: ConversationGroupEvictor.cs (new), ConnectionRegistry.cs, RedisConnectionRegistry.cs, GroupService.cs, IGroupService.cs, ChannelService.cs, GroupsController.cs, ChatHub.cs, Program.cs, tests, docs. Out of scope: access of pending members (F-34), schema, packages, frontend. Rollback: revert the PR; no data or contract change.",
     "evidence": [
       {
@@ -85,6 +85,12 @@
         "date": "2026-12-22",
         "result": "pass",
         "detail": "302 passed / 17 skipped / 0 failed; leave now asserts GroupRemoved"
+      },
+      {
+        "cmd": "merge-pr PR 102 (fix/t3-3-signalr-group-eviction)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Gates: OPEN, not draft, base develop, Phase 3 allowed (G2), Backend, Frontend, E2E and Report gates all pass on 24a4d0f (runs 51022773383 and 51022823598; backend job 157526901058: 317 passed / 7 skipped / 324 total, 6 of 6 two-node eviction cases and 9 of 9 two-node registry tests passed), behind_by 0, mergeStateStatus CLEAN, verdict_only.py d8b5f77 24a4d0f PASS, records in the diff, clean tree (sandbox masks only), no linked worktree. Merged PR #102 into develop (merge commit a3ec4e1, 2026-12-22T09:33:43Z, https://github.com/duochou042004/Social-development/pull/102). Deleted branch fix/t3-3-signalr-group-eviction on origin and locally; working copy on develop at a3ec4e1. get_usage after the merge: context 272,755 tokens"
       }
     ],
     "selfCheck": "Remove, ban, leave, unsubscribe and delete each stop broadcasts to both of the user's live connections, and the user still gets GroupRemoved or GroupDeleted (leave sends GroupRemoved, as before). GroupDeleted now arrives once instead of twice for group members; same event name and payload. No schema, package or frontend change. Known limits: while Redis is unavailable only connections on the handling node are evicted; a removal can take up to 5 s longer when a crashed node's connections are still listed (at most about 90 s after the crash). A subscriber who unsubscribes and subscribes again without reconnecting used to keep live posts and now gets them only after a reconnect, like a first-time subscriber (backlog CHANNEL-SUBSCRIBER-JOIN). With a slow Redis the connection lookup adds its command timeout to the 5 s."
@@ -342,6 +348,16 @@
         "src/MessagingApp.Api/Services/RedisConnectionRegistry.cs",
         "tests/MessagingApp.Tests/RedisConnectionRegistryTests.cs",
         ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "id": "T3.3",
+      "date": "2026-12-22",
+      "summary": "PR 102 (a3ec4e1): on remove, leave, ban, rejection of a pending member, channel unsubscribe and group delete, ConversationGroupEvictor takes all of the user's connections on every node out of the conversation's SignalR group; ChatHub re-checks membership after joining; GroupDeleted goes to the users who lost access. CI 317 passed / 7 skipped; local Debug 302 / 17 (Redis tests need CI).",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/ConversationGroupEvictor.cs",
+        "tests/MessagingApp.Tests/ConversationGroupEvictorTests.cs",
+        "tests/MessagingApp.Tests/Integration/GroupEvictionIntegrationTests.cs"
       ]
     }
   ],
@@ -2984,16 +3000,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98) and T3.2b (PR 100, e76add0) done; T3.3 in review"
+      "status": "in progress: T3.1 (PR 93), T3.2 (PR 98), T3.2b (PR 100) and T3.3 (PR 102, a3ec4e1) done; next T3.4"
     }
   ],
   "nextTask": {
-    "id": "T3.3",
-    "title": "Remove connections from SignalR groups on membership loss",
-    "spec": "docs/modernization/ROADMAP.md T3.3, docs/modernization/AUDIT_FINDINGS.md F-05, ADR-0004 point 2, risk K-04",
-    "precondition": "T3.2b merged (PR 100). IConnectionRegistry has no method yet that lists a user's connection IDs. The two skipped F-05 tests in tests/MessagingApp.Tests/Characterization/GroupServiceCharacterizationTests.cs must be rewired to the T3.3 SignalR seam before un-skipping"
+    "id": "T3.4",
+    "title": "Read receipts and per-user unread",
+    "spec": "docs/modernization/ROADMAP.md T3.4, docs/modernization/AUDIT_FINDINGS.md F-06, docs/DEVELOPMENT_PLAN.md S2 (three acceptance criteria)",
+    "precondition": "T1.3 merged. Two skipped F-06 tests are ready to un-skip: ChatHubCharacterizationTests (MessageRead_WhenTheReadIsRejected_BroadcastsNothing) and MessageServiceCharacterizationTests (GetUnreadMessages_InGroup_IsPerUser). No schema change without the owner"
   },
-  "handoff": "Session 14 (Debian reinstall) verified the handover (279/9) and did T3.2b (F-08, PR 100, e76add0; QA accept twice; CI green with the two-node Redis tests). Context was 263K after the merge, so the session handed over (D-21). Next: T3.3.",
+  "handoff": "Session 15 verified the handover (284/17) and did T3.3 (F-05, PR 102, a3ec4e1; QA reject then accept; CI green with two-node eviction tests on Redis). It found F-34 (High, members waiting for approval already have access; backlog PENDING-MEMBER-ACCESS, order for the owner to decide). Context was 273K after the merge, so the session handed over (D-21). Next: T3.4.",
   "environment": {
     "verified": "2026-11-30",
     "podman": "5.4.2 (no Docker)",
@@ -3154,12 +3170,17 @@
       "date": "2026-12-22",
       "from": "session 14",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 15",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 263225,
+    "tokensUsed": 272755,
     "date": "2026-12-22",
-    "session": "session 14",
-    "note": "get_usage after the PR 100 merge; over 250K, so handover follows in the same record PR"
+    "session": "session 15",
+    "note": "get_usage after the PR 102 merge; over 250K, so handover follows in the same record PR"
   }
 }
