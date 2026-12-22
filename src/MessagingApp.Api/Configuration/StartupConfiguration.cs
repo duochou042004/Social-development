@@ -1,6 +1,9 @@
+using System.Net;
 using System.Net.Mail;
 using System.Text;
 using MessagingApp.Api.Services;
+using Microsoft.AspNetCore.HttpOverrides;
+using IPNetwork = System.Net.IPNetwork;
 
 namespace MessagingApp.Api.Configuration;
 
@@ -12,8 +15,40 @@ public sealed class DeploymentSettings
     public string PublicBaseUrl { get; set; } = DefaultPublicBaseUrl;
     public string CorsAllowedOrigins { get; set; } = string.Empty;
 
-    public string[] GetCorsAllowedOrigins()
-        => (CorsAllowedOrigins ?? string.Empty).Split(
+    // Reverse proxies whose X-Forwarded-For is trusted: IP addresses or CIDR networks.
+    public string TrustedProxies { get; set; } = string.Empty;
+
+    public string[] GetCorsAllowedOrigins() => SplitList(CorsAllowedOrigins);
+
+    public string[] GetTrustedProxies() => SplitList(TrustedProxies);
+
+    // The client is the last address in the chain that is not a trusted proxy.
+    public ForwardedHeadersOptions CreateForwardedHeadersOptions()
+    {
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor,
+            ForwardLimit = null,
+        };
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var entry in GetTrustedProxies())
+        {
+            if (entry.Contains('/'))
+            {
+                options.KnownIPNetworks.Add(IPNetwork.Parse(entry));
+            }
+            else
+            {
+                options.KnownProxies.Add(IPAddress.Parse(entry));
+            }
+        }
+
+        return options;
+    }
+
+    private static string[] SplitList(string? value)
+        => (value ?? string.Empty).Split(
             ';',
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
@@ -90,6 +125,14 @@ public static class StartupConfigurationValidator
             }
         }
 
+        foreach (var entry in configuration.Deployment.GetTrustedProxies())
+        {
+            if (!IsValidTrustedProxy(entry))
+            {
+                errors.Add($"Deployment:TrustedProxies entry '{entry}' must be a complete IP address or a CIDR network of at least /8 (IPv4) or /7 (IPv6).");
+            }
+        }
+
         if (!isProduction)
         {
             return errors;
@@ -152,6 +195,21 @@ public static class StartupConfigurationValidator
             "Invalid startup configuration:"
             + Environment.NewLine
             + string.Join(Environment.NewLine, errors.Select(error => $"- {error}")));
+    }
+
+    // Very large networks would let clients choose their own address. The parsers also accept
+    // short IPv4 forms such as "10.0.0", which are more likely a typing error.
+    private static bool IsValidTrustedProxy(string entry)
+    {
+        var isIPv6 = entry.Contains(':');
+        if (!isIPv6 && entry.Count(c => c == '.') != 3)
+        {
+            return false;
+        }
+
+        return entry.Contains('/')
+            ? IPNetwork.TryParse(entry, out var network) && network.PrefixLength >= (isIPv6 ? 7 : 8)
+            : IPAddress.TryParse(entry, out _);
     }
 
     private static Uri? ValidateOrigin(string? value, string key, ICollection<string> errors)

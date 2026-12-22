@@ -265,6 +265,7 @@ if (!string.IsNullOrWhiteSpace(redisConnectionString))
     var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
     redisOptions.AbortOnConnectFail = false;
     builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(redisOptions));
+    builder.Services.AddSingleton<IAttemptCounter, RedisAttemptCounter>();
 
     // Presence shared by all API nodes; the same instance runs the heartbeat.
     builder.Services.AddSingleton<RedisConnectionRegistry>();
@@ -279,6 +280,7 @@ if (!string.IsNullOrWhiteSpace(redisConnectionString))
 else
 {
     builder.Services.AddDistributedMemoryCache();
+    builder.Services.AddSingleton<IAttemptCounter, InMemoryAttemptCounter>();
     builder.Services.AddSingleton<IConnectionRegistry, ConnectionRegistry>();
 }
 
@@ -307,6 +309,18 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Resolve the client address first, because the rate limits use it. Without
+// configured proxies, forwarded headers are ignored and the socket peer is the client.
+if (deploymentSettings.GetTrustedProxies().Length > 0)
+{
+    app.UseForwardedHeaders(deploymentSettings.CreateForwardedHeadersOptions());
+}
+else if (app.Environment.IsProduction())
+{
+    app.Logger.LogWarning(
+        "Deployment:TrustedProxies is empty: behind a reverse proxy all clients share one IP rate limit.");
+}
 
 // Global exception handling must sit at the front of the pipeline.
 app.UseExceptionHandler();
@@ -346,8 +360,9 @@ app.UseStaticFiles(new StaticFileOptions
     }
 });
 
-// Rate Limiting (disabled under Testing so integration tests are deterministic).
-if (!app.Environment.IsEnvironment("Testing"))
+// Rate Limiting (off under Testing, so integration tests are deterministic, unless a test asks for it).
+if (!app.Environment.IsEnvironment("Testing")
+    || app.Configuration.GetValue<bool>("IpRateLimiting:EnableInTesting"))
 {
     app.UseIpRateLimiting();
 }

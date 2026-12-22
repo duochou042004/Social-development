@@ -9,19 +9,28 @@ public interface IOtpService
     // Identifier is the email address the OTP was issued for.
     Task<string> GenerateOtpAsync(string identifier);
     Task<bool> ValidateOtpAsync(string identifier, string otp);
+
+    // Resend cooldown per identifier: false while an earlier request is still cooling down.
+    Task<bool> TryStartSendAsync(string identifier);
+    Task InvalidateOtpAsync(string identifier);
+    Task<bool> HasActiveOtpAsync(string identifier);
 }
 
 public class OtpService : IOtpService
 {
     private readonly IDistributedCache _cache;
+    private readonly IAttemptCounter _attempts;
     private readonly ILogger<OtpService> _logger;
     private const int OTP_EXPIRY_MINUTES = 5;
+    internal const int MaxAttempts = 5;
+    private static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
 
     // Backed by IDistributedCache: Redis when configured (works across API
     // instances), or an in-memory distributed cache for single-instance/dev.
-    public OtpService(IDistributedCache cache, ILogger<OtpService> logger)
+    public OtpService(IDistributedCache cache, IAttemptCounter attempts, ILogger<OtpService> logger)
     {
         _cache = cache;
+        _attempts = attempts;
         _logger = logger;
     }
 
@@ -30,11 +39,16 @@ public class OtpService : IOtpService
     // single source of truth for the OTP key format. Behavior is unchanged.
     internal static string CacheKey(string identifier) => $"otp:{identifier.Trim().ToLowerInvariant()}";
 
+    private static string AttemptsKey(string identifier) => $"{CacheKey(identifier)}:attempts";
+    private static string SendKey(string identifier) => $"{CacheKey(identifier)}:send";
+
     public async Task<string> GenerateOtpAsync(string identifier)
     {
         // Cryptographically secure 6-digit code (000000-999999).
         var otp = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
 
+        // Each code has its own budget; the resend cooldown limits how often a new one starts.
+        await _attempts.ResetAsync(AttemptsKey(identifier));
         await _cache.SetStringAsync(CacheKey(identifier), otp, new DistributedCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(OTP_EXPIRY_MINUTES)
@@ -58,6 +72,16 @@ public class OtpService : IOtpService
             return false;
         }
 
+        // Count before comparing, so parallel guesses cannot exceed the budget. The extra
+        // minute keeps the counter alive longer than the code.
+        var attempt = await _attempts.IncrementAsync(
+            AttemptsKey(identifier), TimeSpan.FromMinutes(OTP_EXPIRY_MINUTES + 1));
+        if (attempt > MaxAttempts)
+        {
+            _logger.LogWarning("OTP attempt budget exhausted for {Identifier}", identifier);
+            return false;
+        }
+
         // Constant-time comparison to avoid leaking the code through timing.
         var matches = CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(stored),
@@ -66,13 +90,27 @@ public class OtpService : IOtpService
         if (!matches)
         {
             _logger.LogWarning("Invalid OTP for {Identifier}", identifier);
+            if (attempt == MaxAttempts)
+            {
+                await _cache.RemoveAsync(key);
+            }
+
             return false;
         }
 
         // Single-use: remove after a successful validation.
         await _cache.RemoveAsync(key);
+        await _attempts.ResetAsync(SendKey(identifier));
         _logger.LogInformation("OTP validated successfully for {Identifier}", identifier);
 
         return true;
     }
+
+    public async Task<bool> TryStartSendAsync(string identifier)
+        => await _attempts.IncrementAsync(SendKey(identifier), ResendCooldown) == 1;
+
+    public Task InvalidateOtpAsync(string identifier) => _cache.RemoveAsync(CacheKey(identifier));
+
+    public async Task<bool> HasActiveOtpAsync(string identifier)
+        => await _cache.GetStringAsync(CacheKey(identifier)) is not null;
 }

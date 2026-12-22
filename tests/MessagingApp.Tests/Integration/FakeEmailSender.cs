@@ -9,12 +9,20 @@ public class FakeEmailSender : IEmailSender
 {
     private readonly ConcurrentDictionary<string, string> _otps = new(StringComparer.OrdinalIgnoreCase);
 
+    private int _otpEmailsSent;
+
+    public int OtpEmailsSent => _otpEmailsSent;
+
+    // Delivery to these addresses fails; the code is still captured.
+    public ConcurrentDictionary<string, bool> FailFor { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public string? LastOtpFor(string email) => _otps.TryGetValue(email, out var v) ? v : null;
 
     public Task<bool> SendOtpEmailAsync(string toEmail, string otp)
     {
         _otps[toEmail] = otp;
-        return Task.FromResult(true);
+        Interlocked.Increment(ref _otpEmailsSent);
+        return Task.FromResult(!FailFor.ContainsKey(toEmail));
     }
 
     public Task<bool> SendNotificationEmailAsync(string toEmail, string title, string body)

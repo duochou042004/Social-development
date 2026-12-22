@@ -5,52 +5,108 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 and 2 merged (PRs 113, 114), next its phase 3 (process, D-36, D-37), then T3.6",
+    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged (PRs 113, 114, 115), its phase 4 undecided; next T3.6",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "chore/context-handoff-records",
+    "working": "fix/t3-6-abuse-controls",
     "base": "develop",
-    "baseCommit": "bdff240",
+    "baseCommit": "39a497e",
     "committed": true,
-    "note": "Session 22 merge record and handover only; phase 3 continues here. fix/t3-6-rate-limits on origin holds only an older handover record. Local branch fix/t3-4-read-receipts holds superseded, never pushed copies of the T3.4 commits; the owner may delete both",
+    "note": "T3.6 part (a) in progress. fix/t3-6-rate-limits (local and origin) holds only an older handover record, and local fix/t3-4-read-receipts superseded copies of the T3.4 commits; the owner may delete them",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "CONTEXT-HANDOFF",
-    "title": "Context and handoff, phase 3: archive closed evidence and the session log",
+    "id": "T3.6",
+    "title": "Abuse controls: OTP attempt budget, shared limits, trusted proxy IP, hub rate limits",
     "findings": [
-      "C-01",
-      "C-02",
-      "C-03",
-      "C-04",
-      "C-05",
-      "C-06",
-      "C-07",
-      "C-08",
-      "C-09"
+      "F-03",
+      "F-13",
+      "F-19",
+      "F-26"
     ],
     "phase": "in-progress",
-    "status": "phase 3 complete by the author, waiting for independent QA",
-    "plan": [
-      "Move evidence of sessions 1 to 21 unchanged to docs/history/evidence/session-<n>.json; closed tasks, backlog, risks and blockers, the completed list and the outdated environment block to docs/history/progress-archive.json",
-      "Move the HANDOFF.md session log and old sections 3 and 4 to docs/history/SESSION_LOG.md; HANDOFF.md keeps the last two entries and one list of facts and working notes that still hold",
-      "scripts/check_records_archive.py (with a self-test) compares a commit with the working tree; the handover skill runs it at each handover, which keeps two sessions live",
-      "Update every pointer to moved text: AGENTS.md, handover, merge-pr and qa-review skills, harness README, modernization README, ROADMAP, BASELINE, decision log, runbooks, audit 5.2",
-      "Phase 2 review corrections 1 and 2 as text; 3 to 5 in check_handover.py and its test, staged outside .claude/ and applied by the owner before QA",
-      "Rollback: revert the pull request. No product code"
+    "status": "part (a): corrections of QA pass 1 applied; second QA pass next",
+    "split": [
+      "(a) OTP attempt budget, resend cooldown and trusted proxy IP (F-03) - this pull request",
+      "(d) remove verify-otp (F-26, D-40), next",
+      "(b) hub rate-limit filter and hub input validation (F-13)",
+      "(c) Redis-backed limits with the built-in rate limiter, replacing AspNetCoreRateLimit (F-19)"
     ],
+    "plan": "Part (a). New IAttemptCounter (atomic fixed-window counter: Redis script when Redis is configured, process memory otherwise; reusable by parts b and c). OtpService counts every validation per normalized email before comparing; the 5th wrong code invalidates the OTP, a new code starts a new budget, and register, login and verify-otp share it because all use ValidateOtpAsync. AuthController send-otp gets a 60 s per-email cooldown, cleared by a successful validation; a failed delivery deletes the code but keeps the cooldown. During it no new code is sent; 200 while the earlier code is usable, 429 otherwise. Remove RealIpHeader; Deployment:TrustedProxies (semicolon-separated IPs or CIDRs, validated at startup) enables ForwardedHeaders for X-Forwarded-For from those peers only. Tests: OtpServiceTests, AuthControllerTests, AttemptCounterTests (Redis two-node in CI), StartupConfigurationValidatorTests, integration tests through Program.cs. Docs: DEPLOYMENT_CONFIGURATION, FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, RISK_DECISION_LOG. Out of scope: X-Forwarded-Proto, HSTS and cookies (T3.9). Rollback: revert the merge commit; no data migration",
     "acceptanceCriteria": [
-      "Audit section 8 row 3: archived JSON equals the original values (compared by a script), all validators pass, progress.json is below 100 KB",
-      "Audit section 5.2: progress.json keeps the current phase, task, next task, open backlog, open risks and the last two sessions of evidence; HANDOFF.md keeps the facts and working notes that still hold, the session log and outdated sections 3 and 4 move to docs/history/; every pointer to moved text is updated",
-      "Phase 2 review, correction 1: the handover skill says to append 'session <N> (no handover)' to handoffHistory when a session ended without a handover",
-      "Phase 2 review, correction 2: docs/harness/README.md section 8 lists the checker's limits (phase is self-declared, field content is not judged, test results are not proved)",
-      "Phase 2 review, corrections 3 to 5 (script, owner applies): CRLF normalised before the GOAL check, with a test; branch.uncommitted null gives a FAIL line; the session message names the form 'session <N>'"
+      "After 5 wrong codes for an email the correct code is refused, also when the guesses run in parallel and when the email is written with other casing; a newly issued code works",
+      "The attempt budget and the cooldown hold across two API nodes sharing one Redis (CI backend job)",
+      "A second send-otp for the same email within 60 s sends no email and does not renew the budget; the behavior does not depend on whether the account exists; a failed delivery leaves no usable code and no way to start a new budget earlier",
+      "Spoofed X-Real-IP or X-Forwarded-For from an untrusted peer does not change the client identity used by the IP limits; X-Forwarded-For from a configured proxy does",
+      "An invalid or trust-everyone Deployment:TrustedProxies value stops startup",
+      "Public contracts change only additively; verify-otp is removed separately in part (d)"
     ],
-    "nextStep": "Independent QA by the verifier on the head of chore/context-handoff-records, then the pull request into develop",
-    "evidence": [],
-    "selfCheck": "all five criteria met by the author's checks; scripts applied by the owner; no product code changed"
+    "nextStep": "Independent QA of the head commit, then the pull request into develop (docs/modernization/HANDOFF.md section 3)",
+    "evidence": [
+      {
+        "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "handover check at c77c2e1: 34 + 341 = 375 passed, 1 + 15 = 16 skipped, 0 failed; matches the session 23 record"
+      },
+      {
+        "cmd": "dotnet test, new integration tests before the fix",
+        "date": "2026-12-22",
+        "result": "fail",
+        "detail": "expected: OtpAbuseIntegrationTests 2 failed (sixth attempt accepted; second send-otp sent an email); ClientIpRateLimitTests 4 failed (rotating X-Real-IP never limited; X-Forwarded-For of a trusted proxy ignored)"
+      },
+      {
+        "cmd": "dotnet build (Debug, sandbox variant)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "0 errors; only the expected Six Labors license warning"
+      },
+      {
+        "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "44 + 356 = 400 passed, 1 + 17 = 18 skipped, 0 failed; the 2 new skips are the Redis counter tests"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "all exit 0; 0 vulnerabilities"
+      },
+      {
+        "cmd": "dotnet build Release; Redis tests; E2E",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+      },
+      {
+        "cmd": "CI run 51099604198 (push, bd20c1f)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Backend (Release build and tests with Redis and MongoDB), Frontend, E2E and report gates all success"
+      },
+      {
+        "cmd": "independent QA pass 1 at bd20c1f",
+        "date": "2026-12-22",
+        "result": "reject",
+        "detail": "verifier subagent: after a failed delivery the cooldown was cleared while the code stayed usable, so new budgets were unlimited. Fixed with FailedDelivery_LeavesNoUsableCode_AndKeepsTheCooldown (failed first: 502 instead of 429); the five non-blocking corrections are applied too"
+      },
+      {
+        "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "45 + 359 = 404 passed, 1 + 17 = 18 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
+      }
+    ],
+    "selfCheck": "All six criteria have tests. The two-node criterion runs only in CI (Redis). .env.example is masked in the sandbox, so the new optional setting is documented only in docs/guides/DEPLOYMENT_CONFIGURATION.md and appsettings.Example.json"
   },
   "completed": [
     {
@@ -59,6 +115,16 @@
       "summary": "PR 114 (bdff240): check_handover.py compares the record with git, the prompt and the session; handover skill has the readings and budget rules of D-38",
       "artifacts": [
         ".claude/skills/handover/"
+      ]
+    },
+    {
+      "id": "CONTEXT-HANDOFF phase 3",
+      "date": "2026-12-22",
+      "summary": "PR 115 (39a497e): closed records moved unchanged to docs/history, checked by scripts/check_records_archive.py; phase 2 review corrections applied",
+      "artifacts": [
+        "docs/history/",
+        "scripts/check_records_archive.py",
+        "docs/modernization/HANDOFF.md"
       ]
     }
   ],
@@ -286,6 +352,51 @@
           "scope": "none outside the plan",
           "corrections": "1 non-blocking, deferred to the session 23 handover commit: say in the handover skill to commit a status change first and archive afterwards, because doing both in one step is reported as LOST",
           "notVerifiedByQA": "backend build and tests, web lint, type-check and build, dependency audits (no product code changed); GitHub state and CI; that the owner applied the scripts"
+        }
+      ],
+      "merge": [
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 115 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-22",
+          "result": "pass",
+          "detail": "merge commit 39a497e; CI green on the head 70c4981 (run 51095811461, including the Release build); context.tokensUsed 235291 after the merge"
+        }
+      ],
+      "handover": [
+        {
+          "cmd": "handover skill text: commit a status change before archiving (QA pass 2 correction)",
+          "date": "2026-12-22",
+          "result": "applied",
+          "detail": "text only (D-26); not yet reviewed, goes with the first T3.6 pull request"
+        }
+      ]
+    },
+    "session24": {
+      "date": "2026-12-22",
+      "independentQA": [
+        {
+          "task": "T3.6 part (a)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 1",
+          "headSha": "bd20c1fa2833cf01ba3a1c53d9d90e7e8aa56b56",
+          "result": "reject",
+          "reRun": "build 0 errors; 400 passed / 18 skipped; web lint, tsc, 19 tests, build ok; both audits clean; mutation tests and a failing-sender experiment in a copy",
+          "criteria": "criterion 3 failed: a failed delivery cleared the cooldown and left the code usable",
+          "scope": "none outside the plan",
+          "corrections": "2 blocking (failed delivery; matching documentation) and 5 non-blocking, all applied in 4441533",
+          "notVerifiedByQA": "Release build, Redis tests, E2E (CI only)"
+        },
+        {
+          "task": "T3.6 part (a)",
+          "date": "2026-12-22",
+          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 2",
+          "headSha": "4441533064dc0fc3f3a82b5e11cab4eb02155bac",
+          "result": "accept",
+          "reRun": "build 0 errors; 404 passed / 18 skipped; failing-sender experiment now 1 code and 429; throwing sender keeps the cooldown; mutation back to the old behavior fails 2 tests; trusted proxy edge cases refused",
+          "criteria": "all verified except the two-node criterion (needs Redis): covered by the CI backend job, where only 3 older characterization tests are skipped",
+          "scope": "none outside the plan",
+          "corrections": "1 non-blocking, deferred to part (d), which edits the same controller: also invalidate the code when the sender throws (not a bypass; BrevoEmailSender does not throw)",
+          "notVerifiedByQA": "CI state, Release build, Redis and MongoDB tests, E2E; frontend and audits not repeated because those files did not change after pass 1"
         }
       ],
       "merge": []
@@ -568,12 +679,12 @@
     }
   ],
   "nextTask": {
-    "id": "CONTEXT-HANDOFF",
-    "title": "Context and handoff, phase 3: archive closed evidence and the session log",
-    "spec": "docs/harness/CONTEXT_HANDOFF_AUDIT.md sections 5.2, 8 (row 3) and 9",
-    "precondition": "Phase 2 merged (PR 114, bdff240). Then T3.6"
+    "id": "T3.6",
+    "title": "Abuse controls, next part: remove verify-otp (part d, F-26, D-40)",
+    "spec": "docs/modernization/ROADMAP.md row T3.6; docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26",
+    "precondition": "T3.6 part (a) merged"
   },
-  "handoff": "Session 22 merged phase 2 of CONTEXT-HANDOFF (PR 114, bdff240): check_handover.py compares the record with git, the prompt and the session, and the handover skill has the readings and budget rules of D-38. Next: phase 3 (records), with the five non-blocking corrections of the phase 2 review; then T3.6.",
+  "handoff": "Session 23 merged phase 3 of CONTEXT-HANDOFF (PR 115, 39a497e): progress.json is about 35 KB and closed records are in docs/history. Next: T3.6, to be planned and split first. The owner decides verify-otp (F-26) when the plan is ready.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -628,7 +739,7 @@
     {
       "id": "CONTEXT-HANDOFF",
       "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
-      "status": "in progress: phases 1 and 2 done (PRs 113, 114); phase 3 open; phase 4 undecided"
+      "status": "phases 1 to 3 done (PRs 113, 114, 115); phase 4 undecided until the effect of phases 1 to 3 is measured"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -756,12 +867,17 @@
       "date": "2026-12-22",
       "from": "session 22",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-22",
+      "from": "session 23",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 205551,
+    "tokensUsed": 141168,
     "date": "2026-12-22",
-    "session": "session 23",
-    "note": "get_usage before QA; 160350 before the phase 3 loop"
+    "session": "session 24",
+    "note": "before the T3.6 part (a) loop"
   }
 }

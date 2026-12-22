@@ -74,6 +74,33 @@ public class StartupConfigurationValidatorTests
         Assert.Contains(errors, error => error.Contains("AllowedHosts"));
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("10.0.0.0/8; 192.0.2.1;2001:db8::/32 ; ::1;fd00::/7", true)]
+    [InlineData("proxy.internal", false)]
+    [InlineData("10.0.0.0/33", false)]
+    [InlineData("0.0.0.0/0", false)]
+    [InlineData("0.0.0.0/1;128.0.0.0/1", false)]
+    [InlineData("10.0.0", false)]
+    [InlineData("10", false)]
+    [InlineData("10.0.0.0/8;::/0", false)]
+    public void TrustedProxies_MustBeAddressesOrNetworks(string trustedProxies, bool valid)
+    {
+        var configuration = CreateValidProductionConfiguration();
+        configuration.Deployment.TrustedProxies = trustedProxies;
+
+        var errors = StartupConfigurationValidator.GetErrors(configuration, isProduction: true);
+
+        Assert.Equal(valid, !errors.Any(error => error.Contains("Deployment:TrustedProxies")));
+        if (valid)
+        {
+            var options = configuration.Deployment.CreateForwardedHeadersOptions();
+            Assert.Equal(
+                configuration.Deployment.GetTrustedProxies().Length,
+                options.KnownProxies.Count + options.KnownIPNetworks.Count);
+        }
+    }
+
     [Fact]
     public void Production_RequiresHttpsOrigins()
     {

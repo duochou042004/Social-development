@@ -20,6 +20,12 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   QA accept on pass 1 at `1a5b74a` with five non-blocking corrections, now criteria of phase 3; CI
   green (run 51090526571). Context 180.4K after the merge. Next: phase 3 (records) on
   `chore/context-handoff-records`, then T3.6.
+- Session 23 (2026-12-22): handover record verified (checker PASS, 28/28). CONTEXT-HANDOFF phase 3: closed
+  records moved unchanged to `docs/history/`, checked by `scripts/check_records_archive.py`; the phase 2
+  review corrections are applied (checker 32/32, scripts applied by the owner). Merged through PR 115
+  (merge commit `39a497e`): QA accept at `8b7fadc`, and at `75ebabd` after four corrections; CI green (run
+  51095811461); 375 / 16 locally. New backlog NPM-SEMVER-2026-12. Context 235.3K after the merge; one more
+  loop could cross 300K, so the session handed over. Next: T3.6 on `fix/t3-6-abuse-controls`.
 
 ## 3. Environment facts and working notes
 
@@ -72,4 +78,4 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 **Open points**
 
 - Media files need a persistent volume or S3 before the first .NET 10 deployment (K-17, owner decision).
-- Branch T3.6 from `develop`; `fix/t3-6-rate-limits` on origin holds only an old handover record.
+- T3.6 continues on `fix/t3-6-abuse-controls`; `fix/t3-6-rate-limits` holds only an old handover record.
