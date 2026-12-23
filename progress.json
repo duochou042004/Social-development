@@ -578,6 +578,12 @@
       "summary": "Backlog order after T3.9, starting with REVOKE-OLD-FAMILY-ON-LOGIN",
       "status": "decided by the agent 2026-12-23 (session 28) at the owner's request",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-49",
+      "summary": "Posts scheduled by a channel administrator before a ban are not published after it",
+      "status": "decided by the owner 2026-12-23 (session 28)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -669,7 +675,7 @@
     },
     {
       "id": "SCHEDULED-POST-AFTER-BAN",
-      "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). The owner decides the intended behavior first",
+      "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). Intended behavior: do not publish it (D-49, owner)",
       "status": "open"
     },
     {

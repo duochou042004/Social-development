@@ -14,7 +14,6 @@ GOAL
 
 OPEN OWNER DECISIONS
 - K-17: S3 is chosen (D-46); the owner picks the service and sets up the bucket before the first .NET 10 deployment.
-- SCHEDULED-POST-AFTER-BAN: whether posts scheduled by a banned administrator are published (proposal: no).
 - Backlog order after T3.9 is decided: D-48 in docs/modernization/RISK_DECISION_LOG.md. Roadmap tasks and this order replace asking again.
 
 GUARDRAILS
