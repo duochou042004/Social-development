@@ -424,7 +424,22 @@
           "detail": "0 vulnerabilities"
         }
       ],
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "SCHEDULED-POST-AFTER-BAN",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 32), not the author",
+          "headSha": "b2f4cf631d38ea707e3ca511640db923bae4c839",
+          "result": "accept",
+          "reRun": "Debug build; 528 passed, 22 skipped; NuGet and npm audits clean; web lint, tsc and 29 tests; the new tests on the old source: 2 of 3 fail; five mutants, each caught",
+          "criteria": "all three verified; every reader keeps the canceled post hidden; D-55 and ARCHITECTURE.md match the code",
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) currentTask.evidence is empty -> point it at evidence.session32; applied with the merge record"
+          ],
+          "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; no test cancels a post on a real MongoDB server"
+        }
+      ]
     }
   },
   "blockers": [
