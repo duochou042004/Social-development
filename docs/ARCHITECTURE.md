@@ -239,7 +239,7 @@ Documents are forced to download and responses use `nosniff`. Production require
 
 1. an authorized channel owner/admin creates a message with `IsScheduled=true`;
 2. the background service polls Mongo every 30 seconds;
-3. a conditional update claims/publishes due messages;
+3. a conditional update claims/publishes due messages; the post of an author who is banned by then is canceled instead: it stays hidden and is not due again (D-49, D-55);
 4. SQL channel counters are updated;
 5. SignalR broadcasts `ChannelPostPublished`.
 

@@ -14,24 +14,24 @@
     "base": "develop",
     "baseCommit": "efb9571",
     "committed": true,
-    "note": "Session 31 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "SCHEDULED-POST-AFTER-BAN implemented (session 32), with the session 31 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
     "id": "SCHEDULED-POST-AFTER-BAN",
     "title": "Do not publish a scheduled channel post after its author is banned",
     "findings": [],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. Check the author when the post is due, in the scheduler or in PublishScheduledMessageAsync, and take the post out of the due list without publishing it. D-49 covers only a ban; an author who lost the administrator role or left is a separate question for the owner. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implemented and verified locally; waiting for independent QA (session 32)",
+    "plan": "1. Tests first in tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs: a post of an administrator banned after scheduling is not published, pushed or due again; the real scheduler broadcasts and counts only the other due post. 2. PublishScheduledMessageAsync (src/MessagingApp.Api/Services/MessageService.cs), before its update: if the author has a banned member row in the conversation's group, clear ScheduledAt, set Status to canceled, log it and return false. IsScheduled stays true, so every read keeps hiding the post; without ScheduledAt it is never due, also not for the previous version after a rollback. The scheduler already skips the counters and the broadcast on false. 3. Docs: D-55, ARCHITECTURE.md. No contract, schema or web change. The ban is judged when the post is due: a ban lifted before that, or an author who lost the role or left, publishes as today (the latter is a separate question for the owner). Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A post scheduled by a channel administrator who is banned before the due time is not published, broadcast or pushed (D-49)",
       "Scheduled posts of administrators who are not banned are published, broadcast and pushed as before",
       "The refused post does not come back on every poll and does not hold up other due posts"
     ],
-    "nextStep": "Read GetDueScheduledMessagesAsync and PublishScheduledMessageAsync in src/MessagingApp.Api/Services/MessageService.cs and src/MessagingApp.Api/Services/ChannelPostSchedulerHostedService.cs, then complete the plan",
+    "nextStep": "Independent QA of the pushed head, then the pull request into develop and merge-pr",
     "evidence": [],
-    "selfCheck": "not started"
+    "selfCheck": "done: all three criteria have a test"
   },
   "completed": [
     {
@@ -371,6 +371,60 @@
           "detail": "merge commit efb9571b78b202a18382d76f1ac8a36c6a5269bd, head 6c1ec24; CI runs 51376308698 and 51376328700 green (backend 552 passed, none failed, Release, with ReactionMongoTests; frontend; E2E); branch deleted on origin and locally; context.tokensUsed 315794"
         }
       ]
+    },
+    "session32": {
+      "date": "2026-12-23",
+      "checks": [
+        {
+          "cmd": "handover record: check_handover.py, git status, efb9571 in develop, dotnet test Debug",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "checker exit 0; 525 passed, 22 skipped, as recorded"
+        },
+        {
+          "cmd": "ScheduledPostAfterBanTests before the change",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "2 of 3 fail as expected; the third guards against refusing too much"
+        },
+        {
+          "cmd": "dotnet build and test, Debug",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (Six Labors license, expected); 528 passed, 22 skipped"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "no license key (D-22); taken from the CI backend job"
+        },
+        {
+          "cmd": "MongoFact, SqlFact and Redis tests",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "not reachable in the sandbox; CI backend job"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "29 tests passed; npm ci reports the known development-only moderate advisory (NPM-SEMVER-2026-12)"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        }
+      ],
+      "independentQA": []
     }
   },
   "blockers": [
@@ -657,6 +711,12 @@
       "id": "D-53",
       "summary": "New channel posts send push notifications to the channel's subscribers (F-17), as part of T3.10",
       "status": "decided by the owner 2026-12-23 (session 30)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-55",
+      "summary": "A scheduled post is refused if its author is banned when it is due; it is canceled for good and stays hidden, not deleted",
+      "status": "decided by the agent 2026-12-23 (session 32)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
@@ -951,9 +1011,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 315794,
+    "tokensUsed": 154394,
     "date": "2026-12-23",
-    "session": "session 31",
-    "note": "get_usage after the PR 125 merge; 108000 at session start. Loop cost: about 208K, much of it from reading whole files at the start"
+    "session": "session 32",
+    "note": "get_usage before the task loop"
   }
 }
