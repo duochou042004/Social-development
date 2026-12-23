@@ -5,51 +5,38 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.8, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 not built (D-47); next T3.9",
+    "status": "P3 in progress: T3.1 to T3.9, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; next REVOKE-OLD-FAMILY-ON-LOGIN, then the order of D-48 with T3.10",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-9-edge-security",
+    "working": "fix/revoke-old-family-on-login",
     "base": "develop",
-    "baseCommit": "da7685d",
+    "baseCommit": "46d5edf",
     "committed": true,
-    "note": "Session 28 merge record and handover, then T3.9 (session 29)",
+    "note": "Session 29 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.9",
-    "title": "Forwarded headers, HSTS, cookie policy behind TLS",
+    "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+    "title": "Login and register revoke the session of the refresh cookie they replace",
     "findings": [
-      "F-11"
+      "F-10"
     ],
-    "phase": "in-progress",
-    "status": "implemented and verified by the author; waiting for independent QA",
-    "plan": "One part (110K used at start, about 105K per loop). Files: StartupConfiguration.cs (CreateForwardedHeadersOptions also reads X-Forwarded-Proto, same trusted proxies), Program.cs (UseHsts after the exception handler, outside Development; the empty-TrustedProxies warning also names HTTPS), docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/RISK_AND_ISSUES.md R-08. AuthController stays: its flags follow Request.IsHttps, which becomes right. HSTS keeps the framework defaults (30 days, no includeSubDomains, no preload, not for localhost). UseHttpsRedirection stays: it redirects only when an HTTPS port is known. Tests first: Integration/EdgeSecurityIntegrationTests.cs with a trusted and an untrusted peer: cookie flags at register, login, refresh and logout, HSTS, redirect. Development cannot boot in the test host (Mongo and SQL), so HSTS there is checked live in Docker. Rollback: revert the merge commit",
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. After a successful login or register, AuthController calls the existing AuthService.RevokeRefreshTokenAsync (it revokes the whole family) with the refresh cookie of the request, if there is one. To decide: a failed login must not end the old session; the new session stays valid if the revocation fails; the cookie may belong to another account (same browser), whose session then ends too, because its cookie is overwritten anyway. Tests first over HTTP as in EdgeSecurityIntegrationTests or AuthFlowIntegrationTests. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "HTTPS through a trusted proxy gives a refresh cookie with Secure, HttpOnly and SameSite=None, at login, refresh and logout",
-      "X-Forwarded-Proto from a peer that is not trusted is ignored",
-      "HSTS is sent on HTTPS responses outside Development and never in Development",
-      "Local HTTP development keeps working (Lax cookie, no redirect loop)",
-      "docs/guides/DEPLOYMENT_CONFIGURATION.md describes the proxy settings"
+      "After a successful login or register with an old refresh cookie, every token of the old family is refused",
+      "A failed login or register leaves the old session valid",
+      "Login without a cookie or with an unknown cookie works as before",
+      "The new session is not affected, and sessions on other devices stay valid"
     ],
-    "nextStep": "Short re-check of the corrections by the verifier, then the pull request into develop and the merge-pr skill",
-    "evidence": [
-      "evidence.session29"
-    ],
-    "selfCheck": "Trusted, untrusted and missing X-Forwarded-Proto covered over HTTP. Register and login share IssueRefreshCookie, so the test uses register, refresh and logout. The test host cannot start in Development; that part was checked live. Without TrustedProxies the behaviour stays as before (warning in Production)"
+    "nextStep": "Read src/MessagingApp.Api/Services/AuthService.cs lines 46-190 and AuthController Register and Login, then complete the plan in currentTask",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
-    {
-      "id": "T3.7",
-      "date": "2026-12-23",
-      "summary": "PR 120 (35ebac9): refresh tokens stored as digests, conditional rotation, families with reuse detection, hourly cleanup, stored tokens converted in the migration (F-10, D-43, D-44)",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/AuthService.cs",
-        "src/MessagingApp.Api/Services/RefreshTokenCleanupHostedService.cs",
-        "docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md"
-      ]
-    },
     {
       "id": "T3.8",
       "date": "2026-12-23",
@@ -59,143 +46,19 @@
         "src/MessagingApp.Api/Services/UserService.cs",
         "tests/MessagingApp.Tests/Integration/PublicUserContractTests.cs"
       ]
+    },
+    {
+      "id": "T3.9",
+      "date": "2026-12-23",
+      "summary": "PR 122 (46d5edf): X-Forwarded-Proto from trusted proxies only, so the refresh cookie is Secure and SameSite=None behind TLS; HSTS outside Development (F-11, D-50)",
+      "artifacts": [
+        "src/MessagingApp.Api/Configuration/StartupConfiguration.cs",
+        "src/MessagingApp.Api/Program.cs",
+        "tests/MessagingApp.Tests/Integration/EdgeSecurityIntegrationTests.cs"
+      ]
     }
   ],
   "evidence": {
-    "session27": {
-      "date": "2026-12-23",
-      "independentQA": [
-        {
-          "task": "T3.7",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent, independent QA (not the author)",
-          "headSha": "52e42df69beef6f9eb983edbc1ceca2a97431c7c",
-          "result": "accept",
-          "reRun": "bt.sh (Debug build, both halves of the suite): 0 errors, 1 warning; 77 + 413 = 490 passed, 2 + 21 = 23 skipped, 0 failed. Web lint, tsc -b, build and npm test (19 passed): exit 0. npm audit --omit=dev: 0 vulnerabilities. dotnet list package --vulnerable --include-transitive, both projects: none. check_handover.py: PASS. dotnet-ef is not on the sandbox PATH, so I used a probe test in a temporary copy (since removed): HasPendingModelChanges is false, there are 12 migrations, and the generated Up and Down scripts are each transactional and were read. Six mutations in the same copy each made at least one local test fail: concurrency token removed, raw token stored, no family revocation on replay, new family on each rotation, no grace, cookie always cleared. CI backend log read, not re-run (run 51255693020, job 158325442864, checkout of 52e42df): 0 warnings, 0 errors, 518 tests, 516 passed, 2 skipped (the old characterization tests), 0 failed; all 5 RefreshTokenSqlTests passed on SQL Server. The local total of 513 matches 518: a skipped Redis theory counts once locally and runs as 6 cases in CI.",
-          "criteria": {
-            "A database dump contains no refresh token that can be replayed": "verified: the service stores only the SHA-256 digest and refuses the digest as a token (unit test; the raw-storage mutation fails it); the CI migration test shows every converted row is a 64-character hex digest. Documented limit: a token stored by a previous version still running after the migration stays raw until it expires, but the new version does not accept it",
-            "Two concurrent refreshes with one token give one new session": "verified: interleaved refresh on EF InMemory (the mutation without the concurrency token fails it), and the CI log shows SimultaneousRefreshes_GiveOneNewSession passed on SQL Server (8 requests, 10 rounds)",
-            "Using a rotated token again revokes its whole family (within 10 s of the rotation it is only refused, D-44)": "verified: unit tests for both sides of the 10 s, and another login's family is untouched",
-            "Expired and revoked rows are removed by a bounded job (tested)": "verified from the CI log: Cleanup_DeletesExpiredRowsInBatches_AndKeepsTheRest passed on SQL Server. Revoked rows go when they expire (D-44). The hourly timer was checked by reading only",
-            "The refresh and logout contracts and the cookie are unchanged": "verified: routes, status codes, bodies and cookie attributes are the same. One intended difference (D-44): the 401 for a token rotated less than 10 s ago does not clear the cookie",
-            "A session from before the migration can still refresh after it (D-43)": "verified from the CI log: Migration_ConvertsStoredTokens_AndTheirSessionsGoOn passed on SQL Server, so the SQL and C# digests agree"
-          },
-          "scope": "none: all 28 changed files are in the plan or are session records and archives",
-          "corrections": [
-            "1. (non-blocking) docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md section 4, refresh-token rollback: it says to revoke all rows first, but not to stop the new version before that. A login or refresh between the UPDATE and the switch leaves an active digest that the previous version accepts as a token -> write the order: stop the new version, revoke all rows, start the previous version.",
-            "2. (non-blocking) docs/modernization/RISK_DECISION_LOG.md D-44, residual: if a thief rotates a stolen token and the owner's client uses it within 10 s, the client is only refused. If the user then signs in, the new cookie replaces the old one, so the reuse is never seen and the thief's family stays alive -> add this to the residual; revoking the family of the old cookie at login or register would close it (possible backlog item).",
-            "3. (non-blocking) web/src/services/api.ts refreshSession: axios has no timeout and the Web Lock is held for the whole request, so one hanging refresh now blocks the refresh of every tab -> give the refresh-token request a timeout, or record the limit.",
-            "4. (non-blocking) src/MessagingApp.Api/Migrations/20261223052040_HashRefreshTokens.cs: the UPDATE rewrites every row of a table that was never purged, at startup and with the default command timeout (none is configured) -> note in the upgrade plan to delete expired rows first on a large table."
-          ],
-          "notVerifiedByQA": "The Frontend, E2E and Report gates results of run 51255693020 are as reported by the caller; I read only the backend job log and did not query GitHub. No test covers the Web Lock across two real tabs, or a replay racing a rotation on SQL Server; the latter uses the same RevokeFamilyAsync as the logout race test, which passed in CI. This accept covers 52e42df only: a code change for correction 3 or 4 needs a second pass."
-        },
-        {
-          "task": "T3.7",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent, independent QA, second pass (not the author)",
-          "headSha": "7904de6a6adc84883d4be00825f23c7f40f7b5c3",
-          "result": "accept",
-          "reRun": "Read git diff 52e42df 7904de6 in full: 4 files, no backend, test, CI or dependency file. On 7904de6: web lint, tsc -b and build exit 0; npm test 19 passed, 0 failed; check_handover.py exits with PASS lines and one WARN (session 27 has no handoffHistory entry yet, expected before its handover). HEAD equals the requested SHA; the only tracked file shown as modified is .env.example, a sandbox device mask. Backend checks were not repeated, because no backend file changed: the first pass on 52e42df had 490 passed / 23 skipped locally, and its CI backend log showed 516 passed / 2 skipped with all 5 RefreshTokenSqlTests passed on SQL Server.",
-          "criteria": {
-            "A database dump contains no refresh token that can be replayed": "verified at 52e42df; the code is unchanged since",
-            "Two concurrent refreshes with one token give one new session": "verified at 52e42df (unit test and CI on SQL Server); the code is unchanged since",
-            "Using a rotated token again revokes its whole family (within 10 s of the rotation it is only refused, D-44)": "verified at 52e42df; the code is unchanged since",
-            "Expired and revoked rows are removed by a bounded job (tested)": "verified at 52e42df from the CI log; the code is unchanged since",
-            "The refresh and logout contracts and the cookie are unchanged": "verified: the second commit adds only a client-side timeout; the request still has no body and goes to the same URL. The intended D-44 difference (cookie kept on a 401 within 10 s) stands",
-            "A session from before the migration can still refresh after it (D-43)": "verified at 52e42df from the CI log; the code is unchanged since",
-            "First-pass correction 1 (rollback order)": "verified: stop the new version, revoke all rows, start the previous version",
-            "First-pass correction 2 (D-44 residual)": "verified: residual recorded, and backlog item REVOKE-OLD-FAMILY-ON-LOGIN added",
-            "First-pass correction 3 (refresh timeout)": "verified by reading and type-check: 30 s, passed as the axios config argument, so a hanging refresh rejects and releases the Web Lock. A refresh that times out sends the user to sign in, which is the lost-response residual already in D-44",
-            "First-pass correction 4 (large table note)": "verified: the note is in the upgrade plan, and its DELETE removes only rows that are already expired"
-          },
-          "scope": "none: the 4 files are the corrections and the task record",
-          "corrections": [],
-          "notVerifiedByQA": "CI on 7904de6 was still running; the merge must wait for it to be green. The timeout has no automated test, and neither it nor the Web Lock was tried in a browser with two tabs. The Frontend, E2E and Report gates results on 52e42df are as reported by the caller."
-        }
-      ],
-      "t37": [
-        {
-          "cmd": "session start: check_handover.py; dotnet test (Debug)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "PASS; 482 passed / 18 skipped as recorded; context 114850 tokens"
-        },
-        {
-          "cmd": "dotnet test --filter RefreshTokenTests before the change",
-          "date": "2026-12-23",
-          "result": "fail",
-          "detail": "expected: 5 of 6 new tests failed on the old AuthService (the expiry test already held)"
-        },
-        {
-          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors, 1 expected Six Labors license warning"
-        },
-        {
-          "cmd": "dotnet test (Debug)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "490 passed / 23 skipped / 0 failed; 5 of the skipped are the new SqlFact tests, which run in the CI backend job"
-        },
-        {
-          "cmd": "dotnet ef migrations has-pending-model-changes; migrations script",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "no pending changes; script read, not run against any existing data"
-        },
-        {
-          "cmd": "dotnet list <project> package --vulnerable --include-transitive (both projects)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "no vulnerable packages"
-        },
-        {
-          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "all exit 0; 19 tests; 0 vulnerabilities"
-        },
-        {
-          "cmd": "Release build",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "needs the Six Labors key (D-22); CI backend job"
-        },
-        {
-          "cmd": "CI run 51255693020 on 52e42df",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "Backend (Release) 516 passed / 2 skipped, 0 warnings, all 5 RefreshTokenSqlTests passed on SQL Server 2022; Frontend, E2E and Report gates success"
-        },
-        {
-          "cmd": "QA first pass at 52e42df (verifier subagent)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "accept with 4 non-blocking corrections, all applied: rollback order, large-table note, D-44 residual with backlog item, 30 s timeout on the refresh request"
-        },
-        {
-          "cmd": "web after the corrections: tsc -b, lint, npm test, build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "all exit 0; 19 tests"
-        }
-      ],
-      "merge": [
-        {
-          "cmd": "CI on the PR head 56bf031 (runs 51256454863 and 51256461175)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "run 51256461175 first failed in AttemptCounterTests.InMemory_WindowStartsAtTheFirstIncrement (200.2 ms left, limit 200 ms: the test's own timing, T3.6, not touched by this pull request); the failed job was run again and passed"
-        },
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 120 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit 35ebac9; branch deleted on origin and locally; context.tokensUsed 230608 after the merge"
-        }
-      ]
-    },
     "session28": {
       "date": "2026-12-23",
       "checks": [
@@ -423,6 +286,30 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "CI, dotnet format, Release build, Playwright E2E, Docker live check, a real proxy with TLS, a real WebSocket upgrade, browser cookie behaviour. Unchanged risk: SameSite=None by design lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
+        }
+      ],
+      "t39": {
+        "plan": "One part (110K used at start, about 105K per loop). Files: StartupConfiguration.cs (CreateForwardedHeadersOptions also reads X-Forwarded-Proto, same trusted proxies), Program.cs (UseHsts after the exception handler, outside Development; the empty-TrustedProxies warning also names HTTPS), docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/RISK_AND_ISSUES.md R-08. AuthController stays: its flags follow Request.IsHttps, which becomes right. HSTS keeps the framework defaults (30 days, no includeSubDomains, no preload, not for localhost). UseHttpsRedirection stays: it redirects only when an HTTPS port is known. Tests first: Integration/EdgeSecurityIntegrationTests.cs with a trusted and an untrusted peer: cookie flags at register, login, refresh and logout, HSTS, redirect. Development cannot boot in the test host (Mongo and SQL), so HSTS there is checked live in Docker. Rollback: revert the merge commit",
+        "selfCheck": "Trusted, untrusted and missing X-Forwarded-Proto covered over HTTP. Register and login share IssueRefreshCookie, so the test uses register, refresh and logout. The test host cannot start in Development; that part was checked live. Without TrustedProxies the behaviour stays as before (warning in Production)"
+      },
+      "merge": [
+        {
+          "cmd": "CI on the PR head 97bc9f7 (runs 51364310541 and 51364328197)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+        },
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 122 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit 46d5edf; branch deleted on origin and locally; context.tokensUsed 182609 after the merge"
+        },
+        {
+          "cmd": "dotnet test (Debug, two filtered runs in parallel) on 46d5edf",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "92 + 413 = 505 passed, 23 skipped, 0 failed"
         }
       ]
     }
@@ -688,6 +575,12 @@
       "summary": "Posts scheduled by a channel administrator before a ban are not published after it",
       "status": "decided by the owner 2026-12-23 (session 28)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-50",
+      "summary": "HSTS with the framework defaults (30 days, API host only, no preload), not in Development",
+      "status": "decided by the agent 2026-12-23 (session 29)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -736,16 +629,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.8 done (T3.8: PR 121); next T3.9"
+      "status": "in progress: T3.1 to T3.9 done (T3.9: PR 122); T3.10 follows in the order of D-48"
     }
   ],
   "nextTask": {
-    "id": "T3.9",
-    "title": "Forwarded headers, HSTS, cookie policy behind TLS (F-11)",
-    "spec": "docs/modernization/ROADMAP.md row T3.9; docs/DEVELOPMENT_PLAN.md S8; docs/modernization/AUDIT_FINDINGS.md F-11",
-    "precondition": "T3.8 merged (PR 121)"
+    "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+    "title": "Login and register revoke the session of the refresh cookie they replace (D-44 residual)",
+    "spec": "progress.json backlog REVOKE-OLD-FAMILY-ON-LOGIN; docs/modernization/RISK_DECISION_LOG.md D-44 and D-48",
+    "precondition": "T3.9 merged (PR 122)"
   },
-  "handoff": "Session 28 merged T3.8 (PR 121, da7685d): email and phone reach only the account owner, and search matches a display name or a whole email (D-45). T3.9 (forwarded headers, HSTS, cookies behind TLS) is next on fix/t3-9-edge-security; its plan is a draft.",
+  "handoff": "Session 29 merged T3.9 (PR 122, 46d5edf): the API uses the scheme of a trusted proxy for the refresh cookie and sends HSTS outside Development (D-50). REVOKE-OLD-FAMILY-ON-LOGIN is next on fix/revoke-old-family-on-login; its plan is a draft.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -973,12 +866,17 @@
       "date": "2026-12-23",
       "from": "session 28",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 29",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 110317,
+    "tokensUsed": 182609,
     "date": "2026-12-23",
     "session": "session 29",
-    "note": "get_usage at session start, before the T3.9 loop"
+    "note": "get_usage after the PR 122 merge; 110317 at session start. Loop cost of T3.9: about 72K"
   }
 }

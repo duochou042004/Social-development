@@ -402,6 +402,16 @@
         "src/MessagingApp.Api/Configuration/IpRateLimitSettings.cs",
         "docs/guides/DEPLOYMENT_CONFIGURATION.md"
       ]
+    },
+    {
+      "id": "T3.7",
+      "date": "2026-12-23",
+      "summary": "PR 120 (35ebac9): refresh tokens stored as digests, conditional rotation, families with reuse detection, hourly cleanup, stored tokens converted in the migration (F-10, D-43, D-44)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/AuthService.cs",
+        "src/MessagingApp.Api/Services/RefreshTokenCleanupHostedService.cs",
+        "docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md"
+      ]
     }
   ],
   "tasks": [
