@@ -25,6 +25,12 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   belongs to another user goes to `/login` at once, and sign-in takes the refresh lock (D-52). QA accepted both; its notes are
   applied. CI green; 511 / 23 and 25 web tests locally. Context 222.3K after the merge and about 55K per loop, so another loop and
   its handover could pass 300K. Next: T3.10 with HUB-ERRORS-IN-WEB on `fix/t3-10-forward-reactions`.
+- Session 31 (2026-12-23): handover record verified (checker PASS, 511 / 23). T3.10 with HUB-ERRORS-IN-WEB merged through
+  PR 125 (merge commit `efb9571`; D-54): one forward command and fan-out (`MessageDeliveryService`), atomic reactions, push to
+  channel subscribers, and refused hub commands shown in the web client. QA rejected once (after a partial failure every target
+  was reported as refused), then accepted at `eb22dc6`. CI green with 552 backend tests; locally 525 / 22 and 29 web tests.
+  Context 315.8K after the merge: the loop took about 208K, much of it from reading whole files. Read by line range.
+  Next: SCHEDULED-POST-AFTER-BAN on `fix/scheduled-post-after-ban`.
 
 ## 3. Environment facts and working notes
 
@@ -56,7 +62,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
   `FullyQualifiedName~MessagingApp.Tests.Integration` and with `!~`.
 - `Integration/HubSocket.cs` is a small SignalR client for tests over a real hub connection.
 - `web/tests/session.test.ts` shows how to test a web module that reads `import.meta.env`: `vite.ssrLoadModule` with a fake axios
-  adapter, no browser needed.
+  adapter, no browser needed. A module that loads `offlineQueue.ts` opens a `BroadcastChannel`, which keeps the test process
+  running: hide it as `web/tests/hubCommands.test.ts` does.
 - zsh does not split a command stored in a variable into words; use a function or `bash script`.
 - EF migrations: `dotnet tool install --tool-path "$TMPDIR/tools" dotnet-ef`, then run `$TMPDIR/tools/dotnet-ef` with
   `DOTNET_ROOT` set and `--no-build`. EF InMemory has no transactions: a failed SaveChanges can leave rows behind.

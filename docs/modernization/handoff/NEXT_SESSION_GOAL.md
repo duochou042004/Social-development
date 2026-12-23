@@ -1,15 +1,15 @@
-Continue the Social-development modernization as session 31. Work only from repository files; there is no chat history. (Owner: paste this as a normal message. To use /goal as well, give it only the text under DONE WHEN.)
+Continue the Social-development modernization as session 32. Work only from repository files; there is no chat history. (Owner: paste this as a normal message. To use /goal as well, give it only the text under DONE WHEN.)
 
 START
 1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2 and its section 3 (working notes). Open other files only when a step needs them, by line range. Do not load docs/history/.
-2. Branch fix/t3-10-forward-reactions (from develop 2c5ed4e, pushed, no PR yet) holds only the session 30 merge record. Never reset, clean or overwrite.
-3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 2c5ed4e (PR 124) is in develop, and one recorded check: dotnet test in Debug (511 passed / 23 skipped recorded).
+2. Branch fix/scheduled-post-after-ban (from develop efb9571, pushed, no PR yet) holds only the session 31 merge record. Never reset, clean or overwrite.
+3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that efb9571 (PR 125) is in develop, and one recorded check: dotnet test in Debug (525 passed / 22 skipped recorded).
 4. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 
 GOAL
-1. T3.10 together with HUB-ERRORS-IN-WEB: one forward command behind all forward paths (F-14), atomic reactions (F-15), push for new channel posts to subscribers (F-17, confirmed by the owner in D-53), and a refused hub command is visible in the web client. The plan in progress.json currentTask is a draft: complete it before the first change, and split it if the budget check asks for it.
+1. SCHEDULED-POST-AFTER-BAN: a post that a channel administrator scheduled before being banned is not published, broadcast or pushed (D-49, owner). The plan in progress.json currentTask is a draft: complete it before the first change.
 2. When it is merged, close the backlog item, update the findings in the docs, and take the next item of D-48 as nextTask.
-3. Each task: failing test first, change, verify skill, independent QA, PR into develop, merge-pr. This changes realtime delivery and data: keep the full checks.
+3. Each task: failing test first, change, verify skill, independent QA, PR into develop, merge-pr. This changes delivery and data: keep the full checks.
 4. Start another task only if the budget check allows it; otherwise hand over.
 
 OPEN OWNER DECISIONS
@@ -26,5 +26,5 @@ HANDOVER
 Read context use at the points named in .claude/skills/handover/SKILL.md and do its budget check before a task loop. At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete.
 
 DONE WHEN
-The pull request for T3.10 (or its first part) is merged into develop with an independent QA accept and green CI, and progress.json names the next task.
-Or: the unfinished state is committed and pushed, check_handover.py exits 0, and the last handoffHistory entry in progress.json is from session 31.
+The pull request for SCHEDULED-POST-AFTER-BAN is merged into develop with an independent QA accept and green CI, and progress.json names the next task.
+Or: the unfinished state is committed and pushed, check_handover.py exits 0, and the last handoffHistory entry in progress.json is from session 32.

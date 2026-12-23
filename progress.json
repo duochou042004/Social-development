@@ -5,41 +5,33 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN and SESSION-USER-MISMATCH merged; next T3.10 with HUB-ERRORS-IN-WEB, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN, SESSION-USER-MISMATCH and HUB-ERRORS-IN-WEB merged; next SCHEDULED-POST-AFTER-BAN, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-10-forward-reactions",
+    "working": "fix/scheduled-post-after-ban",
     "base": "develop",
-    "baseCommit": "2c5ed4e",
+    "baseCommit": "efb9571",
     "committed": true,
-    "note": "Session 30 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 31 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.10",
-    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
-    "findings": [
-      "F-14",
-      "F-15",
-      "F-17"
-    ],
-    "phase": "in-progress",
-    "status": "implemented; first QA finding corrected; waiting for the second QA pass and CI",
-    "plan": "One pull request, no split. (a) New scoped MessageDeliveryService: the fan-out of ChatHub.SendMessage moves there and ForwardAsync becomes the one forward command behind REST and both hub methods; a target that refuses does not stop the others; REST gets the limits of the hub (50 targets, 5000 characters). EditMessage, DeleteMessage, AddReaction, RemoveReaction and ForwardMessage additively return the refusal text (null on success), ForwardMessages a ForwardResult with the refused targets; MessageError stays. The web client reads the results and shows them. (b) Reactions with $push guarded by $not $elemMatch, and $pull. (c) Push recipients of a channel are its members and subscribers who still have the conversation row, are not banned and are not silenced by any of their settings; a scheduled post pushes when it is published. Tests first: skipped F-14 and F-15 tests, new hub, REST, guard, push, MongoDB and web tests. Rollback: revert the merge commit; no data migration",
+    "id": "SCHEDULED-POST-AFTER-BAN",
+    "title": "Do not publish a scheduled channel post after its author is banned",
+    "findings": [],
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. Check the author when the post is due, in the scheduler or in PublishScheduledMessageAsync, and take the post out of the due list without publishing it. D-49 covers only a ban; an author who lost the administrator role or left is a separate question for the owner. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "All forward paths have the same permission checks, realtime delivery and unread update",
-      "Concurrent reactions of several users on one message are all kept",
-      "A refused edit, forward or reaction is visible in the web client and is not reported as successful",
-      "Existing REST endpoints, hub methods and events keep working (additive changes only)",
-      "A new channel post sends a push notification to the channel's subscribers, respects their per-channel notification setting (REQ-NOTIF-001), and does not reach banned users or people who left (D-53)"
+      "A post scheduled by a channel administrator who is banned before the due time is not published, broadcast or pushed (D-49)",
+      "Scheduled posts of administrators who are not banned are published, broadcast and pushed as before",
+      "The refused post does not come back on every poll and does not hold up other due posts"
     ],
-    "nextStep": "Merge the pull request of fix/t3-10-forward-reactions through the merge-pr skill (.claude/skills/merge-pr/SKILL.md)",
-    "evidence": [
-      "evidence.session31"
-    ],
-    "selfCheck": "All acceptance criteria covered by tests; provider-real reaction test runs in CI only"
+    "nextStep": "Read GetDueScheduledMessagesAsync and PublishScheduledMessageAsync in src/MessagingApp.Api/Services/MessageService.cs and src/MessagingApp.Api/Services/ChannelPostSchedulerHostedService.cs, then complete the plan",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -69,6 +61,18 @@
       "artifacts": [
         "web/src/services/api.ts",
         "web/tests/session.test.ts"
+      ]
+    },
+    {
+      "id": "T3.10",
+      "date": "2026-12-23",
+      "summary": "PR 125 (efb9571), with HUB-ERRORS-IN-WEB: one forward command and fan-out, atomic reactions, push to channel subscribers, refused hub commands visible in the web client (F-14, F-15, F-17, D-53, D-54)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageDeliveryService.cs",
+        "tests/MessagingApp.Tests/MessageForwardTests.cs",
+        "tests/MessagingApp.Tests/ChannelPushTests.cs",
+        "tests/MessagingApp.Tests/ReactionMongoTests.cs",
+        "web/tests/hubCommands.test.ts"
       ]
     }
   ],
@@ -495,7 +499,14 @@
           "notVerifiedByQA": "CI: Release build, real MongoDB, SQL, Redis, E2E"
         }
       ],
-      "merge": []
+      "merge": [
+        {
+          "cmd": "merge-pr PR 125",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit efb9571b78b202a18382d76f1ac8a36c6a5269bd, head 6c1ec24; CI runs 51376308698 and 51376328700 green (backend 552 passed, none failed, Release, with ReactionMongoTests; frontend; E2E); branch deleted on origin and locally; context.tokensUsed 315794"
+        }
+      ]
     }
   },
   "blockers": [
@@ -835,12 +846,12 @@
     }
   ],
   "nextTask": {
-    "id": "T3.10",
-    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
-    "spec": "docs/modernization/ROADMAP.md T3.10; docs/modernization/AUDIT_FINDINGS.md F-14, F-15, F-17; progress.json backlog HUB-ERRORS-IN-WEB; D-48 and D-53",
-    "precondition": "PR 124 merged"
+    "id": "SCHEDULED-POST-AFTER-BAN",
+    "title": "Do not publish a scheduled channel post after its author is banned",
+    "spec": "progress.json backlog SCHEDULED-POST-AFTER-BAN; D-48 and D-49 in docs/modernization/RISK_DECISION_LOG.md",
+    "precondition": "PR 125 merged"
   },
-  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e; D-51) and SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK (PR 124, 2c5ed4e; D-52). T3.10 with HUB-ERRORS-IN-WEB is next on fix/t3-10-forward-reactions; its plan is a draft, and the owner confirmed channel subscriber push (D-53).",
+  "handoff": "Session 31 merged T3.10 with HUB-ERRORS-IN-WEB (PR 125, efb9571; D-54). SCHEDULED-POST-AFTER-BAN is next on fix/scheduled-post-after-ban; its plan is a draft. New backlog items: CHANNEL-SUBSCRIBER-MUTE and REMOVED-MEMBER-SUBSCRIPTION.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -895,7 +906,7 @@
     {
       "id": "HUB-ERRORS-IN-WEB",
       "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
-      "status": "open"
+      "status": "done: PR 125 (efb9571)"
     },
     {
       "id": "USER-SEARCH-POLISH",
@@ -1073,12 +1084,17 @@
       "date": "2026-12-23",
       "from": "session 30",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 31",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 284806,
+    "tokensUsed": 315794,
     "date": "2026-12-23",
     "session": "session 31",
-    "note": "before QA of T3.10; 108000 at session start"
+    "note": "get_usage after the PR 125 merge; 108000 at session start. Loop cost: about 208K, much of it from reading whole files at the start"
   }
 }
