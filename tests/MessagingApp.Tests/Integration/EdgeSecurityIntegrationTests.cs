@@ -24,6 +24,7 @@ public class EdgeSecurityIntegrationTests
     [Theory]
     [InlineData(Proxy, "https", true)]
     [InlineData(Proxy, "http", false)]
+    [InlineData(Proxy, "https, http", false)] // The value the nearest proxy added wins.
     [InlineData(Proxy, null, false)]
     [InlineData(UntrustedPeer, "https", false)]
     public async Task RefreshCookie_FollowsTheSchemeOfATrustedProxyOnly(string peer, string? proto, bool secure)

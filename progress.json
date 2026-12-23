@@ -33,7 +33,7 @@
       "Local HTTP development keeps working (Lax cookie, no redirect loop)",
       "docs/guides/DEPLOYMENT_CONFIGURATION.md describes the proxy settings"
     ],
-    "nextStep": "Independent QA by the verifier subagent on the head of fix/t3-9-edge-security, then the pull request into develop",
+    "nextStep": "Short re-check of the corrections by the verifier, then the pull request into develop and the merge-pr skill",
     "evidence": [
       "evidence.session29"
     ],
@@ -368,6 +368,18 @@
           "date": "2026-12-23",
           "result": "not-run",
           "detail": "format crashes in the sandbox, no license key, no Chromium; evidence comes from CI"
+        },
+        {
+          "cmd": "CI push run 51363165788 on 5f06020",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "gh run watch exit 0"
+        },
+        {
+          "cmd": "EdgeSecurityIntegrationTests after the QA corrections",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "11 passed; all four corrections applied"
         }
       ],
       "liveCheck": [
@@ -378,7 +390,27 @@
           "detail": "Development: no HSTS with X-Forwarded-Proto https and a public Host; register over plain local HTTP 200, no redirect, SameSite=Lax. Staging: HSTS max-age=2592000; refresh with the old Lax cookie gives Secure and SameSite=None. Staging with another trusted address: header ignored, no HSTS. Containers removed"
         }
       ],
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "T3.9",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 29), not the author",
+          "headSha": "5f06020c42980e51faf2b1b2349d0a0256f220fb",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 504 passed, 23 skipped; web checks and both audits clean; the new tests on the old source: 3 failed, 7 passed; six mutations, all caught; probes with several proxies, several values, spoofed, missing, malformed and wss values",
+          "criteria": {
+            "all five": "verified; HSTS in Development by reading only (the author's live check was not re-run)"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) guide: a 500 from an unhandled exception has no HSTS -> say so",
+            "2. (non-blocking) guide: say why the proxy must overwrite X-Forwarded-Proto",
+            "3. (non-blocking) guide: a proxy that sends wss is not treated as HTTPS -> say so",
+            "4. (non-blocking) add a test with two proto values"
+          ],
+          "notVerifiedByQA": "CI, Docker live check, real proxy and TLS, browser cookie behaviour. By design SameSite=None lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
+        }
+      ]
     }
   },
   "blockers": [

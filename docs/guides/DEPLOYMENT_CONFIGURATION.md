@@ -64,12 +64,14 @@ than `/8` (IPv4) or `/7` (IPv6) are refused. Do not set
 
 `X-Forwarded-Proto` is trusted from the same peers. The proxy that terminates TLS must
 overwrite it with the scheme the client used (nginx: `proxy_set_header X-Forwarded-Proto $scheme;`),
-and an inner proxy must pass it on. When the scheme is `https`:
+and an inner proxy must pass it on. Appending instead can let the client choose the scheme. The value must be
+`http` or `https`, also for WebSocket requests: the API does not treat `wss` as HTTPS. When the scheme is `https`:
 
 - The refresh cookie is `Secure` and `SameSite=None`, so a web app on another site can restore its
   session. Over HTTP it is `SameSite=Lax` without `Secure`, and a cross-site web app is logged out on reload.
 - Responses carry `Strict-Transport-Security: max-age=2592000` (30 days, this host only; never in
   Development or for `localhost`). Browsers then refuse plain HTTP for the API host for that time, also after a rollback.
+  Only a 500 from an unhandled exception lacks the header.
 
 Let the proxy redirect HTTP to HTTPS. The API redirects by itself only when it knows an HTTPS port, for
 example from `ASPNETCORE_HTTPS_PORT=443`; that then also redirects health probes sent directly over HTTP.
