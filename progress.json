@@ -409,6 +409,20 @@
             "4. (non-blocking) add a test with two proto values"
           ],
           "notVerifiedByQA": "CI, Docker live check, real proxy and TLS, browser cookie behaviour. By design SameSite=None lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
+        },
+        {
+          "task": "T3.9",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 29), not the author; second pass on the corrections",
+          "headSha": "91c77417bcbf3c948652939dfcedae284d9ab6de",
+          "result": "accept",
+          "reRun": "git diff 5f06020..91c7741: guide, one test case, progress.json; src unchanged. Fresh copy: build 0 errors, EdgeSecurityIntegrationTests 11 passed. check_handover.py exit 0. Full checks passed at 5f06020 in the first pass",
+          "criteria": {
+            "all five": "verified; Development by reading only, the author's live check was not re-run"
+          },
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "CI, dotnet format, Release build, Playwright E2E, Docker live check, a real proxy with TLS, a real WebSocket upgrade, browser cookie behaviour. Unchanged risk: SameSite=None by design lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
         }
       ]
     }
