@@ -388,7 +388,31 @@
           "detail": "Chromium cannot start in the sandbox; CI runs it on the push to the fix/ branch"
         }
       ],
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "T3.8",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent, independent QA (not the author)",
+          "headSha": "1c4fd0cd201a6b7e11192f1caad2a20d2c9f1dca",
+          "result": "accept",
+          "reRun": "At 1c4fd0c against 35ebac9. Debug build: 0 errors, 1 warning (license, expected). Tests: 81 + 413 = 494 passed, 23 skipped, 0 failed. Web lint, tsc -b, 19 tests and vite build: ok. npm audit --omit=dev: 0 vulnerabilities. dotnet list package --vulnerable: none in both projects. check_handover.py: PASS with 1 WARN (no session 28 handover entry yet). The new contract tests on the source of 35ebac9: 3 failed, 1 passed, as recorded. Six mutations in a copy under $TMPDIR, each caught by PublicUserContractTests (email back, empty phoneNumber back, lastSeenAt always shown, email by substring, exact phone match, UserDto for another ID). A sliding in-memory window fails AttemptCounterTests (599.98 ms left, limit 300 ms). SQL Server query text: DisplayName LIKE @p ESCAPE OR Email = @email, TOP 20",
+          "criteria": {
+            "Other-user, search and conversation responses omit email and phone": "verified: HTTP tests and mutations; no group, channel, invite, pin, message or receipt DTO and no hub event found that carries them",
+            "The own profile keeps the required account fields": "verified: GET and PUT users/me, PUT users/me/privacy and GET users/{own id}",
+            "Search finds by exact normalized email or by display name, not by a part of an email or phone": "verified on EF InMemory with tests and mutations; for SQL Server the query text was checked, not executed",
+            "Contract tests prevent a regression": "verified: six mutations caught; the tests read raw JSON, so an empty field also fails",
+            "The web client works without the removed values": "verified by type-check, lint, unit tests, build and reading; rendering in a browser is not verifiable here and needs the CI E2E run",
+            "GET users/{id} hides lastSeenAt of a user who turned it off, as search and conversations do": "verified: one mapping serves all of them; test and mutation"
+          },
+          "scope": "none outside the plan; the session 27 records and the AttemptCounterTests tolerance are declared in branch.note, and the wider tolerance still tells a fixed window from a sliding one",
+          "corrections": [
+            "1. (non-blocking) web/src/pages/ChatPage.tsx:990-994: a one-to-one chat header renders an empty <p> -> render it only for Group and Channel",
+            "2. (non-blocking) src/MessagingApp.Api/Services/UserService.cs:102-104: a display name typed with a leading or trailing space finds nothing, as before this change -> trim the query once for both comparisons",
+            "3. (non-blocking, when the task is closed) docs/RISK_AND_ISSUES.md R-05 and docs/modernization/AUDIT_FINDINGS.md F-09 still describe the exposure as current -> mark both fixed (T3.8)"
+          ],
+          "notVerifiedByQA": "CI on this head (Release build, dotnet format, Playwright E2E); the author must cite the green run. Search was not executed on a real SQL Server. The 23 skipped tests include those that need Redis, MongoDB or SQL Server. npm ci was not re-run"
+        }
+      ]
     }
   },
   "blockers": [
