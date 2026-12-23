@@ -28,7 +28,7 @@ No confirmed Critical issue was found in the reviewed baseline. The High issues 
 | R-02 | High | Privacy/correctness | Read-receipt privacy is bypassed; group unread/read state is globally modeled (fixed: T3.4) |
 | R-03 | High | Reliability | Offline/reconnect path can silently lose or duplicate messages (fixed: T3.5) |
 | R-04 | High | Realtime/scale | Presence supports one connection per user and is process-local (fixed: T3.2, T3.2b) |
-| R-05 | High | Privacy | User search/profile APIs disclose email and phone data broadly |
+| R-05 | High | Privacy | User search/profile APIs disclose email and phone data broadly (fixed: T3.8) |
 | R-06 | High | Abuse prevention | OTP/login rate limiting is spoofable and per-instance (fixed: T3.6) |
 | R-07 | High | Session security | Refresh tokens are stored plaintext with no family/reuse handling or cleanup (fixed: T3.7) |
 | R-08 | High | Deployment | Reverse-proxy HTTPS handling is absent; cookie behavior can fail behind TLS termination |
@@ -171,6 +171,9 @@ Acceptance:
 - Online/push suppression behaves consistently across instances.
 
 ### R-05 — Authenticated PII is overexposed
+
+> Status 2026-12-23: fixed in T3.8 (`docs/modernization/AUDIT_FINDINGS.md` F-09); the public fields are listed in
+> `docs/modernization/FEATURE_MAP_AND_CONTRACTS.md` section 2.
 
 Evidence:
 

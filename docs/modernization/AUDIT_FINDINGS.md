@@ -29,7 +29,7 @@
 | F-06 | High | High | Privacy | Read-receipt privacy bypassed by hub broadcasts; group unread uses one global `Status` | R-02; fixed (T3.4) |
 | F-07 | High | High | Delivery | Disconnect path can lose messages; no idempotency on `TempId`; hub swallows failures | R-03 |
 | F-08 | High | High | Realtime | One connection per user, process-local registry | R-04 |
-| F-09 | High | High | Privacy | Any user can enumerate emails via 2-character substring search; other users' email/phone returned | R-05 (sharpened) |
+| F-09 | High | High | Privacy | Any user can enumerate emails via 2-character substring search; other users' email/phone returned | R-05 (sharpened); fixed (T3.8) |
 | F-10 | High | High | Session | Refresh tokens stored raw; no reuse detection; concurrent refresh of one token succeeds twice | R-07 (extended); fixed (T3.7) |
 | F-11 | High | Medium | Deployment | No forwarded-headers handling; cookie flags derived from `Request.IsHttps` | R-08 |
 | F-12 | Medium | High | Dependency | npm: 10 High / 10 Moderate (4 High in production tree: axios, follow-redirects, react-router) | R-16 (updated) |
@@ -304,6 +304,10 @@ expire. Two-node tests run against Redis in the CI backend job.
 The JWT also carries `Email` and `PhoneNumber` claims (`JwtService` lines 39-40).
 
 **Fix**: as R-05 / S5; search by exact normalized email or display name only.
+
+**Fixed in T3.8 (PR 121, D-45)**: responses about other users use `PublicUserDto` without email and phone; search
+matches a display name or a whole normalized email; `GET /api/users/{id}` respects `showLastSeen`. The JWT keeps the
+caller's own two claims. Residual: a search for a whole email shows whether an account exists.
 
 ### F-10 Refresh-token storage and rotation race (R-07, extended)
 

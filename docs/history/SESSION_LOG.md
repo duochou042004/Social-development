@@ -374,3 +374,9 @@ Verified environment facts (2026-11-30, session 2; details in
   owner). QA reject at `fbf0141` (the web client's repeated `JoinGroup` calls shared the limit of edits), accept
   at `361ee76`; CI green on both heads; 453 / 17 locally. New backlog HUB-ERRORS-IN-WEB. Context 277.6K after
   the merge, so the session handed over. Next: T3.6 part (c) on `fix/t3-6-redis-ip-limits`.
+- Session 26 (2026-12-23): handover record verified (checker PASS, 453 / 17). T3.6 part (c) merged through
+  PR 119 (merge commit `6667e44`): `IpRateLimitMiddleware` shares the IP limits through Redis and
+  AspNetCoreRateLimit is gone (D-42); T3.6 is done. QA reject at `4ad5a61` (a limit that is not a number
+  dropped its rule silently), accept at `1a5cae8` and `5ffd5b6`; CI green; 482 / 18 locally. Context 245.5K
+  after the merge; one more loop could cross 300K, so the session handed over. Next: T3.7 on
+  `fix/t3-7-refresh-tokens`.
