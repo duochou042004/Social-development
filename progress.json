@@ -24,7 +24,7 @@
       "F-10"
     ],
     "phase": "in-progress",
-    "status": "implemented; awaiting independent QA and CI",
+    "status": "QA accept at 6d0a6fa; both text corrections applied, awaiting the re-check and CI",
     "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "After a successful login or register with an old refresh cookie, every token of the old family is refused",
@@ -357,6 +357,25 @@
           "date": "2026-12-23",
           "result": "not-run",
           "detail": "format crashes in the sandbox, no license key, no Chromium, no SQL Server; evidence comes from CI"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "REVOKE-OLD-FAMILY-ON-LOGIN",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author",
+          "headSha": "6d0a6fa41649d56c5230d10cdc9661454343b512",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 511 passed, 23 skipped; web checks (19 tests) and both audits clean; the new tests on the old source: 3 failed; five more mutations, all caught; HTTP probe of a refresh with the old cookie after the sign-in",
+          "criteria": {
+            "all four": "verified; the SQL path by reading only; the new session for requests that follow one another (correction 1)"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) D-51: a refresh in another tab that overlaps the sign-in can clear or overwrite the new cookie -> add the residual or a backlog item",
+            "2. (non-blocking) D-51: after a failed revocation the old session can be extended by refreshing -> say so"
+          ],
+          "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders of correction 1 were derived from code and probe, not reproduced in a browser"
         }
       ]
     }
@@ -766,6 +785,11 @@
     {
       "id": "USER-SEARCH-POLISH",
       "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
+      "status": "open"
+    },
+    {
+      "id": "SIGN-IN-REFRESH-LOCK",
+      "title": "Login and register in web/src/services/api.ts do not take the refresh-session Web Lock. A refresh in another tab that overlaps a sign-in can clear or overwrite the new refresh cookie, so the user must sign in again when the access token expires (D-51 residual). Found by the QA of REVOKE-OLD-FAMILY-ON-LOGIN; fits together with SESSION-USER-MISMATCH",
       "status": "open"
     }
   ],
