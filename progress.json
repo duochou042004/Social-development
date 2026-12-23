@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Social-development messaging platform",
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
@@ -24,15 +24,15 @@
       "F-19",
       "F-03"
     ],
-    "phase": "not-started",
-    "status": "parts (a), (d) and (b) merged (PRs 116, 117, 118); part (c) not started",
+    "phase": "in-progress",
+    "status": "part (c) implemented and verified locally; independent QA and CI next",
     "split": [
       "(a) done: PR 116",
       "(d) done: PR 117",
       "(b) done: PR 118",
       "(c) Redis-backed limits with the built-in rate limiter, replacing AspNetCoreRateLimit (F-19, and the rest of F-03: limits per instance), next"
     ],
-    "plan": "Draft, to be completed before the first change. Remove the AspNetCoreRateLimit package and its registrations in Program.cs. Keep the current rules of appsettings.json IpRateLimiting (per client IP: 100/min in general, send-otp 3/5 min, register 5/h, login 10/15 min; health endpoints exempt; 429) and count them with IAttemptCounter, so nodes share them through Redis. Check whether Microsoft.AspNetCore.RateLimiting adds anything over a small middleware on IAttemptCounter (its limiters are per process). Keep the settings that CI and the runbook use (IpRateLimiting__IpWhitelist__*, EnableInTesting) or change .github/workflows/ci.yml, docs/runbooks/LOCAL_VERIFICATION.md and docs/guides/DEPLOYMENT_CONFIGURATION.md with them. Decide what happens when Redis fails. Tests: ClientIpRateLimitTests first, then per rule, exemption, whitelist and two nodes. Rollback: revert the merge commit",
+    "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change; send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "AspNetCoreRateLimit is gone from code, configuration and project files",
       "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
@@ -40,9 +40,9 @@
       "The client IP still comes only from Deployment:TrustedProxies (ClientIpRateLimitTests)",
       "CI and E2E still run without being limited"
     ],
-    "nextStep": "Read src/MessagingApp.Api/Program.cs (rate limiting) and tests/MessagingApp.Tests/Integration/ClientIpRateLimitTests.cs, then complete the plan in currentTask",
+    "nextStep": "Independent QA of the pushed head, then the pull request into develop",
     "evidence": [],
-    "selfCheck": "not started"
+    "selfCheck": "All criteria covered by tests; sharing over nodes through a real Redis and E2E only in CI"
   },
   "completed": [
     {
@@ -363,6 +363,62 @@
           }
         ]
       }
+    },
+    "session26": {
+      "date": "2026-12-23",
+      "independentQA": [],
+      "t36PartC": {
+        "checks": [
+          {
+            "cmd": "check_handover.py; dotnet test (Debug)",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "handover check at 64e32d7: all PASS; 453 passed, 17 skipped, 0 failed; matches the session 25 record"
+          },
+          {
+            "cmd": "Probe of AspNetCoreRateLimit 5.0.0 through the test host",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "limits 100/1m, 3/5m, 5/1h, 10/15m count per client, method and path; 429 with Retry-After and a text body; only GET /health is exempt"
+          },
+          {
+            "cmd": "dotnet test, IpRateLimitTests before the change",
+            "date": "2026-12-23",
+            "result": "fail",
+            "detail": "expected: 9 failed (two nodes with one counter did not share the limits; unsupported settings were accepted; IPv4-mapped whitelist entries), 18 passed: the kept behavior"
+          },
+          {
+            "cmd": "dotnet build (Debug, sandbox variant)",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "0 errors; only the expected Six Labors license warning"
+          },
+          {
+            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "71 + 403 = 474 passed, 2 + 16 = 18 skipped, 0 failed (one new test needs Redis)"
+          },
+          {
+            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "no vulnerable packages"
+          },
+          {
+            "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "all exit 0; 0 vulnerabilities"
+          },
+          {
+            "cmd": "dotnet build Release; Redis tests; E2E",
+            "date": "2026-12-23",
+            "result": "not-run",
+            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+          }
+        ]
+      }
     }
   },
   "blockers": [
@@ -589,6 +645,12 @@
       "id": "D-38",
       "summary": "CONTEXT-HANDOFF phase 2 also adds two text rules to the skills: context readings at phase boundaries and a budget check before a loop; the phase 4 hook stays undecided",
       "status": "decided by the owner 2026-12-22 (session 21)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-42",
+      "summary": "T3.6 part (c): IP limits as a small middleware on IAttemptCounter, not Microsoft.AspNetCore.RateLimiting; without Redis each node counts alone",
+      "status": "decided by the agent 2026-12-23 (session 26); owner informed at the end of the session",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
@@ -853,9 +915,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 277573,
-    "date": "2026-12-22",
-    "session": "session 25",
-    "note": "get_usage after the PR 118 merge; 124339 at start, 171020 before part (b), 253405 before its QA. Loop cost: part (d) about 47K, part (b) with two QA passes about 107K"
+    "tokensUsed": 120951,
+    "date": "2026-12-23",
+    "session": "session 26",
+    "note": "get_usage at the start, before part (c)"
   }
 }

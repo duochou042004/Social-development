@@ -87,9 +87,11 @@ public class AttemptCounterTests
     private static async Task AssertFixedWindowAsync(IAttemptCounter counter, string key)
     {
         var window = TimeSpan.FromMilliseconds(600);
+        Assert.Equal(TimeSpan.Zero, await counter.RemainingAsync(key));
         Assert.Equal(1, await counter.IncrementAsync(key, window));
         await Task.Delay(400);
         await counter.IncrementAsync(key, window);
+        Assert.InRange(await counter.RemainingAsync(key), TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(200));
         await Task.Delay(400);
 
         // 800 ms after the first increment, 400 ms after the last one.

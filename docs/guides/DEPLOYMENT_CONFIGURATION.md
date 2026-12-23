@@ -59,8 +59,28 @@ itself a trusted proxy. `X-Real-IP` is no longer read.
 (for example three OTP requests in five minutes for everyone); the API logs a
 warning at startup in Production. List only addresses that you control: any host
 in a listed network can choose the client address. Networks larger
-than `/8` (IPv4) or `/7` (IPv6) are refused. Do not set `IpRateLimiting__RealIpHeader` or
-`ASPNETCORE_FORWARDEDHEADERS_ENABLED`: both trust headers from every peer.
+than `/8` (IPv4) or `/7` (IPv6) are refused. Do not set
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED`: it trusts headers from every peer.
+
+### IP rate limits
+
+The rules are in the section `IpRateLimiting` of `appsettings.json`. Each rule counts per client
+address, HTTP method and path in a fixed window, so the general rule (100 requests per minute)
+applies to every endpoint on its own. A refused request gets 429 with `Retry-After`. With
+`ConnectionStrings__RedisConnection` set, all API instances share the counters; if Redis does not
+answer within a second, each instance counts alone until it is back.
+
+| Variable | Value |
+| --- | --- |
+| `IpRateLimiting__GeneralRules__<n>__Endpoint` | `*` or `verb:/path` (the verb can be `*`); no other wildcards |
+| `IpRateLimiting__GeneralRules__<n>__Period` | Number and unit `s`, `m`, `h` or `d`, for example `15m` |
+| `IpRateLimiting__GeneralRules__<n>__Limit` | Requests allowed per period |
+| `IpRateLimiting__EndpointWhitelist__<n>` | Endpoint without limits, written as above |
+| `IpRateLimiting__IpWhitelist__<n>` | Client address or CIDR network without limits |
+
+An unsupported value stops the start. The other keys of the former AspNetCoreRateLimit package
+(`IpRateLimitPolicies`, `RealIpHeader`, `ClientWhitelist`, `HttpStatusCode` and so on) and its
+`X-Rate-Limit-*` response headers no longer exist; such settings are ignored.
 
 `Deployment__PublicBaseUrl` controls generated media URLs. It must be the
 browser-reachable API origin, not a container-only service name. CORS origins

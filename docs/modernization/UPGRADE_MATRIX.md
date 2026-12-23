@@ -41,7 +41,7 @@ extra support time while adding churn and less field exposure. The tests already
 | Serilog.AspNetCore | 8.0.3 | 10.x | Yes | Low | Package major follows .NET |
 | Swashbuckle.AspNetCore | 6.9.0 | 10.x or 11.x | 11.x targets net10/net11 only | Low | Dev-only; or switch to built-in `Microsoft.AspNetCore.OpenApi` + a UI. Decide in the migration task |
 | FluentValidation.AspNetCore | 11.3.1 | removed (T2.3, 2026-12-19) | Works but deprecated | Low | Keep `FluentValidation` core; call validators explicitly or via filter |
-| AspNetCoreRateLimit | 5.0.0 | replace | Resolves, unmaintained | Medium | Built-in `Microsoft.AspNetCore.RateLimiting` plus Redis-backed counters for auth (F-03) |
+| AspNetCoreRateLimit | 5.0.0 | replace | Resolves, unmaintained | Medium | Done in T3.6 part (c): own middleware on Redis counters (F-03, D-42) |
 | SixLabors.ImageSharp | 3.1.12 | 3.2.1 | Yes | Low | Fixes all six advisories; 4.x not needed. Confirm license terms |
 | AWSSDK.S3 | 4.0.101.4 | 4.1.x | Yes (net8.0 build) | Low | |
 | WebPush | 1.0.13 | 1.0.13 | Declares net10.0 | Low | |

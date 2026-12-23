@@ -8,6 +8,8 @@ namespace MessagingApp.Api.Services;
 public interface IAttemptCounter
 {
     Task<long> IncrementAsync(string key, TimeSpan window);
+    // Time until the window ends; zero when there is none.
+    Task<TimeSpan> RemainingAsync(string key);
     Task ResetAsync(string key);
 }
 
@@ -30,6 +32,9 @@ public sealed class RedisAttemptCounter : IAttemptCounter
         => (long)await _redis.GetDatabase().ScriptEvaluateAsync(
             IncrementScript, [KeyFor(key)], [(long)window.TotalMilliseconds]);
 
+    public async Task<TimeSpan> RemainingAsync(string key)
+        => await _redis.GetDatabase().KeyTimeToLiveAsync(KeyFor(key)) ?? TimeSpan.Zero;
+
     public Task ResetAsync(string key) => _redis.GetDatabase().KeyDeleteAsync(KeyFor(key));
 
     internal static RedisKey KeyFor(string key) => $"messaging-attempts:{key}";
@@ -38,6 +43,12 @@ public sealed class RedisAttemptCounter : IAttemptCounter
 // Single instance without Redis, like the in-memory OTP cache.
 public sealed class InMemoryAttemptCounter : IAttemptCounter
 {
+    private sealed class Window
+    {
+        public long Count;
+        public DateTimeOffset End;
+    }
+
     private readonly IMemoryCache _cache;
     private readonly object _sync = new();
 
@@ -47,14 +58,19 @@ public sealed class InMemoryAttemptCounter : IAttemptCounter
     {
         lock (_sync)
         {
-            var count = _cache.GetOrCreate(CacheKey(key), entry =>
+            var current = _cache.GetOrCreate(CacheKey(key), entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = window;
-                return new long[1];
+                return new Window { End = DateTimeOffset.UtcNow + window };
             })!;
-            return Task.FromResult(++count[0]);
+            return Task.FromResult(++current.Count);
         }
     }
+
+    public Task<TimeSpan> RemainingAsync(string key)
+        => Task.FromResult(_cache.TryGetValue(CacheKey(key), out Window? current)
+            ? current!.End - DateTimeOffset.UtcNow
+            : TimeSpan.Zero);
 
     public Task ResetAsync(string key)
     {

@@ -23,7 +23,7 @@
 | --- | --- | --- | --- | --- | --- |
 | F-01 | High | High | Dependency / upload | Vulnerable ImageSharp 3.1.12 reachable from any authenticated image upload; decoder auto-detects TIFF regardless of extension (fixed T1.2 + T1.7) | **New** |
 | F-02 | High | High | Platform | .NET 8 is out of support (2026-11-10); pinned 8.0.29 packages/runtime carry CVE-2026-114147; tests run on .NET 10 while the container runs .NET 8 | **New** |
-| F-03 | High | Medium | Auth | OTP has no per-identifier failed-attempt budget; `verify-otp` is an extra oracle; IP limits trust a spoofable header and are per instance | R-06 (extended) |
+| F-03 | High | Medium | Auth | OTP has no per-identifier failed-attempt budget; `verify-otp` is an extra oracle; IP limits trust a spoofable header and are per instance | R-06 (extended); fixed (T3.6) |
 | F-04 | High | High | Trust boundary | Clients can set system/group/mention/media fields; `IsSystemMessage=true` also suppresses push | R-01 |
 | F-05 | High | High | Authorization / realtime | Removed or banned members keep live SignalR group membership and keep receiving group/channel broadcasts until reconnect | **New** |
 | F-06 | High | High | Privacy | Read-receipt privacy bypassed by hub broadcasts; group unread uses one global `Status` | R-02; fixed (T3.4) |
@@ -39,7 +39,7 @@
 | F-16 | Medium | High | Performance | Channel post cost is O(subscribers) sequential SQL writes inside the hub call | **New** (extends R-13) |
 | F-17 | Medium | Medium | Notifications | Channel subscribers are not push recipients (only `UserGroups` are queried), contrary to the Phase 3 requirement | **New** |
 | F-18 | Medium | High | Toolchain | Node 20 (EOL 2026-04-30) in GitHub CI and web image; nginx 1.27 no longer listed; no SDK/Node pinning | R-22 (updated) |
-| F-19 | Medium | High | Maintainability | Deprecated/unmaintained packages: FluentValidation.AspNetCore (deprecated), AspNetCoreRateLimit (last release 2022), xunit v2 (legacy) | **New** |
+| F-19 | Medium | High | Maintainability | Deprecated/unmaintained packages: FluentValidation.AspNetCore (deprecated), AspNetCoreRateLimit (last release 2022), xunit v2 (legacy) | **New**; fixed (T2.3, T3.6) except xunit v3, deferred (T2.4) |
 | F-20 | Medium | High | Operations | Migrations/index creation at startup; no backup/restore/rollback runbook | R-10 |
 | F-21 | Medium | High | Testing | No direct tests for MessageService, ChatHub, GroupService, ChannelService; EF InMemory; no frontend unit tests | R-17 |
 | F-22 | Medium | High | Local security | Compose publishes SQL/Mongo/Redis/MinIO on all interfaces with known defaults (fixed T1.5) | R-09 (re-rated, see note) |
@@ -152,10 +152,10 @@ owner's, who obtained the key.
 - Per-normalized-email failed-attempt budget (for example 5) that invalidates the code; resend
   cooldown; shared (Redis) counters; trusted-proxy-only client IP; remove or gate `verify-otp`.
 
-**Status (2026-12-22)**: mostly fixed in T3.6 part (a). The hypothesis was confirmed first: with a new
+**Status (2026-12-23)**: fixed in T3.6 parts (a), (c) and (d). The hypothesis was confirmed first: with a new
 `X-Real-IP` per request, a test client was never limited. Each code now accepts five attempts per
 normalized email, counted atomically (in Redis when configured) before the comparison. A new code needs a 60-second wait, also after a failed delivery. Forwarded addresses count only
-from `Deployment:TrustedProxies`. Left: the IP limits are still per instance (part c).
+from `Deployment:TrustedProxies`. The IP limits count in Redis for all instances (part c, D-42).
 `verify-otp` is removed (part d, D-40), and a sender that throws also leaves no usable code. Residual: an attacker with many addresses can
 still try 5 codes per minute for one email, about 7,200 of 1,000,000 per day.
 Anyone can also use up a known email's code with 5 wrong guesses; its owner must then wait up to 60
@@ -416,6 +416,10 @@ nginx.org lists 1.30.x stable and 1.31.x mainline and no longer lists 1.27. No `
 **Fix**: replace auto-validation with explicit validator invocation (or endpoint filter);
 replace AspNetCoreRateLimit with `Microsoft.AspNetCore.RateLimiting` plus a Redis-backed store
 for security-sensitive limits; plan xunit v3 after the .NET 10 migration.
+
+**Status (2026-12-23)**: `FluentValidation.AspNetCore` was replaced in T2.3 and `AspNetCoreRateLimit` in
+T3.6 part (c), by `IpRateLimitMiddleware` on the Redis counters (D-42). Left: xunit v3, its own task
+(`docs/modernization/UPGRADE_MATRIX.md`).
 
 ### F-20 to F-23 Carried forward
 
