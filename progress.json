@@ -5,36 +5,36 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.9, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; next REVOKE-OLD-FAMILY-ON-LOGIN, then the order of D-48 with T3.10",
+    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION and REVOKE-OLD-FAMILY-ON-LOGIN merged; next SESSION-USER-MISMATCH, then the order of D-48 with T3.10",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/revoke-old-family-on-login",
+    "working": "fix/session-user-mismatch",
     "base": "develop",
-    "baseCommit": "46d5edf",
+    "baseCommit": "805b62e",
     "committed": true,
-    "note": "Session 29 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Starts with the PR 123 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
-    "title": "Login and register revoke the session of the refresh cookie they replace",
+    "id": "SESSION-USER-MISMATCH",
+    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
     "findings": [
       "F-10"
     ],
-    "phase": "in-progress",
-    "status": "QA accept at 6d0a6fa; both text corrections applied, awaiting the re-check and CI",
-    "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. On a user mismatch in ApiService.refreshToken: clear the token, go to /login at once and refuse later refreshes of this page. Together with SIGN-IN-REFRESH-LOCK: login and register take the refresh-session Web Lock. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "After a successful login or register with an old refresh cookie, every token of the old family is refused",
-      "A failed login or register leaves the old session valid",
-      "Login without a cookie or with an unknown cookie works as before",
-      "The new session is not affected, and sessions on other devices stay valid"
+      "A refresh that returns another user clears the token and goes to /login, also when only the hub noticed it",
+      "After that this page sends no further refresh request and never accepts the other user",
+      "A refresh of the same user and the first refresh of a page work as before",
+      "Login and register do not overlap a refresh in another tab where Web Locks exist, and work without them"
     ],
-    "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
-    "evidence": "evidence.session30",
-    "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
+    "nextStep": "Read web/src/services/api.ts lines 78-215 and web/src/services/signalr.ts, then complete the plan in currentTask",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -55,6 +55,16 @@
         "src/MessagingApp.Api/Configuration/StartupConfiguration.cs",
         "src/MessagingApp.Api/Program.cs",
         "tests/MessagingApp.Tests/Integration/EdgeSecurityIntegrationTests.cs"
+      ]
+    },
+    {
+      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "date": "2026-12-23",
+      "summary": "PR 123 (805b62e): a successful login or register revokes the session of the refresh cookie it replaces (F-10, D-51)",
+      "artifacts": [
+        "src/MessagingApp.Api/Controllers/AuthController.cs",
+        "tests/MessagingApp.Tests/Integration/AuthFlowIntegrationTests.cs",
+        "tests/MessagingApp.Tests/AuthControllerTests.cs"
       ]
     }
   ],
@@ -357,6 +367,12 @@
           "date": "2026-12-23",
           "result": "not-run",
           "detail": "format crashes in the sandbox, no license key, no Chromium, no SQL Server; evidence comes from CI"
+        },
+        {
+          "cmd": "CI push run 51366409461 on 6d0a6fa",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "gh run watch exit 0"
         }
       ],
       "independentQA": [
@@ -391,7 +407,31 @@
           "corrections": [],
           "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders behind SIGN-IN-REFRESH-LOCK were not reproduced in a browser"
         }
-      ]
+      ],
+      "merge": [
+        {
+          "cmd": "CI on the PR head 181f944 (runs 51367061963 and 51367084472)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+        },
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 123 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit 805b62e; branch deleted on origin and locally; context.tokensUsed 166511 after the merge"
+        },
+        {
+          "cmd": "dotnet test (Debug, two filtered runs in parallel) on 805b62e",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "97 + 414 = 511 passed, 23 skipped, 0 failed"
+        }
+      ],
+      "revokeOldFamily": {
+        "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
+        "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
+      }
     }
   },
   "blockers": [
@@ -719,12 +759,12 @@
     }
   ],
   "nextTask": {
-    "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
-    "title": "Login and register revoke the session of the refresh cookie they replace (D-44 residual)",
-    "spec": "progress.json backlog REVOKE-OLD-FAMILY-ON-LOGIN; docs/modernization/RISK_DECISION_LOG.md D-44 and D-48",
-    "precondition": "T3.9 merged (PR 122)"
+    "id": "SESSION-USER-MISMATCH",
+    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
+    "spec": "progress.json backlog SESSION-USER-MISMATCH and SIGN-IN-REFRESH-LOCK; docs/modernization/RISK_DECISION_LOG.md D-48 and D-51",
+    "precondition": "PR 123 merged"
   },
-  "handoff": "Session 29 merged T3.9 (PR 122, 46d5edf): the API uses the scheme of a trusted proxy for the refresh cookie and sends HSTS outside Development (D-50). REVOKE-OLD-FAMILY-ON-LOGIN is next on fix/revoke-old-family-on-login; its plan is a draft.",
+  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e): a successful login or register revokes the session of the cookie it replaces (D-51). SESSION-USER-MISMATCH is next on fix/session-user-mismatch.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -794,7 +834,7 @@
     {
       "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
       "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
-      "status": "open"
+      "status": "done: PR 123 (805b62e)"
     },
     {
       "id": "USER-SEARCH-POLISH",
@@ -965,9 +1005,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 112500,
+    "tokensUsed": 166511,
     "date": "2026-12-23",
     "session": "session 30",
-    "note": "get_usage at session start, after the baseline tests"
+    "note": "get_usage after the PR 123 merge; 112500 at session start. Loop cost: about 54K"
   }
 }
