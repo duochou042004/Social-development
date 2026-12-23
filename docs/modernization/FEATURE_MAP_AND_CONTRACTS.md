@@ -184,7 +184,7 @@ Cross-store consistency boundaries are tabulated in `docs/ARCHITECTURE.md`.
 | README verification commands | Omit tests and type-check that CI runs | README updated to point at the verification runbook |
 | `.github/copilot-instructions.md`: Clean Architecture + CQRS, feature-based frontend, Testcontainers | Layered single project, file-type frontend folders, EF InMemory tests | Not an error in code; `docs/ARCHITECTURE.md` already records the deviation. [ADR-0001](../adr/0001-incremental-modernization-not-rewrite.md) records the decision to keep the pragmatic structure |
 | `.github/copilot-instructions.md`: "do not create .md files unless asked" | This assessment was explicitly requested | Respected: docs created only under explicit request |
-| Requirement doc 3 line 314: channel posts push | Subscribers not targeted (F-17) | Fix after approval |
+| Requirement doc 3 line 314: channel posts push | Subscribers not targeted (F-17) | Approved by the owner (D-53); fix in T3.10 |
 | `docs/ARCHITECTURE.md` "Realtime message send" diagram | Forward paths differ (F-14); removed members stayed in SignalR groups (F-05), fixed by T3.3 | Added to ARCHITECTURE revalidation note |
 | `web/README.md` | Generic Vite template | Replaced with application-specific content in this change |
 | `scripts/mongo-init.js` | Older index set than runtime | Keep; reconcile in a later task |

@@ -19,7 +19,7 @@
   },
   "currentTask": {
     "id": "T3.10",
-    "title": "Single forward command, atomic reactions and visible hub errors in the web client (channel subscriber push only after the owner confirms it)",
+    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
     "findings": [
       "F-14",
       "F-15",
@@ -27,13 +27,13 @@
     ],
     "phase": "not-started",
     "status": "not started",
-    "plan": "Draft, to be completed before the first change. Read the three findings first, then split if the budget check asks for it: (a) one forward command behind the REST endpoint and both hub methods, and the web client shows a refused hub command (HUB-ERRORS-IN-WEB); (b) reactions changed atomically in MongoDB instead of rewriting the array; (c) push to channel subscribers, only after the owner confirms the product rule. No endpoint or hub method is removed. Rollback: revert the merge commit",
+    "plan": "Draft, to be completed before the first change. Read the three findings first, then split if the budget check asks for it: (a) one forward command behind the REST endpoint and both hub methods, and the web client shows a refused hub command (HUB-ERRORS-IN-WEB); (b) reactions changed atomically in MongoDB instead of rewriting the array; (c) push to channel subscribers, confirmed by the owner (D-53). No endpoint or hub method is removed. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "All forward paths have the same permission checks, realtime delivery and unread update",
       "Concurrent reactions of several users on one message are all kept",
       "A refused edit, forward or reaction is visible in the web client and is not reported as successful",
       "Existing REST endpoints, hub methods and events keep working (additive changes only)",
-      "Channel subscriber push is done after the owner's confirmation, or recorded as open"
+      "A new channel post sends a push notification to the channel's subscribers, and not to banned users or people who left (D-53)"
     ],
     "nextStep": "Read docs/modernization/AUDIT_FINDINGS.md lines 367-410 and the forward and reaction code in src/MessagingApp.Api/Hubs/ChatHub.cs and src/MessagingApp.Api/Services/MessageService.cs, then complete the plan in currentTask",
     "evidence": [],
@@ -701,6 +701,12 @@
       "summary": "A refresh that returns another user ends the page at once (/login, no further refresh); login and register take the refresh lock with a 30 s timeout",
       "status": "decided by the agent 2026-12-23 (session 30)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-53",
+      "summary": "New channel posts send push notifications to the channel's subscribers (F-17), as part of T3.10",
+      "status": "decided by the owner 2026-12-23 (session 30)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -754,11 +760,11 @@
   ],
   "nextTask": {
     "id": "T3.10",
-    "title": "Single forward command, atomic reactions and visible hub errors in the web client (channel subscriber push only after the owner confirms it)",
-    "spec": "docs/modernization/ROADMAP.md T3.10; docs/modernization/AUDIT_FINDINGS.md F-14, F-15, F-17; progress.json backlog HUB-ERRORS-IN-WEB; D-48",
+    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
+    "spec": "docs/modernization/ROADMAP.md T3.10; docs/modernization/AUDIT_FINDINGS.md F-14, F-15, F-17; progress.json backlog HUB-ERRORS-IN-WEB; D-48 and D-53",
     "precondition": "PR 124 merged"
   },
-  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e; D-51) and SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK (PR 124, 2c5ed4e; D-52). T3.10 with HUB-ERRORS-IN-WEB is next on fix/t3-10-forward-reactions; its plan is a draft, and channel subscriber push waits for the owner.",
+  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e; D-51) and SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK (PR 124, 2c5ed4e; D-52). T3.10 with HUB-ERRORS-IN-WEB is next on fix/t3-10-forward-reactions; its plan is a draft, and the owner confirmed channel subscriber push (D-53).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",

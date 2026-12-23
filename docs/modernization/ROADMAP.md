@@ -78,7 +78,7 @@ Specifications: `docs/DEVELOPMENT_PLAN.md` S1-S8 plus the new findings.
 | T3.7 | Refresh-token hashing, conditional rotation, families, cleanup | F-10 | S7 | G2 |
 | T3.8 | Public/private user DTOs; exact-match search | F-09 | S5 | G2 |
 | T3.9 | Forwarded headers, HSTS, cookie policy behind TLS | F-11 | S8 | G2 |
-| T3.10 | Single forward command; atomic reactions; channel subscriber push (after product confirmation) | F-14, F-15, F-17 | new | T3.1 |
+| T3.10 | Single forward command; atomic reactions; channel subscriber push (confirmed, D-53) | F-14, F-15, F-17 | new | T3.1 |
 
 **Gate G3** (= DEVELOPMENT_PLAN Gate A): all T3 tasks merged with negative tests; no known
 unaccepted High finding; E2E green.

@@ -7,13 +7,12 @@ START
 4. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 
 GOAL
-1. T3.10 together with HUB-ERRORS-IN-WEB: one forward command behind all forward paths (F-14), atomic reactions (F-15), and a refused hub command is visible in the web client. The plan in progress.json currentTask is a draft: complete it before the first change, and split it if the budget check asks for it.
+1. T3.10 together with HUB-ERRORS-IN-WEB: one forward command behind all forward paths (F-14), atomic reactions (F-15), push for new channel posts to subscribers (F-17, confirmed by the owner in D-53), and a refused hub command is visible in the web client. The plan in progress.json currentTask is a draft: complete it before the first change, and split it if the budget check asks for it.
 2. When it is merged, close the backlog item, update the findings in the docs, and take the next item of D-48 as nextTask.
 3. Each task: failing test first, change, verify skill, independent QA, PR into develop, merge-pr. This changes realtime delivery and data: keep the full checks.
 4. Start another task only if the budget check allows it; otherwise hand over.
 
 OPEN OWNER DECISIONS
-- F-17: should channel posts send push notifications to subscribers? Do not build it before the owner confirms.
 - K-17: S3 is chosen (D-46); the owner picks the service and sets up the bucket before the first .NET 10 deployment.
 - Set Deployment__TrustedProxies before deploying behind a TLS proxy (docs/guides/DEPLOYMENT_CONFIGURATION.md).
 - The backlog order is decided: D-48 in docs/modernization/RISK_DECISION_LOG.md. Roadmap tasks and this order replace asking again.
