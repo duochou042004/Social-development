@@ -82,9 +82,14 @@ function isAuthEndpoint(url?: string): boolean {
   return !!url && url.startsWith('/auth/');
 }
 
+// The other tabs wait for the session lock, so a request that holds it must end.
+const SESSION_TIMEOUT_MS = 30_000;
+
 class ApiService {
   private api: AxiosInstance;
   private refreshPromise: Promise<AuthResponse> | null = null;
+  // Never reset: the page is being left for the sign-in page.
+  private sessionEnded = false;
 
   constructor() {
     this.api = axios.create({
@@ -153,34 +158,40 @@ class ApiService {
   }
 
   async register(data: RegisterRequest): Promise<AuthResponse> {
-    const response = await this.api.post('/auth/register', data);
-    return response.data;
+    return this.withSessionLock(async () => (await this.api.post('/auth/register', data, { timeout: SESSION_TIMEOUT_MS })).data);
   }
 
   async login(data: LoginRequest): Promise<AuthResponse> {
-    const response = await this.api.post('/auth/login', data);
-    return response.data;
+    return this.withSessionLock(async () => (await this.api.post('/auth/login', data, { timeout: SESSION_TIMEOUT_MS })).data);
   }
 
   async refreshToken(): Promise<AuthResponse> {
     // Refresh token is sent as an HttpOnly cookie; no body needed.
-    // The timeout matters for the other tabs: they wait for the lock that refreshSession holds.
-    const response = await this.api.post<AuthResponse>('/auth/refresh-token', undefined, { timeout: 30_000 });
+    const response = await this.api.post<AuthResponse>('/auth/refresh-token', undefined, { timeout: SESSION_TIMEOUT_MS });
     // Tabs share the cookie: another tab can have signed in somebody else, and this page must not
-    // go on as that user.
+    // go on as that user. Leave here, because the hub refreshes without the interceptor above.
     const userId = tokenUserId(authTokenStore.get() ?? '');
-    if (userId && userId !== response.data.user.id) throw new Error('The session belongs to another user');
+    if (userId && userId !== response.data.user.id) {
+      this.sessionEnded = true;
+      authTokenStore.clear();
+      window.location.href = '/login';
+      throw new Error('The session belongs to another user');
+    }
     return response.data;
   }
 
+  // Tabs share the cookie, so the requests that replace it run one after another. Without Web Locks
+  // (plain HTTP on another host than localhost) the server refuses the second of two simultaneous refreshes.
+  private async withSessionLock(request: () => Promise<AuthResponse>): Promise<AuthResponse> {
+    return navigator.locks ? await navigator.locks.request('refresh-session', request) : await request();
+  }
+
   async refreshSession(): Promise<AuthResponse> {
+    // Each refresh would rotate the cookie of the other user.
+    if (this.sessionEnded) throw new Error('The session belongs to another user');
+
     if (!this.refreshPromise) {
-      // Tabs share the cookie, so they refresh one after another. Without Web Locks (plain HTTP on
-      // another host than localhost) the server refuses the second of two simultaneous refreshes.
-      const refresh = async () => navigator.locks
-        ? await navigator.locks.request('refresh-session', () => this.refreshToken())
-        : await this.refreshToken();
-      this.refreshPromise = refresh().finally(() => {
+      this.refreshPromise = this.withSessionLock(() => this.refreshToken()).finally(() => {
         this.refreshPromise = null;
       });
     }

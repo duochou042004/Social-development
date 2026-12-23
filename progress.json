@@ -23,18 +23,18 @@
     "findings": [
       "F-10"
     ],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. On a user mismatch in ApiService.refreshToken: clear the token, go to /login at once and refuse later refreshes of this page. Together with SIGN-IN-REFRESH-LOCK: login and register take the refresh-session Web Lock. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implemented; awaiting independent QA and CI",
+    "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then fail without a request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A refresh that returns another user clears the token and goes to /login, also when only the hub noticed it",
       "After that this page sends no further refresh request and never accepts the other user",
       "A refresh of the same user and the first refresh of a page work as before",
       "Login and register do not overlap a refresh in another tab where Web Locks exist, and work without them"
     ],
-    "nextStep": "Read web/src/services/api.ts lines 78-215 and web/src/services/signalr.ts, then complete the plan in currentTask",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
+    "evidence": "evidence.session30",
+    "selfCheck": "All four criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
   },
   "completed": [
     {
@@ -373,6 +373,36 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "gh run watch exit 0"
+        },
+        {
+          "cmd": "npm test before the change",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "SESSION-USER-MISMATCH: expected: 2 failed (token kept and no navigation; login and register outside the lock), 21 passed"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, npm run build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: all exit 0; 23 tests passed"
+        },
+        {
+          "cmd": "dotnet build and test (Debug, two filtered runs in parallel)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: 0 errors; 511 passed, 23 skipped, 0 failed; no backend change"
+        },
+        {
+          "cmd": "npm audit --omit=dev; dotnet list package --vulnerable per project",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: 0 vulnerabilities; no vulnerable packages in both projects"
+        },
+        {
+          "cmd": "dotnet format; Release build; Playwright E2E",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "SESSION-USER-MISMATCH: format crashes in the sandbox, no license key, no Chromium; evidence comes from CI"
         }
       ],
       "independentQA": [
@@ -705,6 +735,12 @@
     {
       "id": "D-51",
       "summary": "A successful login or register revokes the session of the refresh cookie it replaces; a failed revocation is logged and does not fail the sign-in",
+      "status": "decided by the agent 2026-12-23 (session 30)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-52",
+      "summary": "A refresh that returns another user ends the page at once (/login, no further refresh); login and register take the refresh lock with a 30 s timeout",
       "status": "decided by the agent 2026-12-23 (session 30)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
