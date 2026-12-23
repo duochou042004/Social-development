@@ -33,7 +33,7 @@
       "Concurrent reactions of several users on one message are all kept",
       "A refused edit, forward or reaction is visible in the web client and is not reported as successful",
       "Existing REST endpoints, hub methods and events keep working (additive changes only)",
-      "A new channel post sends a push notification to the channel's subscribers, and not to banned users or people who left (D-53)"
+      "A new channel post sends a push notification to the channel's subscribers, respects their per-channel notification setting (REQ-NOTIF-001), and does not reach banned users or people who left (D-53)"
     ],
     "nextStep": "Read docs/modernization/AUDIT_FINDINGS.md lines 367-410 and the forward and reaction code in src/MessagingApp.Api/Hubs/ChatHub.cs and src/MessagingApp.Api/Services/MessageService.cs, then complete the plan in currentTask",
     "evidence": [],
