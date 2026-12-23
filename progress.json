@@ -871,7 +871,7 @@
     },
     {
       "id": "CHANNEL-SUBSCRIBER-MUTE",
-      "note": "T3.10: UserChannels.NotificationSetting has no endpoint and no screen (PUT /api/groups/{id}/notifications needs a member row), so a subscriber who is not a member can stop pushes only by unsubscribing or turning browser notifications off (REQ-NOTIF-001)",
+      "note": "T3.10: UserChannels.NotificationSetting has no endpoint and no screen (PUT /api/groups/{id}/notification-level needs a member row), so a subscriber who is not a member can stop pushes only by unsubscribing or turning browser notifications off (REQ-NOTIF-001)",
       "status": "open"
     },
     {
