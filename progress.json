@@ -5,53 +5,35 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN and SESSION-USER-MISMATCH merged; next T3.10 with HUB-ERRORS-IN-WEB, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN, SESSION-USER-MISMATCH and HUB-ERRORS-IN-WEB merged; next SCHEDULED-POST-AFTER-BAN, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-10-forward-reactions",
+    "working": "fix/scheduled-post-after-ban",
     "base": "develop",
-    "baseCommit": "2c5ed4e",
+    "baseCommit": "efb9571",
     "committed": true,
-    "note": "Session 30 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "SCHEDULED-POST-AFTER-BAN implemented (session 32), with the session 31 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.10",
-    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
-    "findings": [
-      "F-14",
-      "F-15",
-      "F-17"
-    ],
+    "id": "SCHEDULED-POST-AFTER-BAN",
+    "title": "Do not publish a scheduled channel post after its author is banned",
+    "findings": [],
     "phase": "in-progress",
-    "status": "implemented; first QA finding corrected; waiting for the second QA pass and CI",
-    "plan": "One pull request, no split. (a) New scoped MessageDeliveryService: the fan-out of ChatHub.SendMessage moves there and ForwardAsync becomes the one forward command behind REST and both hub methods; a target that refuses does not stop the others; REST gets the limits of the hub (50 targets, 5000 characters). EditMessage, DeleteMessage, AddReaction, RemoveReaction and ForwardMessage additively return the refusal text (null on success), ForwardMessages a ForwardResult with the refused targets; MessageError stays. The web client reads the results and shows them. (b) Reactions with $push guarded by $not $elemMatch, and $pull. (c) Push recipients of a channel are its members and subscribers who still have the conversation row, are not banned and are not silenced by any of their settings; a scheduled post pushes when it is published. Tests first: skipped F-14 and F-15 tests, new hub, REST, guard, push, MongoDB and web tests. Rollback: revert the merge commit; no data migration",
+    "status": "implemented and verified locally; waiting for independent QA (session 32)",
+    "plan": "1. Tests first in tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs: a post of an administrator banned after scheduling is not published, pushed or due again; the real scheduler broadcasts and counts only the other due post. 2. PublishScheduledMessageAsync (src/MessagingApp.Api/Services/MessageService.cs), before its update: if the author has a banned member row in the conversation's group, clear ScheduledAt, set Status to canceled, log it and return false. IsScheduled stays true, so every read keeps hiding the post; without ScheduledAt it is never due, also not for the previous version after a rollback. The scheduler already skips the counters and the broadcast on false. 3. Docs: D-55, ARCHITECTURE.md. No contract, schema or web change. The ban is judged when the post is due: a ban lifted before that, or an author who lost the role or left, publishes as today (the latter is a separate question for the owner). Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "All forward paths have the same permission checks, realtime delivery and unread update",
-      "Concurrent reactions of several users on one message are all kept",
-      "A refused edit, forward or reaction is visible in the web client and is not reported as successful",
-      "Existing REST endpoints, hub methods and events keep working (additive changes only)",
-      "A new channel post sends a push notification to the channel's subscribers, respects their per-channel notification setting (REQ-NOTIF-001), and does not reach banned users or people who left (D-53)"
+      "A post scheduled by a channel administrator who is banned before the due time is not published, broadcast or pushed (D-49)",
+      "Scheduled posts of administrators who are not banned are published, broadcast and pushed as before",
+      "The refused post does not come back on every poll and does not hold up other due posts"
     ],
-    "nextStep": "Merge the pull request of fix/t3-10-forward-reactions through the merge-pr skill (.claude/skills/merge-pr/SKILL.md)",
-    "evidence": [
-      "evidence.session31"
-    ],
-    "selfCheck": "All acceptance criteria covered by tests; provider-real reaction test runs in CI only"
+    "nextStep": "Independent QA of the pushed head, then the pull request into develop and merge-pr",
+    "evidence": [],
+    "selfCheck": "done: all three criteria have a test"
   },
   "completed": [
-    {
-      "id": "T3.9",
-      "date": "2026-12-23",
-      "summary": "PR 122 (46d5edf): X-Forwarded-Proto from trusted proxies only, so the refresh cookie is Secure and SameSite=None behind TLS; HSTS outside Development (F-11, D-50)",
-      "artifacts": [
-        "src/MessagingApp.Api/Configuration/StartupConfiguration.cs",
-        "src/MessagingApp.Api/Program.cs",
-        "tests/MessagingApp.Tests/Integration/EdgeSecurityIntegrationTests.cs"
-      ]
-    },
     {
       "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
       "date": "2026-12-23",
@@ -70,135 +52,21 @@
         "web/src/services/api.ts",
         "web/tests/session.test.ts"
       ]
+    },
+    {
+      "id": "T3.10",
+      "date": "2026-12-23",
+      "summary": "PR 125 (efb9571), with HUB-ERRORS-IN-WEB: one forward command and fan-out, atomic reactions, push to channel subscribers, refused hub commands visible in the web client (F-14, F-15, F-17, D-53, D-54)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageDeliveryService.cs",
+        "tests/MessagingApp.Tests/MessageForwardTests.cs",
+        "tests/MessagingApp.Tests/ChannelPushTests.cs",
+        "tests/MessagingApp.Tests/ReactionMongoTests.cs",
+        "web/tests/hubCommands.test.ts"
+      ]
     }
   ],
   "evidence": {
-    "session29": {
-      "date": "2026-12-23",
-      "checks": [
-        {
-          "cmd": "handover check at session start",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "check_handover.py exit 0; da7685d (PR 121) is in origin/develop; Debug tests at b83a0c3: 494 passed, 23 skipped, as recorded"
-        },
-        {
-          "cmd": "EdgeSecurityIntegrationTests before the change",
-          "date": "2026-12-23",
-          "result": "fail",
-          "detail": "expected: 3 failed, 7 passed; the failures are the cookie, HSTS and redirect cases with X-Forwarded-Proto https from the trusted proxy"
-        },
-        {
-          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors, 1 warning (Six Labors license, expected)"
-        },
-        {
-          "cmd": "dotnet test (Debug, two filtered runs in parallel)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "91 + 413 = 504 passed, 23 skipped, 0 failed"
-        },
-        {
-          "cmd": "web: npm ci, lint, tsc -b, npm test, npm run build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "all exit 0; 19 tests passed"
-        },
-        {
-          "cmd": "npm audit --omit=dev; dotnet list package --vulnerable per project",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 vulnerabilities; no vulnerable packages in both projects"
-        },
-        {
-          "cmd": "dotnet format; Release build; Playwright E2E",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "format crashes in the sandbox, no license key, no Chromium; evidence comes from CI"
-        },
-        {
-          "cmd": "CI push run 51363165788 on 5f06020",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "gh run watch exit 0"
-        },
-        {
-          "cmd": "EdgeSecurityIntegrationTests after the QA corrections",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "11 passed; all four corrections applied"
-        }
-      ],
-      "liveCheck": [
-        {
-          "cmd": "API (Debug build) in the .NET 10 SDK container with real SQL Server, MongoDB and Redis, TrustedProxies 127.0.0.1, called with curl",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "Development: no HSTS with X-Forwarded-Proto https and a public Host; register over plain local HTTP 200, no redirect, SameSite=Lax. Staging: HSTS max-age=2592000; refresh with the old Lax cookie gives Secure and SameSite=None. Staging with another trusted address: header ignored, no HSTS. Containers removed"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "T3.9",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 29), not the author",
-          "headSha": "5f06020c42980e51faf2b1b2349d0a0256f220fb",
-          "result": "accept",
-          "reRun": "Debug build 0 errors; 504 passed, 23 skipped; web checks and both audits clean; the new tests on the old source: 3 failed, 7 passed; six mutations, all caught; probes with several proxies, several values, spoofed, missing, malformed and wss values",
-          "criteria": {
-            "all five": "verified; HSTS in Development by reading only (the author's live check was not re-run)"
-          },
-          "scope": "none outside the plan",
-          "corrections": [
-            "1. (non-blocking) guide: a 500 from an unhandled exception has no HSTS -> say so",
-            "2. (non-blocking) guide: say why the proxy must overwrite X-Forwarded-Proto",
-            "3. (non-blocking) guide: a proxy that sends wss is not treated as HTTPS -> say so",
-            "4. (non-blocking) add a test with two proto values"
-          ],
-          "notVerifiedByQA": "CI, Docker live check, real proxy and TLS, browser cookie behaviour. By design SameSite=None lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
-        },
-        {
-          "task": "T3.9",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 29), not the author; second pass on the corrections",
-          "headSha": "91c77417bcbf3c948652939dfcedae284d9ab6de",
-          "result": "accept",
-          "reRun": "git diff 5f06020..91c7741: guide, one test case, progress.json; src unchanged. Fresh copy: build 0 errors, EdgeSecurityIntegrationTests 11 passed. check_handover.py exit 0. Full checks passed at 5f06020 in the first pass",
-          "criteria": {
-            "all five": "verified; Development by reading only, the author's live check was not re-run"
-          },
-          "scope": "none outside the plan",
-          "corrections": [],
-          "notVerifiedByQA": "CI, dotnet format, Release build, Playwright E2E, Docker live check, a real proxy with TLS, a real WebSocket upgrade, browser cookie behaviour. Unchanged risk: SameSite=None by design lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
-        }
-      ],
-      "t39": {
-        "plan": "One part (110K used at start, about 105K per loop). Files: StartupConfiguration.cs (CreateForwardedHeadersOptions also reads X-Forwarded-Proto, same trusted proxies), Program.cs (UseHsts after the exception handler, outside Development; the empty-TrustedProxies warning also names HTTPS), docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/RISK_AND_ISSUES.md R-08. AuthController stays: its flags follow Request.IsHttps, which becomes right. HSTS keeps the framework defaults (30 days, no includeSubDomains, no preload, not for localhost). UseHttpsRedirection stays: it redirects only when an HTTPS port is known. Tests first: Integration/EdgeSecurityIntegrationTests.cs with a trusted and an untrusted peer: cookie flags at register, login, refresh and logout, HSTS, redirect. Development cannot boot in the test host (Mongo and SQL), so HSTS there is checked live in Docker. Rollback: revert the merge commit",
-        "selfCheck": "Trusted, untrusted and missing X-Forwarded-Proto covered over HTTP. Register and login share IssueRefreshCookie, so the test uses register, refresh and logout. The test host cannot start in Development; that part was checked live. Without TrustedProxies the behaviour stays as before (warning in Production)"
-      },
-      "merge": [
-        {
-          "cmd": "CI on the PR head 97bc9f7 (runs 51364310541 and 51364328197)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
-        },
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 122 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit 46d5edf; branch deleted on origin and locally; context.tokensUsed 182609 after the merge"
-        },
-        {
-          "cmd": "dotnet test (Debug, two filtered runs in parallel) on 46d5edf",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "92 + 413 = 505 passed, 23 skipped, 0 failed"
-        }
-      ]
-    },
     "session30": {
       "date": "2026-12-23",
       "checks": [
@@ -495,7 +363,83 @@
           "notVerifiedByQA": "CI: Release build, real MongoDB, SQL, Redis, E2E"
         }
       ],
-      "merge": []
+      "merge": [
+        {
+          "cmd": "merge-pr PR 125",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit efb9571b78b202a18382d76f1ac8a36c6a5269bd, head 6c1ec24; CI runs 51376308698 and 51376328700 green (backend 552 passed, none failed, Release, with ReactionMongoTests; frontend; E2E); branch deleted on origin and locally; context.tokensUsed 315794"
+        }
+      ]
+    },
+    "session32": {
+      "date": "2026-12-23",
+      "checks": [
+        {
+          "cmd": "handover record: check_handover.py, git status, efb9571 in develop, dotnet test Debug",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "checker exit 0; 525 passed, 22 skipped, as recorded"
+        },
+        {
+          "cmd": "ScheduledPostAfterBanTests before the change",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "2 of 3 fail as expected; the third guards against refusing too much"
+        },
+        {
+          "cmd": "dotnet build and test, Debug",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (Six Labors license, expected); 528 passed, 22 skipped"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "no license key (D-22); taken from the CI backend job"
+        },
+        {
+          "cmd": "MongoFact, SqlFact and Redis tests",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "not reachable in the sandbox; CI backend job"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "29 tests passed; npm ci reports the known development-only moderate advisory (NPM-SEMVER-2026-12)"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "SCHEDULED-POST-AFTER-BAN",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 32), not the author",
+          "headSha": "b2f4cf631d38ea707e3ca511640db923bae4c839",
+          "result": "accept",
+          "reRun": "Debug build; 528 passed, 22 skipped; NuGet and npm audits clean; web lint, tsc and 29 tests; the new tests on the old source: 2 of 3 fail; five mutants, each caught",
+          "criteria": "all three verified; every reader keeps the canceled post hidden; D-55 and ARCHITECTURE.md match the code",
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) currentTask.evidence is empty -> point it at evidence.session32; applied with the merge record"
+          ],
+          "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; no test cancels a post on a real MongoDB server"
+        }
+      ]
     }
   },
   "blockers": [
@@ -783,6 +727,12 @@
       "summary": "New channel posts send push notifications to the channel's subscribers (F-17), as part of T3.10",
       "status": "decided by the owner 2026-12-23 (session 30)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-55",
+      "summary": "A scheduled post is refused if its author is banned when it is due; it is canceled for good and stays hidden, not deleted",
+      "status": "decided by the agent 2026-12-23 (session 32)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -835,12 +785,12 @@
     }
   ],
   "nextTask": {
-    "id": "T3.10",
-    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
-    "spec": "docs/modernization/ROADMAP.md T3.10; docs/modernization/AUDIT_FINDINGS.md F-14, F-15, F-17; progress.json backlog HUB-ERRORS-IN-WEB; D-48 and D-53",
-    "precondition": "PR 124 merged"
+    "id": "SCHEDULED-POST-AFTER-BAN",
+    "title": "Do not publish a scheduled channel post after its author is banned",
+    "spec": "progress.json backlog SCHEDULED-POST-AFTER-BAN; D-48 and D-49 in docs/modernization/RISK_DECISION_LOG.md",
+    "precondition": "PR 125 merged"
   },
-  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e; D-51) and SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK (PR 124, 2c5ed4e; D-52). T3.10 with HUB-ERRORS-IN-WEB is next on fix/t3-10-forward-reactions; its plan is a draft, and the owner confirmed channel subscriber push (D-53).",
+  "handoff": "Session 31 merged T3.10 with HUB-ERRORS-IN-WEB (PR 125, efb9571; D-54). SCHEDULED-POST-AFTER-BAN is next on fix/scheduled-post-after-ban; its plan is a draft. New backlog items: CHANNEL-SUBSCRIBER-MUTE and REMOVED-MEMBER-SUBSCRIPTION.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -890,11 +840,6 @@
     {
       "id": "NPM-SEMVER-2026-12",
       "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
-      "status": "open"
-    },
-    {
-      "id": "HUB-ERRORS-IN-WEB",
-      "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
       "status": "open"
     },
     {
@@ -1073,12 +1018,17 @@
       "date": "2026-12-23",
       "from": "session 30",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 31",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 284806,
+    "tokensUsed": 154394,
     "date": "2026-12-23",
-    "session": "session 31",
-    "note": "before QA of T3.10; 108000 at session start"
+    "session": "session 32",
+    "note": "get_usage before the task loop"
   }
 }

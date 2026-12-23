@@ -395,3 +395,9 @@ Verified environment facts (2026-11-30, session 2; details in
   USER-SEARCH-POLISH. CI green; 494 / 23 locally. Context 212.8K after the merge and about 105K per loop, so the
   session handed over. Afterwards, at the owner's request: T3.8 checked on real SQL Server, MongoDB and Redis in Docker
   (520 / 2) and in the browser, and D-46 to D-48 decided; 269.0K. Next: T3.9 on `fix/t3-9-edge-security`.
+- Session 29 (2026-12-23): handover record verified (checker PASS, 494 / 23). T3.9 merged through PR 122
+  (merge commit `46d5edf`): `X-Forwarded-Proto` counts only from `Deployment:TrustedProxies`, so the refresh cookie is
+  Secure and SameSite=None behind TLS, and HSTS is sent outside Development (D-50). QA accept at `5f06020`, and at
+  `91c7741` with its four small notes applied; checked live in Docker in Development and Staging. CI green; 505 / 23
+  locally. Context 182.6K after the merge and about 72K per loop; another loop and its handover could pass 300K, so the
+  session handed over. Next: REVOKE-OLD-FAMILY-ON-LOGIN on `fix/revoke-old-family-on-login`.
