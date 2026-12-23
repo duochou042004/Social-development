@@ -14,7 +14,6 @@ GOAL
 
 OPEN OWNER DECISIONS
 - BANNED-LEGACY-ROWS: the count needs a database with real data; the owner runs the query or names the database. Cleaning rows needs the owner.
-- D-55: should a scheduled post also be refused if its author lost the administrator role or left? Today it is published.
 - K-17: S3 is chosen (D-46); the owner picks the service and sets up the bucket before the first .NET 10 deployment.
 - Set Deployment__TrustedProxies before deploying behind a TLS proxy (docs/guides/DEPLOYMENT_CONFIGURATION.md).
 - The backlog order is decided: D-48 in docs/modernization/RISK_DECISION_LOG.md. Roadmap tasks and this order replace asking again.

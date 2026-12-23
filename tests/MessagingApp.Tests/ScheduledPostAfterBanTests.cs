@@ -79,6 +79,8 @@ public class ScheduledPostAfterBanTests
         if (change == "demoted") _admin.Role = "Member";
         if (change == "pending") _admin.IsApproved = false;
         if (change == "removed") _db.UserGroups.Remove(_admin);
+        // The role in another channel does not count.
+        AddMember(_db, AddGroup(_db, _owner, type: "Channel", name: "Other"), _db.Users.Single(u => u.Id == _admin.UserId), role: "Admin");
         _db.SaveChanges();
 
         Assert.False(await _messages.PublishScheduledMessageAsync(post));

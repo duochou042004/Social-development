@@ -244,6 +244,12 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "29 tests; npm ci not repeated, web is unchanged"
+        },
+        {
+          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: after the review notes",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "97 + 434 = 531 passed, 22 skipped; without the same-channel condition (scratch copy) three tests now fail"
         }
       ],
       "independentQA": [
@@ -260,6 +266,14 @@
             "1. (non-blocking) currentTask.evidence is empty -> point it at evidence.session32; applied with the merge record"
           ],
           "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; no test cancels a post on a real MongoDB server"
+        },
+        {
+          "task": "SCHEDULED-POST-AUTHOR-ROLE",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 32), not the author; first pass",
+          "headSha": "ff88859ea2eb3be5cf37d61c9fbe9fcefaea3b22",
+          "result": "accept",
+          "detail": "531 passed, 22 skipped; audits and web checks clean; ownership transfer, unban, leave, removal and demotion probed through GroupService. Three non-blocking notes (test for the same channel, outdated prompt line, deleted channel), all applied afterwards"
         }
       ]
     }
@@ -678,6 +692,11 @@
     {
       "id": "REMOVED-MEMBER-SUBSCRIPTION",
       "note": "T3.10, from code reading: GroupService.RemoveMemberAsync leaves the UserChannels row of a removed or leaving channel member; it still gives read access (CanAccessConversationAsync) and counts as subscribed. No push goes there. Related: CHANNEL-MEMBER-UNSUBSCRIBE",
+      "status": "open"
+    },
+    {
+      "id": "SCHEDULED-POST-DELETED-CHANNEL",
+      "note": "QA of D-56, from code reading: a due post in a soft-deleted channel is still marked as published, counted and broadcast. No push is sent, and deleting removes the conversation rows and evicts the connections, so nobody was found to see it",
       "status": "open"
     }
   ],
