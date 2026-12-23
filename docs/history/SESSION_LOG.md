@@ -388,3 +388,10 @@ Verified environment facts (2026-11-30, session 2; details in
   timing test and passed when run again; its tolerance is fixed on the next branch. New backlog
   REVOKE-OLD-FAMILY-ON-LOGIN. Context 230.6K after the merge, so the session handed over. Next: T3.8 on
   `fix/t3-8-public-user-dtos`.
+- Session 28 (2026-12-23): handover record verified (checker PASS, 490 / 23). T3.8 merged through PR 121
+  (merge commit `da7685d`): `PublicUserDto` without email and phone for search, other profiles and
+  conversations; search matches a display name or a whole email; `GET /api/users/{id}` hides last seen when turned
+  off (D-45). QA accept at `1c4fd0c` in one pass; its two small code corrections are backlog
+  USER-SEARCH-POLISH. CI green; 494 / 23 locally. Context 212.8K after the merge and about 105K per loop, so the
+  session handed over. Afterwards, at the owner's request: T3.8 checked on real SQL Server, MongoDB and Redis in Docker
+  (520 / 2) and in the browser, and D-46 to D-48 decided; 269.0K. Next: T3.9 on `fix/t3-9-edge-security`.

@@ -60,6 +60,10 @@ public sealed record SendAck(string? ClientMessageId, string? MessageId, string 
     public const string Failed = "failed";
 }
 
+// Result of the hub's ForwardMessages: Error is null when every target got the message, otherwise
+// Refused holds the requested IDs that did not get it.
+public sealed record ForwardResult(string? Error, List<string> Refused);
+
 // Stable codes clients may branch on. Only ServerError is worth an automatic retry.
 public static class SendAckErrors
 {
@@ -127,14 +131,16 @@ public class EditMessageRequest
 public class AddReactionRequest
 {
     [Required]
-    [StringLength(10)]
+    [StringLength(32)]
     public string Emoji { get; set; } = string.Empty;
 }
 
 public class ForwardMessageRequest
 {
     [Required]
+    [MaxLength(50)]
     public List<Guid> ConversationIds { get; set; } = new();
+    [StringLength(SendMessageRequest.MaxContentLength)]
     public string? Comment { get; set; }
 }
 

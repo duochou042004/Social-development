@@ -583,7 +583,7 @@ public class MessageServiceCharacterizationTests
         Assert.Equal(1, _store.Count);
     }
 
-    [Fact(Skip = "F-15: reactions are read-modify-write; a concurrent reaction is lost (T3.10)")]
+    [Fact]
     public async Task AddReaction_ConcurrentReactionsFromTwoUsers_AreBothKept()
     {
         var alice = AddUser(_db, "Alice");

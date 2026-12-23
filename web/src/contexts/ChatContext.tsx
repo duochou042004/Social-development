@@ -24,11 +24,11 @@ interface ChatContextType {
   sendMessage: (conversationId: string, content: string, replyToMessageId?: string, mentions?: string[]) => Promise<void>;
   sendMediaMessage: (conversationId: string, type: string, mediaUrl: string, thumbnailUrl?: string, metadata?: MessageMetadata) => Promise<void>;
   sendImageFiles: (conversationId: string, files: File[]) => Promise<void>;
-  editMessage: (messageId: string, newContent: string) => Promise<void>;
+  editMessage: (messageId: string, newContent: string) => Promise<boolean>;
   deleteMessage: (messageId: string, deleteForEveryone: boolean) => Promise<void>;
   retryMessage: (messageId: string) => Promise<void>;
-  addReaction: (messageId: string, emoji: string) => Promise<void>;
-  removeReaction: (messageId: string, emoji: string) => Promise<void>;
+  addReaction: (messageId: string, emoji: string) => Promise<boolean>;
+  removeReaction: (messageId: string, emoji: string) => Promise<boolean>;
   sendTypingIndicator: (conversationId: string, isTyping: boolean) => void;
   markAsRead: (messageId: string, conversationId: string) => void;
   createConversation: (participantUserId: string) => Promise<string>;
@@ -36,7 +36,7 @@ interface ChatContextType {
   searchMessages: (conversationId: string, query: string) => Promise<Message[]>;
   replyToMessage: (message: Message) => void;
   cancelReply: () => void;
-  forwardMessage: (messageId: string, toConversationIds: string[], comment?: string) => Promise<void>;
+  forwardMessage: (messageId: string, toConversationIds: string[], comment?: string) => Promise<string[]>;
   pinnedChangeSignal: number;
 }
 

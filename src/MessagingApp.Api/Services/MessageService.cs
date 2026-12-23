@@ -45,6 +45,8 @@ public sealed record ReadReceiptResult(Guid ConversationId, bool Changed, bool M
 
 public class MessageService : IMessageService
 {
+    public const int MaxReactionsPerUser = 10;
+
     private readonly MongoDbContext _mongoContext;
     private readonly MessagingDbContext _dbContext;
     private readonly IPushNotificationService _pushService;
@@ -357,17 +359,23 @@ public class MessageService : IMessageService
 
     public async Task<bool> PublishScheduledMessageAsync(string messageId)
     {
+        var filter = Builders<Message>.Filter.And(
+            Builders<Message>.Filter.Eq(m => m.Id, messageId),
+            Builders<Message>.Filter.Eq(m => m.IsScheduled, true));
+        // Before the update: once the post is published, a failed read must not stop its broadcast.
+        var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
+        if (message == null) return false;
+
         var update = Builders<Message>.Update
             .Set(m => m.IsScheduled, false)
             .Set(m => m.Status, "sent")
             .Set(m => m.CreatedAt, DateTime.UtcNow);
+        var result = await _mongoContext.Messages.UpdateOneAsync(filter, update);
+        if (result.ModifiedCount == 0) return false;
 
-        var result = await _mongoContext.Messages.UpdateOneAsync(
-            Builders<Message>.Filter.And(
-                Builders<Message>.Filter.Eq(m => m.Id, messageId),
-                Builders<Message>.Filter.Eq(m => m.IsScheduled, true)),
-            update);
-        return result.ModifiedCount > 0;
+        message.IsScheduled = false;
+        await DispatchPushNotificationsAsync(message);
+        return true;
     }
 
     public async Task<bool> CanAccessConversationAsync(Guid userId, Guid conversationId)
@@ -864,39 +872,37 @@ public class MessageService : IMessageService
 
         if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
 
-        // Initialize Reactions if null (old messages)
-        message.Reactions ??= new List<MessageReaction>();
-
-        // Remove existing reaction from this user for this emoji (toggle behavior)
-        var existingReaction = message.Reactions.FirstOrDefault(r => r.UserId == userId && r.Emoji == emoji);
-        if (existingReaction != null)
+        // Each write changes one reaction in the stored array, so users do not overwrite each other (F-15).
+        var own = message.Reactions?.Where(r => r.UserId == userId).ToList() ?? [];
+        if (own.Any(r => r.Emoji == emoji))
         {
-            message.Reactions.Remove(existingReaction);
+            // Toggle behavior.
+            await PullReactionAsync(filter, userId, emoji);
+        }
+        else if (own.Count >= MaxReactionsPerUser)
+        {
+            // shortcut: the limit is checked on the copy read above, so parallel calls of one user can pass it by a few.
+            return await MapToMessageDtoAsync(message);
         }
         else
         {
-            // Limit 10 reactions per user per message
-            var userReactionCount = message.Reactions.Count(r => r.UserId == userId);
-            if (userReactionCount >= 10)
-            {
-                return await MapToMessageDtoAsync(message);
-            }
-
-            message.Reactions.Add(new MessageReaction
-            {
-                UserId = userId,
-                Emoji = emoji,
-                CreatedAt = DateTime.UtcNow
-            });
+            var notThereYet = Builders<Message>.Filter.Not(
+                Builders<Message>.Filter.ElemMatch(m => m.Reactions, OwnReaction(userId, emoji)));
+            await _mongoContext.Messages.UpdateOneAsync(
+                Builders<Message>.Filter.And(filter, notThereYet),
+                Builders<Message>.Update.Push(m => m.Reactions, new MessageReaction
+                {
+                    UserId = userId,
+                    Emoji = emoji,
+                    CreatedAt = DateTime.UtcNow
+                }));
         }
-
-        var update = Builders<Message>.Update.Set(m => m.Reactions, message.Reactions);
-        await _mongoContext.Messages.UpdateOneAsync(filter, update);
 
         _logger.LogInformation("Reaction {Emoji} added to message {MessageId} by user {UserId}", 
             emoji, messageId, userId);
 
-        return await MapToMessageDtoAsync(message);
+        // Read again: the answer includes what others changed meanwhile.
+        return await MapToMessageDtoAsync(await _mongoContext.Messages.Find(filter).FirstAsync());
     }
 
     public async Task<MessageDto?> RemoveReactionAsync(string messageId, Guid userId, string emoji)
@@ -908,19 +914,23 @@ public class MessageService : IMessageService
 
         if (!await CanAccessConversationAsync(userId, message.ConversationId)) return null;
 
-        // Initialize Reactions if null (old messages)
-        message.Reactions ??= new List<MessageReaction>();
-
-        message.Reactions.RemoveAll(r => r.UserId == userId && r.Emoji == emoji);
-
-        var update = Builders<Message>.Update.Set(m => m.Reactions, message.Reactions);
-        await _mongoContext.Messages.UpdateOneAsync(filter, update);
+        await PullReactionAsync(filter, userId, emoji);
 
         _logger.LogInformation("Reaction {Emoji} removed from message {MessageId} by user {UserId}", 
             emoji, messageId, userId);
 
-        return await MapToMessageDtoAsync(message);
+        // Read again: the answer includes what others changed meanwhile.
+        return await MapToMessageDtoAsync(await _mongoContext.Messages.Find(filter).FirstAsync());
     }
+
+    private Task PullReactionAsync(FilterDefinition<Message> message, Guid userId, string emoji)
+        => _mongoContext.Messages.UpdateOneAsync(
+            message, Builders<Message>.Update.PullFilter(m => m.Reactions, OwnReaction(userId, emoji)));
+
+    private static FilterDefinition<MessageReaction> OwnReaction(Guid userId, string emoji)
+        => Builders<MessageReaction>.Filter.And(
+            Builders<MessageReaction>.Filter.Eq(r => r.UserId, userId),
+            Builders<MessageReaction>.Filter.Eq(r => r.Emoji, emoji));
 
     public async Task<List<MessageDto>> SearchMessagesAsync(Guid conversationId, string query, int limit = 50, Guid? senderId = null, string? type = null)
     {
@@ -1150,23 +1160,43 @@ public class MessageService : IMessageService
                 title = $"{senderName} · {group.Name}";
 
                 var now = DateTime.UtcNow;
-                var memberSettings = await _dbContext.UserGroups
+                var settings = await _dbContext.UserGroups
                     .AsNoTracking()
                     .Where(ug => ug.GroupId == group.Id && ug.UserId != message.SenderId && !ug.IsBanned && ug.IsApproved)
-                    .Select(ug => new { ug.UserId, ug.NotificationLevel, ug.MutedUntil })
+                    .Select(ug => new { ug.UserId, Level = ug.NotificationLevel, ug.MutedUntil })
                     .ToListAsync();
+
+                if (conversation.Type == "Channel")
+                {
+                    settings.AddRange(await _dbContext.UserChannels
+                        .AsNoTracking()
+                        .Where(uc => uc.ChannelId == group.Id && uc.UserId != message.SenderId
+                            && !_dbContext.UserGroups.Any(ug => ug.GroupId == group.Id && ug.UserId == uc.UserId && ug.IsBanned))
+                        .Select(uc => new { uc.UserId, Level = uc.NotificationSetting, uc.MutedUntil })
+                        .ToListAsync());
+
+                    // Unsubscribing leaves a member row, and removing a member leaves a subscription row;
+                    // both take the conversation row away.
+                    var inChannel = (await _dbContext.UserConversations
+                        .AsNoTracking()
+                        .Where(uc => uc.ConversationId == message.ConversationId)
+                        .Select(uc => uc.UserId)
+                        .ToListAsync()).ToHashSet();
+                    settings.RemoveAll(s => !inChannel.Contains(s.UserId));
+                }
 
                 var mentions = message.Mentions ?? new List<Guid>();
 
-                recipients = memberSettings
-                    .Where(s => s.MutedUntil == null || s.MutedUntil < now)
-                    .Where(s => s.NotificationLevel switch
+                // A user with a member row and a subscription is notified only if both settings allow it.
+                recipients = settings
+                    .GroupBy(s => s.UserId)
+                    .Where(rows => rows.All(s => (s.MutedUntil == null || s.MutedUntil < now) && s.Level switch
                     {
                         "None" => false,
                         "MentionOnly" => mentions.Contains(s.UserId),
                         _ => true,
-                    })
-                    .Select(s => s.UserId)
+                    }))
+                    .Select(rows => rows.Key)
                     .ToList();
             }
             else

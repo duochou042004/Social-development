@@ -353,6 +353,8 @@ internal static class BsonFilter
                             op.Value.AsString,
                             operators.TryGetValue("$options", out var options) ? options.AsString : string.Empty)),
                 "$options" => true,
+                "$elemMatch" => value is BsonArray items
+                    && items.OfType<BsonDocument>().Any(item => Matches(item, op.Value.AsBsonDocument)),
                 _ => throw new NotSupportedException($"Operator {op.Name} is not supported by the fake.")
             };
 
@@ -463,6 +465,22 @@ internal static class BsonUpdate
                         break;
                     case "$addToSet":
                         AddToSet(document, field.Name, field.Value);
+                        break;
+                    case "$push":
+                        if (!document.Contains(field.Name))
+                        {
+                            document[field.Name] = new BsonArray();
+                        }
+
+                        document[field.Name].AsBsonArray.Add(field.Value);
+                        break;
+                    case "$pull":
+                        if (document.TryGetValue(field.Name, out var pulled))
+                        {
+                            document[field.Name] = new BsonArray(pulled.AsBsonArray.Where(
+                                item => !BsonFilter.Matches(item.AsBsonDocument, field.Value.AsBsonDocument)));
+                        }
+
                         break;
                     default:
                         throw new NotSupportedException($"Update operator {op.Name} is not supported by the fake.");

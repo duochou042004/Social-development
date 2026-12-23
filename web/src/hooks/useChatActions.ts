@@ -2,6 +2,8 @@ import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { signalRService, apiService, offlineQueueService } from '../services';
 import type { ConversationListItem, Message, MessageMetadata, User } from '../types';
 import { isUnsent, newClientMessageId } from '../utils';
+import { useUiStore } from '../stores/uiStore';
+import { HubCommandError } from '../services/signalr';
 
 interface UseChatActionsParams {
   replyingTo: Message | null;
@@ -10,6 +12,18 @@ interface UseChatActionsParams {
   setConversations: Dispatch<SetStateAction<ConversationListItem[]>>;
   setReplyingTo: Dispatch<SetStateAction<Message | null>>;
   loadConversations: () => Promise<void>;
+}
+
+// Shows why a hub command did nothing. True when it was accepted.
+async function runCommand(what: string, command: () => Promise<void>): Promise<boolean> {
+  try {
+    await command();
+    return true;
+  } catch (error) {
+    console.error(`Failed to ${what}:`, error);
+    useUiStore.getState().setError(error instanceof HubCommandError ? error.message : `Failed to ${what}. Please try again.`);
+    return false;
+  }
 }
 
 // Message mutation/actions (send/edit/delete/react/forward/typing/read/etc.),
@@ -218,14 +232,8 @@ export function useChatActions({
     await offlineQueueService.retry(messageId);
   };
 
-  const editMessage = async (messageId: string, newContent: string) => {
-    try {
-      await signalRService.editMessage(messageId, newContent);
-    } catch (error) {
-      console.error('Failed to edit message:', error);
-      throw error;
-    }
-  };
+  const editMessage = (messageId: string, newContent: string) =>
+    runCommand('edit message', () => signalRService.editMessage(messageId, newContent));
 
   const deleteMessage = async (messageId: string, deleteForEveryone: boolean) => {
     // A message the server does not have yet is only removed from this device.
@@ -238,31 +246,14 @@ export function useChatActions({
       return;
     }
 
-    try {
-      await signalRService.deleteMessage(messageId, deleteForEveryone);
-    } catch (error) {
-      console.error('Failed to delete message:', error);
-      throw error;
-    }
+    await runCommand('delete message', () => signalRService.deleteMessage(messageId, deleteForEveryone));
   };
 
-  const addReaction = async (messageId: string, emoji: string) => {
-    try {
-      await signalRService.addReaction(messageId, emoji);
-    } catch (error) {
-      console.error('Failed to add reaction:', error);
-      throw error;
-    }
-  };
+  const addReaction = (messageId: string, emoji: string) =>
+    runCommand('add reaction', () => signalRService.addReaction(messageId, emoji));
 
-  const removeReaction = async (messageId: string, emoji: string) => {
-    try {
-      await signalRService.removeReaction(messageId, emoji);
-    } catch (error) {
-      console.error('Failed to remove reaction:', error);
-      throw error;
-    }
-  };
+  const removeReaction = (messageId: string, emoji: string) =>
+    runCommand('remove reaction', () => signalRService.removeReaction(messageId, emoji));
 
   const sendTypingIndicator = (conversationId: string, isTyping: boolean) => {
     // Check privacy settings for typing indicators
@@ -309,13 +300,15 @@ export function useChatActions({
     setReplyingTo(null);
   };
 
-  const forwardMessage = async (messageId: string, toConversationIds: string[], comment?: string) => {
-    try {
-      await signalRService.forwardMessages(messageId, toConversationIds, comment);
-    } catch (error) {
-      console.error('Failed to forward message:', error);
-      throw error;
-    }
+  // Returns the conversations that did not get the message.
+  const forwardMessage = async (messageId: string, toConversationIds: string[], comment?: string): Promise<string[]> => {
+    let refused = toConversationIds;
+    await runCommand('forward message', async () => {
+      const result = await signalRService.forwardMessages(messageId, toConversationIds, comment);
+      refused = result.refused;
+      if (result.error) throw new HubCommandError(result.error);
+    });
+    return refused;
   };
 
   return {

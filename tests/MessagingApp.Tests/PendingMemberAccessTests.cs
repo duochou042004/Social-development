@@ -200,7 +200,8 @@ public class PendingMemberAccessTests
     // ---- realtime -----------------------------------------------------------------
 
     private ChatHub Hub(User user, RecordingHubClients clients) => new(
-        Messages, Conversations, Mock.Of<IUserService>(), Groups, _db, _registry, NullLogger<ChatHub>.Instance)
+        Messages, Conversations, Mock.Of<IUserService>(), Groups, _db, _registry,
+        new MessageDeliveryService(Messages, Conversations, _registry, NullLogger<MessageDeliveryService>.Instance), NullLogger<ChatHub>.Instance)
     {
         Context = new FakeHubCallerContext("connection", user.Id),
         Clients = clients,

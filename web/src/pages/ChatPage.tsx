@@ -683,7 +683,7 @@ const ChatPage: React.FC = () => {
 
     try {
       if (editingMessage) {
-        await editMessage(editingMessage.id, messageInput);
+        if (!await editMessage(editingMessage.id, messageInput)) return;
         setEditingMessage(null);
       } else {
         const mentions = await buildMentions(messageInput);
@@ -789,17 +789,18 @@ const ChatPage: React.FC = () => {
   const handleSubmitForward = async () => {
     if (!forwardingMessage || forwardTargets.size === 0) return;
 
-    try {
-      await forwardMessage(forwardingMessage.id, Array.from(forwardTargets), forwardComment.trim() || undefined);
-      setToastMessage(`Message forwarded to ${forwardTargets.size} conversation${forwardTargets.size > 1 ? 's' : ''}`);
-      setForwardingMessage(null);
-      setForwardTargets(new Set());
-      setForwardComment('');
-      setTimeout(() => setToastMessage(null), 3000);
-    } catch {
-      setToastMessage('Failed to forward message');
-      setTimeout(() => setToastMessage(null), 3000);
+    const refused = await forwardMessage(forwardingMessage.id, Array.from(forwardTargets), forwardComment.trim() || undefined);
+    if (refused.length > 0) {
+      // Keep only these selected, so another attempt does not send the message twice.
+      setForwardTargets(new Set(refused));
+      return;
     }
+
+    setToastMessage(`Message forwarded to ${forwardTargets.size} conversation${forwardTargets.size > 1 ? 's' : ''}`);
+    setForwardingMessage(null);
+    setForwardTargets(new Set());
+    setForwardComment('');
+    setTimeout(() => setToastMessage(null), 3000);
   };
 
   const handleMessageSearchResults = useCallback((results: Message[], query: string) => {
@@ -866,20 +867,16 @@ const ChatPage: React.FC = () => {
     const message = messages.find(m => m.id === messageId);
     const existingReaction = message?.reactions?.find(r => r.userId === user?.id && r.emoji === emoji);
     
-    if (existingReaction) {
-      await removeReaction(messageId, emoji);
-    } else {
-      await addReaction(messageId, emoji);
-    }
+    return existingReaction ? removeReaction(messageId, emoji) : addReaction(messageId, emoji);
   };
 
-  const handleDoubleTap = (messageId: string) => {
+  const handleDoubleTap = async (messageId: string) => {
     const now = Date.now();
     
     if (lastTap && lastTap.messageId === messageId && now - lastTap.time < 300) {
       // Double tap detected - quick react with ❤️
-      handleReaction(messageId, '❤️');
       setLastTap(null);
+      if (!await handleReaction(messageId, '❤️')) return;
       
       // Show visual feedback
       setToastMessage('Quick reacted with ❤️');

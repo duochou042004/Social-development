@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using MessagingApp.Api.Services;
 using MessagingApp.Api.DTOs;
+using MessagingApp.Api.Hubs;
+using Microsoft.AspNetCore.SignalR;
 
 namespace MessagingApp.Api.Controllers;
 
@@ -13,15 +15,21 @@ public class MessagesController : ControllerBase
 {
     private readonly IMessageService _messageService;
     private readonly IConversationService _conversationService;
+    private readonly MessageDeliveryService _delivery;
+    private readonly IHubContext<ChatHub> _hubContext;
     private readonly ILogger<MessagesController> _logger;
 
     public MessagesController(
         IMessageService messageService, 
         IConversationService conversationService,
+        MessageDeliveryService delivery,
+        IHubContext<ChatHub> hubContext,
         ILogger<MessagesController> logger)
     {
         _messageService = messageService;
         _conversationService = conversationService;
+        _delivery = delivery;
+        _hubContext = hubContext;
         _logger = logger;
     }
 
@@ -181,53 +189,22 @@ public class MessagesController : ControllerBase
             var userId = GetUserId();
             if (userId == null) return Unauthorized();
 
-            var originalMessage = await _messageService.GetMessageByIdAsync(messageId);
-            if (originalMessage == null)
+            var outcome = await _delivery.ForwardAsync(
+                _hubContext.Clients, _hubContext.Clients.User(userId.Value.ToString()), userId.Value, messageId, request.ConversationIds, request.Comment);
+            if (outcome.Error != null)
             {
-                return NotFound(new { message = "Message not found" });
+                return outcome.Error == MessageDeliveryService.MessageNotFound
+                    ? NotFound(new { message = outcome.Error })
+                    : Forbid();
             }
 
-            if (!await _messageService.CanAccessConversationAsync(userId.Value, originalMessage.ConversationId))
+            if (outcome.Failed && outcome.Messages.Count == 0)
             {
-                return Forbid();
+                return StatusCode(500, new { message = "Failed to forward message" });
             }
 
-            var forwardedMessages = new List<MessageDto>();
-
-            foreach (var conversationId in request.ConversationIds)
-            {
-                // Check if user is part of the conversation
-                var conversation = await _conversationService.GetConversationByIdAsync(conversationId, userId.Value);
-                if (conversation == null) continue;
-
-                if (!string.IsNullOrWhiteSpace(request.Comment))
-                {
-                    var commentMessage = await _messageService.CreateMessageAsync(userId.Value, new SendMessageRequest
-                    {
-                        ConversationId = conversationId,
-                        Content = request.Comment.Trim(),
-                        Type = "text"
-                    });
-                    forwardedMessages.Add(commentMessage);
-                }
-
-                // Create forwarded message
-                var forwardRequest = new SendMessageRequest
-                {
-                    ConversationId = conversationId,
-                    Content = originalMessage.Content,
-                    Type = originalMessage.Type,
-                    MediaUrl = originalMessage.MediaUrl,
-                    ThumbnailUrl = originalMessage.ThumbnailUrl,
-                    Metadata = originalMessage.Metadata,
-                    IsForwarded = true
-                };
-
-                var forwardedMessage = await _messageService.CreateMessageAsync(userId.Value, forwardRequest);
-                forwardedMessages.Add(forwardedMessage);
-            }
-
-            return Ok(forwardedMessages);
+            // Targets that did not get the message are left out.
+            return Ok(outcome.Messages);
         }
         catch (Exception ex)
         {

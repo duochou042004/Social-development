@@ -50,6 +50,7 @@ public class ReadReceiptTests
         Mock.Of<IGroupService>(),
         _db,
         _registry,
+        null!, // no test here sends or forwards
         NullLogger<ChatHub>.Instance)
     {
         Context = new FakeHubCallerContext($"{user.DisplayName}-{device}", user.Id),

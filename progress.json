@@ -5,49 +5,43 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION and REVOKE-OLD-FAMILY-ON-LOGIN merged; next SESSION-USER-MISMATCH, then the order of D-48 with T3.10",
+    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN and SESSION-USER-MISMATCH merged; next T3.10 with HUB-ERRORS-IN-WEB, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/session-user-mismatch",
+    "working": "fix/t3-10-forward-reactions",
     "base": "develop",
-    "baseCommit": "805b62e",
+    "baseCommit": "2c5ed4e",
     "committed": true,
-    "note": "Starts with the PR 123 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 30 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "SESSION-USER-MISMATCH",
-    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
+    "id": "T3.10",
+    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
     "findings": [
-      "F-10"
+      "F-14",
+      "F-15",
+      "F-17"
     ],
     "phase": "in-progress",
-    "status": "QA accept at 4a57185 and 4a695df; the last test note applied, awaiting its check and CI",
-    "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
+    "status": "implemented; first QA finding corrected; waiting for the second QA pass and CI",
+    "plan": "One pull request, no split. (a) New scoped MessageDeliveryService: the fan-out of ChatHub.SendMessage moves there and ForwardAsync becomes the one forward command behind REST and both hub methods; a target that refuses does not stop the others; REST gets the limits of the hub (50 targets, 5000 characters). EditMessage, DeleteMessage, AddReaction, RemoveReaction and ForwardMessage additively return the refusal text (null on success), ForwardMessages a ForwardResult with the refused targets; MessageError stays. The web client reads the results and shows them. (b) Reactions with $push guarded by $not $elemMatch, and $pull. (c) Push recipients of a channel are its members and subscribers who still have the conversation row, are not banned and are not silenced by any of their settings; a scheduled post pushes when it is published. Tests first: skipped F-14 and F-15 tests, new hub, REST, guard, push, MongoDB and web tests. Rollback: revert the merge commit; no data migration",
     "acceptanceCriteria": [
-      "A refresh that returns another user clears the token and goes to /login, also when only the hub noticed it",
-      "After that this page sends no further refresh request and never accepts the other user",
-      "A refresh of the same user and the first refresh of a page work as before",
-      "Login and register do not overlap a refresh in another tab where Web Locks exist, and work without them",
-      "After a refused refresh, a second 401 before the page unloads does not accept another user (N9)"
+      "All forward paths have the same permission checks, realtime delivery and unread update",
+      "Concurrent reactions of several users on one message are all kept",
+      "A refused edit, forward or reaction is visible in the web client and is not reported as successful",
+      "Existing REST endpoints, hub methods and events keep working (additive changes only)",
+      "A new channel post sends a push notification to the channel's subscribers, respects their per-channel notification setting (REQ-NOTIF-001), and does not reach banned users or people who left (D-53)"
     ],
-    "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
-    "evidence": "evidence.session30",
-    "selfCheck": "All five criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
+    "nextStep": "Merge the pull request of fix/t3-10-forward-reactions through the merge-pr skill (.claude/skills/merge-pr/SKILL.md)",
+    "evidence": [
+      "evidence.session31"
+    ],
+    "selfCheck": "All acceptance criteria covered by tests; provider-real reaction test runs in CI only"
   },
   "completed": [
-    {
-      "id": "T3.8",
-      "date": "2026-12-23",
-      "summary": "PR 121 (da7685d): responses about other users have no email and phone, search matches a display name or a whole email, a profile hides last seen when turned off (F-09, D-45)",
-      "artifacts": [
-        "src/MessagingApp.Api/DTOs/AuthDtos.cs",
-        "src/MessagingApp.Api/Services/UserService.cs",
-        "tests/MessagingApp.Tests/Integration/PublicUserContractTests.cs"
-      ]
-    },
     {
       "id": "T3.9",
       "date": "2026-12-23",
@@ -67,137 +61,18 @@
         "tests/MessagingApp.Tests/Integration/AuthFlowIntegrationTests.cs",
         "tests/MessagingApp.Tests/AuthControllerTests.cs"
       ]
+    },
+    {
+      "id": "SESSION-USER-MISMATCH",
+      "date": "2026-12-23",
+      "summary": "PR 124 (2c5ed4e), with SIGN-IN-REFRESH-LOCK: a page whose session belongs to another user goes to /login at once and refreshes no more; login and register take the refresh lock (F-10, D-52)",
+      "artifacts": [
+        "web/src/services/api.ts",
+        "web/tests/session.test.ts"
+      ]
     }
   ],
   "evidence": {
-    "session28": {
-      "date": "2026-12-23",
-      "checks": [
-        {
-          "cmd": "handover check at session start",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "check_handover.py exit 0; 35ebac9 (PR 120) is in origin/develop; Debug tests at ffe0479: 490 passed, 23 skipped, as recorded"
-        },
-        {
-          "cmd": "PublicUserContractTests before the change",
-          "date": "2026-12-23",
-          "result": "fail",
-          "detail": "expected: 3 failed, 1 passed (the own profile). Failures: email/phone present, search by whole email with other letter case and spaces finds nothing, lastSeenAt shown although turned off"
-        },
-        {
-          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox flags)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors, 1 warning (Six Labors license, expected in Debug); Release build: not run locally (D-22), taken from CI"
-        },
-        {
-          "cmd": "dotnet test (Debug, --no-build, two filters in parallel)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "integration 81 passed / 2 skipped, others 413 passed / 21 skipped: 494 passed, 23 skipped, 0 failed"
-        },
-        {
-          "cmd": "npm ci; npm run lint; npx tsc -b; npm test; npm run build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "all exit 0; 19 web tests passed"
-        },
-        {
-          "cmd": "npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 vulnerabilities"
-        },
-        {
-          "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "no vulnerable packages"
-        },
-        {
-          "cmd": "dotnet format --verify-no-changes",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "MSBuild workspace fails to open in the sandbox; the CI report gate runs it"
-        },
-        {
-          "cmd": "Playwright E2E",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "Chromium cannot start in the sandbox; CI runs it on the push to the fix/ branch"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "T3.8",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent, independent QA (not the author)",
-          "headSha": "1c4fd0cd201a6b7e11192f1caad2a20d2c9f1dca",
-          "result": "accept",
-          "reRun": "At 1c4fd0c against 35ebac9. Debug build: 0 errors, 1 warning (license, expected). Tests: 81 + 413 = 494 passed, 23 skipped, 0 failed. Web lint, tsc -b, 19 tests and vite build: ok. npm audit --omit=dev: 0 vulnerabilities. dotnet list package --vulnerable: none in both projects. check_handover.py: PASS with 1 WARN (no session 28 handover entry yet). The new contract tests on the source of 35ebac9: 3 failed, 1 passed, as recorded. Six mutations in a copy under $TMPDIR, each caught by PublicUserContractTests (email back, empty phoneNumber back, lastSeenAt always shown, email by substring, exact phone match, UserDto for another ID). A sliding in-memory window fails AttemptCounterTests (599.98 ms left, limit 300 ms). SQL Server query text: DisplayName LIKE @p ESCAPE OR Email = @email, TOP 20",
-          "criteria": {
-            "Other-user, search and conversation responses omit email and phone": "verified: HTTP tests and mutations; no group, channel, invite, pin, message or receipt DTO and no hub event found that carries them",
-            "The own profile keeps the required account fields": "verified: GET and PUT users/me, PUT users/me/privacy and GET users/{own id}",
-            "Search finds by exact normalized email or by display name, not by a part of an email or phone": "verified on EF InMemory with tests and mutations; for SQL Server the query text was checked, not executed",
-            "Contract tests prevent a regression": "verified: six mutations caught; the tests read raw JSON, so an empty field also fails",
-            "The web client works without the removed values": "verified by type-check, lint, unit tests, build and reading; rendering in a browser is not verifiable here and needs the CI E2E run",
-            "GET users/{id} hides lastSeenAt of a user who turned it off, as search and conversations do": "verified: one mapping serves all of them; test and mutation"
-          },
-          "scope": "none outside the plan; the session 27 records and the AttemptCounterTests tolerance are declared in branch.note, and the wider tolerance still tells a fixed window from a sliding one",
-          "corrections": [
-            "1. (non-blocking) web/src/pages/ChatPage.tsx:990-994: a one-to-one chat header renders an empty <p> -> render it only for Group and Channel",
-            "2. (non-blocking) src/MessagingApp.Api/Services/UserService.cs:102-104: a display name typed with a leading or trailing space finds nothing, as before this change -> trim the query once for both comparisons",
-            "3. (non-blocking, when the task is closed) docs/RISK_AND_ISSUES.md R-05 and docs/modernization/AUDIT_FINDINGS.md F-09 still describe the exposure as current -> mark both fixed (T3.8)"
-          ],
-          "notVerifiedByQA": "CI on this head (Release build, dotnet format, Playwright E2E); the author must cite the green run. Search was not executed on a real SQL Server. The 23 skipped tests include those that need Redis, MongoDB or SQL Server. npm ci was not re-run"
-        }
-      ],
-      "merge": [
-        {
-          "cmd": "CI on the PR head db97d57 (runs 51351541629 and 51351554440)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
-        },
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 121 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit da7685d; branch deleted on origin and locally; context.tokensUsed 212828 after the merge"
-        }
-      ],
-      "t38": {
-        "plan": "Backend: add PublicUserDto (id, displayName, avatarUrl, createdAt, lastSeenAt, showReadReceipts, showLastSeen) with one mapping from User that hides lastSeenAt when showLastSeen is off. UserDto stays the DTO of the account owner (AuthResponse, GET/PUT users/me, PUT users/me/privacy). PublicUserDto is used by GET users/search, GET users/{id} (the caller's own id still returns UserDto), ConversationDto.participants and ConversationListDto.otherUser. Fields are removed, not sent empty (D-45). Search: display name contains the query, or email equals the trimmed lower-case query; phone is no longer searched. Checked: no hub event, group member or channel DTO carries email or phone; the JWT claims belong to the caller and stay. Web: type User loses email and phoneNumber, new type CurrentUser has them for the own account; the compiler then finds every read. Tests: Integration/PublicUserContractTests over HTTP. No schema change. Rollback: revert the merge commit. Not split: 108K at start plus about 116K stays below 300K",
-        "selfCheck": "All criteria covered by PublicUserContractTests (HTTP, raw JSON) and by the web type-check: User has no email or phoneNumber. Search by a whole email still tells whether an account exists; the specification accepts this. ConversationDto.participants now carries the real showReadReceipts and showLastSeen values instead of the default true. How the web pages look was not checked in a browser"
-      },
-      "liveCheck": [
-        {
-          "cmd": "Full test suite in a .NET 10 SDK container with real SQL Server 2022, MongoDB 7.0 and Redis 7.2 (Docker, loopback only)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "520 passed, 2 skipped (the two characterization tests that are always skipped), 0 failed; the code equals da7685d"
-        },
-        {
-          "cmd": "Merged API (Debug, Development) on the same services; user search and profiles called over HTTP",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "found by whole email (any letter case, spaces around it) and by a part of the display name; nothing found for a part of an email, '@example', a whole or partial phone, '%%' or '__'; no email or phone in search, profile, participants or otherUser; the own profile has both; lastSeenAt null when turned off. 'Marker ' with a trailing space finds nothing (USER-SEARCH-POLISH)"
-        },
-        {
-          "cmd": "Changed pages in the built-in browser: search results, one-to-one chat header, another profile, own profile",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "only the name is shown for another user, the own profile shows the email; the empty line in the chat header is not visible; no console error except the expected 401 before sign-in"
-        },
-        {
-          "cmd": "Cleanup",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "the five e2e- containers and the scratch copy were removed; the pulled images stay for later runs"
-        }
-      ]
-    },
     "session29": {
       "date": "2026-12-23",
       "checks": [
@@ -519,12 +394,108 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "97 + 414 = 511 passed, 23 skipped, 0 failed"
+        },
+        {
+          "cmd": "CI on the PR head 55c16f0 (runs 51369419822 and 51369442922)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+        },
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 124 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: merge commit 2c5ed4e; branch deleted on origin and locally; context.tokensUsed 222348 after the merge"
+        },
+        {
+          "cmd": "dotnet test (Debug, two filtered runs in parallel) and npm test on 2c5ed4e",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: 97 + 414 = 511 passed, 23 skipped, 0 failed; web 25 passed"
         }
       ],
       "revokeOldFamily": {
         "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
         "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
+      },
+      "sessionUserMismatch": {
+        "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
+        "selfCheck": "All five criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
       }
+    },
+    "session31": {
+      "date": "2026-12-23",
+      "checks": [
+        {
+          "cmd": "F-14 and F-15 tests without Skip on 1e51462 (scratch copy)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "both fail as expected before the change; push tests failed 3 of 3 before the push change"
+        },
+        {
+          "cmd": "dotnet build and test, Debug",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (Six Labors license, expected); 524 passed, 22 skipped (baseline 511 / 23)"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "no license key (D-22); taken from the CI backend job"
+        },
+        {
+          "cmd": "ReactionMongoTests, other MongoFact, SqlFact and Redis tests",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "not reachable in the sandbox; CI backend job"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "web: lint, tsc -b, npm test, build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "29 tests passed"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, after the correction",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "new test failed first; 525 passed, 22 skipped"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "T3.10",
+          "headSha": "40a49f3a0c994ef5b1dd878db4b5920138a3a8bc",
+          "reviewer": "verifier subagent",
+          "result": "reject",
+          "detail": "REJECT: a target that fails with a server error made the hub report every target as refused, so a retry would post twice; reproduced. Two notes recorded in D-54 and F-17. Checks re-run by QA: 524 / 22, web 29"
+        },
+        {
+          "task": "T3.10",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 31), not the author; second pass",
+          "headSha": "eb22dc64a8d5f34afe0a7717c5cc475ef64ed438",
+          "result": "accept",
+          "reRun": "Debug build; 97 + 428 = 525 passed, 22 skipped; web checks from the first pass (29 tests), unchanged since",
+          "corrections": [],
+          "notes": "REST forward answers 200 with only the comment if the comment is stored and the message then fails",
+          "notVerifiedByQA": "CI: Release build, real MongoDB, SQL, Redis, E2E"
+        }
+      ],
+      "merge": []
     }
   },
   "blockers": [
@@ -806,6 +777,12 @@
       "summary": "A refresh that returns another user ends the page at once (/login, no further refresh); login and register take the refresh lock with a 30 s timeout",
       "status": "decided by the agent 2026-12-23 (session 30)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-53",
+      "summary": "New channel posts send push notifications to the channel's subscribers (F-17), as part of T3.10",
+      "status": "decided by the owner 2026-12-23 (session 30)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -854,16 +831,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.9 done (T3.9: PR 122); T3.10 follows in the order of D-48"
+      "status": "in progress: T3.1 to T3.9 done; T3.10 is next, with HUB-ERRORS-IN-WEB (D-48)"
     }
   ],
   "nextTask": {
-    "id": "SESSION-USER-MISMATCH",
-    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
-    "spec": "progress.json backlog SESSION-USER-MISMATCH and SIGN-IN-REFRESH-LOCK; docs/modernization/RISK_DECISION_LOG.md D-48 and D-51",
-    "precondition": "PR 123 merged"
+    "id": "T3.10",
+    "title": "Single forward command, atomic reactions, push to channel subscribers and visible hub errors in the web client",
+    "spec": "docs/modernization/ROADMAP.md T3.10; docs/modernization/AUDIT_FINDINGS.md F-14, F-15, F-17; progress.json backlog HUB-ERRORS-IN-WEB; D-48 and D-53",
+    "precondition": "PR 124 merged"
   },
-  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e): a successful login or register revokes the session of the cookie it replaces (D-51). SESSION-USER-MISMATCH is next on fix/session-user-mismatch.",
+  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e; D-51) and SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK (PR 124, 2c5ed4e; D-52). T3.10 with HUB-ERRORS-IN-WEB is next on fix/t3-10-forward-reactions; its plan is a draft, and the owner confirmed channel subscriber push (D-53).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -901,11 +878,6 @@
       "status": "open"
     },
     {
-      "id": "SESSION-USER-MISMATCH",
-      "note": "QA notes N8 and N9 of PR 110, from code reading: when only the hub notices that another user signed in from another tab, the refused refresh is retried (12 attempts and each Reconnect click), which rotates that user's cookie each time; and once the interceptor has cleared the token, a second 401 before the page unloads is accepted as the other user. No message is lost or sent under the wrong name by the hub path. Fix: on a mismatch clear the token, go to /login at once and ignore later refreshes. Fits T3.7 (refresh tokens)",
-      "status": "open"
-    },
-    {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
       "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
       "status": "open"
@@ -914,11 +886,6 @@
       "id": "BANNED-LEGACY-ROWS",
       "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
       "status": "open"
-    },
-    {
-      "id": "CONTEXT-HANDOFF",
-      "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
-      "status": "done: phases 1 to 3 (PRs 113, 114, 115); phase 4 not built (D-47)"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -931,18 +898,18 @@
       "status": "open"
     },
     {
-      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
-      "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
-      "status": "done: PR 123 (805b62e)"
-    },
-    {
       "id": "USER-SEARCH-POLISH",
       "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
       "status": "open"
     },
     {
-      "id": "SIGN-IN-REFRESH-LOCK",
-      "title": "Login and register in web/src/services/api.ts do not take the refresh-session Web Lock. A refresh in another tab that overlaps a sign-in can clear or overwrite the new refresh cookie, so the user must sign in again when the access token expires (D-51 residual). Found by the QA of REVOKE-OLD-FAMILY-ON-LOGIN; fits together with SESSION-USER-MISMATCH",
+      "id": "CHANNEL-SUBSCRIBER-MUTE",
+      "note": "T3.10: UserChannels.NotificationSetting has no endpoint and no screen (PUT /api/groups/{id}/notification-level needs a member row), so a subscriber who is not a member can stop pushes only by unsubscribing or turning browser notifications off (REQ-NOTIF-001)",
+      "status": "open"
+    },
+    {
+      "id": "REMOVED-MEMBER-SUBSCRIPTION",
+      "note": "T3.10, from code reading: GroupService.RemoveMemberAsync leaves the UserChannels row of a removed or leaving channel member; it still gives read access (CanAccessConversationAsync) and counts as subscribed. No push goes there. Related: CHANNEL-MEMBER-UNSUBSCRIBE",
       "status": "open"
     }
   ],
@@ -1101,12 +1068,17 @@
       "date": "2026-12-23",
       "from": "session 29",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 30",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 166511,
+    "tokensUsed": 284806,
     "date": "2026-12-23",
-    "session": "session 30",
-    "note": "get_usage after the PR 123 merge; 112500 at session start. Loop cost: about 54K"
+    "session": "session 31",
+    "note": "before QA of T3.10; 108000 at session start"
   }
 }

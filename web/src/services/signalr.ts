@@ -1,5 +1,5 @@
 import * as signalR from '@microsoft/signalr';
-import type { Message, SendAck, SendMessageRequest, TypingIndicator, MessageMetadata, MessageReaction } from '../types';
+import type { ForwardResult, Message, SendAck, SendMessageRequest, TypingIndicator, MessageMetadata, MessageReaction } from '../types';
 import { HUB_URL } from '../config';
 import { apiService } from './api';
 import { authTokenStore, isTokenExpiring } from './authToken';
@@ -23,6 +23,9 @@ async function currentAccessToken(): Promise<string> {
   authTokenStore.set(accessToken);
   return accessToken;
 }
+
+// The server refused a command; the message can be shown to the user.
+export class HubCommandError extends Error {}
 
 class SignalRService {
   private connection: signalR.HubConnection | null = null;
@@ -183,51 +186,47 @@ class SignalRService {
     return this.connection.invoke<SendAck>('SendMediaMessage', conversationId, mediaUrl, type, thumbnailUrl, metadata, replyToMessageId, tempId);
   }
 
-  // Edit message (Phase 2)
-  async editMessage(messageId: string, newContent: string): Promise<void> {
+  // The hub answers these commands with null, or with the reason it refused them.
+  private async command(method: string, ...args: unknown[]): Promise<void> {
     if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
       throw new Error('SignalR not connected');
     }
-    await this.connection.invoke('EditMessage', messageId, newContent);
+    const refusal = await this.connection.invoke<string | null>(method, ...args);
+    if (refusal) throw new HubCommandError(refusal);
+  }
+
+  // Edit message (Phase 2)
+  async editMessage(messageId: string, newContent: string): Promise<void> {
+    await this.command('EditMessage', messageId, newContent);
   }
 
   // Delete message (Phase 2)
   async deleteMessage(messageId: string, deleteForEveryone: boolean): Promise<void> {
-    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
-      throw new Error('SignalR not connected');
-    }
-    await this.connection.invoke('DeleteMessage', messageId, deleteForEveryone);
+    await this.command('DeleteMessage', messageId, deleteForEveryone);
   }
 
   // Add reaction (Phase 2)
   async addReaction(messageId: string, emoji: string): Promise<void> {
-    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
-      throw new Error('SignalR not connected');
-    }
-    await this.connection.invoke('AddReaction', messageId, emoji);
+    await this.command('AddReaction', messageId, emoji);
   }
 
   // Remove reaction (Phase 2)
   async removeReaction(messageId: string, emoji: string): Promise<void> {
-    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
-      throw new Error('SignalR not connected');
-    }
-    await this.connection.invoke('RemoveReaction', messageId, emoji);
+    await this.command('RemoveReaction', messageId, emoji);
   }
 
   // Forward message (Phase 2)
   async forwardMessage(messageId: string, toConversationId: string): Promise<void> {
-    if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
-      throw new Error('SignalR not connected');
-    }
-    await this.connection.invoke('ForwardMessage', messageId, toConversationId);
+    await this.command('ForwardMessage', messageId, toConversationId);
   }
 
-  async forwardMessages(messageId: string, toConversationIds: string[], comment?: string): Promise<void> {
+  async forwardMessages(messageId: string, toConversationIds: string[], comment?: string): Promise<ForwardResult> {
     if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
       throw new Error('SignalR not connected');
     }
-    await this.connection.invoke('ForwardMessages', messageId, toConversationIds, comment || null);
+    // An API from before T3.10 returns nothing.
+    const result = await this.connection.invoke<ForwardResult | null>('ForwardMessages', messageId, toConversationIds, comment || null);
+    return result ?? { error: null, refused: [] };
   }
 
   // Send typing indicator

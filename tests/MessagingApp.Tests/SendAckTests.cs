@@ -43,6 +43,11 @@ public class SendAckTests
         Mock.Of<IGroupService>(),
         _db,
         _registry,
+        new MessageDeliveryService(
+            Messages,
+            new ConversationService(_db, Messages, NullLogger<ConversationService>.Instance),
+            _registry,
+            NullLogger<MessageDeliveryService>.Instance),
         NullLogger<ChatHub>.Instance)
     {
         Context = new FakeHubCallerContext($"{user.DisplayName}-{device}", user.Id),

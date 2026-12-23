@@ -14,8 +14,8 @@
 | One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
 | Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 fixed (T3.5) |
 | Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Working; F-06 fixed (T3.4) |
-| Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 |
-| Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | None direct | Inconsistent, F-14 |
+| Edit / delete / reply / reactions | Phase 2 | `ChatHub`, `MessagesController`, `MessageService` | `MessageContextMenu`, `ReactionPicker` | Few unit | Working; F-15 fixed in T3.10 |
+| Forwarding | Phase 2 | REST + 2 hub methods | `ForwardMessageModal` | `MessageForwardTests` | One command, T3.10 |
 | Media (image/video/audio/file), albums | Phase 2 | `MediaController`, `MediaService`, storage, scanner | `MediaPicker`, players, `ImageViewer` | Unit + integration + E2E | Working; F-01 |
 | Stickers, GIFs | Phase 2 | `StickersController`, `GifsController` | `StickerPicker`, `GifPicker` | Unit + integration + E2E | Working |
 | Search in conversation | Phase 2 | `MessagesController.SearchMessages` (regex) | `MessageSearch` | None direct | Working; scan cost |
@@ -109,6 +109,13 @@ no missing message or target IDs. A refused call does nothing. The send methods 
 `invalid_request` for bad input, `server_error` over a limit, so that existing clients retry it later.
 They and the other methods also raise `MessageError`, except the three that fail silently.
 
+Command results (T3.10, additive): `EditMessage`, `DeleteMessage`, `AddReaction`, `RemoveReaction` and `ForwardMessage`
+return null, or the reason they were refused; `ForwardMessages` returns `{ error, refused }`, where `refused` lists the
+requested IDs that did not get the message. The web client shows these results and does not use `MessageError`.
+A refused target does not stop the others. Deleted and system messages cannot be forwarded. REST forward leaves
+refused targets out of its answer, now raises the same realtime events, and accepts at most 50 targets and a comment of
+5000 characters; REST reactions accept 32 characters, as the hub does.
+
 Send command boundary (T3.1, F-04): `SendMessageRequest` no longer has `groupId`,
 `isSystemMessage` or `systemMessageType`, and `isForwarded` is ignored when it comes from client
 JSON; unknown JSON members are ignored, so older clients keep working. The server derives group,
@@ -184,7 +191,7 @@ Cross-store consistency boundaries are tabulated in `docs/ARCHITECTURE.md`.
 | README verification commands | Omit tests and type-check that CI runs | README updated to point at the verification runbook |
 | `.github/copilot-instructions.md`: Clean Architecture + CQRS, feature-based frontend, Testcontainers | Layered single project, file-type frontend folders, EF InMemory tests | Not an error in code; `docs/ARCHITECTURE.md` already records the deviation. [ADR-0001](../adr/0001-incremental-modernization-not-rewrite.md) records the decision to keep the pragmatic structure |
 | `.github/copilot-instructions.md`: "do not create .md files unless asked" | This assessment was explicitly requested | Respected: docs created only under explicit request |
-| Requirement doc 3 line 314: channel posts push | Subscribers not targeted (F-17) | Fix after approval |
+| Requirement doc 3 line 314: channel posts push | Subscribers were not targeted (F-17) | Approved by the owner (D-53); fixed in T3.10 |
 | `docs/ARCHITECTURE.md` "Realtime message send" diagram | Forward paths differ (F-14); removed members stayed in SignalR groups (F-05), fixed by T3.3 | Added to ARCHITECTURE revalidation note |
 | `web/README.md` | Generic Vite template | Replaced with application-specific content in this change |
 | `scripts/mongo-init.js` | Older index set than runtime | Keep; reconcile in a later task |

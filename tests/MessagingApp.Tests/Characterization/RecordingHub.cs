@@ -13,7 +13,7 @@ internal sealed record HubSend(string Target, string Method, object?[] Args)
     public object? Arg(int index = 0) => Args[index];
 }
 
-internal sealed class RecordingHubClients : IHubCallerClients
+internal sealed class RecordingHubClients : IHubCallerClients, IHubClients
 {
     private readonly string _callerConnectionId;
 
@@ -130,10 +130,10 @@ internal sealed class RecordingGroupManager : IGroupManager
     }
 }
 
-// IHubContext for services that only change group membership outside a hub call.
-internal sealed class RecordingHubContext(IGroupManager groups) : IHubContext<ChatHub>
+// IHubContext for code outside a hub call; without clients, only group membership may change.
+internal sealed class RecordingHubContext(IGroupManager groups, IHubClients? clients = null) : IHubContext<ChatHub>
 {
-    public IHubClients Clients => throw new NotSupportedException("Only Groups is used.");
+    public IHubClients Clients => clients ?? throw new NotSupportedException("Only Groups is used.");
 
     public IGroupManager Groups { get; } = groups;
 }

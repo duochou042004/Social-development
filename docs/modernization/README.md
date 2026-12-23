@@ -28,7 +28,7 @@ removed or banned members keep receiving group broadcasts while connected (F-05)
 and message image uploads both reach the vulnerable decoder (F-01); OTP has no
 per-email attempt limit (F-03); SignalR hub calls are unthrottled and skip validation
 (F-13, fixed in T3.6 part (b));
-three forward paths behave differently (F-14); and concurrent reactions are lost (F-15).
+three forward paths behaved differently (F-14, fixed in T3.10); and concurrent reactions were lost (F-15, fixed in T3.10).
 
 Recommendation: **targeted fixes now, then a staged refactor. No rewrite.** The defects are
 local and testable; the stores, framework and structure do not block the product.
@@ -56,7 +56,7 @@ Details: [FEATURE_MAP_AND_CONTRACTS.md](FEATURE_MAP_AND_CONTRACTS.md), [INVENTOR
 Main gaps (full table in FEATURE_MAP section 5): README claimed ".NET SDK 8 or newer" (the test
 project needs SDK 10); "scalable realtime delivery" overstates process-local presence;
 the hub contract list was incomplete; `web/README.md` was the Vite template; the Phase 3
-requirement for channel-post push is not met for subscribers (F-17); the Copilot instructions
+requirement for channel-post push was not met for subscribers (F-17, fixed in T3.10); the Copilot instructions
 prescribe Clean Architecture/CQRS that the code does not use (accepted in ADR-0001). The
 README, web README and older review docs were updated with corrections or "superseded by" notes.
 
