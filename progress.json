@@ -485,6 +485,20 @@
             "2. (non-blocking) selfCheck says four criteria -> five"
           ],
           "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests"
+        },
+        {
+          "task": "SESSION-USER-MISMATCH",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author; third pass",
+          "headSha": "8be33aecaf961d1b30e3f1b1b1ea286038b7105b",
+          "result": "accept",
+          "reRun": "git diff 4a695df..8be33ae: one new test and progress.json, web/src unchanged; 25 web tests, lint and tsc -b clean, session.test.ts also on Node 24.24.0; the mutation not caught before now fails the new test",
+          "criteria": {
+            "all five": "verified; a real hub and real Web Locks not in a browser"
+          },
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests; backend checks from the first pass, web build and audit from the second"
         }
       ],
       "merge": [
