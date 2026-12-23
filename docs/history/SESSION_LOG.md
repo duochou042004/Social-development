@@ -361,3 +361,9 @@ Verified environment facts (2026-11-30, session 2; details in
   (merge commit `39a497e`): QA accept at `8b7fadc`, and at `75ebabd` after four corrections; CI green (run
   51095811461); 375 / 16 locally. New backlog NPM-SEMVER-2026-12. Context 235.3K after the merge; one more
   loop could cross 300K, so the session handed over. Next: T3.6 on `fix/t3-6-abuse-controls`.
+- Session 24 (2026-12-22): handover record verified (checker PASS, 375 / 16). T3.6 split into four parts
+  (D-39). Part (a) merged through PR 116 (merge commit `44a6d77`): five OTP attempts per email, 60 s
+  resend cooldown, client IP only from `Deployment:TrustedProxies`. QA reject at `bd20c1f` (a failed
+  delivery allowed unlimited budgets), accept at `4441533`; CI green (run 51101008660); 404 / 18 locally.
+  The owner decided to remove `verify-otp` (D-40). Context 266.9K after the merge, so the session handed
+  over. Next: T3.6 part (d) on `fix/t3-6-remove-verify-otp`.

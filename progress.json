@@ -5,44 +5,37 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; T3.6 parts (a), (d) and (b) merged (PRs 116, 117, 118); next T3.6 part (c)",
+    "status": "P3 in progress: T3.1 to T3.6, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; next T3.7",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-6-redis-ip-limits",
+    "working": "fix/t3-7-refresh-tokens",
     "base": "develop",
-    "baseCommit": "d435713",
+    "baseCommit": "6667e44",
     "committed": true,
-    "note": "Session 25 merge record and handover only; T3.6 part (c) continues here. fix/t3-6-rate-limits (local and origin) holds only an older handover record, and local fix/t3-4-read-receipts superseded copies of the T3.4 commits; the owner may delete them",
+    "note": "Session 26 merge record and handover only; T3.7 continues here. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.6",
-    "title": "Abuse controls, part (c): Redis-backed IP limits replacing AspNetCoreRateLimit",
+    "id": "T3.7",
+    "title": "Refresh-token hashing, conditional rotation, families, cleanup",
     "findings": [
-      "F-19",
-      "F-03"
+      "F-10"
     ],
-    "phase": "in-progress",
-    "status": "part (c): QA accept at 1a5cae8 (pass 2); one test assertion added after it, short re-check next",
-    "split": [
-      "(a) done: PR 116",
-      "(d) done: PR 117",
-      "(b) done: PR 118",
-      "(c) IP limits shared through Redis by a small middleware (D-42), replacing AspNetCoreRateLimit (F-19, and the rest of F-03)"
-    ],
-    "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change, and try Redis again after 5 s (QA pass 1); send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. Store only a digest of the refresh token (S7 prefers an HMAC with a separate server key; decide whether plain SHA-256 is enough for a random token, and record it), rotate with a conditional update (ExecuteUpdate where IsRevoked is false, check the affected rows), add a family ID and revoke the family when a rotated token is used again, and remove expired and revoked rows in a bounded job. Needs an EF migration: keep it additive, and decide with the owner what happens to the raw tokens already stored (hash them in the migration, or sign everyone out). Decide how two tabs that refresh at the same moment avoid a false replay. EF InMemory does not support ExecuteUpdate, so check how the tests can cover the race. Rollback: revert the merge commit; the migration must stay compatible with the previous version",
     "acceptanceCriteria": [
-      "AspNetCoreRateLimit is gone from code, configuration and project files",
-      "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
-      "The limits hold across two API nodes sharing one Redis (CI backend job)",
-      "The client IP still comes only from Deployment:TrustedProxies (ClientIpRateLimitTests)",
-      "CI and E2E still run without being limited"
+      "A database dump contains no refresh token that can be replayed",
+      "Two concurrent refreshes with one token give one new session",
+      "Using a rotated token again revokes its whole family",
+      "Expired and revoked rows are removed by a bounded job (tested)",
+      "The refresh and logout contracts and the cookie are unchanged"
     ],
-    "nextStep": "Independent QA of the pushed head, then the pull request into develop",
+    "nextStep": "Read src/MessagingApp.Api/Services/AuthService.cs lines 105 to 170 and how web/src/services/api.ts refreshes, then complete the plan in currentTask",
     "evidence": [],
-    "selfCheck": "All criteria covered by tests; sharing over nodes through a real Redis and E2E only in CI"
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -70,6 +63,16 @@
       "artifacts": [
         "src/MessagingApp.Api/Hubs/HubGuardFilter.cs",
         "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
+      ]
+    },
+    {
+      "id": "T3.6 part (c)",
+      "date": "2026-12-23",
+      "summary": "PR 119 (6667e44): IP limits shared by all nodes through Redis; AspNetCoreRateLimit removed (F-19, F-03, D-42). T3.6 is done",
+      "artifacts": [
+        "src/MessagingApp.Api/Middleware/IpRateLimitMiddleware.cs",
+        "src/MessagingApp.Api/Configuration/IpRateLimitSettings.cs",
+        "docs/guides/DEPLOYMENT_CONFIGURATION.md"
       ]
     }
   ],
@@ -405,6 +408,14 @@
         }
       ],
       "t36PartC": {
+        "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change, and try Redis again after 5 s (QA pass 1); send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
+        "acceptanceCriteria": [
+          "AspNetCoreRateLimit is gone from code, configuration and project files",
+          "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
+          "The limits hold across two API nodes sharing one Redis (CI backend job)",
+          "The client IP still comes only from Deployment:TrustedProxies (ClientIpRateLimitTests)",
+          "CI and E2E still run without being limited"
+        ],
         "checks": [
           {
             "cmd": "check_handover.py; dotnet test (Debug)",
@@ -479,7 +490,15 @@
             "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed"
           }
         ]
-      }
+      },
+      "merge": [
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 119 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit 6667e44; CI green on the head bd2fb57 (runs 51252170882 and 51252180932); branch deleted on origin and locally; context.tokensUsed 245537 after the merge"
+        }
+      ]
     }
   },
   "blockers": [
@@ -761,16 +780,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.5 done (T3.5: PRs 109, 110, 111); T3.6 part (a) done (PR 116)"
+      "status": "in progress: T3.1 to T3.6 done (T3.6: PRs 116, 117, 118, 119); next T3.7"
     }
   ],
   "nextTask": {
-    "id": "T3.6",
-    "title": "Abuse controls, part (c): Redis-backed IP limits replacing AspNetCoreRateLimit (F-19)",
-    "spec": "docs/modernization/ROADMAP.md row T3.6; docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26",
-    "precondition": "T3.6 parts (a), (d) and (b) merged (PRs 116, 117, 118)"
+    "id": "T3.7",
+    "title": "Refresh-token hashing, conditional rotation, families, cleanup (F-10)",
+    "spec": "docs/modernization/ROADMAP.md row T3.7; docs/DEVELOPMENT_PLAN.md S7; docs/modernization/AUDIT_FINDINGS.md F-10",
+    "precondition": "T3.6 merged (PRs 116 to 119)"
   },
-  "handoff": "Session 25 merged T3.6 part (d) (PR 117, 9e4783a: verify-otp removed) and part (b) (PR 118, d435713: hub limits and validation). Part (c), the Redis-backed IP limits, is next on fix/t3-6-redis-ip-limits; its plan is a draft. The owner accepted the values of D-41.",
+  "handoff": "Session 26 merged T3.6 part (c) (PR 119, 6667e44): the IP limits are shared through Redis and AspNetCoreRateLimit is gone, so T3.6 is done. T3.7 (refresh tokens) is next on fix/t3-7-refresh-tokens; its plan is a draft and its migration needs an owner decision about the tokens already stored.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -973,12 +992,17 @@
       "date": "2026-12-22",
       "from": "session 25",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 26",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 207842,
+    "tokensUsed": 245537,
     "date": "2026-12-23",
     "session": "session 26",
-    "note": "get_usage before QA pass 1 of part (c); 120951 at the start"
+    "note": "get_usage after the PR 119 merge; 120951 at start, 207842 before QA. Loop cost: part (c) with three QA passes about 125K; one more loop could cross 300K"
   }
 }
