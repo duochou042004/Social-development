@@ -56,9 +56,12 @@ Rollback:
 - Refresh-token hashing (T3.7, D-43, D-44): the migration `HashRefreshTokens` converts the stored
   tokens to their digest in place and adds `FamilyId` and `RotatedAt`; nobody is signed out. Stop the
   previous version before the migration runs: a token it stores afterwards stays raw until it expires.
+  The migration rewrites every row in one statement with the default command timeout; if the table
+  is large, delete the expired rows first (`DELETE FROM RefreshTokens WHERE ExpiresAt < GETUTCDATE()`).
   Rollback: the previous version runs on the new schema, but it compares the cookie with the stored
-  value, so a leaked digest would be a valid token there. Revoke all rows first
-  (`UPDATE RefreshTokens SET IsRevoked = 1`; the `Down` migration does the same); users sign in again.
+  value, so a leaked digest would be a valid token there. In this order: stop the new version, revoke
+  all rows (`UPDATE RefreshTokens SET IsRevoked = 1`; the `Down` migration does the same), start the
+  previous version. Users sign in again.
 
 ## 5. Data store upgrades
 

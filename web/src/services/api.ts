@@ -163,7 +163,8 @@ class ApiService {
 
   async refreshToken(): Promise<AuthResponse> {
     // Refresh token is sent as an HttpOnly cookie; no body needed.
-    const response = await this.api.post<AuthResponse>('/auth/refresh-token');
+    // The timeout matters for the other tabs: they wait for the lock that refreshSession holds.
+    const response = await this.api.post<AuthResponse>('/auth/refresh-token', undefined, { timeout: 30_000 });
     // Tabs share the cookie: another tab can have signed in somebody else, and this page must not
     // go on as that user.
     const userId = tokenUserId(authTokenStore.get() ?? '');

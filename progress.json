@@ -34,7 +34,7 @@
       "The refresh and logout contracts and the cookie are unchanged",
       "A session from before the migration can still refresh after it (D-43)"
     ],
-    "nextStep": "CI on the branch, then independent QA (.claude/skills/qa-review/SKILL.md)",
+    "nextStep": "Re-check of the corrections by the verifier, CI, then the pull request and .claude/skills/merge-pr/SKILL.md",
     "evidence": [
       {
         "cmd": "session start: check_handover.py; dotnet test (Debug)",
@@ -83,6 +83,24 @@
         "date": "2026-12-23",
         "result": "not-run",
         "detail": "needs the Six Labors key (D-22); CI backend job"
+      },
+      {
+        "cmd": "CI run 51255693020 on 52e42df",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "Backend (Release) 516 passed / 2 skipped, 0 warnings, all 5 RefreshTokenSqlTests passed on SQL Server 2022; Frontend, E2E and Report gates success"
+      },
+      {
+        "cmd": "QA first pass at 52e42df (verifier subagent)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "accept with 4 non-blocking corrections, all applied: rollback order, large-table note, D-44 residual with backlog item, 30 s timeout on the refresh request"
+      },
+      {
+        "cmd": "web after the corrections: tsc -b, lint, npm test, build",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "all exit 0; 19 tests"
       }
     ],
     "selfCheck": "All criteria covered by tests; the migration, the race and the cleanup only on SQL Server in CI. Not tested: the Web Lock across two real tabs"
@@ -792,6 +810,11 @@
       "id": "HUB-ERRORS-IN-WEB",
       "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
       "status": "open"
+    },
+    {
+      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
+      "status": "open"
     }
   ],
   "handoffHistory": [
@@ -937,9 +960,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 245537,
+    "tokensUsed": 199507,
     "date": "2026-12-23",
-    "session": "session 26",
-    "note": "get_usage after the PR 119 merge; 120951 at start, 207842 before QA. Loop cost: part (c) with three QA passes about 125K; one more loop could cross 300K"
+    "session": "session 27",
+    "note": "get_usage after the first QA pass of T3.7; 114850 at start, 190910 before QA"
   }
 }
