@@ -390,6 +390,18 @@
           "scope": "none outside the plan",
           "corrections": "1, not blocking, applied: Redis_IsUsedAgainAfterAPause did not prove that Redis is tried again",
           "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; web checks and audits not repeated (unchanged since pass 1)"
+        },
+        {
+          "task": "T3.6 part (c)",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 3",
+          "headSha": "5ffd5b6f7bf7db23feb069dc0a3d4f5063624e2d",
+          "result": "accept",
+          "reRun": "build 0 errors; 482 passed / 18 skipped; the mutation with an endless Redis pause is now caught",
+          "criteria": "all verified, except sharing through a real Redis and E2E (CI)",
+          "scope": "none outside the plan; no product code changed since 1a5cae8",
+          "corrections": [],
+          "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; web checks and audits not repeated (unchanged since pass 1)"
         }
       ],
       "t36PartC": {
