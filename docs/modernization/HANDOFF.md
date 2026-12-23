@@ -13,19 +13,20 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 25 (2026-12-22): handover record verified (checker PASS, 404 / 18). T3.6 part (d) merged through
-  PR 117 (merge commit `9e4783a`): `verify-otp` and `RefreshTokenRequest` removed, and a throwing email sender
-  leaves no usable code; QA accept at `886b2f3`. Part (b) merged through PR 118 (merge commit `d435713`):
-  `HubGuardFilter` limits every hub call per user and validates its arguments (D-41, accepted by the
-  owner). QA reject at `fbf0141` (the web client's repeated `JoinGroup` calls shared the limit of edits), accept
-  at `361ee76`; CI green on both heads; 453 / 17 locally. New backlog HUB-ERRORS-IN-WEB. Context 277.6K after
-  the merge, so the session handed over. Next: T3.6 part (c) on `fix/t3-6-redis-ip-limits`.
 - Session 26 (2026-12-23): handover record verified (checker PASS, 453 / 17). T3.6 part (c) merged through
   PR 119 (merge commit `6667e44`): `IpRateLimitMiddleware` shares the IP limits through Redis and
   AspNetCoreRateLimit is gone (D-42); T3.6 is done. QA reject at `4ad5a61` (a limit that is not a number
   dropped its rule silently), accept at `1a5cae8` and `5ffd5b6`; CI green; 482 / 18 locally. Context 245.5K
   after the merge; one more loop could cross 300K, so the session handed over. Next: T3.7 on
   `fix/t3-7-refresh-tokens`.
+- Session 27 (2026-12-23): handover record verified (checker PASS, 482 / 18). T3.7 merged through PR 120
+  (merge commit `35ebac9`): refresh tokens are stored as SHA-256 digests (the migration converted the old
+  ones), one of several simultaneous refreshes wins, reuse and logout revoke the family, an hourly job
+  deletes expired rows (D-44). The CI backend job now has SQL Server (`SqlFact`). QA accept at `52e42df`
+  with four small corrections and at `7904de6`; 490 / 23 locally, 516 / 2 in CI. One CI run failed in an older
+  timing test and passed when run again; its tolerance is fixed on the next branch. New backlog
+  REVOKE-OLD-FAMILY-ON-LOGIN. Context 230.6K after the merge, so the session handed over. Next: T3.8 on
+  `fix/t3-8-public-user-dtos`.
 
 ## 3. Environment facts and working notes
 
@@ -55,6 +56,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
   `FullyQualifiedName~MessagingApp.Tests.Integration` and with `!~`.
 - `Integration/HubSocket.cs` is a small SignalR client for tests over a real hub connection.
 - zsh does not split a command stored in a variable into words; use a function or `bash script`.
+- EF migrations: `dotnet tool install --tool-path "$TMPDIR/tools" dotnet-ef`, then run `$TMPDIR/tools/dotnet-ef` with
+  `DOTNET_ROOT` set and `--no-build`. EF InMemory has no transactions: a failed SaveChanges can leave rows behind.
 - `IpRateLimiting:EnableInTesting` turns the IP limits on in a test host (`IpRateLimitTests`).
 - `GET /health/ready` in a test host is slow: it asks dependencies that do not exist. Clear the registered checks.
 
