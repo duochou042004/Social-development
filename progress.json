@@ -5,37 +5,39 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION and REVOKE-OLD-FAMILY-ON-LOGIN merged; next SESSION-USER-MISMATCH, then the order of D-48 with T3.10",
+    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN and SESSION-USER-MISMATCH merged; next T3.10 with HUB-ERRORS-IN-WEB, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/session-user-mismatch",
+    "working": "fix/t3-10-forward-reactions",
     "base": "develop",
-    "baseCommit": "805b62e",
+    "baseCommit": "2c5ed4e",
     "committed": true,
-    "note": "Starts with the PR 123 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 30 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "SESSION-USER-MISMATCH",
-    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
+    "id": "T3.10",
+    "title": "Single forward command, atomic reactions and visible hub errors in the web client (channel subscriber push only after the owner confirms it)",
     "findings": [
-      "F-10"
+      "F-14",
+      "F-15",
+      "F-17"
     ],
-    "phase": "in-progress",
-    "status": "QA accept at 4a57185 and 4a695df; the last test note applied, awaiting its check and CI",
-    "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. Read the three findings first, then split if the budget check asks for it: (a) one forward command behind the REST endpoint and both hub methods, and the web client shows a refused hub command (HUB-ERRORS-IN-WEB); (b) reactions changed atomically in MongoDB instead of rewriting the array; (c) push to channel subscribers, only after the owner confirms the product rule. No endpoint or hub method is removed. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "A refresh that returns another user clears the token and goes to /login, also when only the hub noticed it",
-      "After that this page sends no further refresh request and never accepts the other user",
-      "A refresh of the same user and the first refresh of a page work as before",
-      "Login and register do not overlap a refresh in another tab where Web Locks exist, and work without them",
-      "After a refused refresh, a second 401 before the page unloads does not accept another user (N9)"
+      "All forward paths have the same permission checks, realtime delivery and unread update",
+      "Concurrent reactions of several users on one message are all kept",
+      "A refused edit, forward or reaction is visible in the web client and is not reported as successful",
+      "Existing REST endpoints, hub methods and events keep working (additive changes only)",
+      "Channel subscriber push is done after the owner's confirmation, or recorded as open"
     ],
-    "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
-    "evidence": "evidence.session30",
-    "selfCheck": "All five criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
+    "nextStep": "Read docs/modernization/AUDIT_FINDINGS.md lines 367-410 and the forward and reaction code in src/MessagingApp.Api/Hubs/ChatHub.cs and src/MessagingApp.Api/Services/MessageService.cs, then complete the plan in currentTask",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -66,6 +68,15 @@
         "src/MessagingApp.Api/Controllers/AuthController.cs",
         "tests/MessagingApp.Tests/Integration/AuthFlowIntegrationTests.cs",
         "tests/MessagingApp.Tests/AuthControllerTests.cs"
+      ]
+    },
+    {
+      "id": "SESSION-USER-MISMATCH",
+      "date": "2026-12-23",
+      "summary": "PR 124 (2c5ed4e), with SIGN-IN-REFRESH-LOCK: a page whose session belongs to another user goes to /login at once and refreshes no more; login and register take the refresh lock (F-10, D-52)",
+      "artifacts": [
+        "web/src/services/api.ts",
+        "web/tests/session.test.ts"
       ]
     }
   ],
@@ -519,11 +530,33 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "97 + 414 = 511 passed, 23 skipped, 0 failed"
+        },
+        {
+          "cmd": "CI on the PR head 55c16f0 (runs 51369419822 and 51369442922)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+        },
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 124 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: merge commit 2c5ed4e; branch deleted on origin and locally; context.tokensUsed 222348 after the merge"
+        },
+        {
+          "cmd": "dotnet test (Debug, two filtered runs in parallel) and npm test on 2c5ed4e",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: 97 + 414 = 511 passed, 23 skipped, 0 failed; web 25 passed"
         }
       ],
       "revokeOldFamily": {
         "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
         "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
+      },
+      "sessionUserMismatch": {
+        "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
+        "selfCheck": "All five criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
       }
     }
   },
@@ -854,16 +887,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.9 done (T3.9: PR 122); T3.10 follows in the order of D-48"
+      "status": "in progress: T3.1 to T3.9 done; T3.10 is next, with HUB-ERRORS-IN-WEB (D-48)"
     }
   ],
   "nextTask": {
-    "id": "SESSION-USER-MISMATCH",
-    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
-    "spec": "progress.json backlog SESSION-USER-MISMATCH and SIGN-IN-REFRESH-LOCK; docs/modernization/RISK_DECISION_LOG.md D-48 and D-51",
-    "precondition": "PR 123 merged"
+    "id": "T3.10",
+    "title": "Single forward command, atomic reactions and visible hub errors in the web client (channel subscriber push only after the owner confirms it)",
+    "spec": "docs/modernization/ROADMAP.md T3.10; docs/modernization/AUDIT_FINDINGS.md F-14, F-15, F-17; progress.json backlog HUB-ERRORS-IN-WEB; D-48",
+    "precondition": "PR 124 merged"
   },
-  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e): a successful login or register revokes the session of the cookie it replaces (D-51). SESSION-USER-MISMATCH is next on fix/session-user-mismatch.",
+  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e; D-51) and SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK (PR 124, 2c5ed4e; D-52). T3.10 with HUB-ERRORS-IN-WEB is next on fix/t3-10-forward-reactions; its plan is a draft, and channel subscriber push waits for the owner.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -903,7 +936,7 @@
     {
       "id": "SESSION-USER-MISMATCH",
       "note": "QA notes N8 and N9 of PR 110, from code reading: when only the hub notices that another user signed in from another tab, the refused refresh is retried (12 attempts and each Reconnect click), which rotates that user's cookie each time; and once the interceptor has cleared the token, a second 401 before the page unloads is accepted as the other user. No message is lost or sent under the wrong name by the hub path. Fix: on a mismatch clear the token, go to /login at once and ignore later refreshes. Fits T3.7 (refresh tokens)",
-      "status": "open"
+      "status": "done: PR 124 (2c5ed4e)"
     },
     {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
@@ -943,7 +976,7 @@
     {
       "id": "SIGN-IN-REFRESH-LOCK",
       "title": "Login and register in web/src/services/api.ts do not take the refresh-session Web Lock. A refresh in another tab that overlaps a sign-in can clear or overwrite the new refresh cookie, so the user must sign in again when the access token expires (D-51 residual). Found by the QA of REVOKE-OLD-FAMILY-ON-LOGIN; fits together with SESSION-USER-MISMATCH",
-      "status": "open"
+      "status": "done: PR 124 (2c5ed4e)"
     }
   ],
   "handoffHistory": [
@@ -1101,12 +1134,17 @@
       "date": "2026-12-23",
       "from": "session 29",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 30",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 166511,
+    "tokensUsed": 222348,
     "date": "2026-12-23",
     "session": "session 30",
-    "note": "get_usage after the PR 123 merge; 112500 at session start. Loop cost: about 54K"
+    "note": "get_usage after the PR 124 merge; 112500 at session start. Loop cost: about 54K and 56K"
   }
 }

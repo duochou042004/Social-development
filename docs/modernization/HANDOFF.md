@@ -26,6 +26,12 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   `91c7741` with its four small notes applied; checked live in Docker in Development and Staging. CI green; 505 / 23
   locally. Context 182.6K after the merge and about 72K per loop; another loop and its handover could pass 300K, so the
   session handed over. Next: REVOKE-OLD-FAMILY-ON-LOGIN on `fix/revoke-old-family-on-login`.
+- Session 30 (2026-12-23): handover record verified (checker PASS, 505 / 23). REVOKE-OLD-FAMILY-ON-LOGIN merged through
+  PR 123 (merge commit `805b62e`): a successful login or register revokes the session of the refresh cookie it replaces
+  (D-51). SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK merged through PR 124 (merge commit `2c5ed4e`): a page whose session
+  belongs to another user goes to `/login` at once, and sign-in takes the refresh lock (D-52). QA accepted both; its notes are
+  applied. CI green; 511 / 23 and 25 web tests locally. Context 222.3K after the merge and about 55K per loop, so another loop and
+  its handover could pass 300K. Next: T3.10 with HUB-ERRORS-IN-WEB on `fix/t3-10-forward-reactions`.
 
 ## 3. Environment facts and working notes
 
@@ -56,6 +62,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 - After one build, run two `--no-build` runs in parallel (about 8 s): `--filter` with
   `FullyQualifiedName~MessagingApp.Tests.Integration` and with `!~`.
 - `Integration/HubSocket.cs` is a small SignalR client for tests over a real hub connection.
+- `web/tests/session.test.ts` shows how to test a web module that reads `import.meta.env`: `vite.ssrLoadModule` with a fake axios
+  adapter, no browser needed.
 - zsh does not split a command stored in a variable into words; use a function or `bash script`.
 - EF migrations: `dotnet tool install --tool-path "$TMPDIR/tools" dotnet-ef`, then run `$TMPDIR/tools/dotnet-ef` with
   `DOTNET_ROOT` set and `--no-build`. EF InMemory has no transactions: a failed SaveChanges can leave rows behind.
