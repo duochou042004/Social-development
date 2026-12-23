@@ -4,8 +4,9 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace MessagingApp.Api.Services;
 
-// Error: nothing was forwarded, and why. Refused: the targets the user may not post to.
-public sealed record ForwardOutcome(string? Error, List<MessageDto> Messages, List<Guid> Refused);
+// Error: nothing was forwarded, and why. Refused: the targets that did not get the message. Failed: for
+// at least one of them the cause was a server error, not a missing permission.
+public sealed record ForwardOutcome(string? Error, List<MessageDto> Messages, List<Guid> Refused, bool Failed = false);
 
 // The one path that tells participants about a stored message, and the one forward command, for the
 // hub and for REST (F-14). The caller passes its SignalR clients and who gets the sender's events:
@@ -31,7 +32,7 @@ public sealed class MessageDeliveryService
         _logger = logger;
     }
 
-    // A target that refuses the message does not stop the others.
+    // A target that refuses the message, or fails, does not stop the others.
     public async Task<ForwardOutcome> ForwardAsync(
         IHubClients<IClientProxy> clients, IClientProxy sender, Guid userId, string messageId, IEnumerable<Guid> targets, string? comment)
     {
@@ -50,21 +51,21 @@ public sealed class MessageDeliveryService
         var outcome = new ForwardOutcome(null, [], []);
         foreach (var target in targets.Distinct())
         {
-            var conversation = await _conversationService.GetConversationByIdAsync(target, userId);
-            if (conversation == null)
-            {
-                outcome.Refused.Add(target);
-                continue;
-            }
-
             try
             {
-                if (!string.IsNullOrWhiteSpace(comment))
+                var conversation = await _conversationService.GetConversationByIdAsync(target, userId);
+                if (conversation == null)
                 {
-                    await PostAsync(new SendMessageRequest { ConversationId = target, Content = comment.Trim() });
+                    outcome.Refused.Add(target);
+                    continue;
                 }
 
-                await PostAsync(new SendMessageRequest
+                if (!string.IsNullOrWhiteSpace(comment))
+                {
+                    await PostAsync(conversation, new SendMessageRequest { ConversationId = target, Content = comment.Trim() });
+                }
+
+                await PostAsync(conversation, new SendMessageRequest
                 {
                     ConversationId = target,
                     Content = original.Content,
@@ -89,8 +90,15 @@ public sealed class MessageDeliveryService
             {
                 outcome.Refused.Add(target);
             }
+            catch (Exception ex)
+            {
+                // The other targets may have the message already, so only this one is reported.
+                _logger.LogError(ex, "Forwarding message {MessageId} to conversation {ConversationId} failed", messageId, target);
+                outcome.Refused.Add(target);
+                outcome = outcome with { Failed = true };
+            }
 
-            async Task PostAsync(SendMessageRequest request)
+            async Task PostAsync(ConversationDto conversation, SendMessageRequest request)
             {
                 var message = await _messageService.CreateMessageAsync(userId, request);
                 outcome.Messages.Add(message);

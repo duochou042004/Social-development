@@ -416,7 +416,7 @@ channel posts, which contradicts the requirement. Confirm with a test before cha
 
 **Status (2026-12-23)**: fixed in T3.10 (D-53, D-54); confirmed first by a failing test. Residual: subscribers who are
 not members have no way to change `UserChannels.NotificationSetting` (backlog CHANNEL-SUBSCRIBER-MUTE), and the push is
-queued one subscriber at a time in the sender's request (F-16).
+queued one subscriber at a time in the sender's request, or before the live event of a scheduled post (F-16).
 
 ### F-18 Toolchain support (R-22, updated)
 

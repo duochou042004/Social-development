@@ -479,7 +479,7 @@ public class ChatHub : Hub
         {
             var outcome = await _delivery.ForwardAsync(Clients, Clients.Caller, userId.Value, messageId, [targetConversationId], null);
             return outcome.Error != null ? await RefuseAsync(outcome.Error)
-                : outcome.Refused.Count > 0 ? await RefuseAsync("Cannot forward to this conversation")
+                : outcome.Refused.Count > 0 ? await RefuseAsync(outcome.Failed ? "Failed to forward message" : "Cannot forward to this conversation")
                 : null;
         }
         catch (Exception ex)

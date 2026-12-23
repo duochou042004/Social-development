@@ -156,6 +156,27 @@ public class MessageForwardTests
         Assert.All(Forwarded, m => Assert.Equal(_team.ConversationId, m.ConversationId));
     }
 
+    // Otherwise another attempt would post again to the conversations that already have the message.
+    [Fact]
+    public async Task ATargetThatFails_IsTheOnlyOneNamed()
+    {
+        var second = AddOneToOne(_db, _alice, _carol).Id;
+        var messages = new Mock<IMessageService>();
+        messages.Setup(m => m.GetMessageByIdAsync(_original.Id)).Returns(() => Messages.GetMessageByIdAsync(_original.Id));
+        messages.Setup(m => m.CanAccessConversationAsync(_alice.Id, _source.Id)).ReturnsAsync(true);
+        messages.Setup(m => m.CreateMessageAsync(_alice.Id, It.IsAny<SendMessageRequest>()))
+            .Returns((Guid sender, SendMessageRequest request) => request.ConversationId == second
+                ? throw new TimeoutException("MongoDB")
+                : Messages.CreateMessageAsync(sender, request));
+        var delivery = new MessageDeliveryService(messages.Object, Conversations, _registry, NullLogger<MessageDeliveryService>.Instance);
+
+        var outcome = await delivery.ForwardAsync(_clients, _clients.Caller, _alice.Id, _original.Id, [second, _team.ConversationId], null);
+
+        Assert.Equal([second], outcome.Refused);
+        Assert.True(outcome.Failed);
+        Assert.Equal(_team.ConversationId, Assert.Single(outcome.Messages).ConversationId);
+    }
+
     [Fact]
     public async Task RefusedCommands_SaySoInTheResult_AndAcceptedOnesReturnNull()
     {

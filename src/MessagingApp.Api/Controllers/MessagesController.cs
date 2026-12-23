@@ -198,7 +198,12 @@ public class MessagesController : ControllerBase
                     : Forbid();
             }
 
-            // Refused targets are left out, as before.
+            if (outcome.Failed && outcome.Messages.Count == 0)
+            {
+                return StatusCode(500, new { message = "Failed to forward message" });
+            }
+
+            // Targets that did not get the message are left out.
             return Ok(outcome.Messages);
         }
         catch (Exception ex)
