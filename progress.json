@@ -24,7 +24,7 @@
       "F-10"
     ],
     "phase": "in-progress",
-    "status": "QA accept at 4a57185; its four notes applied, awaiting the second pass and CI",
+    "status": "QA accept at 4a57185 and 4a695df; the last test note applied, awaiting its check and CI",
     "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
     "acceptanceCriteria": [
       "A refresh that returns another user clears the token and goes to /login, also when only the hub noticed it",
@@ -35,7 +35,7 @@
     ],
     "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
     "evidence": "evidence.session30",
-    "selfCheck": "All four criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
+    "selfCheck": "All five criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
   },
   "completed": [
     {
@@ -410,6 +410,12 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "SESSION-USER-MISMATCH: all exit 0; 24 tests passed; the added test failed before the change"
+        },
+        {
+          "cmd": "web: lint, tsc -b, npm test after the second pass",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: all exit 0; 25 tests passed"
         }
       ],
       "independentQA": [
@@ -462,6 +468,23 @@
             "4. (non-blocking) test path with spaces -> fileURLToPath"
           ],
           "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests, a real hub and real Web Locks"
+        },
+        {
+          "task": "SESSION-USER-MISMATCH",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author; second pass",
+          "headSha": "4a695df77b41a689e8581265a451fb67e6c03c0a",
+          "result": "accept",
+          "reRun": "git diff 4a57185..4a695df; web checks in a fresh copy: 24 tests, lint, type-check, build and audit clean, also on Node 24.24.0; the added test fails on the old source; three mutations caught, one not (correction 1); backend unchanged",
+          "criteria": {
+            "all five": "verified; a real hub, real Web Locks and page restore not in a browser"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) no test for a refused first refresh -> add one",
+            "2. (non-blocking) selfCheck says four criteria -> five"
+          ],
+          "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests"
         }
       ],
       "merge": [

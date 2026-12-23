@@ -92,6 +92,18 @@ test('after a refused refresh a second 401 does not accept the session of anothe
   assert.equal(requests.filter(({ url }) => url === '/auth/refresh-token').length, 1);
 });
 
+// Otherwise /login would load itself again and again for a visitor without a session.
+test('a refused first refresh stays on the page, and signing in works', async () => {
+  const { apiService } = await openPage();
+  sessionUser = null;
+  await assert.rejects(apiService.refreshSession());
+  assert.equal(page.location.href, '/chat');
+
+  sessionUser = 'alice';
+  await apiService.login({ email: 'a@example.com', otp: '123456' });
+  await apiService.refreshSession();
+});
+
 test('the first refresh of a page and a refresh of the same user go on', async () => {
   const { apiService, authTokenStore } = await openPage();
 
