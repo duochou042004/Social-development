@@ -24,13 +24,14 @@
       "F-10"
     ],
     "phase": "in-progress",
-    "status": "implemented; awaiting independent QA and CI",
-    "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then fail without a request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit",
+    "status": "QA accept at 4a57185; its four notes applied, awaiting the second pass and CI",
+    "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
     "acceptanceCriteria": [
       "A refresh that returns another user clears the token and goes to /login, also when only the hub noticed it",
       "After that this page sends no further refresh request and never accepts the other user",
       "A refresh of the same user and the first refresh of a page work as before",
-      "Login and register do not overlap a refresh in another tab where Web Locks exist, and work without them"
+      "Login and register do not overlap a refresh in another tab where Web Locks exist, and work without them",
+      "After a refused refresh, a second 401 before the page unloads does not accept another user (N9)"
     ],
     "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
     "evidence": "evidence.session30",
@@ -403,6 +404,12 @@
           "date": "2026-12-23",
           "result": "not-run",
           "detail": "SESSION-USER-MISMATCH: format crashes in the sandbox, no license key, no Chromium; evidence comes from CI"
+        },
+        {
+          "cmd": "web: lint, tsc -b, npm test, npm run build after the QA notes",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: all exit 0; 24 tests passed; the added test failed before the change"
         }
       ],
       "independentQA": [
@@ -436,6 +443,25 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders behind SIGN-IN-REFRESH-LOCK were not reproduced in a browser"
+        },
+        {
+          "task": "SESSION-USER-MISMATCH",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author",
+          "headSha": "4a57185a6d0d7e94905d2ac09052499bafd083ee",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 511 passed, 23 skipped; web checks (23 tests) and both audits clean; npm test also on Node 24.24.0, 5 of 5 runs exit 0; the new tests on the old source: 2 failed; 13 of 13 mutations caught",
+          "criteria": {
+            "all four": "verified; the hub path and real Web Locks by reading and fakes, not in a browser"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) plan text: a hub retry still sends a negotiate request -> say 'refresh request'",
+            "2. (non-blocking) after a refused refresh in the interceptor, a second 401 can accept another user -> backlog note or set the flag there too",
+            "3. (non-blocking) D-52 residual: waiting for the lock, lost drafts -> add",
+            "4. (non-blocking) test path with spaces -> fileURLToPath"
+          ],
+          "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests, a real hub and real Web Locks"
         }
       ],
       "merge": [

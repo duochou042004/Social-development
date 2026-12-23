@@ -142,8 +142,7 @@ class ApiService {
             return this.api.request(original);
           } catch {
             // Refresh failed, log the user out.
-            authTokenStore.clear();
-            window.location.href = '/login';
+            this.endSession();
           }
         }
         return Promise.reject(error);
@@ -172,12 +171,16 @@ class ApiService {
     // go on as that user. Leave here, because the hub refreshes without the interceptor above.
     const userId = tokenUserId(authTokenStore.get() ?? '');
     if (userId && userId !== response.data.user.id) {
-      this.sessionEnded = true;
-      authTokenStore.clear();
-      window.location.href = '/login';
+      this.endSession();
       throw new Error('The session belongs to another user');
     }
     return response.data;
+  }
+
+  private endSession(): void {
+    this.sessionEnded = true;
+    authTokenStore.clear();
+    window.location.href = '/login';
   }
 
   // Tabs share the cookie, so the requests that replace it run one after another. Without Web Locks
@@ -187,8 +190,8 @@ class ApiService {
   }
 
   async refreshSession(): Promise<AuthResponse> {
-    // Each refresh would rotate the cookie of the other user.
-    if (this.sessionEnded) throw new Error('The session belongs to another user');
+    // The cookie can belong to another user by now: do not rotate it or go on with it.
+    if (this.sessionEnded) throw new Error('The session has ended');
 
     if (!this.refreshPromise) {
       this.refreshPromise = this.withSessionLock(() => this.refreshToken()).finally(() => {

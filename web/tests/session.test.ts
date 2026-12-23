@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, beforeEach, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { createServer } from 'vite';
 
 // api.ts reads import.meta.env, so Vite loads it. The page and the server are fakes.
 const vite = await createServer({
-  root: new URL('..', import.meta.url).pathname,
+  root: fileURLToPath(new URL('..', import.meta.url)),
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   appType: 'custom',
   logLevel: 'error',
@@ -18,7 +19,7 @@ Object.assign(globalThis, { window: page });
 
 let requests: { url: string; lock: string | null; timeout?: number }[];
 let heldLock: string | null;
-let sessionUser: string;
+let sessionUser: string | null; // null: the server refuses the refresh
 const locks = {
   async request(name: string, action: () => Promise<unknown>) {
     heldLock = name;
@@ -37,7 +38,7 @@ const tokenOf = (userId: string) => `x.${btoa(JSON.stringify({ nameid: userId })
 axios.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
   requests.push({ url: config.url!, lock: heldLock, timeout: config.timeout });
   const response = { data: {}, status: 200, statusText: '', headers: {}, config };
-  if (!config.url!.startsWith('/auth/')) {
+  if (!config.url!.startsWith('/auth/') || !sessionUser) {
     throw new AxiosError('expired', undefined, config, undefined, { ...response, status: 401 });
   }
   return { ...response, data: { accessToken: tokenOf(sessionUser), user: { id: sessionUser } } };
@@ -72,6 +73,21 @@ test('a session of another user ends the page at once and is not asked for again
   // Hub retries, and a 401 before the page unloads.
   await assert.rejects(apiService.refreshSession());
   await assert.rejects(apiService.getCurrentUser());
+  assert.equal(authTokenStore.get(), null);
+  assert.equal(requests.filter(({ url }) => url === '/auth/refresh-token').length, 1);
+});
+
+test('after a refused refresh a second 401 does not accept the session of another user', async () => {
+  const { apiService, authTokenStore } = await openPage();
+  authTokenStore.set(tokenOf('alice'));
+  sessionUser = null;
+  await assert.rejects(apiService.getCurrentUser());
+  assert.equal(page.location.href, '/login');
+
+  // Another tab signs in before this page unloads.
+  sessionUser = 'bob';
+  await assert.rejects(apiService.getCurrentUser());
+
   assert.equal(authTokenStore.get(), null);
   assert.equal(requests.filter(({ url }) => url === '/auth/refresh-token').length, 1);
 });
