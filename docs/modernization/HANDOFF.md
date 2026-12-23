@@ -13,12 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 29 (2026-12-23): handover record verified (checker PASS, 494 / 23). T3.9 merged through PR 122
-  (merge commit `46d5edf`): `X-Forwarded-Proto` counts only from `Deployment:TrustedProxies`, so the refresh cookie is
-  Secure and SameSite=None behind TLS, and HSTS is sent outside Development (D-50). QA accept at `5f06020`, and at
-  `91c7741` with its four small notes applied; checked live in Docker in Development and Staging. CI green; 505 / 23
-  locally. Context 182.6K after the merge and about 72K per loop; another loop and its handover could pass 300K, so the
-  session handed over. Next: REVOKE-OLD-FAMILY-ON-LOGIN on `fix/revoke-old-family-on-login`.
 - Session 30 (2026-12-23): handover record verified (checker PASS, 505 / 23). REVOKE-OLD-FAMILY-ON-LOGIN merged through
   PR 123 (merge commit `805b62e`): a successful login or register revokes the session of the refresh cookie it replaces
   (D-51). SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK merged through PR 124 (merge commit `2c5ed4e`): a page whose session

@@ -422,6 +422,16 @@
         "src/MessagingApp.Api/Services/UserService.cs",
         "tests/MessagingApp.Tests/Integration/PublicUserContractTests.cs"
       ]
+    },
+    {
+      "id": "T3.9",
+      "date": "2026-12-23",
+      "summary": "PR 122 (46d5edf): X-Forwarded-Proto from trusted proxies only, so the refresh cookie is Secure and SameSite=None behind TLS; HSTS outside Development (F-11, D-50)",
+      "artifacts": [
+        "src/MessagingApp.Api/Configuration/StartupConfiguration.cs",
+        "src/MessagingApp.Api/Program.cs",
+        "tests/MessagingApp.Tests/Integration/EdgeSecurityIntegrationTests.cs"
+      ]
     }
   ],
   "tasks": [
@@ -608,6 +618,11 @@
       "id": "SIGN-IN-REFRESH-LOCK",
       "title": "Login and register in web/src/services/api.ts do not take the refresh-session Web Lock. A refresh in another tab that overlaps a sign-in can clear or overwrite the new refresh cookie, so the user must sign in again when the access token expires (D-51 residual). Found by the QA of REVOKE-OLD-FAMILY-ON-LOGIN; fits together with SESSION-USER-MISMATCH",
       "status": "done: PR 124 (2c5ed4e)"
+    },
+    {
+      "id": "HUB-ERRORS-IN-WEB",
+      "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
+      "status": "done: PR 125 (efb9571)"
     }
   ],
   "risks": [
