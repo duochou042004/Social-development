@@ -91,7 +91,8 @@ public class AttemptCounterTests
         Assert.Equal(1, await counter.IncrementAsync(key, window));
         await Task.Delay(400);
         await counter.IncrementAsync(key, window);
-        Assert.InRange(await counter.RemainingAsync(key), TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(200));
+        // About 200 ms are left; a window that slides would have 600 ms. Task.Delay can end a little early.
+        Assert.InRange(await counter.RemainingAsync(key), TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(300));
         await Task.Delay(400);
 
         // 800 ms after the first increment, 400 ms after the last one.
