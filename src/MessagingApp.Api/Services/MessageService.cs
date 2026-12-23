@@ -366,14 +366,16 @@ public class MessageService : IMessageService
         var message = await _mongoContext.Messages.Find(filter).FirstOrDefaultAsync();
         if (message == null) return false;
 
-        // D-49: a banned author's post stays hidden (IsScheduled); without a date it is never due again.
-        if (await _dbContext.UserGroups.AnyAsync(ug =>
-                ug.Group.ConversationId == message.ConversationId && ug.UserId == message.SenderId && ug.IsBanned))
+        // D-49, D-56: the author must still be allowed to post, as in ChannelService.CreatePostAsync.
+        // A canceled post stays hidden (IsScheduled); without a date it is never due again.
+        if (!await _dbContext.UserGroups.AnyAsync(ug =>
+                ug.Group.ConversationId == message.ConversationId && ug.UserId == message.SenderId
+                && !ug.IsBanned && ug.IsApproved && (ug.Role == "Owner" || ug.Role == "Admin")))
         {
             await _mongoContext.Messages.UpdateOneAsync(filter, Builders<Message>.Update
                 .Set(m => m.ScheduledAt, null)
                 .Set(m => m.Status, "canceled"));
-            _logger.LogInformation("Scheduled message {MessageId} due at {ScheduledAt} canceled: its author is banned",
+            _logger.LogInformation("Scheduled message {MessageId} due at {ScheduledAt} canceled: its author may no longer post",
                 message.Id, message.ScheduledAt);
             return false;
         }

@@ -10,32 +10,30 @@
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/legacy-member-rows",
+    "working": "fix/scheduled-post-author-role",
     "base": "develop",
     "baseCommit": "1b69523",
     "committed": true,
-    "note": "Session 32 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "SCHEDULED-POST-AUTHOR-ROLE (session 32), on top of the PR 126 merge record. fix/legacy-member-rows holds only that record and waits for BANNED-LEGACY-ROWS. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "BANNED-LEGACY-ROWS",
-    "title": "Conversation rows left next to a banned or pending member row, with PENDING-LEGACY-ROWS",
-    "findings": [
-      "F-34",
-      "F-35"
-    ],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. (1) Read-only count (D-48): a SELECT that counts UserConversations rows whose user has a UserGroups row in the same conversation with IsBanned = 1 or IsApproved = 0. The agent has no database with real data, so the owner runs it or names the database. (2) Independent of the count, weigh making the read paths that trust the conversation row alone ignore banned and pending members: this needs no data change and also covers a subscribe that runs at the same moment as a ban. Cleaning rows is a data change and needs the owner. Rollback: revert the merge commit",
+    "id": "SCHEDULED-POST-AUTHOR-ROLE",
+    "title": "Cancel a scheduled channel post whose author is no longer an owner or administrator",
+    "findings": [],
+    "phase": "in-progress",
+    "status": "implemented and verified locally; waiting for independent QA (session 32)",
+    "plan": "Owner decision D-56. 1. Tests first in ScheduledPostAfterBanTests: author demoted, removed, pending. 2. In PublishScheduledMessageAsync, cancel unless the author has an approved, not banned Owner or Admin row in the channel: the rule of ChannelService.CreatePostAsync. 3. Docs: D-56, the residual of D-55, ARCHITECTURE.md. No contract, schema or web change. Rollback: revert the merge commit; canceled posts stay canceled",
     "acceptanceCriteria": [
-      "A read-only query that counts both kinds of rows exists, was tested on SQL Server and changes nothing",
-      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation, if the code option is chosen",
-      "Members in good standing, subscribers and one-to-one conversations behave as before",
-      "No data is changed without the owner"
+      "A scheduled post whose author was demoted, left or was removed before the due time is not published, broadcast or pushed, and is not due again (D-56)",
+      "A scheduled post of an approved owner or administrator who is not banned is published, broadcast and pushed as before",
+      "A post of a banned author is still canceled (D-49)"
     ],
-    "nextStep": "List the readers of UserConversations in src/MessagingApp.Api (ConversationService, MessageService search and GetPendingMessagesForUserAsync, ChatHub.OnConnectedAsync), then complete the plan",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA of the pushed head, then the pull request into develop and merge-pr",
+    "evidence": [
+      "evidence.session32"
+    ],
+    "selfCheck": "done: all three criteria have a test"
   },
   "completed": [
     {
@@ -216,6 +214,36 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "on fix/legacy-member-rows after the merge (product code as in 1b69523); 528 passed, 22 skipped, 0 failed; build warnings not seen by the agent"
+        },
+        {
+          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: new tests before the change",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "demoted, removed and pending all fail as expected"
+        },
+        {
+          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: dotnet build and test, Debug",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors; 97 + 434 = 531 passed, 22 skipped (two filtered runs in parallel)"
+        },
+        {
+          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: Release build and test; tests that need Redis, MongoDB or SQL Server",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "CI backend job"
+        },
+        {
+          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: dotnet list package --vulnerable, both projects; npm audit --omit=dev",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "none; 0 vulnerabilities"
+        },
+        {
+          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: web: lint, tsc -b, npm test, build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "29 tests; npm ci not repeated, web is unchanged"
         }
       ],
       "independentQA": [
@@ -527,6 +555,12 @@
       "summary": "A scheduled post is refused if its author is banned when it is due; it is canceled for good and stays hidden, not deleted",
       "status": "decided by the agent 2026-12-23 (session 32)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-56",
+      "summary": "A scheduled channel post is canceled if its author is not an owner or administrator of the channel when it is due (demoted, left or removed), as after a ban",
+      "status": "decided by the owner 2026-12-23 (session 32)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -820,9 +854,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 182682,
+    "tokensUsed": 217025,
     "date": "2026-12-23",
     "session": "session 32",
-    "note": "get_usage after the PR 126 merge; 154394 before the task loop. Loop cost: about 28K in this context, plus 96K in the verifier"
+    "note": "get_usage before the second task loop (SCHEDULED-POST-AUTHOR-ROLE); 182682 after the PR 126 merge"
   }
 }

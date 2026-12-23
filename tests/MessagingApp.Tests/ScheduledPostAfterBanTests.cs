@@ -13,7 +13,7 @@ using static MessagingApp.Tests.Characterization.CharacterizationData;
 
 namespace MessagingApp.Tests;
 
-// D-49: a post that an administrator scheduled before being banned is not published.
+// D-49, D-56: a scheduled post is published only if its author may still post when it is due.
 public class ScheduledPostAfterBanTests
 {
     private readonly MessagingDbContext _db = CreateContext();
@@ -66,6 +66,25 @@ public class ScheduledPostAfterBanTests
 
         // A later unban does not bring the refused post back.
         SetBanned(false);
+        Assert.Empty(await _messages.GetDueScheduledMessagesAsync());
+    }
+
+    [Theory]
+    [InlineData("demoted")]
+    [InlineData("removed")]
+    [InlineData("pending")]
+    public async Task ThePostOfAnAuthorWhoMayNoLongerPost_IsCanceled(string change)
+    {
+        var post = await ScheduleAsync(_admin.UserId, minutesAgo: 1);
+        if (change == "demoted") _admin.Role = "Member";
+        if (change == "pending") _admin.IsApproved = false;
+        if (change == "removed") _db.UserGroups.Remove(_admin);
+        _db.SaveChanges();
+
+        Assert.False(await _messages.PublishScheduledMessageAsync(post));
+
+        Assert.True(_store.Get(post).IsScheduled);
+        Assert.Empty(_pushed);
         Assert.Empty(await _messages.GetDueScheduledMessagesAsync());
     }
 
