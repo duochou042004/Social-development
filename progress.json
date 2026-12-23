@@ -210,6 +210,12 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "merge commit 1b69523; branch deleted on origin and locally; context.tokensUsed 182682 (get_usage)"
+        },
+        {
+          "cmd": "dotnet build and test, Release, run by the owner in the terminal with the license file (outside the sandbox)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "on fix/legacy-member-rows after the merge (product code as in 1b69523); 528 passed, 22 skipped, 0 failed; build warnings not seen by the agent"
         }
       ],
       "independentQA": [

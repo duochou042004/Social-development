@@ -21,8 +21,8 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   Next: SCHEDULED-POST-AFTER-BAN on `fix/scheduled-post-after-ban`.
 - Session 32 (2026-12-23): handover record verified (checker PASS, 525 / 22). SCHEDULED-POST-AFTER-BAN merged through PR 126
   (merge commit `1b69523`; D-55): a scheduled post whose author is banned when it is due is canceled and stays hidden. QA accepted
-  at `b2f4cf6` with one note on this record. CI green; 528 / 22 locally. The owner tried a local Release build; the license
-  check refused the entered key, so CI stays the Release evidence. Context 182.7K after the merge. The session handed over because
+  at `b2f4cf6` with one note on this record. CI green; 528 / 22 locally. The owner also ran the Release build and tests
+  locally with the license file: 528 / 22. Context 182.7K after the merge. The session handed over because
   the next loop could pass 300K and starts with a count that needs the owner. Next: BANNED-LEGACY-ROWS on `fix/legacy-member-rows`.
 
 ## 3. Environment facts and working notes
