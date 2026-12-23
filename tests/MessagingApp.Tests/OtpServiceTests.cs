@@ -158,5 +158,6 @@ public class OtpServiceTests
         }
 
         public Task ResetAsync(string key) => _inner.ResetAsync(key);
+        public Task<TimeSpan> RemainingAsync(string key) => _inner.RemainingAsync(key);
     }
 }

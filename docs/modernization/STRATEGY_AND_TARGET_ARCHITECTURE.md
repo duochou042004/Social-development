@@ -27,7 +27,7 @@ Recorded in [ADR-0001](../adr/0001-incremental-modernization-not-rewrite.md).
 | Platform (.NET) | **Upgrade** to .NET 10 LTS | .NET 8 out of support; tests already on .NET 10 | F-02 |
 | Data stores (SQL Server + MongoDB + Redis + S3) | **Retain** | Ownership split is coherent; no store-level limitation found. Add outbox and reconciliation rather than consolidating | F-23 (R-15) |
 | Auth: OTP, JWT, refresh cookie | **Retain + targeted fixes** | Design is sound (memory token, HttpOnly cookie, CSPRNG OTP); gaps are attempt budget, hashing, rotation race, proxy handling | F-03, F-10, F-11 |
-| Rate limiting | **Replace** AspNetCoreRateLimit with built-in `Microsoft.AspNetCore.RateLimiting` + Redis counters for auth, and a hub filter | Unmaintained package; per-instance; hubs uncovered | F-03, F-13, F-19 |
+| Rate limiting | **Replace** AspNetCoreRateLimit with a small middleware on Redis counters (D-42; first proposed: built-in `Microsoft.AspNetCore.RateLimiting`), and a hub filter | Unmaintained package; per-instance; hubs uncovered | F-03, F-13, F-19 |
 | Validation | **Refactor**: keep FluentValidation core, drop deprecated auto-validation, validate hub commands explicitly | Deprecated package; hub bypass | F-13, F-19 |
 | `ChatHub` | **Refactor** into a thin adapter returning typed acknowledgements; routing via `Clients.User`/groups | Holds business logic, swallows errors, duplicates fan-out | F-04..F-08, F-14 |
 | `ConnectionRegistry` | **Replace** (small component) with `IUserIdProvider` + `Clients.User`; optional Redis presence | Single connection, process-local | F-08, F-05 |

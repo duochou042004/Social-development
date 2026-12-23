@@ -14,7 +14,7 @@ namespace MessagingApp.Tests.Integration;
 [Collection(IntegrationCollection.Name)]
 public class ClientIpRateLimitTests
 {
-    private const string PeerHeader = "Test-Peer";
+    internal const string PeerHeader = "Test-Peer";
     private const string Peer = "203.0.113.10";
     private const string Proxy = "10.1.2.3";
 
@@ -83,7 +83,7 @@ public class ClientIpRateLimitTests
     }
 
     // TestServer has no socket, so the peer address comes from a test header.
-    private sealed class PeerAddressFilter : IStartupFilter
+    internal sealed class PeerAddressFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {

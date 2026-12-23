@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-22",
+  "contextHandoffPhase3": [
+    {
+      "cmd": "check_handover.py; test_check_handover.py; git merge-base --is-ancestor bdff240 origin/develop",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "handover verification: no FAIL, 28/28, bdff240 is in develop"
+    },
+    {
+      "cmd": "python3 -I scripts/check_records_archive.py 22bd311",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "0 lost, 3 edited (two intro lines and the section 2 heading of HANDOFF.md)"
+    },
+    {
+      "cmd": "python3 -I scripts/check_records_archive.py --self-test",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "self-test passed"
+    },
+    {
+      "cmd": "check_records_archive.py on a copy with a changed evidence value, a dropped completed entry and a dropped log line",
+      "date": "2026-12-22",
+      "result": "fail",
+      "detail": "expected: exactly these 3 reported as LOST"
+    },
+    {
+      "cmd": "jq -S comparison of evidence.session2 to session21 at 22bd311 with the archive files",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "20 of 20 equal"
+    },
+    {
+      "cmd": "test_check_handover.py (new cases) in a scratch mirror of .claude, old checker",
+      "date": "2026-12-22",
+      "result": "fail",
+      "detail": "28/32, expected: the four new expectations fail before the change"
+    },
+    {
+      "cmd": "test_check_handover.py in a scratch mirror of .claude, staged checker",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "32/32"
+    },
+    {
+      "cmd": "python3 -I .claude/hooks/test_handover_stop_check.py; test_guard_bash.py",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "21/21; 307/307"
+    },
+    {
+      "cmd": "dotnet restore, build (Debug, sandbox variants)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "0 errors, 1 expected Six Labors license warning"
+    },
+    {
+      "cmd": "dotnet test (Debug)",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "375 passed / 16 skipped"
+    },
+    {
+      "cmd": "dotnet list package --vulnerable, both projects",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "no vulnerable packages"
+    },
+    {
+      "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "19 tests passed; 0 vulnerabilities in production dependencies; npm ci reports 1 moderate in the full tree"
+    },
+    {
+      "cmd": "dotnet build --configuration Release",
+      "date": "2026-12-22",
+      "result": "not-run",
+      "detail": "no Six Labors key for agents (D-22); take it from CI"
+    },
+    {
+      "cmd": "cmp of the applied scripts with the staged copies",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "both identical; applied by the owner; staged copies then removed"
+    },
+    {
+      "cmd": "python3 -I .claude/skills/handover/scripts/test_check_handover.py",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "32/32 on the applied copy"
+    },
+    {
+      "cmd": "check_records_archive.py --self-test and against 22bd311 after the QA corrections",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "self-test passed; 0 lost, 3 edited"
+    },
+    {
+      "cmd": "check_records_archive.py on a clone with emptied archive files",
+      "date": "2026-12-22",
+      "result": "fail",
+      "detail": "expected: 398 lost (QA correction 1; it passed before the fix)"
+    }
+  ],
+  "independentQA": [
+    {
+      "task": "CONTEXT-HANDOFF phase 3",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (did not write the change), launched from session 23",
+      "headSha": "8b7fadceec188eee0a88a7d386660f22493c0706",
+      "result": "accept",
+      "reRun": "own comparison script: every value of 22bd311 live or archived unchanged; check_records_archive.py 0 lost; test_check_handover.py 32/32; Stop hook 21/21; guard 307/307; own CRLF, null uncommitted and session form variants; verdict_only.py and Stop hook on the new shape; gitleaks on the diff clean",
+      "criteria": "all verified",
+      "scope": "none outside the plan",
+      "corrections": "4 non-blocking, all applied after this verdict: 1 the archive check did not compare existing archive files; 2 verify skill lacks npm test; 3 limits missing in the script docstring; 4 HANDOFF.md section 2 intro wording",
+      "notVerifiedByQA": "backend and web checks (no product code changed; author's results, CI confirms), GitHub state, that the owner applied the scripts, some working notes (glab, Chromium, dotnet format, gh event listen)"
+    },
+    {
+      "task": "CONTEXT-HANDOFF phase 3",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (did not write the change), launched from session 23; pass 2",
+      "headSha": "75ebabd312fadd951fae2c523cb4579f172d5b25",
+      "result": "accept",
+      "reRun": "check_records_archive.py against 22bd311 0 lost, 3 edited; self-test passed; own comparison found nothing missing; damaged-archive case of pass 1 now 398 lost, exit 1; further damage cases each reported LOST; simulated next handover 0 lost; test_check_handover.py 32/32; Stop hook 21/21; guard 307/307; npm test 19 passed; gitleaks on the diff clean",
+      "criteria": "all verified, pass 1 corrections 1 to 4 verified",
+      "scope": "none outside the plan",
+      "corrections": "1 non-blocking, deferred to the session 23 handover commit: say in the handover skill to commit a status change first and archive afterwards, because doing both in one step is reported as LOST",
+      "notVerifiedByQA": "backend build and tests, web lint, type-check and build, dependency audits (no product code changed); GitHub state and CI; that the owner applied the scripts"
+    }
+  ],
+  "merge": [
+    {
+      "cmd": "merge-pr gates 1 to 8 and gh pr merge 115 --merge --delete-branch --match-head-commit",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "merge commit 39a497e; CI green on the head 70c4981 (run 51095811461, including the Release build); context.tokensUsed 235291 after the merge"
+    }
+  ],
+  "handover": [
+    {
+      "cmd": "handover skill text: commit a status change before archiving (QA pass 2 correction)",
+      "date": "2026-12-22",
+      "result": "applied",
+      "detail": "text only (D-26); not yet reviewed, goes with the first T3.6 pull request"
+    }
+  ]
+}

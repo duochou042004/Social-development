@@ -2,7 +2,6 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using AspNetCoreRateLimit;
 using FluentValidation;
 using Microsoft.AspNetCore.SignalR;
 using Serilog;
@@ -287,10 +286,8 @@ else
 
 // Configure Rate Limiting
 builder.Services.AddMemoryCache();
-builder.Services.Configure<IpRateLimitOptions>(builder.Configuration.GetSection("IpRateLimiting"));
-builder.Services.Configure<IpRateLimitPolicies>(builder.Configuration.GetSection("IpRateLimitPolicies"));
-builder.Services.AddInMemoryRateLimiting();
-builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>();
+builder.Services.Configure<IpRateLimitSettings>(
+    builder.Configuration.GetSection(IpRateLimitSettings.SectionName));
 
 // Add CORS
 builder.Services.AddCors(options =>
@@ -365,7 +362,7 @@ app.UseStaticFiles(new StaticFileOptions
 if (!app.Environment.IsEnvironment("Testing")
     || app.Configuration.GetValue<bool>("IpRateLimiting:EnableInTesting"))
 {
-    app.UseIpRateLimiting();
+    app.UseMiddleware<MessagingApp.Api.Middleware.IpRateLimitMiddleware>();
 }
 
 app.UseAuthentication();
