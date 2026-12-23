@@ -432,6 +432,25 @@
         "src/MessagingApp.Api/Program.cs",
         "tests/MessagingApp.Tests/Integration/EdgeSecurityIntegrationTests.cs"
       ]
+    },
+    {
+      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "date": "2026-12-23",
+      "summary": "PR 123 (805b62e): a successful login or register revokes the session of the refresh cookie it replaces (F-10, D-51)",
+      "artifacts": [
+        "src/MessagingApp.Api/Controllers/AuthController.cs",
+        "tests/MessagingApp.Tests/Integration/AuthFlowIntegrationTests.cs",
+        "tests/MessagingApp.Tests/AuthControllerTests.cs"
+      ]
+    },
+    {
+      "id": "SESSION-USER-MISMATCH",
+      "date": "2026-12-23",
+      "summary": "PR 124 (2c5ed4e), with SIGN-IN-REFRESH-LOCK: a page whose session belongs to another user goes to /login at once and refreshes no more; login and register take the refresh lock (F-10, D-52)",
+      "artifacts": [
+        "web/src/services/api.ts",
+        "web/tests/session.test.ts"
+      ]
     }
   ],
   "tasks": [
@@ -623,6 +642,11 @@
       "id": "HUB-ERRORS-IN-WEB",
       "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
       "status": "done: PR 125 (efb9571)"
+    },
+    {
+      "id": "SCHEDULED-POST-AFTER-BAN",
+      "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). Intended behavior: do not publish it (D-49, owner)",
+      "status": "done 2026-12-23: PR 126 (1b69523), D-55"
     }
   ],
   "risks": [

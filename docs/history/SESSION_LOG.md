@@ -401,3 +401,9 @@ Verified environment facts (2026-11-30, session 2; details in
   `91c7741` with its four small notes applied; checked live in Docker in Development and Staging. CI green; 505 / 23
   locally. Context 182.6K after the merge and about 72K per loop; another loop and its handover could pass 300K, so the
   session handed over. Next: REVOKE-OLD-FAMILY-ON-LOGIN on `fix/revoke-old-family-on-login`.
+- Session 30 (2026-12-23): handover record verified (checker PASS, 505 / 23). REVOKE-OLD-FAMILY-ON-LOGIN merged through
+  PR 123 (merge commit `805b62e`): a successful login or register revokes the session of the refresh cookie it replaces
+  (D-51). SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK merged through PR 124 (merge commit `2c5ed4e`): a page whose session
+  belongs to another user goes to `/login` at once, and sign-in takes the refresh lock (D-52). QA accepted both; its notes are
+  applied. CI green; 511 / 23 and 25 web tests locally. Context 222.3K after the merge and about 55K per loop, so another loop and
+  its handover could pass 300K. Next: T3.10 with HUB-ERRORS-IN-WEB on `fix/t3-10-forward-reactions`.
