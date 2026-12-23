@@ -5,7 +5,7 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.8, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; next T3.9",
+    "status": "P3 in progress: T3.1 to T3.8, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 not built (D-47); next T3.9",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
@@ -294,7 +294,33 @@
       "t38": {
         "plan": "Backend: add PublicUserDto (id, displayName, avatarUrl, createdAt, lastSeenAt, showReadReceipts, showLastSeen) with one mapping from User that hides lastSeenAt when showLastSeen is off. UserDto stays the DTO of the account owner (AuthResponse, GET/PUT users/me, PUT users/me/privacy). PublicUserDto is used by GET users/search, GET users/{id} (the caller's own id still returns UserDto), ConversationDto.participants and ConversationListDto.otherUser. Fields are removed, not sent empty (D-45). Search: display name contains the query, or email equals the trimmed lower-case query; phone is no longer searched. Checked: no hub event, group member or channel DTO carries email or phone; the JWT claims belong to the caller and stay. Web: type User loses email and phoneNumber, new type CurrentUser has them for the own account; the compiler then finds every read. Tests: Integration/PublicUserContractTests over HTTP. No schema change. Rollback: revert the merge commit. Not split: 108K at start plus about 116K stays below 300K",
         "selfCheck": "All criteria covered by PublicUserContractTests (HTTP, raw JSON) and by the web type-check: User has no email or phoneNumber. Search by a whole email still tells whether an account exists; the specification accepts this. ConversationDto.participants now carries the real showReadReceipts and showLastSeen values instead of the default true. How the web pages look was not checked in a browser"
-      }
+      },
+      "liveCheck": [
+        {
+          "cmd": "Full test suite in a .NET 10 SDK container with real SQL Server 2022, MongoDB 7.0 and Redis 7.2 (Docker, loopback only)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "520 passed, 2 skipped (the two characterization tests that are always skipped), 0 failed; the code equals da7685d"
+        },
+        {
+          "cmd": "Merged API (Debug, Development) on the same services; user search and profiles called over HTTP",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "found by whole email (any letter case, spaces around it) and by a part of the display name; nothing found for a part of an email, '@example', a whole or partial phone, '%%' or '__'; no email or phone in search, profile, participants or otherUser; the own profile has both; lastSeenAt null when turned off. 'Marker ' with a trailing space finds nothing (USER-SEARCH-POLISH)"
+        },
+        {
+          "cmd": "Changed pages in the built-in browser: search results, one-to-one chat header, another profile, own profile",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "only the name is shown for another user, the own profile shows the email; the empty line in the chat header is not visible; no console error except the expected 401 before sign-in"
+        },
+        {
+          "cmd": "Cleanup",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "the five e2e- containers and the scratch copy were removed; the pulled images stay for later runs"
+        }
+      ]
     }
   },
   "blockers": [
@@ -534,6 +560,24 @@
       "summary": "T3.7: stored refresh tokens are converted to their digest in the migration; nobody is signed out",
       "status": "decided by the owner 2026-12-23 (session 26)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-46",
+      "summary": "K-17: Production media storage is S3 or S3-compatible, not a volume; the code already refuses the filesystem provider in Production",
+      "status": "decided by the agent 2026-12-23 (session 28) at the owner's request",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-47",
+      "summary": "Audit phase 4 (warning hook) is not built; look again if a session passes 300K",
+      "status": "decided by the agent 2026-12-23 (session 28) at the owner's request",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-48",
+      "summary": "Backlog order after T3.9, starting with REVOKE-OLD-FAMILY-ON-LOGIN",
+      "status": "decided by the agent 2026-12-23 (session 28) at the owner's request",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -574,7 +618,7 @@
       "id": "K-17",
       "summary": "MediaStorage Provider FileSystem keeps uploads in the container App_Data; without a persistent volume (or S3) a redeploy or rollback loses media files while message records remain (seen in the G2 rollback rehearsal)",
       "severity": "medium",
-      "status": "open: deployment must mount App_Data or use the S3 provider; check in the release runbook before the first .NET 10 deploy"
+      "status": "open: S3 chosen (D-46); the owner still picks the service and sets up the bucket before the first .NET 10 deploy"
     }
   ],
   "tasks": [
@@ -646,7 +690,7 @@
     {
       "id": "CONTEXT-HANDOFF",
       "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
-      "status": "phases 1 to 3 done (PRs 113, 114, 115); phase 4 undecided until the effect of phases 1 to 3 is measured"
+      "status": "done: phases 1 to 3 (PRs 113, 114, 115); phase 4 not built (D-47)"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -822,9 +866,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 212828,
+    "tokensUsed": 268993,
     "date": "2026-12-23",
     "session": "session 28",
-    "note": "get_usage after the PR 121 merge; 107975 at start, 173611 before QA. Loop cost: about 105K with one QA pass and one CI round; one more loop would cross 300K"
+    "note": "get_usage after the Docker check at the owner's request; 212828 after the PR 121 merge. Loop cost of T3.8: about 105K"
   }
 }

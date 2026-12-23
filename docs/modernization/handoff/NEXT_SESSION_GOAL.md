@@ -8,14 +8,14 @@ START
 
 GOAL
 1. T3.9: forwarded headers, HSTS and the cookie policy behind TLS (F-11; docs/DEVELOPMENT_PLAN.md S8). The plan in progress.json currentTask is a draft: complete it before the first change, and split it if the budget check asks for it.
-2. When T3.9 is merged, mark F-11 in docs/modernization/AUDIT_FINDINGS.md and take the next row of docs/modernization/ROADMAP.md as nextTask.
+2. When T3.9 is merged, mark F-11 in docs/modernization/AUDIT_FINDINGS.md and take the next item of D-48 as nextTask.
 3. Each part: failing test first, change, verify skill, independent QA, PR into develop, merge-pr. This changes session cookies and proxy trust: keep the full checks.
 4. Start another task only if the budget check allows it; otherwise hand over.
 
 OPEN OWNER DECISIONS
-- K-17 (media volume or S3) before the first .NET 10 deployment.
-- Audit phase 4 (warning hook): decide after the effect of phases 1 to 3 is measured.
-- Backlog order: SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE, SESSION-USER-MISMATCH, NPM-SEMVER-2026-12, HUB-ERRORS-IN-WEB, REVOKE-OLD-FAMILY-ON-LOGIN, USER-SEARCH-POLISH.
+- K-17: S3 is chosen (D-46); the owner picks the service and sets up the bucket before the first .NET 10 deployment.
+- SCHEDULED-POST-AFTER-BAN: whether posts scheduled by a banned administrator are published (proposal: no).
+- Backlog order after T3.9 is decided: D-48 in docs/modernization/RISK_DECISION_LOG.md. Roadmap tasks and this order replace asking again.
 
 GUARDRAILS
 - Gate G2 is approved; Phase 3 work is allowed. Change public contracts only additively (docs/modernization/FEATURE_MAP_AND_CONTRACTS.md); removing an endpoint needs the owner.
