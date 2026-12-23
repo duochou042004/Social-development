@@ -5,36 +5,37 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.9, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; next REVOKE-OLD-FAMILY-ON-LOGIN, then the order of D-48 with T3.10",
+    "status": "P3 in progress: T3.1 to T3.9, their follow-ups, CHANNEL-BAN-SUBSCRIPTION and REVOKE-OLD-FAMILY-ON-LOGIN merged; next SESSION-USER-MISMATCH, then the order of D-48 with T3.10",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/revoke-old-family-on-login",
+    "working": "fix/session-user-mismatch",
     "base": "develop",
-    "baseCommit": "46d5edf",
+    "baseCommit": "805b62e",
     "committed": true,
-    "note": "Session 29 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Starts with the PR 123 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
-    "title": "Login and register revoke the session of the refresh cookie they replace",
+    "id": "SESSION-USER-MISMATCH",
+    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
     "findings": [
       "F-10"
     ],
     "phase": "in-progress",
-    "status": "QA accept at 6d0a6fa; both text corrections applied, awaiting the re-check and CI",
-    "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
+    "status": "QA accept at 4a57185 and 4a695df; the last test note applied, awaiting its check and CI",
+    "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
     "acceptanceCriteria": [
-      "After a successful login or register with an old refresh cookie, every token of the old family is refused",
-      "A failed login or register leaves the old session valid",
-      "Login without a cookie or with an unknown cookie works as before",
-      "The new session is not affected, and sessions on other devices stay valid"
+      "A refresh that returns another user clears the token and goes to /login, also when only the hub noticed it",
+      "After that this page sends no further refresh request and never accepts the other user",
+      "A refresh of the same user and the first refresh of a page work as before",
+      "Login and register do not overlap a refresh in another tab where Web Locks exist, and work without them",
+      "After a refused refresh, a second 401 before the page unloads does not accept another user (N9)"
     ],
     "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
     "evidence": "evidence.session30",
-    "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
+    "selfCheck": "All five criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
   },
   "completed": [
     {
@@ -55,6 +56,16 @@
         "src/MessagingApp.Api/Configuration/StartupConfiguration.cs",
         "src/MessagingApp.Api/Program.cs",
         "tests/MessagingApp.Tests/Integration/EdgeSecurityIntegrationTests.cs"
+      ]
+    },
+    {
+      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "date": "2026-12-23",
+      "summary": "PR 123 (805b62e): a successful login or register revokes the session of the refresh cookie it replaces (F-10, D-51)",
+      "artifacts": [
+        "src/MessagingApp.Api/Controllers/AuthController.cs",
+        "tests/MessagingApp.Tests/Integration/AuthFlowIntegrationTests.cs",
+        "tests/MessagingApp.Tests/AuthControllerTests.cs"
       ]
     }
   ],
@@ -357,6 +368,54 @@
           "date": "2026-12-23",
           "result": "not-run",
           "detail": "format crashes in the sandbox, no license key, no Chromium, no SQL Server; evidence comes from CI"
+        },
+        {
+          "cmd": "CI push run 51366409461 on 6d0a6fa",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "gh run watch exit 0"
+        },
+        {
+          "cmd": "npm test before the change",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "SESSION-USER-MISMATCH: expected: 2 failed (token kept and no navigation; login and register outside the lock), 21 passed"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, npm run build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: all exit 0; 23 tests passed"
+        },
+        {
+          "cmd": "dotnet build and test (Debug, two filtered runs in parallel)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: 0 errors; 511 passed, 23 skipped, 0 failed; no backend change"
+        },
+        {
+          "cmd": "npm audit --omit=dev; dotnet list package --vulnerable per project",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: 0 vulnerabilities; no vulnerable packages in both projects"
+        },
+        {
+          "cmd": "dotnet format; Release build; Playwright E2E",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "SESSION-USER-MISMATCH: format crashes in the sandbox, no license key, no Chromium; evidence comes from CI"
+        },
+        {
+          "cmd": "web: lint, tsc -b, npm test, npm run build after the QA notes",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: all exit 0; 24 tests passed; the added test failed before the change"
+        },
+        {
+          "cmd": "web: lint, tsc -b, npm test after the second pass",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "SESSION-USER-MISMATCH: all exit 0; 25 tests passed"
         }
       ],
       "independentQA": [
@@ -390,8 +449,82 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders behind SIGN-IN-REFRESH-LOCK were not reproduced in a browser"
+        },
+        {
+          "task": "SESSION-USER-MISMATCH",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author",
+          "headSha": "4a57185a6d0d7e94905d2ac09052499bafd083ee",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 511 passed, 23 skipped; web checks (23 tests) and both audits clean; npm test also on Node 24.24.0, 5 of 5 runs exit 0; the new tests on the old source: 2 failed; 13 of 13 mutations caught",
+          "criteria": {
+            "all four": "verified; the hub path and real Web Locks by reading and fakes, not in a browser"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) plan text: a hub retry still sends a negotiate request -> say 'refresh request'",
+            "2. (non-blocking) after a refused refresh in the interceptor, a second 401 can accept another user -> backlog note or set the flag there too",
+            "3. (non-blocking) D-52 residual: waiting for the lock, lost drafts -> add",
+            "4. (non-blocking) test path with spaces -> fileURLToPath"
+          ],
+          "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests, a real hub and real Web Locks"
+        },
+        {
+          "task": "SESSION-USER-MISMATCH",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author; second pass",
+          "headSha": "4a695df77b41a689e8581265a451fb67e6c03c0a",
+          "result": "accept",
+          "reRun": "git diff 4a57185..4a695df; web checks in a fresh copy: 24 tests, lint, type-check, build and audit clean, also on Node 24.24.0; the added test fails on the old source; three mutations caught, one not (correction 1); backend unchanged",
+          "criteria": {
+            "all five": "verified; a real hub, real Web Locks and page restore not in a browser"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) no test for a refused first refresh -> add one",
+            "2. (non-blocking) selfCheck says four criteria -> five"
+          ],
+          "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests"
+        },
+        {
+          "task": "SESSION-USER-MISMATCH",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author; third pass",
+          "headSha": "8be33aecaf961d1b30e3f1b1b1ea286038b7105b",
+          "result": "accept",
+          "reRun": "git diff 4a695df..8be33ae: one new test and progress.json, web/src unchanged; 25 web tests, lint and tsc -b clean, session.test.ts also on Node 24.24.0; the mutation not caught before now fails the new test",
+          "criteria": {
+            "all five": "verified; a real hub and real Web Locks not in a browser"
+          },
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests; backend checks from the first pass, web build and audit from the second"
         }
-      ]
+      ],
+      "merge": [
+        {
+          "cmd": "CI on the PR head 181f944 (runs 51367061963 and 51367084472)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+        },
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 123 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit 805b62e; branch deleted on origin and locally; context.tokensUsed 166511 after the merge"
+        },
+        {
+          "cmd": "dotnet test (Debug, two filtered runs in parallel) on 805b62e",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "97 + 414 = 511 passed, 23 skipped, 0 failed"
+        }
+      ],
+      "revokeOldFamily": {
+        "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
+        "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
+      }
     }
   },
   "blockers": [
@@ -667,6 +800,12 @@
       "summary": "A successful login or register revokes the session of the refresh cookie it replaces; a failed revocation is logged and does not fail the sign-in",
       "status": "decided by the agent 2026-12-23 (session 30)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-52",
+      "summary": "A refresh that returns another user ends the page at once (/login, no further refresh); login and register take the refresh lock with a 30 s timeout",
+      "status": "decided by the agent 2026-12-23 (session 30)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -719,12 +858,12 @@
     }
   ],
   "nextTask": {
-    "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
-    "title": "Login and register revoke the session of the refresh cookie they replace (D-44 residual)",
-    "spec": "progress.json backlog REVOKE-OLD-FAMILY-ON-LOGIN; docs/modernization/RISK_DECISION_LOG.md D-44 and D-48",
-    "precondition": "T3.9 merged (PR 122)"
+    "id": "SESSION-USER-MISMATCH",
+    "title": "When another user signed in from another tab, this page leaves for the sign-in page at once; sign-in takes the refresh lock",
+    "spec": "progress.json backlog SESSION-USER-MISMATCH and SIGN-IN-REFRESH-LOCK; docs/modernization/RISK_DECISION_LOG.md D-48 and D-51",
+    "precondition": "PR 123 merged"
   },
-  "handoff": "Session 29 merged T3.9 (PR 122, 46d5edf): the API uses the scheme of a trusted proxy for the refresh cookie and sends HSTS outside Development (D-50). REVOKE-OLD-FAMILY-ON-LOGIN is next on fix/revoke-old-family-on-login; its plan is a draft.",
+  "handoff": "Session 30 merged REVOKE-OLD-FAMILY-ON-LOGIN (PR 123, 805b62e): a successful login or register revokes the session of the cookie it replaces (D-51). SESSION-USER-MISMATCH is next on fix/session-user-mismatch.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -794,7 +933,7 @@
     {
       "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
       "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
-      "status": "open"
+      "status": "done: PR 123 (805b62e)"
     },
     {
       "id": "USER-SEARCH-POLISH",
@@ -965,9 +1104,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 112500,
+    "tokensUsed": 166511,
     "date": "2026-12-23",
     "session": "session 30",
-    "note": "get_usage at session start, after the baseline tests"
+    "note": "get_usage after the PR 123 merge; 112500 at session start. Loop cost: about 54K"
   }
 }

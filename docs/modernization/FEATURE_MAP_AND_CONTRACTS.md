@@ -159,7 +159,8 @@ Delivery semantics today (facts, not intent):
   connection: 12 attempts, 1 s doubling to 30 s with jitter (two to four minutes of waiting).
   Then it stops and shows a manual Reconnect; the browser's `online` event also starts it again.
   Groups are rejoined in `OnConnectedAsync`. A session refresh that returns another user (signed in
-  from another tab) is refused, so queued messages are not sent under that user's name.
+  from another tab) is refused, so queued messages are not sent under that user's name; the page goes to
+  `/login` at once and refreshes no more.
 
 ## 4. Data ownership and contracts
 
