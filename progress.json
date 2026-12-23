@@ -23,18 +23,18 @@
     "findings": [
       "F-10"
     ],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. After a successful login or register, AuthController calls the existing AuthService.RevokeRefreshTokenAsync (it revokes the whole family) with the refresh cookie of the request, if there is one. To decide: a failed login must not end the old session; the new session stays valid if the revocation fails; the cookie may belong to another account (same browser), whose session then ends too, because its cookie is overwritten anyway. Tests first over HTTP as in EdgeSecurityIntegrationTests or AuthFlowIntegrationTests. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implemented; awaiting independent QA and CI",
+    "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "After a successful login or register with an old refresh cookie, every token of the old family is refused",
       "A failed login or register leaves the old session valid",
       "Login without a cookie or with an unknown cookie works as before",
       "The new session is not affected, and sessions on other devices stay valid"
     ],
-    "nextStep": "Read src/MessagingApp.Api/Services/AuthService.cs lines 46-190 and AuthController Register and Login, then complete the plan in currentTask",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA of the pushed head, then the pull request into develop; record the verdict in progress.json",
+    "evidence": "evidence.session30",
+    "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
   },
   "completed": [
     {
@@ -312,6 +312,53 @@
           "detail": "92 + 413 = 505 passed, 23 skipped, 0 failed"
         }
       ]
+    },
+    "session30": {
+      "date": "2026-12-23",
+      "checks": [
+        {
+          "cmd": "handover check at session start",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "check_handover.py exit 0; 46d5edf (PR 122) is in origin/develop; Debug tests at 031596d: 505 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "new tests before the change",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "expected: 3 failed (old family active after login and after register; revocation never called); the failed sign-in and unknown cookie cases already passed"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (Six Labors license, expected)"
+        },
+        {
+          "cmd": "dotnet test (Debug, two filtered runs in parallel)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "97 + 414 = 511 passed, 23 skipped, 0 failed"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, npm run build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "all exit 0"
+        },
+        {
+          "cmd": "npm audit --omit=dev; dotnet list package --vulnerable per project",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 vulnerabilities; no vulnerable packages in both projects"
+        },
+        {
+          "cmd": "dotnet format; Release build; Playwright E2E; SqlFact tests",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "format crashes in the sandbox, no license key, no Chromium, no SQL Server; evidence comes from CI"
+        }
+      ]
     }
   },
   "blockers": [
@@ -580,6 +627,12 @@
       "id": "D-50",
       "summary": "HSTS with the framework defaults (30 days, API host only, no preload), not in Development",
       "status": "decided by the agent 2026-12-23 (session 29)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-51",
+      "summary": "A successful login or register revokes the session of the refresh cookie it replaces; a failed revocation is logged and does not fail the sign-in",
+      "status": "decided by the agent 2026-12-23 (session 30)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
@@ -874,9 +927,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 182609,
+    "tokensUsed": 112500,
     "date": "2026-12-23",
-    "session": "session 29",
-    "note": "get_usage after the PR 122 merge; 110317 at session start. Loop cost of T3.9: about 72K"
+    "session": "session 30",
+    "note": "get_usage at session start, after the baseline tests"
   }
 }

@@ -99,6 +99,7 @@ public class AuthController : ControllerBase
                 return BadRequest(new { message = "Registration failed. Invalid OTP or user already exists." });
             }
 
+            await RevokeReplacedSessionAsync();
             return Ok(IssueRefreshCookie(result));
         }
         catch (Exception ex)
@@ -125,6 +126,7 @@ public class AuthController : ControllerBase
                 return Unauthorized(new { message = "Login failed. Invalid OTP or user not found." });
             }
 
+            await RevokeReplacedSessionAsync();
             return Ok(IssueRefreshCookie(result));
         }
         catch (Exception ex)
@@ -187,6 +189,27 @@ public class AuthController : ControllerBase
         {
             _logger.LogError(ex, "Error during logout");
             return StatusCode(500, new { message = "Logout failed" });
+        }
+    }
+
+    // The new cookie overwrites the old one, so nobody would sign the old session out, or notice
+    // that a thief still uses it.
+    private async Task RevokeReplacedSessionAsync()
+    {
+        var oldToken = Request.Cookies[RefreshTokenCookie];
+        if (string.IsNullOrEmpty(oldToken))
+        {
+            return;
+        }
+
+        try
+        {
+            await _authService.RevokeRefreshTokenAsync(oldToken);
+        }
+        catch (Exception ex)
+        {
+            // The one-time code is already used, so the sign-in must not fail here.
+            _logger.LogError(ex, "Could not revoke the session replaced by a new sign-in");
         }
     }
 

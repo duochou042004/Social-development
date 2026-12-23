@@ -116,6 +116,24 @@ public class AuthControllerTests
         Assert.Equal(clears, controller.Response.Headers.ContainsKey("Set-Cookie"));
     }
 
+    // The one-time code is used up by then, so the user could not simply try again.
+    [Fact]
+    public async Task Login_Succeeds_WhenTheOldSessionCannotBeRevoked()
+    {
+        var auth = new Mock<IAuthService>();
+        auth.Setup(a => a.LoginAsync(It.IsAny<LoginRequest>()))
+            .ReturnsAsync(new AuthResponse { AccessToken = "access-token", RefreshToken = "new" });
+        auth.Setup(a => a.RevokeRefreshTokenAsync("old")).ThrowsAsync(new InvalidOperationException("database down"));
+        var controller = CreateController(new Mock<IOtpService>(), new Mock<IEmailSender>(), auth);
+        controller.Request.Headers.Cookie = "refreshToken=old";
+
+        var result = await controller.Login(new LoginRequest { Email = "user@example.com", Otp = "123456" });
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Contains("refreshToken=new", controller.Response.Headers.SetCookie.ToString());
+        auth.Verify(a => a.RevokeRefreshTokenAsync("old"), Times.Once);
+    }
+
     [Fact]
     public async Task SendOtp_WhenEmailDeliveryFails_Returns502()
     {

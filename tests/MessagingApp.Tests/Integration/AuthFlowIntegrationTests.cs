@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MessagingApp.Api.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace MessagingApp.Tests.Integration;
@@ -95,5 +97,79 @@ public class AuthFlowIntegrationTests
 
         using var doc = JsonDocument.Parse(await refresh.Content.ReadAsStringAsync());
         Assert.False(string.IsNullOrEmpty(doc.RootElement.GetProperty("accessToken").GetString()));
+    }
+
+    // D-44: a thief rotated the stolen cookie, so only a token the owner never saw is active.
+    [Theory]
+    [InlineData("login")]
+    [InlineData("register")] // a new account in the same browser
+    public async Task SignIn_WithAnOldCookie_EndsThatSessionOnly(string endpoint)
+    {
+        var email = NewEmail();
+        var oldCookie = await SignInAsync("register", email);
+        var otherDevice = await SignInAsync("login", email);
+        var stolen = RefreshCookie(await PostAsync("refresh-token", oldCookie));
+
+        var newCookie = await SignInAsync(endpoint, endpoint == "login" ? email : NewEmail(), oldCookie);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync("refresh-token", stolen)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("refresh-token", newCookie)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("refresh-token", otherDevice)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("login", HttpStatusCode.Unauthorized)]
+    [InlineData("register", HttpStatusCode.BadRequest)]
+    public async Task FailedSignIn_KeepsTheOldSession(string endpoint, HttpStatusCode expected)
+    {
+        var email = NewEmail();
+        var cookie = await SignInAsync("register", email);
+
+        // No code was requested, so every code is wrong.
+        var failed = await PostAsync(endpoint, cookie, new { email, otp = "000000", displayName = "Session User" });
+
+        Assert.Equal(expected, failed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("refresh-token", cookie)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_WithAnUnknownCookie_Works()
+    {
+        var email = NewEmail();
+        await SignInAsync("register", email);
+
+        var cookie = await SignInAsync("login", email, "refreshToken=unknown");
+
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("refresh-token", cookie)).StatusCode);
+    }
+
+    private static string NewEmail() => $"session-{Guid.NewGuid():N}@example.com";
+
+    // Takes the code from the service, because send-otp allows one email per minute.
+    private async Task<string> SignInAsync(string endpoint, string email, string? cookie = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var otp = await scope.ServiceProvider.GetRequiredService<IOtpService>().GenerateOtpAsync(email);
+        return RefreshCookie(await PostAsync(endpoint, cookie, new { email, otp, displayName = "Session User" }));
+    }
+
+    private async Task<HttpResponseMessage> PostAsync(string endpoint, string? cookie, object? body = null)
+    {
+        using var client = _factory.CreateClient(new() { HandleCookies = false });
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/auth/{endpoint}");
+        request.Content = body == null ? null : JsonContent.Create(body);
+        if (cookie != null)
+        {
+            request.Headers.Add("Cookie", cookie);
+        }
+
+        return await client.SendAsync(request);
+    }
+
+    // Returns "name=value" for the next request.
+    private static string RefreshCookie(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return Assert.Single(response.Headers.GetValues("Set-Cookie")).Split("; ")[0];
     }
 }

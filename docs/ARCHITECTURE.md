@@ -168,7 +168,7 @@ sequenceDiagram
     A-->>B: New access token + rotated cookie
 ```
 
-SQL Server holds only the SHA-256 digest of a refresh token. All tokens of one login share a `FamilyId`. Of several requests with the same token one succeeds; using a rotated token again after 10 seconds, or logging out, revokes the whole family. Within the 10 seconds the request is only refused (401, cookie kept), because another tab may have rotated the token. Tabs take a Web Lock, so they refresh one after another. `RefreshTokenCleanupHostedService` deletes expired rows every hour.
+SQL Server holds only the SHA-256 digest of a refresh token. All tokens of one login share a `FamilyId`. Of several requests with the same token one succeeds; using a rotated token again after 10 seconds, logging out, or a new sign-in in the same browser, revokes the whole family. Within the 10 seconds the request is only refused (401, cookie kept), because another tab may have rotated the token. Tabs take a Web Lock, so they refresh one after another. `RefreshTokenCleanupHostedService` deletes expired rows every hour.
 
 The access token is held only in `authToken.ts` memory. Axios adds it to API requests. SignalR obtains it through `accessTokenFactory`.
 
