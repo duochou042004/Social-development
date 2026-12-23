@@ -25,7 +25,7 @@
       "F-03"
     ],
     "phase": "in-progress",
-    "status": "part (c): QA pass 1 rejected at 4ad5a61, corrections applied; pass 2 next",
+    "status": "part (c): QA accept at 1a5cae8 (pass 2); one test assertion added after it, short re-check next",
     "split": [
       "(a) done: PR 116",
       "(d) done: PR 117",
@@ -378,6 +378,18 @@
           "scope": "none outside the plan",
           "corrections": "5, all applied: a Limit that is not a number dropped its rule silently (now text, parsed, stops the start); every request waited 1 s per rule during a Redis outage (now a 5 s pause); stale records in RISK_AND_ISSUES, K-03 and progress.json; a test for the rule order; IPv4-mapped networks refused",
           "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; npm ci and the web build not repeated"
+        },
+        {
+          "task": "T3.6 part (c)",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 2",
+          "headSha": "1a5cae8b2cd637898a927493df007a0b5c9b2400",
+          "result": "accept",
+          "reRun": "build 0 errors; 482 passed / 18 skipped; Limit probes stop the start; with Redis unreachable only the first request waits and Redis is tried again after 5 s; 5 mutations, 4 caught",
+          "criteria": "all verified, except sharing through a real Redis and E2E (CI)",
+          "scope": "none outside the plan",
+          "corrections": "1, not blocking, applied: Redis_IsUsedAgainAfterAPause did not prove that Redis is tried again",
+          "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; web checks and audits not repeated (unchanged since pass 1)"
         }
       ],
       "t36PartC": {
@@ -447,6 +459,12 @@
             "date": "2026-12-23",
             "result": "pass",
             "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed; build 0 errors; frontend and dependencies unchanged, not rerun"
+          },
+          {
+            "cmd": "dotnet test after the assertion of QA pass 2 (Debug, two parallel runs)",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed"
           }
         ]
       }

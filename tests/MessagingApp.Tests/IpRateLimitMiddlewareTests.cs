@@ -39,7 +39,8 @@ public class IpRateLimitMiddlewareTests
         Assert.Equal(200, await SendAsync(middleware)); // counted in the process
         await Task.Delay(IpRateLimitMiddleware.RedisPause + TimeSpan.FromMilliseconds(100));
 
-        Assert.Equal(429, await SendAsync(middleware)); // the shared count is already over the limit
+        Assert.Equal(429, await SendAsync(middleware));
+        _counter.Verify(c => c.IncrementAsync(It.IsAny<string>(), It.IsAny<TimeSpan>()), Times.Exactly(2));
     }
 
     private IpRateLimitMiddleware Create(params (string Endpoint, string Period)[] rules) => new(
