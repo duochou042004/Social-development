@@ -7,13 +7,12 @@ START
 4. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 
 GOAL
-1. T3.8: public and private user DTOs, exact-match search (F-09; docs/DEVELOPMENT_PLAN.md S5). The plan in progress.json currentTask is a draft: complete it before the first change, and split it if the budget check asks for it.
+1. T3.8: public and private user DTOs, exact-match search (F-09; docs/DEVELOPMENT_PLAN.md S5). The plan in progress.json currentTask is a draft (email and phone are removed from responses about other users, D-45): complete it before the first change, and split it if the budget check asks for it.
 2. When T3.8 is merged, mark F-09 in docs/modernization/AUDIT_FINDINGS.md and take the next row of docs/modernization/ROADMAP.md as nextTask.
 3. Each part: failing test first, change, verify skill, independent QA, PR into develop, merge-pr. This changes a public contract and personal data: keep the full checks.
 4. Start another task only if the budget check allows it; otherwise hand over.
 
 OPEN OWNER DECISIONS
-- T3.8: may email and phone be removed from the responses about other users (not additive), or must the fields stay and be empty? Ask before the change.
 - K-17 (media volume or S3) before the first .NET 10 deployment.
 - Audit phase 4 (warning hook): decide after the effect of phases 1 to 3 is measured.
 - Backlog order: SCHEDULED-POST-AFTER-BAN, PENDING-LEGACY-ROWS, BANNED-LEGACY-ROWS, CHANNEL-MEMBER-UNSUBSCRIBE, SESSION-USER-MISMATCH, NPM-SEMVER-2026-12, HUB-ERRORS-IN-WEB, REVOKE-OLD-FAMILY-ON-LOGIN.

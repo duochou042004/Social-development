@@ -25,7 +25,7 @@
     ],
     "phase": "not-started",
     "status": "not started",
-    "plan": "Draft, to be completed before the first change. Separate the user DTO of the account owner from a public one without email and phone, use the public one for search, other profiles and conversation participants, and search by exact normalized email or by display name only. First list every response and hub event that carries a user, and every place in web/src that reads email or phone of another user. Removing fields is not additive: ask the owner before the change whether the fields are removed or sent empty. Rollback: revert the merge commit; no schema change expected",
+    "plan": "Draft, to be completed before the first change. Separate the user DTO of the account owner from a public one without email and phone, use the public one for search, other profiles and conversation participants, and search by exact normalized email or by display name only. First list every response and hub event that carries a user, and every place in web/src that reads email or phone of another user. The fields are removed, not sent empty (D-45, owner). Rollback: revert the merge commit; no schema change expected",
     "acceptanceCriteria": [
       "Other-user, search and conversation responses omit email and phone",
       "The own profile keeps the required account fields",
@@ -622,7 +622,7 @@
     "spec": "docs/modernization/ROADMAP.md row T3.8; docs/DEVELOPMENT_PLAN.md S5; docs/modernization/AUDIT_FINDINGS.md F-09",
     "precondition": "T3.7 merged (PR 120)"
   },
-  "handoff": "Session 27 merged T3.7 (PR 120, 35ebac9): refresh tokens are stored as digests, a reused token revokes its family, and an hourly job deletes expired rows (D-44). T3.8 (public user DTOs) is next on fix/t3-8-public-user-dtos; its plan is a draft and needs an owner answer on removing the email and phone fields.",
+  "handoff": "Session 27 merged T3.7 (PR 120, 35ebac9): refresh tokens are stored as digests, a reused token revokes its family, and an hourly job deletes expired rows (D-44). T3.8 (public user DTOs) is next on fix/t3-8-public-user-dtos; its plan is a draft. The owner decided to remove the email and phone fields (D-45).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
