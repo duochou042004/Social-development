@@ -5,33 +5,37 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN, SESSION-USER-MISMATCH and HUB-ERRORS-IN-WEB merged; next SCHEDULED-POST-AFTER-BAN, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN, SESSION-USER-MISMATCH, HUB-ERRORS-IN-WEB and SCHEDULED-POST-AFTER-BAN merged; next BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/scheduled-post-after-ban",
+    "working": "fix/legacy-member-rows",
     "base": "develop",
-    "baseCommit": "efb9571",
+    "baseCommit": "1b69523",
     "committed": true,
-    "note": "SCHEDULED-POST-AFTER-BAN implemented (session 32), with the session 31 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 32 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "SCHEDULED-POST-AFTER-BAN",
-    "title": "Do not publish a scheduled channel post after its author is banned",
-    "findings": [],
-    "phase": "in-progress",
-    "status": "implemented and verified locally; waiting for independent QA (session 32)",
-    "plan": "1. Tests first in tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs: a post of an administrator banned after scheduling is not published, pushed or due again; the real scheduler broadcasts and counts only the other due post. 2. PublishScheduledMessageAsync (src/MessagingApp.Api/Services/MessageService.cs), before its update: if the author has a banned member row in the conversation's group, clear ScheduledAt, set Status to canceled, log it and return false. IsScheduled stays true, so every read keeps hiding the post; without ScheduledAt it is never due, also not for the previous version after a rollback. The scheduler already skips the counters and the broadcast on false. 3. Docs: D-55, ARCHITECTURE.md. No contract, schema or web change. The ban is judged when the post is due: a ban lifted before that, or an author who lost the role or left, publishes as today (the latter is a separate question for the owner). Rollback: revert the merge commit",
-    "acceptanceCriteria": [
-      "A post scheduled by a channel administrator who is banned before the due time is not published, broadcast or pushed (D-49)",
-      "Scheduled posts of administrators who are not banned are published, broadcast and pushed as before",
-      "The refused post does not come back on every poll and does not hold up other due posts"
+    "id": "BANNED-LEGACY-ROWS",
+    "title": "Conversation rows left next to a banned or pending member row, with PENDING-LEGACY-ROWS",
+    "findings": [
+      "F-34",
+      "F-35"
     ],
-    "nextStep": "Independent QA of the pushed head, then the pull request into develop and merge-pr",
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. (1) Read-only count (D-48): a SELECT that counts UserConversations rows whose user has a UserGroups row in the same conversation with IsBanned = 1 or IsApproved = 0. The agent has no database with real data, so the owner runs it or names the database. (2) Independent of the count, weigh making the read paths that trust the conversation row alone ignore banned and pending members: this needs no data change and also covers a subscribe that runs at the same moment as a ban. Cleaning rows is a data change and needs the owner. Rollback: revert the merge commit",
+    "acceptanceCriteria": [
+      "A read-only query that counts both kinds of rows exists, was tested on SQL Server and changes nothing",
+      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation, if the code option is chosen",
+      "Members in good standing, subscribers and one-to-one conversations behave as before",
+      "No data is changed without the owner"
+    ],
+    "nextStep": "List the readers of UserConversations in src/MessagingApp.Api (ConversationService, MessageService search and GetPendingMessagesForUserAsync, ChatHub.OnConnectedAsync), then complete the plan",
     "evidence": [],
-    "selfCheck": "done: all three criteria have a test"
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -63,6 +67,15 @@
         "tests/MessagingApp.Tests/ChannelPushTests.cs",
         "tests/MessagingApp.Tests/ReactionMongoTests.cs",
         "web/tests/hubCommands.test.ts"
+      ]
+    },
+    {
+      "id": "SCHEDULED-POST-AFTER-BAN",
+      "date": "2026-12-23",
+      "summary": "PR 126 (1b69523): a scheduled post is canceled, not published, broadcast or pushed, if its author is banned when it is due (D-49, D-55)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
       ]
     }
   ],
@@ -422,6 +435,24 @@
           "date": "2026-12-23",
           "result": "pass",
           "detail": "0 vulnerabilities"
+        },
+        {
+          "cmd": "CI on 574c0dc (runs 51379823939 and 51379805833)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "backend (Release build and test), frontend, E2E and report gates green in both runs; 555 backend tests passed, 0 build warnings"
+        },
+        {
+          "cmd": "First Release build attempt by the owner in the terminal, outside the sandbox",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "stopped at the Six Labors check before compiling: the entered value had no Kind field, so it was not a complete key; tests not run; CI is the Release evidence"
+        },
+        {
+          "cmd": "merge-pr gates and merge of PR 126",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit 1b69523; branch deleted on origin and locally; context.tokensUsed 182682 (get_usage)"
         }
       ],
       "independentQA": [
@@ -781,16 +812,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.9 done; T3.10 is next, with HUB-ERRORS-IN-WEB (D-48)"
+      "status": "T3.1 to T3.10 done; the backlog follows in the order of D-48"
     }
   ],
   "nextTask": {
-    "id": "SCHEDULED-POST-AFTER-BAN",
-    "title": "Do not publish a scheduled channel post after its author is banned",
-    "spec": "progress.json backlog SCHEDULED-POST-AFTER-BAN; D-48 and D-49 in docs/modernization/RISK_DECISION_LOG.md",
-    "precondition": "PR 125 merged"
+    "id": "BANNED-LEGACY-ROWS",
+    "title": "Conversation rows left next to a banned or pending member row, with PENDING-LEGACY-ROWS",
+    "spec": "progress.json backlog BANNED-LEGACY-ROWS and PENDING-LEGACY-ROWS; D-48 in docs/modernization/RISK_DECISION_LOG.md; F-34 and F-35 in docs/modernization/AUDIT_FINDINGS.md",
+    "precondition": "PR 126 merged"
   },
-  "handoff": "Session 31 merged T3.10 with HUB-ERRORS-IN-WEB (PR 125, efb9571; D-54). SCHEDULED-POST-AFTER-BAN is next on fix/scheduled-post-after-ban; its plan is a draft. New backlog items: CHANNEL-SUBSCRIBER-MUTE and REMOVED-MEMBER-SUBSCRIPTION.",
+  "handoff": "Session 32 merged SCHEDULED-POST-AFTER-BAN (PR 126, 1b69523; D-55). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS is next on fix/legacy-member-rows; its plan is a draft, and the count on real data needs the owner.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -825,7 +856,7 @@
     {
       "id": "SCHEDULED-POST-AFTER-BAN",
       "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). Intended behavior: do not publish it (D-49, owner)",
-      "status": "open"
+      "status": "done 2026-12-23: PR 126 (1b69523), D-55"
     },
     {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
@@ -1023,12 +1054,17 @@
       "date": "2026-12-23",
       "from": "session 31",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 32",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 154394,
+    "tokensUsed": 182682,
     "date": "2026-12-23",
     "session": "session 32",
-    "note": "get_usage before the task loop"
+    "note": "get_usage after the PR 126 merge; 154394 before the task loop. Loop cost: about 28K in this context, plus 96K in the verifier"
   }
 }
