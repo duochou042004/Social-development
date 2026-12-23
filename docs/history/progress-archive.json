@@ -412,6 +412,16 @@
         "src/MessagingApp.Api/Services/RefreshTokenCleanupHostedService.cs",
         "docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md"
       ]
+    },
+    {
+      "id": "T3.8",
+      "date": "2026-12-23",
+      "summary": "PR 121 (da7685d): responses about other users have no email and phone, search matches a display name or a whole email, a profile hides last seen when turned off (F-09, D-45)",
+      "artifacts": [
+        "src/MessagingApp.Api/DTOs/AuthDtos.cs",
+        "src/MessagingApp.Api/Services/UserService.cs",
+        "tests/MessagingApp.Tests/Integration/PublicUserContractTests.cs"
+      ]
     }
   ],
   "tasks": [
@@ -578,6 +588,26 @@
       "id": "RECORDS-SIZE",
       "note": "Proposal, owner decides: move evidence of closed sessions out of progress.json and the session log out of HANDOFF.md section 2 into docs/history/, and change AGENTS.md 'Start of every session' to read selected keys. Check check_handover.py, handover_stop_check.py and verdict_only.py first",
       "status": "merged into CONTEXT-HANDOFF (phase 3 of the audit roadmap)"
+    },
+    {
+      "id": "SESSION-USER-MISMATCH",
+      "note": "QA notes N8 and N9 of PR 110, from code reading: when only the hub notices that another user signed in from another tab, the refused refresh is retried (12 attempts and each Reconnect click), which rotates that user's cookie each time; and once the interceptor has cleared the token, a second 401 before the page unloads is accepted as the other user. No message is lost or sent under the wrong name by the hub path. Fix: on a mismatch clear the token, go to /login at once and ignore later refreshes. Fits T3.7 (refresh tokens)",
+      "status": "done: PR 124 (2c5ed4e)"
+    },
+    {
+      "id": "CONTEXT-HANDOFF",
+      "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
+      "status": "done: phases 1 to 3 (PRs 113, 114, 115); phase 4 not built (D-47)"
+    },
+    {
+      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
+      "status": "done: PR 123 (805b62e)"
+    },
+    {
+      "id": "SIGN-IN-REFRESH-LOCK",
+      "title": "Login and register in web/src/services/api.ts do not take the refresh-session Web Lock. A refresh in another tab that overlaps a sign-in can clear or overwrite the new refresh cookie, so the user must sign in again when the access token expires (D-51 residual). Found by the QA of REVOKE-OLD-FAMILY-ON-LOGIN; fits together with SESSION-USER-MISMATCH",
+      "status": "done: PR 124 (2c5ed4e)"
     }
   ],
   "risks": [

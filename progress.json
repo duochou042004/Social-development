@@ -41,16 +41,6 @@
   },
   "completed": [
     {
-      "id": "T3.8",
-      "date": "2026-12-23",
-      "summary": "PR 121 (da7685d): responses about other users have no email and phone, search matches a display name or a whole email, a profile hides last seen when turned off (F-09, D-45)",
-      "artifacts": [
-        "src/MessagingApp.Api/DTOs/AuthDtos.cs",
-        "src/MessagingApp.Api/Services/UserService.cs",
-        "tests/MessagingApp.Tests/Integration/PublicUserContractTests.cs"
-      ]
-    },
-    {
       "id": "T3.9",
       "date": "2026-12-23",
       "summary": "PR 122 (46d5edf): X-Forwarded-Proto from trusted proxies only, so the refresh cookie is Secure and SameSite=None behind TLS; HSTS outside Development (F-11, D-50)",
@@ -81,134 +71,6 @@
     }
   ],
   "evidence": {
-    "session28": {
-      "date": "2026-12-23",
-      "checks": [
-        {
-          "cmd": "handover check at session start",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "check_handover.py exit 0; 35ebac9 (PR 120) is in origin/develop; Debug tests at ffe0479: 490 passed, 23 skipped, as recorded"
-        },
-        {
-          "cmd": "PublicUserContractTests before the change",
-          "date": "2026-12-23",
-          "result": "fail",
-          "detail": "expected: 3 failed, 1 passed (the own profile). Failures: email/phone present, search by whole email with other letter case and spaces finds nothing, lastSeenAt shown although turned off"
-        },
-        {
-          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox flags)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors, 1 warning (Six Labors license, expected in Debug); Release build: not run locally (D-22), taken from CI"
-        },
-        {
-          "cmd": "dotnet test (Debug, --no-build, two filters in parallel)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "integration 81 passed / 2 skipped, others 413 passed / 21 skipped: 494 passed, 23 skipped, 0 failed"
-        },
-        {
-          "cmd": "npm ci; npm run lint; npx tsc -b; npm test; npm run build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "all exit 0; 19 web tests passed"
-        },
-        {
-          "cmd": "npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 vulnerabilities"
-        },
-        {
-          "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "no vulnerable packages"
-        },
-        {
-          "cmd": "dotnet format --verify-no-changes",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "MSBuild workspace fails to open in the sandbox; the CI report gate runs it"
-        },
-        {
-          "cmd": "Playwright E2E",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "Chromium cannot start in the sandbox; CI runs it on the push to the fix/ branch"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "T3.8",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent, independent QA (not the author)",
-          "headSha": "1c4fd0cd201a6b7e11192f1caad2a20d2c9f1dca",
-          "result": "accept",
-          "reRun": "At 1c4fd0c against 35ebac9. Debug build: 0 errors, 1 warning (license, expected). Tests: 81 + 413 = 494 passed, 23 skipped, 0 failed. Web lint, tsc -b, 19 tests and vite build: ok. npm audit --omit=dev: 0 vulnerabilities. dotnet list package --vulnerable: none in both projects. check_handover.py: PASS with 1 WARN (no session 28 handover entry yet). The new contract tests on the source of 35ebac9: 3 failed, 1 passed, as recorded. Six mutations in a copy under $TMPDIR, each caught by PublicUserContractTests (email back, empty phoneNumber back, lastSeenAt always shown, email by substring, exact phone match, UserDto for another ID). A sliding in-memory window fails AttemptCounterTests (599.98 ms left, limit 300 ms). SQL Server query text: DisplayName LIKE @p ESCAPE OR Email = @email, TOP 20",
-          "criteria": {
-            "Other-user, search and conversation responses omit email and phone": "verified: HTTP tests and mutations; no group, channel, invite, pin, message or receipt DTO and no hub event found that carries them",
-            "The own profile keeps the required account fields": "verified: GET and PUT users/me, PUT users/me/privacy and GET users/{own id}",
-            "Search finds by exact normalized email or by display name, not by a part of an email or phone": "verified on EF InMemory with tests and mutations; for SQL Server the query text was checked, not executed",
-            "Contract tests prevent a regression": "verified: six mutations caught; the tests read raw JSON, so an empty field also fails",
-            "The web client works without the removed values": "verified by type-check, lint, unit tests, build and reading; rendering in a browser is not verifiable here and needs the CI E2E run",
-            "GET users/{id} hides lastSeenAt of a user who turned it off, as search and conversations do": "verified: one mapping serves all of them; test and mutation"
-          },
-          "scope": "none outside the plan; the session 27 records and the AttemptCounterTests tolerance are declared in branch.note, and the wider tolerance still tells a fixed window from a sliding one",
-          "corrections": [
-            "1. (non-blocking) web/src/pages/ChatPage.tsx:990-994: a one-to-one chat header renders an empty <p> -> render it only for Group and Channel",
-            "2. (non-blocking) src/MessagingApp.Api/Services/UserService.cs:102-104: a display name typed with a leading or trailing space finds nothing, as before this change -> trim the query once for both comparisons",
-            "3. (non-blocking, when the task is closed) docs/RISK_AND_ISSUES.md R-05 and docs/modernization/AUDIT_FINDINGS.md F-09 still describe the exposure as current -> mark both fixed (T3.8)"
-          ],
-          "notVerifiedByQA": "CI on this head (Release build, dotnet format, Playwright E2E); the author must cite the green run. Search was not executed on a real SQL Server. The 23 skipped tests include those that need Redis, MongoDB or SQL Server. npm ci was not re-run"
-        }
-      ],
-      "merge": [
-        {
-          "cmd": "CI on the PR head db97d57 (runs 51351541629 and 51351554440)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
-        },
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 121 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit da7685d; branch deleted on origin and locally; context.tokensUsed 212828 after the merge"
-        }
-      ],
-      "t38": {
-        "plan": "Backend: add PublicUserDto (id, displayName, avatarUrl, createdAt, lastSeenAt, showReadReceipts, showLastSeen) with one mapping from User that hides lastSeenAt when showLastSeen is off. UserDto stays the DTO of the account owner (AuthResponse, GET/PUT users/me, PUT users/me/privacy). PublicUserDto is used by GET users/search, GET users/{id} (the caller's own id still returns UserDto), ConversationDto.participants and ConversationListDto.otherUser. Fields are removed, not sent empty (D-45). Search: display name contains the query, or email equals the trimmed lower-case query; phone is no longer searched. Checked: no hub event, group member or channel DTO carries email or phone; the JWT claims belong to the caller and stay. Web: type User loses email and phoneNumber, new type CurrentUser has them for the own account; the compiler then finds every read. Tests: Integration/PublicUserContractTests over HTTP. No schema change. Rollback: revert the merge commit. Not split: 108K at start plus about 116K stays below 300K",
-        "selfCheck": "All criteria covered by PublicUserContractTests (HTTP, raw JSON) and by the web type-check: User has no email or phoneNumber. Search by a whole email still tells whether an account exists; the specification accepts this. ConversationDto.participants now carries the real showReadReceipts and showLastSeen values instead of the default true. How the web pages look was not checked in a browser"
-      },
-      "liveCheck": [
-        {
-          "cmd": "Full test suite in a .NET 10 SDK container with real SQL Server 2022, MongoDB 7.0 and Redis 7.2 (Docker, loopback only)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "520 passed, 2 skipped (the two characterization tests that are always skipped), 0 failed; the code equals da7685d"
-        },
-        {
-          "cmd": "Merged API (Debug, Development) on the same services; user search and profiles called over HTTP",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "found by whole email (any letter case, spaces around it) and by a part of the display name; nothing found for a part of an email, '@example', a whole or partial phone, '%%' or '__'; no email or phone in search, profile, participants or otherUser; the own profile has both; lastSeenAt null when turned off. 'Marker ' with a trailing space finds nothing (USER-SEARCH-POLISH)"
-        },
-        {
-          "cmd": "Changed pages in the built-in browser: search results, one-to-one chat header, another profile, own profile",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "only the name is shown for another user, the own profile shows the email; the empty line in the chat header is not visible; no console error except the expected 401 before sign-in"
-        },
-        {
-          "cmd": "Cleanup",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "the five e2e- containers and the scratch copy were removed; the pulled images stay for later runs"
-        }
-      ]
-    },
     "session29": {
       "date": "2026-12-23",
       "checks": [
@@ -934,11 +796,6 @@
       "status": "open"
     },
     {
-      "id": "SESSION-USER-MISMATCH",
-      "note": "QA notes N8 and N9 of PR 110, from code reading: when only the hub notices that another user signed in from another tab, the refused refresh is retried (12 attempts and each Reconnect click), which rotates that user's cookie each time; and once the interceptor has cleared the token, a second 401 before the page unloads is accepted as the other user. No message is lost or sent under the wrong name by the hub path. Fix: on a mismatch clear the token, go to /login at once and ignore later refreshes. Fits T3.7 (refresh tokens)",
-      "status": "done: PR 124 (2c5ed4e)"
-    },
-    {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
       "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
       "status": "open"
@@ -947,11 +804,6 @@
       "id": "BANNED-LEGACY-ROWS",
       "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
       "status": "open"
-    },
-    {
-      "id": "CONTEXT-HANDOFF",
-      "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
-      "status": "done: phases 1 to 3 (PRs 113, 114, 115); phase 4 not built (D-47)"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -964,19 +816,9 @@
       "status": "open"
     },
     {
-      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
-      "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
-      "status": "done: PR 123 (805b62e)"
-    },
-    {
       "id": "USER-SEARCH-POLISH",
       "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
       "status": "open"
-    },
-    {
-      "id": "SIGN-IN-REFRESH-LOCK",
-      "title": "Login and register in web/src/services/api.ts do not take the refresh-session Web Lock. A refresh in another tab that overlaps a sign-in can clear or overwrite the new refresh cookie, so the user must sign in again when the access token expires (D-51 residual). Found by the QA of REVOKE-OLD-FAMILY-ON-LOGIN; fits together with SESSION-USER-MISMATCH",
-      "status": "done: PR 124 (2c5ed4e)"
     }
   ],
   "handoffHistory": [

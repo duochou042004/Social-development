@@ -13,13 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 28 (2026-12-23): handover record verified (checker PASS, 490 / 23). T3.8 merged through PR 121
-  (merge commit `da7685d`): `PublicUserDto` without email and phone for search, other profiles and
-  conversations; search matches a display name or a whole email; `GET /api/users/{id}` hides last seen when turned
-  off (D-45). QA accept at `1c4fd0c` in one pass; its two small code corrections are backlog
-  USER-SEARCH-POLISH. CI green; 494 / 23 locally. Context 212.8K after the merge and about 105K per loop, so the
-  session handed over. Afterwards, at the owner's request: T3.8 checked on real SQL Server, MongoDB and Redis in Docker
-  (520 / 2) and in the browser, and D-46 to D-48 decided; 269.0K. Next: T3.9 on `fix/t3-9-edge-security`.
 - Session 29 (2026-12-23): handover record verified (checker PASS, 494 / 23). T3.9 merged through PR 122
   (merge commit `46d5edf`): `X-Forwarded-Proto` counts only from `Deployment:TrustedProxies`, so the refresh cookie is
   Secure and SameSite=None behind TLS, and HSTS is sent outside Development (D-50). QA accept at `5f06020`, and at
