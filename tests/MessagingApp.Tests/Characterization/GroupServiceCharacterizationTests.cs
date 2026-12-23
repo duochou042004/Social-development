@@ -239,6 +239,7 @@ public class GroupServiceCharacterizationTests
             groupService ?? Mock.Of<IGroupService>(),
             _db,
             _registry,
+            null!,
             NullLogger<ChatHub>.Instance)
         {
             Context = new FakeHubCallerContext(connection, user.Id),

@@ -68,6 +68,7 @@ public class ChatHubCharacterizationTests
         _groups.Object,
         _db,
         _registry,
+        new MessageDeliveryService(_messages.Object, _conversations.Object, _registry, NullLogger<MessageDeliveryService>.Instance),
         NullLogger<ChatHub>.Instance)
     {
         Context = new FakeHubCallerContext(connectionId, userId ?? _alice.Id),
@@ -411,7 +412,7 @@ public class ChatHubCharacterizationTests
         await hub.ForwardMessage("orig-1", Guid.NewGuid().ToString());
 
         Assert.Equal(
-            new object?[] { "Message not found", "Cannot forward this message", "Invalid conversation ID", "Conversation not found" },
+            new object?[] { "Message not found", "Cannot forward this message", "Invalid conversation ID", "Cannot forward to this conversation" },
             _clients.Method("MessageError").Select(s => s.Arg()));
         Assert.Empty(_created);
     }
@@ -452,9 +453,11 @@ public class ChatHubCharacterizationTests
         var target = GivenConversation("OneToOne", _alice, _carol);
         _registry.AddConnection(_carol.Id, "conn-carol");
 
-        await Hub().ForwardMessages(
+        var unknown = Guid.NewGuid().ToString();
+
+        var result = await Hub().ForwardMessages(
             "orig-1",
-            new List<string> { "not-a-guid", Guid.NewGuid().ToString(), target.Id.ToString(), target.Id.ToString() },
+            new List<string> { "not-a-guid", unknown, target.Id.ToString(), target.Id.ToString() },
             "  see this  ");
 
         Assert.Equal(2, _created.Count);
@@ -464,7 +467,9 @@ public class ChatHubCharacterizationTests
         Assert.Equal(2, _clients.Method("MessageSent").Count());
         _conversations.Verify(c => c.IncrementUnreadCountAsync(target.Id, _carol.Id), Times.Exactly(2));
         _messages.Verify(m => m.UpdateMessageStatusAsync(It.IsAny<string>(), "delivered"), Times.Exactly(2));
-        Assert.Empty(_clients.Method("MessageError"));
+        Assert.Equal(["not-a-guid", unknown], result.Refused);
+        Assert.Equal("Message not forwarded to 2 of 3 conversations", result.Error);
+        Assert.Equal(result.Error, Assert.Single(_clients.Method("MessageError")).Arg());
     }
 
     // ---- known defects (skipped; remove Skip when the finding is fixed) ----------
@@ -505,7 +510,7 @@ public class ChatHubCharacterizationTests
         Assert.Single(_clients.Method("MessageError"));
     }
 
-    [Fact(Skip = "F-14: ForwardMessages bumps unread only for online recipients and never calls MarkDeliveredAsync (T3.10)")]
+    [Fact]
     public async Task ForwardMessages_BookkeepingMatchesSendMessage()
     {
         GivenOriginal(Guid.NewGuid());

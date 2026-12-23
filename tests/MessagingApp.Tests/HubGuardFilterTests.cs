@@ -37,9 +37,24 @@ public class HubGuardFilterTests
         _counter.Verify(c => c.IncrementAsync($"hub:{limit.Name}:{_user}", limit.Window), Times.Once);
         var silent = method is "TypingIndicator" or "MessageRead" or "MarkConversationAsRead";
         Assert.Equal(silent ? 0 : 1, _clients.Method("MessageError").Count());
-        Assert.Equal(
-            method.StartsWith("Send") ? new SendAck("client-1", null, SendAck.Failed, null, SendAckErrors.ServerError) : null,
-            result);
+        const string refusal = "Too many requests. Please slow down.";
+        switch (method)
+        {
+            case "SendMessage" or "SendMediaMessage":
+                Assert.Equal(new SendAck("client-1", null, SendAck.Failed, null, SendAckErrors.ServerError), result);
+                break;
+            case "ForwardMessages":
+                var forward = Assert.IsType<ForwardResult>(result);
+                Assert.Equal(refusal, forward.Error);
+                Assert.Equal(["c1"], forward.Refused);
+                break;
+            case "EditMessage" or "DeleteMessage" or "AddReaction" or "RemoveReaction" or "ForwardMessage":
+                Assert.Equal(refusal, result);
+                break;
+            default:
+                Assert.Null(result);
+                break;
+        }
     }
 
     [Theory]
@@ -103,7 +118,7 @@ public class HubGuardFilterTests
     private async Task<object?> InvokeAsync(string method, object?[] arguments)
     {
         var context = new FakeHubCallerContext("caller", _user);
-        using var hub = new ChatHub(null!, null!, null!, null!, null!, null!, NullLogger<ChatHub>.Instance)
+        using var hub = new ChatHub(null!, null!, null!, null!, null!, null!, null!, NullLogger<ChatHub>.Instance)
         {
             Context = context,
             Clients = _clients,

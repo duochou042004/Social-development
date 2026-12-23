@@ -334,15 +334,13 @@ Facts confirmed in code that refine the sections above:
   connections on the node that handles the request are evicted. A channel subscriber who
   unsubscribes and subscribes again gets live posts only after reconnecting, like a new
   subscriber: `JoinGroup` does not admit channel subscribers.
-- **Three forward paths.** REST `POST /api/messages/{id}/forward` creates messages without
-  realtime fan-out or unread updates; hub `ForwardMessage` reuses `SendMessage`; hub
-  `ForwardMessages` uses a separate delivery helper that increments unread only for online
-  recipients (F-14).
+- **One forward command.** REST `POST /api/messages/{id}/forward` and the hub methods `ForwardMessage` and
+  `ForwardMessages` all use `MessageDeliveryService`, which also does the fan-out of `SendMessage` (F-14, fixed in T3.10).
 - **Group messages are sent twice to online members** (group broadcast plus per-user
   `ReceiveMessage`); the SPA dedupes by message ID (F-27).
 - Hub commands are limited per user and validated by `HubGuardFilter` (F-13, fixed in T3.6 part (b)).
-- **Channel push recipients come from `UserGroups` only**, so subscribers in `UserChannels` are
-  not notified (F-17).
+- **Channel push recipients** are members and subscribers who still have the conversation row, are not banned and
+  are not silenced by any of their settings (F-17, fixed in T3.10).
 - **Image uploads are decoded by content, not extension**, so any ImageSharp-supported format,
   including TIFF, reaches the decoder (F-01).
 - **Runtime.** The API targets .NET 10 LTS and runs on `aspnet:10.0` as the non-root

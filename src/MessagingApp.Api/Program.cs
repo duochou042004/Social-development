@@ -188,6 +188,7 @@ builder.Services.AddScoped<IEmailSender, BrevoEmailSender>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
+builder.Services.AddScoped<MessageDeliveryService>();
 builder.Services.AddScoped<
     IWebPushSubscriptionService,
     WebPushSubscriptionService>();

@@ -25,9 +25,9 @@
       "F-15",
       "F-17"
     ],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. Read the three findings first, then split if the budget check asks for it: (a) one forward command behind the REST endpoint and both hub methods, and the web client shows a refused hub command (HUB-ERRORS-IN-WEB); (b) reactions changed atomically in MongoDB instead of rewriting the array; (c) push to channel subscribers, confirmed by the owner (D-53). No endpoint or hub method is removed. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implemented; waiting for independent QA and CI",
+    "plan": "One pull request, no split. (a) New scoped MessageDeliveryService: the fan-out of ChatHub.SendMessage moves there and ForwardAsync becomes the one forward command behind REST and both hub methods; a target that refuses does not stop the others; REST gets the limits of the hub (50 targets, 5000 characters). EditMessage, DeleteMessage, AddReaction, RemoveReaction and ForwardMessage additively return the refusal text (null on success), ForwardMessages a ForwardResult with the refused targets; MessageError stays. The web client reads the results and shows them. (b) Reactions with $push guarded by $not $elemMatch, and $pull. (c) Push recipients of a channel are its members and subscribers who still have the conversation row, are not banned and are not silenced by any of their settings; a scheduled post pushes when it is published. Tests first: skipped F-14 and F-15 tests, new hub, REST, guard, push, MongoDB and web tests. Rollback: revert the merge commit; no data migration",
     "acceptanceCriteria": [
       "All forward paths have the same permission checks, realtime delivery and unread update",
       "Concurrent reactions of several users on one message are all kept",
@@ -35,9 +35,52 @@
       "Existing REST endpoints, hub methods and events keep working (additive changes only)",
       "A new channel post sends a push notification to the channel's subscribers, respects their per-channel notification setting (REQ-NOTIF-001), and does not reach banned users or people who left (D-53)"
     ],
-    "nextStep": "Read docs/modernization/AUDIT_FINDINGS.md lines 367-410 and the forward and reaction code in src/MessagingApp.Api/Hubs/ChatHub.cs and src/MessagingApp.Api/Services/MessageService.cs, then complete the plan in currentTask",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA of the branch, then the pull request into develop",
+    "evidence": [
+      {
+        "cmd": "F-14 and F-15 tests without Skip on 1e51462 (scratch copy)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "both fail as expected before the change; push tests failed 3 of 3 before the push change"
+      },
+      {
+        "cmd": "dotnet build and test, Debug",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "0 errors, 1 warning (Six Labors license, expected); 524 passed, 22 skipped (baseline 511 / 23)"
+      },
+      {
+        "cmd": "Release build and test",
+        "date": "2026-12-23",
+        "result": "not-run",
+        "detail": "no license key (D-22); taken from the CI backend job"
+      },
+      {
+        "cmd": "ReactionMongoTests, other MongoFact, SqlFact and Redis tests",
+        "date": "2026-12-23",
+        "result": "not-run",
+        "detail": "not reachable in the sandbox; CI backend job"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable, both projects",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "web: lint, tsc -b, npm test, build",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "29 tests passed"
+      },
+      {
+        "cmd": "npm audit --omit=dev",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "0 vulnerabilities"
+      }
+    ],
+    "selfCheck": "All acceptance criteria covered by tests; provider-real reaction test runs in CI only"
   },
   "completed": [
     {
@@ -825,6 +868,16 @@
       "id": "USER-SEARCH-POLISH",
       "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
       "status": "open"
+    },
+    {
+      "id": "CHANNEL-SUBSCRIBER-MUTE",
+      "note": "T3.10: UserChannels.NotificationSetting has no endpoint and no screen (PUT /api/groups/{id}/notifications needs a member row), so a subscriber who is not a member can stop pushes only by unsubscribing or turning browser notifications off (REQ-NOTIF-001)",
+      "status": "open"
+    },
+    {
+      "id": "REMOVED-MEMBER-SUBSCRIPTION",
+      "note": "T3.10, from code reading: GroupService.RemoveMemberAsync leaves the UserChannels row of a removed or leaving channel member; it still gives read access (CanAccessConversationAsync) and counts as subscribed. No push goes there. Related: CHANNEL-MEMBER-UNSUBSCRIBE",
+      "status": "open"
     }
   ],
   "handoffHistory": [
@@ -990,9 +1043,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 222348,
+    "tokensUsed": 284806,
     "date": "2026-12-23",
-    "session": "session 30",
-    "note": "get_usage after the PR 124 merge; 112500 at session start. Loop cost: about 54K and 56K"
+    "session": "session 31",
+    "note": "before QA of T3.10; 108000 at session start"
   }
 }

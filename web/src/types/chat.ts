@@ -11,6 +11,12 @@ export interface MessageMetadata {
   albumTotal?: number;
 }
 
+// Answer to a forward: refused holds the conversations that did not get the message.
+export interface ForwardResult {
+  error: string | null;
+  refused: string[];
+}
+
 export interface MessageReaction {
   userId: string;
   userDisplayName?: string;

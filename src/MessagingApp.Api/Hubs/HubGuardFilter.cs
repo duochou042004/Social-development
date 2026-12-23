@@ -104,6 +104,8 @@ public sealed class HubGuardFilter : IHubFilter
         {
             nameof(ChatHub.SendMessage) => ChatHub.FailedAck((context.HubMethodArguments[0] as SendMessageRequest)?.TempId, error),
             nameof(ChatHub.SendMediaMessage) => ChatHub.FailedAck(context.HubMethodArguments[^1] as string, error),
+            nameof(ChatHub.ForwardMessages) => new ForwardResult(message, context.HubMethodArguments[1] as List<string> ?? []),
+            _ when context.HubMethod.ReturnType == typeof(Task<string>) => message,
             _ => null,
         };
     }

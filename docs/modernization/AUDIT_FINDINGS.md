@@ -376,6 +376,9 @@ limit of its own beyond the 32 KB message size.
 
 **Fix**: one forward command in the service layer with one fan-out path.
 
+**Status (2026-12-23)**: fixed in T3.10. `MessageDeliveryService` holds the fan-out of `SendMessage` and the one forward
+command behind REST and both hub methods, with at most 50 targets on every path (D-54).
+
 ### F-15 Lost reaction updates (New)
 
 **Fact**: `MessageService.AddReactionAsync`/`RemoveReactionAsync` read the document, mutate the
@@ -384,6 +387,9 @@ list in memory, and `Set` the whole `Reactions` array (lines 617-682).
 **Hypothesis**: two users reacting at the same time overwrite each other's reaction.
 
 **Fix**: atomic `$push`/`$pull` with filter conditions (or `$addToSet` on a composite key).
+
+**Status (2026-12-23)**: fixed in T3.10; the hypothesis was confirmed first by a failing test. `$push` only when the
+same reaction is not there yet, `$pull` to take it back. Residual: parallel calls of one user can pass the limit of 10.
 
 ### F-16 Channel post cost scales with subscribers (New)
 
@@ -407,6 +413,10 @@ send push notifications, and REQ-NOTIF-001 (line 386) covers per-channel notific
 
 **Hypothesis**: subscribers who are not also `UserGroups` members never get Web Push/email for
 channel posts, which contradicts the requirement. Confirm with a test before changing.
+
+**Status (2026-12-23)**: fixed in T3.10 (D-53, D-54); confirmed first by a failing test. Residual: subscribers who are
+not members have no way to change `UserChannels.NotificationSetting` (backlog CHANNEL-SUBSCRIBER-MUTE), and the push is
+queued one subscriber at a time in the sender's request (F-16).
 
 ### F-18 Toolchain support (R-22, updated)
 

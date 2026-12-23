@@ -67,8 +67,11 @@ public class HubGuardIntegrationTests
 
         foreach (var (method, arguments) in calls)
         {
-            var (_, events) = await socket.InvokeAsync(method, arguments);
+            var (result, events) = await socket.InvokeAsync(method, arguments);
             Assert.Equal(["MessageError"], events);
+            // The result tells the web client which command was refused (HUB-ERRORS-IN-WEB).
+            var error = method == "ForwardMessages" ? result!.Value.GetProperty("error") : result!.Value;
+            Assert.Equal("Invalid request", error.GetString());
         }
 
         Assert.Empty(_messages.Invocations);
