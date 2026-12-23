@@ -1,0 +1,224 @@
+{
+  "date": "2026-12-23",
+  "checks": [
+    {
+      "cmd": "handover check at session start",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "check_handover.py exit 0; 46d5edf (PR 122) is in origin/develop; Debug tests at 031596d: 505 passed, 23 skipped, as recorded"
+    },
+    {
+      "cmd": "new tests before the change",
+      "date": "2026-12-23",
+      "result": "fail",
+      "detail": "expected: 3 failed (old family active after login and after register; revocation never called); the failed sign-in and unknown cookie cases already passed"
+    },
+    {
+      "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "0 errors, 1 warning (Six Labors license, expected)"
+    },
+    {
+      "cmd": "dotnet test (Debug, two filtered runs in parallel)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "97 + 414 = 511 passed, 23 skipped, 0 failed"
+    },
+    {
+      "cmd": "web: npm ci, lint, tsc -b, npm test, npm run build",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "all exit 0"
+    },
+    {
+      "cmd": "npm audit --omit=dev; dotnet list package --vulnerable per project",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "0 vulnerabilities; no vulnerable packages in both projects"
+    },
+    {
+      "cmd": "dotnet format; Release build; Playwright E2E; SqlFact tests",
+      "date": "2026-12-23",
+      "result": "not-run",
+      "detail": "format crashes in the sandbox, no license key, no Chromium, no SQL Server; evidence comes from CI"
+    },
+    {
+      "cmd": "CI push run 51366409461 on 6d0a6fa",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "gh run watch exit 0"
+    },
+    {
+      "cmd": "npm test before the change",
+      "date": "2026-12-23",
+      "result": "fail",
+      "detail": "SESSION-USER-MISMATCH: expected: 2 failed (token kept and no navigation; login and register outside the lock), 21 passed"
+    },
+    {
+      "cmd": "web: npm ci, lint, tsc -b, npm test, npm run build",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: all exit 0; 23 tests passed"
+    },
+    {
+      "cmd": "dotnet build and test (Debug, two filtered runs in parallel)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: 0 errors; 511 passed, 23 skipped, 0 failed; no backend change"
+    },
+    {
+      "cmd": "npm audit --omit=dev; dotnet list package --vulnerable per project",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: 0 vulnerabilities; no vulnerable packages in both projects"
+    },
+    {
+      "cmd": "dotnet format; Release build; Playwright E2E",
+      "date": "2026-12-23",
+      "result": "not-run",
+      "detail": "SESSION-USER-MISMATCH: format crashes in the sandbox, no license key, no Chromium; evidence comes from CI"
+    },
+    {
+      "cmd": "web: lint, tsc -b, npm test, npm run build after the QA notes",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: all exit 0; 24 tests passed; the added test failed before the change"
+    },
+    {
+      "cmd": "web: lint, tsc -b, npm test after the second pass",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: all exit 0; 25 tests passed"
+    }
+  ],
+  "independentQA": [
+    {
+      "task": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (session 30), not the author",
+      "headSha": "6d0a6fa41649d56c5230d10cdc9661454343b512",
+      "result": "accept",
+      "reRun": "Debug build 0 errors; 511 passed, 23 skipped; web checks (19 tests) and both audits clean; the new tests on the old source: 3 failed; five more mutations, all caught; HTTP probe of a refresh with the old cookie after the sign-in",
+      "criteria": {
+        "all four": "verified; the SQL path by reading only; the new session for requests that follow one another (correction 1)"
+      },
+      "scope": "none outside the plan",
+      "corrections": [
+        "1. (non-blocking) D-51: a refresh in another tab that overlaps the sign-in can clear or overwrite the new cookie -> add the residual or a backlog item",
+        "2. (non-blocking) D-51: after a failed revocation the old session can be extended by refreshing -> say so"
+      ],
+      "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders of correction 1 were derived from code and probe, not reproduced in a browser"
+    },
+    {
+      "task": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (session 30), not the author; second pass on the corrections",
+      "headSha": "bdb8d868e775047187727d7cb365bf0f88869aa4",
+      "result": "accept",
+      "reRun": "git diff 6d0a6fa..bdb8d86: only RISK_DECISION_LOG.md and progress.json; src, tests and web unchanged. check_handover.py exit 0. The full checks passed at 6d0a6fa in the first pass",
+      "criteria": {
+        "all four": "verified as in the first pass; both corrections applied"
+      },
+      "scope": "none outside the plan",
+      "corrections": [],
+      "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders behind SIGN-IN-REFRESH-LOCK were not reproduced in a browser"
+    },
+    {
+      "task": "SESSION-USER-MISMATCH",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (session 30), not the author",
+      "headSha": "4a57185a6d0d7e94905d2ac09052499bafd083ee",
+      "result": "accept",
+      "reRun": "Debug build 0 errors; 511 passed, 23 skipped; web checks (23 tests) and both audits clean; npm test also on Node 24.24.0, 5 of 5 runs exit 0; the new tests on the old source: 2 failed; 13 of 13 mutations caught",
+      "criteria": {
+        "all four": "verified; the hub path and real Web Locks by reading and fakes, not in a browser"
+      },
+      "scope": "none outside the plan",
+      "corrections": [
+        "1. (non-blocking) plan text: a hub retry still sends a negotiate request -> say 'refresh request'",
+        "2. (non-blocking) after a refused refresh in the interceptor, a second 401 can accept another user -> backlog note or set the flag there too",
+        "3. (non-blocking) D-52 residual: waiting for the lock, lost drafts -> add",
+        "4. (non-blocking) test path with spaces -> fileURLToPath"
+      ],
+      "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests, a real hub and real Web Locks"
+    },
+    {
+      "task": "SESSION-USER-MISMATCH",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (session 30), not the author; second pass",
+      "headSha": "4a695df77b41a689e8581265a451fb67e6c03c0a",
+      "result": "accept",
+      "reRun": "git diff 4a57185..4a695df; web checks in a fresh copy: 24 tests, lint, type-check, build and audit clean, also on Node 24.24.0; the added test fails on the old source; three mutations caught, one not (correction 1); backend unchanged",
+      "criteria": {
+        "all five": "verified; a real hub, real Web Locks and page restore not in a browser"
+      },
+      "scope": "none outside the plan",
+      "corrections": [
+        "1. (non-blocking) no test for a refused first refresh -> add one",
+        "2. (non-blocking) selfCheck says four criteria -> five"
+      ],
+      "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests"
+    },
+    {
+      "task": "SESSION-USER-MISMATCH",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (session 30), not the author; third pass",
+      "headSha": "8be33aecaf961d1b30e3f1b1b1ea286038b7105b",
+      "result": "accept",
+      "reRun": "git diff 4a695df..8be33ae: one new test and progress.json, web/src unchanged; 25 web tests, lint and tsc -b clean, session.test.ts also on Node 24.24.0; the mutation not caught before now fails the new test",
+      "criteria": {
+        "all five": "verified; a real hub and real Web Locks not in a browser"
+      },
+      "scope": "none outside the plan",
+      "corrections": [],
+      "notVerifiedByQA": "CI, Release build, dotnet format, Playwright E2E, service-backed tests; backend checks from the first pass, web build and audit from the second"
+    }
+  ],
+  "merge": [
+    {
+      "cmd": "CI on the PR head 181f944 (runs 51367061963 and 51367084472)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+    },
+    {
+      "cmd": "merge-pr gates 1 to 8 and gh pr merge 123 --merge --delete-branch --match-head-commit",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "merge commit 805b62e; branch deleted on origin and locally; context.tokensUsed 166511 after the merge"
+    },
+    {
+      "cmd": "dotnet test (Debug, two filtered runs in parallel) on 805b62e",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "97 + 414 = 511 passed, 23 skipped, 0 failed"
+    },
+    {
+      "cmd": "CI on the PR head 55c16f0 (runs 51369419822 and 51369442922)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+    },
+    {
+      "cmd": "merge-pr gates 1 to 8 and gh pr merge 124 --merge --delete-branch --match-head-commit",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: merge commit 2c5ed4e; branch deleted on origin and locally; context.tokensUsed 222348 after the merge"
+    },
+    {
+      "cmd": "dotnet test (Debug, two filtered runs in parallel) and npm test on 2c5ed4e",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "SESSION-USER-MISMATCH: 97 + 414 = 511 passed, 23 skipped, 0 failed; web 25 passed"
+    }
+  ],
+  "revokeOldFamily": {
+    "plan": "Files: AuthController.cs (one private helper, called by Register and Login after success and before the new cookie is set), AuthFlowIntegrationTests.cs, AuthControllerTests.cs, docs/ARCHITECTURE.md, D-44 residual and D-51. The helper reuses AuthService.RevokeRefreshTokenAsync, which revokes the whole family and also takes a rotated token; IAuthService and the HTTP contract stay as they are. Decisions: revoke only after success, so a failed sign-in keeps the old session; a failed revocation is logged as an error and the sign-in still succeeds, because the one-time code is already used; a cookie of another account is revoked too, because the browser loses it anyway. Not included: access tokens already issued stay valid until they expire, as after logout. Tests first over HTTP; the failed revocation with a mock. Rollback: revert the merge commit",
+    "selfCheck": "All four criteria have HTTP tests; a failed revocation has a controller test (login; register calls the same helper). The SQL path of the revocation is the existing one, covered by RefreshTokenSqlTests in CI. No contract change"
+  },
+  "sessionUserMismatch": {
+    "plan": "Files: web/src/services/api.ts, web/tests/session.test.ts (new), docs/ARCHITECTURE.md, FEATURE_MAP_AND_CONTRACTS.md section 3 (reconnect), D-51 and D-52. refreshToken is the one place that sees the mismatch, for the interceptor and the hub: there it clears the token, sets a flag and goes to /login; refreshSession refuses while the flag is set. The flag is never reset, because the page is loaded again. signalr.ts stays: its retries then send no refresh request until the page unloads. Login and register run under the same refresh-session lock as refreshSession, with the same 30 s timeout, because other tabs wait for the lock. Not included: logout does not take the lock. Tests: api.ts loaded through vite.ssrLoadModule (already a dev dependency) with a fake axios adapter and fake locks; the existing E2E in send-queue.spec.ts covers the interceptor in a browser. Rollback: revert the merge commit. Added after QA: the interceptor's failure path uses the same endSession helper (N9)",
+    "selfCheck": "All five criteria have unit tests on the real api.ts with a fake server, page and locks. The hub path is covered through refreshSession, which signalr.ts calls directly; not run in a browser with a real hub. The existing E2E covers the interceptor path in CI"
+  }
+}

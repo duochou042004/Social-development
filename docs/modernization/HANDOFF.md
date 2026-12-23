@@ -13,18 +13,17 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 30 (2026-12-23): handover record verified (checker PASS, 505 / 23). REVOKE-OLD-FAMILY-ON-LOGIN merged through
-  PR 123 (merge commit `805b62e`): a successful login or register revokes the session of the refresh cookie it replaces
-  (D-51). SESSION-USER-MISMATCH with SIGN-IN-REFRESH-LOCK merged through PR 124 (merge commit `2c5ed4e`): a page whose session
-  belongs to another user goes to `/login` at once, and sign-in takes the refresh lock (D-52). QA accepted both; its notes are
-  applied. CI green; 511 / 23 and 25 web tests locally. Context 222.3K after the merge and about 55K per loop, so another loop and
-  its handover could pass 300K. Next: T3.10 with HUB-ERRORS-IN-WEB on `fix/t3-10-forward-reactions`.
 - Session 31 (2026-12-23): handover record verified (checker PASS, 511 / 23). T3.10 with HUB-ERRORS-IN-WEB merged through
   PR 125 (merge commit `efb9571`; D-54): one forward command and fan-out (`MessageDeliveryService`), atomic reactions, push to
   channel subscribers, and refused hub commands shown in the web client. QA rejected once (after a partial failure every target
   was reported as refused), then accepted at `eb22dc6`. CI green with 552 backend tests; locally 525 / 22 and 29 web tests.
   Context 315.8K after the merge: the loop took about 208K, much of it from reading whole files. Read by line range.
   Next: SCHEDULED-POST-AFTER-BAN on `fix/scheduled-post-after-ban`.
+- Session 32 (2026-12-23): handover record verified (checker PASS, 525 / 22). SCHEDULED-POST-AFTER-BAN merged through PR 126
+  (merge commit `1b69523`; D-55): a scheduled post whose author is banned when it is due is canceled and stays hidden. QA accepted
+  at `b2f4cf6` with one note on this record. CI green; 528 / 22 locally. The owner also ran the Release build and tests
+  locally with the license file: 528 / 22. Context 182.7K after the merge. The session handed over because
+  the next loop could pass 300K and starts with a count that needs the owner. Next: BANNED-LEGACY-ROWS on `fix/legacy-member-rows`.
 
 ## 3. Environment facts and working notes
 
