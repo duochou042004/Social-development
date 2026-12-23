@@ -274,6 +274,18 @@
           "headSha": "ff88859ea2eb3be5cf37d61c9fbe9fcefaea3b22",
           "result": "accept",
           "detail": "531 passed, 22 skipped; audits and web checks clean; ownership transfer, unban, leave, removal and demotion probed through GroupService. Three non-blocking notes (test for the same channel, outdated prompt line, deleted channel), all applied afterwards"
+        },
+        {
+          "task": "SCHEDULED-POST-AUTHOR-ROLE",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 32), not the author; second pass",
+          "headSha": "567162d062b6f7a22cf18b5b27eb140d22043c1c",
+          "result": "accept",
+          "reRun": "Debug build; 531 passed, 22 skipped; the mutant without the same-channel condition is now caught; check_handover.py exit 0",
+          "criteria": "all three verified; the three notes of the first pass are applied",
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; NuGet and web checks ran at ff88859, nothing there changed since"
         }
       ]
     }
