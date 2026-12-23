@@ -224,6 +224,11 @@ public class MessagingDbContext : DbContext
         modelBuilder.Entity<RefreshToken>(entity =>
         {
             entity.HasIndex(rt => rt.Token);
+            entity.HasIndex(rt => rt.FamilyId);
+            entity.HasIndex(rt => rt.ExpiresAt);
+            entity.Property(rt => rt.IsRevoked).IsConcurrencyToken();
+            // The default also serves a rolled-back version, which inserts rows without a family.
+            entity.Property(rt => rt.FamilyId).HasDefaultValueSql("NEWID()");
             entity.Property(rt => rt.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
 
             entity.HasOne(rt => rt.User)

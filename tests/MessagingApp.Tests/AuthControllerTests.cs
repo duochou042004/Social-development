@@ -100,6 +100,22 @@ public class AuthControllerTests
         Assert.Contains("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)] // another tab has just rotated the token and set the new cookie
+    public async Task RefusedRefresh_Returns401_AndClearsTheCookieUnlessSuperseded(bool superseded, bool clears)
+    {
+        var auth = new Mock<IAuthService>();
+        auth.Setup(a => a.RefreshTokenAsync("old")).ReturnsAsync(new RefreshResult(null, superseded));
+        var controller = CreateController(new Mock<IOtpService>(), new Mock<IEmailSender>(), auth);
+        controller.Request.Headers.Cookie = "refreshToken=old";
+
+        var result = await controller.RefreshToken();
+
+        Assert.IsType<UnauthorizedObjectResult>(result);
+        Assert.Equal(clears, controller.Response.Headers.ContainsKey("Set-Cookie"));
+    }
+
     [Fact]
     public async Task SendOtp_WhenEmailDeliveryFails_Returns502()
     {

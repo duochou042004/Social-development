@@ -30,7 +30,7 @@
 | F-07 | High | High | Delivery | Disconnect path can lose messages; no idempotency on `TempId`; hub swallows failures | R-03 |
 | F-08 | High | High | Realtime | One connection per user, process-local registry | R-04 |
 | F-09 | High | High | Privacy | Any user can enumerate emails via 2-character substring search; other users' email/phone returned | R-05 (sharpened) |
-| F-10 | High | High | Session | Refresh tokens stored raw; no reuse detection; concurrent refresh of one token succeeds twice | R-07 (extended) |
+| F-10 | High | High | Session | Refresh tokens stored raw; no reuse detection; concurrent refresh of one token succeeds twice | R-07 (extended); fixed (T3.7) |
 | F-11 | High | Medium | Deployment | No forwarded-headers handling; cookie flags derived from `Request.IsHttps` | R-08 |
 | F-12 | Medium | High | Dependency | npm: 10 High / 10 Moderate (4 High in production tree: axios, follow-redirects, react-router) | R-16 (updated) |
 | F-13 | Medium | High | Abuse | SignalR hub methods have no rate limit and bypass DataAnnotations validation | **New** |

@@ -23,6 +23,17 @@ jobs:
           - 27017:27017
         options: >-
           --health-cmd "mongosh --eval 'db.adminCommand({ping:1}).ok' --quiet" --health-interval 10s --health-timeout 5s --health-retries 10
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "YourStrong@Password123"
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P YourStrong@Password123 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 20 --health-start-period 30s
     env:
       # ImageSharp 3.2+ fails Release builds without a Six Labors license key (D-22).
       SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
@@ -30,6 +41,8 @@ jobs:
       MESSAGING_TEST_REDIS: "127.0.0.1:6379"
       # Runs the client message ID index tests (T3.5); without it they are skipped.
       MESSAGING_TEST_MONGO: "mongodb://127.0.0.1:27017"
+      # Runs the refresh token tests on SQL Server (T3.7); without it they are skipped.
+      MESSAGING_TEST_SQL: "Server=127.0.0.1,1433;User Id=sa;Password=YourStrong@Password123;TrustServerCertificate=True;Encrypt=False"
     steps:
       - uses: actions/checkout@v7
 

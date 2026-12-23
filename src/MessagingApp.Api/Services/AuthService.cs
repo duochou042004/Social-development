@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using MessagingApp.Api.Data;
 using MessagingApp.Api.Models;
@@ -5,16 +7,22 @@ using MessagingApp.Api.DTOs;
 
 namespace MessagingApp.Api.Services;
 
+// Superseded: another request rotated the token a moment ago, so the client may already hold the new cookie.
+public record RefreshResult(AuthResponse? Response, bool Superseded = false);
+
 public interface IAuthService
 {
     Task<AuthResponse?> RegisterAsync(RegisterRequest request);
     Task<AuthResponse?> LoginAsync(LoginRequest request);
-    Task<AuthResponse?> RefreshTokenAsync(string refreshToken);
+    Task<RefreshResult> RefreshTokenAsync(string refreshToken);
     Task<bool> RevokeRefreshTokenAsync(string refreshToken);
 }
 
 public class AuthService : IAuthService
 {
+    // Two tabs can send the same cookie at the same moment; a second use this soon is not a replay.
+    private static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(10);
+
     private readonly MessagingDbContext _dbContext;
     private readonly IJwtService _jwtService;
     private readonly IOtpService _otpService;
@@ -107,43 +115,94 @@ public class AuthService : IAuthService
         return await GenerateAuthResponseAsync(user);
     }
 
-    public async Task<AuthResponse?> RefreshTokenAsync(string refreshToken)
+    public async Task<RefreshResult> RefreshTokenAsync(string refreshToken)
     {
+        var digest = Digest(refreshToken);
         var storedToken = await _dbContext.RefreshTokens
             .Include(rt => rt.User)
-            .FirstOrDefaultAsync(rt => rt.Token == refreshToken && !rt.IsRevoked);
+            .FirstOrDefaultAsync(rt => rt.Token == digest);
 
-        if (storedToken == null || storedToken.ExpiresAt < DateTime.UtcNow)
+        if (storedToken is { IsRevoked: true, RotatedAt: not null })
         {
-            _logger.LogWarning("Refresh token invalid or expired");
-            return null;
+            if (storedToken.RotatedAt > DateTime.UtcNow - RotationGrace)
+            {
+                return new RefreshResult(null, Superseded: true);
+            }
+
+            _logger.LogWarning(
+                "Rotated refresh token used again; revoking family {FamilyId} of user {UserId}",
+                storedToken.FamilyId, storedToken.UserId);
+            await RevokeFamilyAsync(storedToken.FamilyId);
+            return new RefreshResult(null);
         }
 
-        // Revoke old refresh token
-        storedToken.IsRevoked = true;
-        await _dbContext.SaveChangesAsync();
+        if (storedToken == null || storedToken.IsRevoked || storedToken.ExpiresAt < DateTime.UtcNow)
+        {
+            _logger.LogWarning("Refresh token invalid or expired");
+            return new RefreshResult(null);
+        }
 
-        // Generate new tokens
-        return await GenerateAuthResponseAsync(storedToken.User);
+        // Saved together with the new token. IsRevoked is a concurrency token, so only one of
+        // several requests with the same token can save.
+        storedToken.IsRevoked = true;
+        storedToken.RotatedAt = DateTime.UtcNow;
+
+        try
+        {
+            return new RefreshResult(await GenerateAuthResponseAsync(storedToken.User, storedToken.FamilyId));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new RefreshResult(null, Superseded: true);
+        }
     }
 
     public async Task<bool> RevokeRefreshTokenAsync(string refreshToken)
     {
+        var digest = Digest(refreshToken);
         var storedToken = await _dbContext.RefreshTokens
-            .FirstOrDefaultAsync(rt => rt.Token == refreshToken);
+            .AsNoTracking()
+            .FirstOrDefaultAsync(rt => rt.Token == digest);
 
         if (storedToken == null)
         {
             return false;
         }
 
-        storedToken.IsRevoked = true;
-        await _dbContext.SaveChangesAsync();
-
+        await RevokeFamilyAsync(storedToken.FamilyId);
         return true;
     }
 
-    private async Task<AuthResponse> GenerateAuthResponseAsync(User user)
+    private async Task RevokeFamilyAsync(Guid familyId)
+    {
+        var active = _dbContext.RefreshTokens.Where(rt => rt.FamilyId == familyId && !rt.IsRevoked);
+
+        if (_dbContext.Database.IsRelational())
+        {
+            // The update waits for a rotation in progress but can miss the token it adds, so look again.
+            do
+            {
+                await active.ExecuteUpdateAsync(setters => setters.SetProperty(rt => rt.IsRevoked, true));
+            }
+            while (await active.AnyAsync());
+            return;
+        }
+
+        // The in-memory provider used by the tests does not support ExecuteUpdate.
+        foreach (var token in await active.ToListAsync())
+        {
+            token.IsRevoked = true;
+        }
+
+        await _dbContext.SaveChangesAsync();
+    }
+
+    // A plain digest is enough: the token is 64 random bytes, so it cannot be guessed from it.
+    // The migration HashRefreshTokens computes the same value in SQL.
+    private static string Digest(string refreshToken)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
+
+    private async Task<AuthResponse> GenerateAuthResponseAsync(User user, Guid? familyId = null)
     {
         var accessToken = _jwtService.GenerateAccessToken(user);
         var refreshToken = _jwtService.GenerateRefreshToken();
@@ -152,7 +211,8 @@ public class AuthService : IAuthService
         var refreshTokenEntity = new RefreshToken
         {
             UserId = user.Id,
-            Token = refreshToken,
+            Token = Digest(refreshToken),
+            FamilyId = familyId ?? Guid.NewGuid(),
             ExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
             CreatedAt = DateTime.UtcNow
         };

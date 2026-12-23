@@ -365,6 +365,15 @@
         "scripts/check_records_archive.py",
         "docs/modernization/HANDOFF.md"
       ]
+    },
+    {
+      "id": "T3.6 part (a)",
+      "date": "2026-12-22",
+      "summary": "PR 116 (44a6d77): OTP attempt budget and resend cooldown per email, shared through Redis; client IP only from X-Forwarded-For of Deployment:TrustedProxies",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/AttemptCounter.cs",
+        "docs/guides/DEPLOYMENT_CONFIGURATION.md"
+      ]
     }
   ],
   "tasks": [

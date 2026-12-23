@@ -5,55 +5,107 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.5, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; T3.6 parts (a), (d) and (b) merged (PRs 116, 117, 118); next T3.6 part (c)",
+    "status": "P3 in progress: T3.1 to T3.6, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; next T3.7",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-6-redis-ip-limits",
+    "working": "fix/t3-7-refresh-tokens",
     "base": "develop",
-    "baseCommit": "d435713",
+    "baseCommit": "6667e44",
     "committed": true,
-    "note": "Session 25 merge record and handover only; T3.6 part (c) continues here. fix/t3-6-rate-limits (local and origin) holds only an older handover record, and local fix/t3-4-read-receipts superseded copies of the T3.4 commits; the owner may delete them",
+    "note": "Session 26 merge record and handover only; T3.7 continues here. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.6",
-    "title": "Abuse controls, part (c): Redis-backed IP limits replacing AspNetCoreRateLimit",
+    "id": "T3.7",
+    "title": "Refresh-token hashing, conditional rotation, families, cleanup",
     "findings": [
-      "F-19",
-      "F-03"
+      "F-10"
     ],
     "phase": "in-progress",
-    "status": "part (c): QA accept at 1a5cae8 (pass 2); one test assertion added after it, short re-check next",
-    "split": [
-      "(a) done: PR 116",
-      "(d) done: PR 117",
-      "(b) done: PR 118",
-      "(c) IP limits shared through Redis by a small middleware (D-42), replacing AspNetCoreRateLimit (F-19, and the rest of F-03)"
-    ],
-    "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change, and try Redis again after 5 s (QA pass 1); send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
+    "status": "in progress (session 27)",
+    "plan": "One part, one pull request. (1) Digest: plain SHA-256, upper-case hex, in the existing Token column. The token is 64 random bytes, so a guess against the digest is not feasible and an HMAC adds only a key to lose; SQL Server can compute the same value (HASHBYTES over the text converted to varchar). (2) Rotation: IsRevoked becomes an EF concurrency token, so one SaveChanges revokes the old row where IsRevoked is still false and inserts the new row in one transaction (same condition as ExecuteUpdate, works with the retry strategy and EF InMemory). (3) Families: FamilyId (default NEWID(), so the previous version can still insert) and nullable RotatedAt. (D-44) A rotated token used again after 10 s revokes the active tokens of its family; within 10 s it is only refused and the cookie is kept, because another tab may just have rotated it. Logout revokes the family. (4) Web client: refreshes take a Web Lock, so tabs that share the cookie refresh one after another. (5) Cleanup: hourly hosted service deletes rows past ExpiresAt in batches of 1000; revoked rows stay until they expire because reuse detection needs them. (6) Migration: add the columns and indexes on FamilyId and ExpiresAt, convert the stored tokens. Tests: unit (EF InMemory), controller, and real SQL Server tests (SqlFact, MESSAGING_TEST_SQL) with a new sqlserver service in the CI backend job for the migration, the race and the cleanup. Files: AuthService, AuthController, RefreshToken, MessagingDbContext, new RefreshTokenCleanupHostedService, Program.cs, Migrations, web/src/services/api.ts, ci.yml, tests, docs. Rollback: revert the merge commit; the columns stay compatible. The previous version compares the raw cookie with the stored value, so a leaked digest would work as a token there: revoke all rows on a rollback (the Down migration does it)",
     "acceptanceCriteria": [
-      "AspNetCoreRateLimit is gone from code, configuration and project files",
-      "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
-      "The limits hold across two API nodes sharing one Redis (CI backend job)",
-      "The client IP still comes only from Deployment:TrustedProxies (ClientIpRateLimitTests)",
-      "CI and E2E still run without being limited"
+      "A database dump contains no refresh token that can be replayed",
+      "Two concurrent refreshes with one token give one new session",
+      "Using a rotated token again revokes its whole family (within 10 s of the rotation it is only refused, D-44)",
+      "Expired and revoked rows are removed by a bounded job (tested)",
+      "The refresh and logout contracts and the cookie are unchanged",
+      "A session from before the migration can still refresh after it (D-43)"
     ],
-    "nextStep": "Independent QA of the pushed head, then the pull request into develop",
-    "evidence": [],
-    "selfCheck": "All criteria covered by tests; sharing over nodes through a real Redis and E2E only in CI"
+    "nextStep": "Re-check of the corrections by the verifier, CI, then the pull request and .claude/skills/merge-pr/SKILL.md",
+    "evidence": [
+      {
+        "cmd": "session start: check_handover.py; dotnet test (Debug)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "PASS; 482 passed / 18 skipped as recorded; context 114850 tokens"
+      },
+      {
+        "cmd": "dotnet test --filter RefreshTokenTests before the change",
+        "date": "2026-12-23",
+        "result": "fail",
+        "detail": "expected: 5 of 6 new tests failed on the old AuthService (the expiry test already held)"
+      },
+      {
+        "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "0 errors, 1 expected Six Labors license warning"
+      },
+      {
+        "cmd": "dotnet test (Debug)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "490 passed / 23 skipped / 0 failed; 5 of the skipped are the new SqlFact tests, which run in the CI backend job"
+      },
+      {
+        "cmd": "dotnet ef migrations has-pending-model-changes; migrations script",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "no pending changes; script read, not run against any existing data"
+      },
+      {
+        "cmd": "dotnet list <project> package --vulnerable --include-transitive (both projects)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "all exit 0; 19 tests; 0 vulnerabilities"
+      },
+      {
+        "cmd": "Release build",
+        "date": "2026-12-23",
+        "result": "not-run",
+        "detail": "needs the Six Labors key (D-22); CI backend job"
+      },
+      {
+        "cmd": "CI run 51255693020 on 52e42df",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "Backend (Release) 516 passed / 2 skipped, 0 warnings, all 5 RefreshTokenSqlTests passed on SQL Server 2022; Frontend, E2E and Report gates success"
+      },
+      {
+        "cmd": "QA first pass at 52e42df (verifier subagent)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "accept with 4 non-blocking corrections, all applied: rollback order, large-table note, D-44 residual with backlog item, 30 s timeout on the refresh request"
+      },
+      {
+        "cmd": "web after the corrections: tsc -b, lint, npm test, build",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "all exit 0; 19 tests"
+      }
+    ],
+    "selfCheck": "All criteria covered by tests; the migration, the race and the cleanup only on SQL Server in CI. Not tested: the Web Lock across two real tabs"
   },
   "completed": [
-    {
-      "id": "T3.6 part (a)",
-      "date": "2026-12-22",
-      "summary": "PR 116 (44a6d77): OTP attempt budget and resend cooldown per email, shared through Redis; client IP only from X-Forwarded-For of Deployment:TrustedProxies",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/AttemptCounter.cs",
-        "docs/guides/DEPLOYMENT_CONFIGURATION.md"
-      ]
-    },
     {
       "id": "T3.6 part (d)",
       "date": "2026-12-22",
@@ -71,119 +123,19 @@
         "src/MessagingApp.Api/Hubs/HubGuardFilter.cs",
         "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
       ]
+    },
+    {
+      "id": "T3.6 part (c)",
+      "date": "2026-12-23",
+      "summary": "PR 119 (6667e44): IP limits shared by all nodes through Redis; AspNetCoreRateLimit removed (F-19, F-03, D-42). T3.6 is done",
+      "artifacts": [
+        "src/MessagingApp.Api/Middleware/IpRateLimitMiddleware.cs",
+        "src/MessagingApp.Api/Configuration/IpRateLimitSettings.cs",
+        "docs/guides/DEPLOYMENT_CONFIGURATION.md"
+      ]
     }
   ],
   "evidence": {
-    "session24": {
-      "date": "2026-12-22",
-      "independentQA": [
-        {
-          "task": "T3.6 part (a)",
-          "date": "2026-12-22",
-          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 1",
-          "headSha": "bd20c1fa2833cf01ba3a1c53d9d90e7e8aa56b56",
-          "result": "reject",
-          "reRun": "build 0 errors; 400 passed / 18 skipped; web lint, tsc, 19 tests, build ok; both audits clean; mutation tests and a failing-sender experiment in a copy",
-          "criteria": "criterion 3 failed: a failed delivery cleared the cooldown and left the code usable",
-          "scope": "none outside the plan",
-          "corrections": "2 blocking (failed delivery; matching documentation) and 5 non-blocking, all applied in 4441533",
-          "notVerifiedByQA": "Release build, Redis tests, E2E (CI only)"
-        },
-        {
-          "task": "T3.6 part (a)",
-          "date": "2026-12-22",
-          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 2",
-          "headSha": "4441533064dc0fc3f3a82b5e11cab4eb02155bac",
-          "result": "accept",
-          "reRun": "build 0 errors; 404 passed / 18 skipped; failing-sender experiment now 1 code and 429; throwing sender keeps the cooldown; mutation back to the old behavior fails 2 tests; trusted proxy edge cases refused",
-          "criteria": "all verified except the two-node criterion (needs Redis): covered by the CI backend job, where only 3 older characterization tests are skipped",
-          "scope": "none outside the plan",
-          "corrections": "1 non-blocking, deferred to part (d), which edits the same controller: also invalidate the code when the sender throws (not a bypass; BrevoEmailSender does not throw)",
-          "notVerifiedByQA": "CI state, Release build, Redis and MongoDB tests, E2E; frontend and audits not repeated because those files did not change after pass 1"
-        }
-      ],
-      "merge": [
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 116 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-22",
-          "result": "pass",
-          "detail": "merge commit 44a6d77; CI green on the head cb65954 (runs 51100990090 and 51101008660, including the Release build, Redis tests and E2E); context.tokensUsed 266884 after the merge"
-        }
-      ],
-      "t36PartA": {
-        "plan": "Part (a). New IAttemptCounter (atomic fixed-window counter: Redis script when Redis is configured, process memory otherwise; reusable by parts b and c). OtpService counts every validation per normalized email before comparing; the 5th wrong code invalidates the OTP, a new code starts a new budget, and register, login and verify-otp share it because all use ValidateOtpAsync. AuthController send-otp gets a 60 s per-email cooldown, cleared by a successful validation; a failed delivery deletes the code but keeps the cooldown. During it no new code is sent; 200 while the earlier code is usable, 429 otherwise. Remove RealIpHeader; Deployment:TrustedProxies (semicolon-separated IPs or CIDRs, validated at startup) enables ForwardedHeaders for X-Forwarded-For from those peers only. Tests: OtpServiceTests, AuthControllerTests, AttemptCounterTests (Redis two-node in CI), StartupConfigurationValidatorTests, integration tests through Program.cs. Docs: DEPLOYMENT_CONFIGURATION, FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, RISK_DECISION_LOG. Out of scope: X-Forwarded-Proto, HSTS and cookies (T3.9). Rollback: revert the merge commit; no data migration",
-        "acceptanceCriteria": [
-          "After 5 wrong codes for an email the correct code is refused, also when the guesses run in parallel and when the email is written with other casing; a newly issued code works",
-          "The attempt budget and the cooldown hold across two API nodes sharing one Redis (CI backend job)",
-          "A second send-otp for the same email within 60 s sends no email and does not renew the budget; the behavior does not depend on whether the account exists; a failed delivery leaves no usable code and no way to start a new budget earlier",
-          "Spoofed X-Real-IP or X-Forwarded-For from an untrusted peer does not change the client identity used by the IP limits; X-Forwarded-For from a configured proxy does",
-          "An invalid or trust-everyone Deployment:TrustedProxies value stops startup",
-          "Public contracts change only additively; verify-otp is removed separately in part (d)"
-        ],
-        "checks": [
-          {
-            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "handover check at c77c2e1: 34 + 341 = 375 passed, 1 + 15 = 16 skipped, 0 failed; matches the session 23 record"
-          },
-          {
-            "cmd": "dotnet test, new integration tests before the fix",
-            "date": "2026-12-22",
-            "result": "fail",
-            "detail": "expected: OtpAbuseIntegrationTests 2 failed (sixth attempt accepted; second send-otp sent an email); ClientIpRateLimitTests 4 failed (rotating X-Real-IP never limited; X-Forwarded-For of a trusted proxy ignored)"
-          },
-          {
-            "cmd": "dotnet build (Debug, sandbox variant)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "0 errors; only the expected Six Labors license warning"
-          },
-          {
-            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "44 + 356 = 400 passed, 1 + 17 = 18 skipped, 0 failed; the 2 new skips are the Redis counter tests"
-          },
-          {
-            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "no vulnerable packages"
-          },
-          {
-            "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "all exit 0; 0 vulnerabilities"
-          },
-          {
-            "cmd": "dotnet build Release; Redis tests; E2E",
-            "date": "2026-12-22",
-            "result": "not-run",
-            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
-          },
-          {
-            "cmd": "CI run 51099604198 (push, bd20c1f)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "Backend (Release build and tests with Redis and MongoDB), Frontend, E2E and report gates all success"
-          },
-          {
-            "cmd": "independent QA pass 1 at bd20c1f",
-            "date": "2026-12-22",
-            "result": "reject",
-            "detail": "verifier subagent: after a failed delivery the cooldown was cleared while the code stayed usable, so new budgets were unlimited. Fixed with FailedDelivery_LeavesNoUsableCode_AndKeepsTheCooldown (failed first: 502 instead of 429); the five non-blocking corrections are applied too"
-          },
-          {
-            "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "45 + 359 = 404 passed, 1 + 17 = 18 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
-          }
-        ]
-      }
-    },
     "session25": {
       "date": "2026-12-22",
       "independentQA": [
@@ -405,6 +357,14 @@
         }
       ],
       "t36PartC": {
+        "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change, and try Redis again after 5 s (QA pass 1); send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
+        "acceptanceCriteria": [
+          "AspNetCoreRateLimit is gone from code, configuration and project files",
+          "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
+          "The limits hold across two API nodes sharing one Redis (CI backend job)",
+          "The client IP still comes only from Deployment:TrustedProxies (ClientIpRateLimitTests)",
+          "CI and E2E still run without being limited"
+        ],
         "checks": [
           {
             "cmd": "check_handover.py; dotnet test (Debug)",
@@ -479,7 +439,67 @@
             "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed"
           }
         ]
-      }
+      },
+      "merge": [
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 119 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit 6667e44; CI green on the head bd2fb57 (runs 51252170882 and 51252180932); branch deleted on origin and locally; context.tokensUsed 245537 after the merge"
+        }
+      ]
+    },
+    "session27": {
+      "date": "2026-12-23",
+      "independentQA": [
+        {
+          "task": "T3.7",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent, independent QA (not the author)",
+          "headSha": "52e42df69beef6f9eb983edbc1ceca2a97431c7c",
+          "result": "accept",
+          "reRun": "bt.sh (Debug build, both halves of the suite): 0 errors, 1 warning; 77 + 413 = 490 passed, 2 + 21 = 23 skipped, 0 failed. Web lint, tsc -b, build and npm test (19 passed): exit 0. npm audit --omit=dev: 0 vulnerabilities. dotnet list package --vulnerable --include-transitive, both projects: none. check_handover.py: PASS. dotnet-ef is not on the sandbox PATH, so I used a probe test in a temporary copy (since removed): HasPendingModelChanges is false, there are 12 migrations, and the generated Up and Down scripts are each transactional and were read. Six mutations in the same copy each made at least one local test fail: concurrency token removed, raw token stored, no family revocation on replay, new family on each rotation, no grace, cookie always cleared. CI backend log read, not re-run (run 51255693020, job 158325442864, checkout of 52e42df): 0 warnings, 0 errors, 518 tests, 516 passed, 2 skipped (the old characterization tests), 0 failed; all 5 RefreshTokenSqlTests passed on SQL Server. The local total of 513 matches 518: a skipped Redis theory counts once locally and runs as 6 cases in CI.",
+          "criteria": {
+            "A database dump contains no refresh token that can be replayed": "verified: the service stores only the SHA-256 digest and refuses the digest as a token (unit test; the raw-storage mutation fails it); the CI migration test shows every converted row is a 64-character hex digest. Documented limit: a token stored by a previous version still running after the migration stays raw until it expires, but the new version does not accept it",
+            "Two concurrent refreshes with one token give one new session": "verified: interleaved refresh on EF InMemory (the mutation without the concurrency token fails it), and the CI log shows SimultaneousRefreshes_GiveOneNewSession passed on SQL Server (8 requests, 10 rounds)",
+            "Using a rotated token again revokes its whole family (within 10 s of the rotation it is only refused, D-44)": "verified: unit tests for both sides of the 10 s, and another login's family is untouched",
+            "Expired and revoked rows are removed by a bounded job (tested)": "verified from the CI log: Cleanup_DeletesExpiredRowsInBatches_AndKeepsTheRest passed on SQL Server. Revoked rows go when they expire (D-44). The hourly timer was checked by reading only",
+            "The refresh and logout contracts and the cookie are unchanged": "verified: routes, status codes, bodies and cookie attributes are the same. One intended difference (D-44): the 401 for a token rotated less than 10 s ago does not clear the cookie",
+            "A session from before the migration can still refresh after it (D-43)": "verified from the CI log: Migration_ConvertsStoredTokens_AndTheirSessionsGoOn passed on SQL Server, so the SQL and C# digests agree"
+          },
+          "scope": "none: all 28 changed files are in the plan or are session records and archives",
+          "corrections": [
+            "1. (non-blocking) docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md section 4, refresh-token rollback: it says to revoke all rows first, but not to stop the new version before that. A login or refresh between the UPDATE and the switch leaves an active digest that the previous version accepts as a token -> write the order: stop the new version, revoke all rows, start the previous version.",
+            "2. (non-blocking) docs/modernization/RISK_DECISION_LOG.md D-44, residual: if a thief rotates a stolen token and the owner's client uses it within 10 s, the client is only refused. If the user then signs in, the new cookie replaces the old one, so the reuse is never seen and the thief's family stays alive -> add this to the residual; revoking the family of the old cookie at login or register would close it (possible backlog item).",
+            "3. (non-blocking) web/src/services/api.ts refreshSession: axios has no timeout and the Web Lock is held for the whole request, so one hanging refresh now blocks the refresh of every tab -> give the refresh-token request a timeout, or record the limit.",
+            "4. (non-blocking) src/MessagingApp.Api/Migrations/20261223052040_HashRefreshTokens.cs: the UPDATE rewrites every row of a table that was never purged, at startup and with the default command timeout (none is configured) -> note in the upgrade plan to delete expired rows first on a large table."
+          ],
+          "notVerifiedByQA": "The Frontend, E2E and Report gates results of run 51255693020 are as reported by the caller; I read only the backend job log and did not query GitHub. No test covers the Web Lock across two real tabs, or a replay racing a rotation on SQL Server; the latter uses the same RevokeFamilyAsync as the logout race test, which passed in CI. This accept covers 52e42df only: a code change for correction 3 or 4 needs a second pass."
+        },
+        {
+          "task": "T3.7",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent, independent QA, second pass (not the author)",
+          "headSha": "7904de6a6adc84883d4be00825f23c7f40f7b5c3",
+          "result": "accept",
+          "reRun": "Read git diff 52e42df 7904de6 in full: 4 files, no backend, test, CI or dependency file. On 7904de6: web lint, tsc -b and build exit 0; npm test 19 passed, 0 failed; check_handover.py exits with PASS lines and one WARN (session 27 has no handoffHistory entry yet, expected before its handover). HEAD equals the requested SHA; the only tracked file shown as modified is .env.example, a sandbox device mask. Backend checks were not repeated, because no backend file changed: the first pass on 52e42df had 490 passed / 23 skipped locally, and its CI backend log showed 516 passed / 2 skipped with all 5 RefreshTokenSqlTests passed on SQL Server.",
+          "criteria": {
+            "A database dump contains no refresh token that can be replayed": "verified at 52e42df; the code is unchanged since",
+            "Two concurrent refreshes with one token give one new session": "verified at 52e42df (unit test and CI on SQL Server); the code is unchanged since",
+            "Using a rotated token again revokes its whole family (within 10 s of the rotation it is only refused, D-44)": "verified at 52e42df; the code is unchanged since",
+            "Expired and revoked rows are removed by a bounded job (tested)": "verified at 52e42df from the CI log; the code is unchanged since",
+            "The refresh and logout contracts and the cookie are unchanged": "verified: the second commit adds only a client-side timeout; the request still has no body and goes to the same URL. The intended D-44 difference (cookie kept on a 401 within 10 s) stands",
+            "A session from before the migration can still refresh after it (D-43)": "verified at 52e42df from the CI log; the code is unchanged since",
+            "First-pass correction 1 (rollback order)": "verified: stop the new version, revoke all rows, start the previous version",
+            "First-pass correction 2 (D-44 residual)": "verified: residual recorded, and backlog item REVOKE-OLD-FAMILY-ON-LOGIN added",
+            "First-pass correction 3 (refresh timeout)": "verified by reading and type-check: 30 s, passed as the axios config argument, so a hanging refresh rejects and releases the Web Lock. A refresh that times out sends the user to sign in, which is the lost-response residual already in D-44",
+            "First-pass correction 4 (large table note)": "verified: the note is in the upgrade plan, and its DELETE removes only rows that are already expired"
+          },
+          "scope": "none: the 4 files are the corrections and the task record",
+          "corrections": [],
+          "notVerifiedByQA": "CI on 7904de6 was still running; the merge must wait for it to be green. The timeout has no automated test, and neither it nor the Web Lock was tried in a browser with two tabs. The Frontend, E2E and Report gates results on 52e42df are as reported by the caller."
+        }
+      ]
     }
   },
   "blockers": [
@@ -713,6 +733,12 @@
       "summary": "T3.6 part (c): IP limits as a small middleware on IAttemptCounter, not Microsoft.AspNetCore.RateLimiting; without Redis each node counts alone",
       "status": "decided by the agent 2026-12-23 (session 26); owner informed at the end of the session",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-43",
+      "summary": "T3.7: stored refresh tokens are converted to their digest in the migration; nobody is signed out",
+      "status": "decided by the owner 2026-12-23 (session 26)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -761,16 +787,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.5 done (T3.5: PRs 109, 110, 111); T3.6 part (a) done (PR 116)"
+      "status": "in progress: T3.1 to T3.6 done (T3.6: PRs 116, 117, 118, 119); next T3.7"
     }
   ],
   "nextTask": {
-    "id": "T3.6",
-    "title": "Abuse controls, part (c): Redis-backed IP limits replacing AspNetCoreRateLimit (F-19)",
-    "spec": "docs/modernization/ROADMAP.md row T3.6; docs/modernization/AUDIT_FINDINGS.md F-03, F-13, F-19, F-26",
-    "precondition": "T3.6 parts (a), (d) and (b) merged (PRs 116, 117, 118)"
+    "id": "T3.7",
+    "title": "Refresh-token hashing, conditional rotation, families, cleanup (F-10)",
+    "spec": "docs/modernization/ROADMAP.md row T3.7; docs/DEVELOPMENT_PLAN.md S7; docs/modernization/AUDIT_FINDINGS.md F-10",
+    "precondition": "T3.6 merged (PRs 116 to 119)"
   },
-  "handoff": "Session 25 merged T3.6 part (d) (PR 117, 9e4783a: verify-otp removed) and part (b) (PR 118, d435713: hub limits and validation). Part (c), the Redis-backed IP limits, is next on fix/t3-6-redis-ip-limits; its plan is a draft. The owner accepted the values of D-41.",
+  "handoff": "Session 26 merged T3.6 part (c) (PR 119, 6667e44): the IP limits are shared through Redis and AspNetCoreRateLimit is gone, so T3.6 is done. T3.7 (refresh tokens) is next on fix/t3-7-refresh-tokens; its plan is a draft. The owner decided to convert the stored tokens in the migration (D-43).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -835,6 +861,11 @@
     {
       "id": "HUB-ERRORS-IN-WEB",
       "title": "The web client never subscribes to MessageError, so a refused hub command (edit, forward, reaction) looks successful; the forward modal even reports success. Older than T3.6, but limits and validation (F-13) make refusals more likely. Found by the QA of T3.6 part (b)",
+      "status": "open"
+    },
+    {
+      "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
+      "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
       "status": "open"
     }
   ],
@@ -973,12 +1004,17 @@
       "date": "2026-12-22",
       "from": "session 25",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 26",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 207842,
+    "tokensUsed": 199507,
     "date": "2026-12-23",
-    "session": "session 26",
-    "note": "get_usage before QA pass 1 of part (c); 120951 at the start"
+    "session": "session 27",
+    "note": "get_usage after the first QA pass of T3.7; 114850 at start, 190910 before QA"
   }
 }

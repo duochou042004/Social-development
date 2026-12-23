@@ -13,12 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 24 (2026-12-22): handover record verified (checker PASS, 375 / 16). T3.6 split into four parts
-  (D-39). Part (a) merged through PR 116 (merge commit `44a6d77`): five OTP attempts per email, 60 s
-  resend cooldown, client IP only from `Deployment:TrustedProxies`. QA reject at `bd20c1f` (a failed
-  delivery allowed unlimited budgets), accept at `4441533`; CI green (run 51101008660); 404 / 18 locally.
-  The owner decided to remove `verify-otp` (D-40). Context 266.9K after the merge, so the session handed
-  over. Next: T3.6 part (d) on `fix/t3-6-remove-verify-otp`.
 - Session 25 (2026-12-22): handover record verified (checker PASS, 404 / 18). T3.6 part (d) merged through
   PR 117 (merge commit `9e4783a`): `verify-otp` and `RefreshTokenRequest` removed, and a throwing email sender
   leaves no usable code; QA accept at `886b2f3`. Part (b) merged through PR 118 (merge commit `d435713`):
@@ -26,6 +20,12 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   owner). QA reject at `fbf0141` (the web client's repeated `JoinGroup` calls shared the limit of edits), accept
   at `361ee76`; CI green on both heads; 453 / 17 locally. New backlog HUB-ERRORS-IN-WEB. Context 277.6K after
   the merge, so the session handed over. Next: T3.6 part (c) on `fix/t3-6-redis-ip-limits`.
+- Session 26 (2026-12-23): handover record verified (checker PASS, 453 / 17). T3.6 part (c) merged through
+  PR 119 (merge commit `6667e44`): `IpRateLimitMiddleware` shares the IP limits through Redis and
+  AspNetCoreRateLimit is gone (D-42); T3.6 is done. QA reject at `4ad5a61` (a limit that is not a number
+  dropped its rule silently), accept at `1a5cae8` and `5ffd5b6`; CI green; 482 / 18 locally. Context 245.5K
+  after the merge; one more loop could cross 300K, so the session handed over. Next: T3.7 on
+  `fix/t3-7-refresh-tokens`.
 
 ## 3. Environment facts and working notes
 
@@ -55,7 +55,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
   `FullyQualifiedName~MessagingApp.Tests.Integration` and with `!~`.
 - `Integration/HubSocket.cs` is a small SignalR client for tests over a real hub connection.
 - zsh does not split a command stored in a variable into words; use a function or `bash script`.
-- `IpRateLimiting:EnableInTesting` turns the IP limits on in a test host (`ClientIpRateLimitTests`).
+- `IpRateLimiting:EnableInTesting` turns the IP limits on in a test host (`IpRateLimitTests`).
+- `GET /health/ready` in a test host is slow: it asks dependencies that do not exist. Clear the registered checks.
 
 **Git in the sandbox**
 
@@ -71,7 +72,7 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 **Tests that run only in CI**
 
 - Redis tests: sandboxed commands cannot connect to a container's published port. `MongoFact` tests: the
-  CI backend job has the MongoDB service.
+  CI backend job has the MongoDB service. `SqlFact` tests: the same with SQL Server.
 - E2E: Chromium cannot start in the sandbox. A push to a `fix/` branch starts it without a pull request.
 - Release build: agents never handle the Six Labors key (D-22); build Debug locally.
 - Integration tests that send realtime events need `ConnectionStrings:RedisConnection` set to an empty string
@@ -91,4 +92,5 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 
 - Media files need a persistent volume or S3 before the first .NET 10 deployment (K-17, owner decision).
 - `.env.example` lacks the optional `Deployment__TrustedProxies` (masked in the sandbox); the owner can add it.
-- T3.6 continues on `fix/t3-6-redis-ip-limits`; `fix/t3-6-rate-limits` holds only an old handover record.
+- The configuration binder silently drops an array element with a value it cannot convert; bind such values as
+  text and parse them (T3.6 part (c)).

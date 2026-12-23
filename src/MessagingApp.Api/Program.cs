@@ -234,6 +234,7 @@ builder.Services.AddSingleton<
 if (!builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddHostedService<ChannelPostSchedulerHostedService>();
+    builder.Services.AddHostedService<RefreshTokenCleanupHostedService>();
 }
 
 // Add HttpClient for external API calls (Giphy)
