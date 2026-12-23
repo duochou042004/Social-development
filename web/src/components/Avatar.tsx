@@ -28,7 +28,7 @@ const Avatar: React.FC<AvatarProps> = ({
   };
 
   const imageUrl = getImageUrl();
-  const displayName = user?.displayName || user?.phoneNumber || 'User';
+  const displayName = user?.displayName || 'User';
   const initials = displayName.substring(0, 2).toUpperCase();
 
   return (

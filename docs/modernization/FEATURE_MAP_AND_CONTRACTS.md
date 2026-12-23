@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Email OTP register/login | Phase 1 (doc 1) | `AuthController`, `AuthService`, `OtpService`, `BrevoEmailSender` | `LoginPage`, `RegisterPage`, `AuthContext` | Unit + integration + E2E | Working; see F-03, F-10 |
 | Session refresh / logout | Phase 1 | `refresh-token`, `logout`, HttpOnly cookie | `services/api.ts` interceptor, `authToken.ts` | Integration + E2E | Working; see F-10, F-11 |
-| Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Limited | Working; PII exposure F-09 |
+| Profile, privacy, avatar, user search | Phase 1-2 | `UsersController`, `UserService` | `ProfilePage`, `PrivacySettings` | Integration | Working; public user fields and search: section 2 |
 | One-to-one conversations | Phase 1 | `ConversationsController`, `ConversationService` | `ConversationSidebar`, `ChatPage` | Unit + integration + E2E | Working |
 | Realtime messaging | Phase 1 | `ChatHub.SendMessage` | `signalr.ts`, `useSignalRChatEvents`, `useChatActions` | E2E only | Working; F-04 fixed (T3.1); F-08 fixed (T3.2, T3.2b); F-07 fixed (T3.5) |
 | Delivery/read receipts, typing | Phase 1-2 | `ChatHub` `MessageRead`, `MarkConversationAsRead`, `TypingIndicator` | `ReadReceiptsModal`, `TypingIndicator` | E2E partial | Working; F-06 fixed (T3.4) |
@@ -53,6 +53,13 @@ endpoints give their existing "invalid OTP" answers. A second `send-otp` for an 
 seconds sends no email: it answers 200 with another `message` while the earlier code is usable, and
 429 `{ "message": ... }` otherwise. A successful code ends the wait; a failed delivery
 (502, or 500 when the email sender throws) does not, and leaves no usable code. The answers do not depend on whether an account exists.
+
+Public user data (F-09, T3.8, D-45): `GET /api/users/search`, `GET /api/users/{id}` for another user, and
+the conversation fields `participants` and `otherUser` carry no `email` and no `phoneNumber`; these fields were
+removed, not emptied. `lastSeenAt` is null when that user turned `showLastSeen` off. The own account
+(`user` in the auth responses, `/api/users/me`, `/api/users/me/privacy`, and `/api/users/{id}` with the own ID)
+keeps both fields. Search matches a part of the display name or a whole email (trimmed, any letter case); it does not
+match a part of an email, or a phone number.
 
 Joining by invite when approval is required (F-34): `POST /api/invite/{token}/join` still answers
 200 with a `GroupDto`, now with the additive field `isPendingApproval: true`, an empty `members`

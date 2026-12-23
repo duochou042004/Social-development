@@ -70,15 +70,7 @@ public class ConversationService : IConversationService
             Id = conversation.Id,
             Type = conversation.Type,
             CreatedAt = conversation.CreatedAt,
-            Participants = conversation.UserConversations.Select(uc => new UserDto
-            {
-                Id = uc.User.Id,
-                PhoneNumber = uc.User.PhoneNumber,
-                DisplayName = uc.User.DisplayName,
-                AvatarUrl = uc.User.AvatarUrl,
-                CreatedAt = uc.User.CreatedAt,
-                LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
-            }).ToList(),
+            Participants = conversation.UserConversations.Select(uc => PublicUserDto.From(uc.User)).ToList(),
             LastMessage = lastMessage,
             UnreadCount = userConversation.UnreadCount,
             GroupId = groupInfo?.GroupId,
@@ -115,17 +107,7 @@ public class ConversationService : IConversationService
             {
                 Id = uc.Conversation.Id,
                 Type = uc.Conversation.Type,
-                OtherUser = otherUser != null ? new UserDto
-                {
-                    Id = otherUser.Id,
-                    PhoneNumber = otherUser.PhoneNumber,
-                    DisplayName = otherUser.DisplayName,
-                    AvatarUrl = otherUser.AvatarUrl,
-                    CreatedAt = otherUser.CreatedAt,
-                    LastSeenAt = otherUser.ShowLastSeen ? otherUser.LastSeenAt : null,
-                    ShowReadReceipts = otherUser.ShowReadReceipts,
-                    ShowLastSeen = otherUser.ShowLastSeen
-                } : null,
+                OtherUser = otherUser != null ? PublicUserDto.From(otherUser) : null,
                 LastMessage = lastMessage,
                 UnreadCount = uc.UnreadCount,
                 CreatedAt = uc.Conversation.CreatedAt,
@@ -172,15 +154,7 @@ public class ConversationService : IConversationService
                 Id = existingConversation.Id,
                 Type = existingConversation.Type,
                 CreatedAt = existingConversation.CreatedAt,
-                Participants = existingConversation.UserConversations.Select(uc => new UserDto
-                {
-                    Id = uc.User.Id,
-                    PhoneNumber = uc.User.PhoneNumber,
-                    DisplayName = uc.User.DisplayName,
-                    AvatarUrl = uc.User.AvatarUrl,
-                    CreatedAt = uc.User.CreatedAt,
-                    LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
-                }).ToList(),
+                Participants = existingConversation.UserConversations.Select(uc => PublicUserDto.From(uc.User)).ToList(),
                 LastMessage = lastMessage,
                 UnreadCount = userConv.UnreadCount
             };
@@ -228,15 +202,7 @@ public class ConversationService : IConversationService
             Id = newConversation.Id,
             Type = newConversation.Type,
             CreatedAt = newConversation.CreatedAt,
-            Participants = newConversation.UserConversations.Select(uc => new UserDto
-            {
-                Id = uc.User.Id,
-                PhoneNumber = uc.User.PhoneNumber,
-                DisplayName = uc.User.DisplayName,
-                AvatarUrl = uc.User.AvatarUrl,
-                CreatedAt = uc.User.CreatedAt,
-                LastSeenAt = uc.User.ShowLastSeen ? uc.User.LastSeenAt : null
-            }).ToList(),
+            Participants = newConversation.UserConversations.Select(uc => PublicUserDto.From(uc.User)).ToList(),
             LastMessage = null,
             UnreadCount = 0
         };

@@ -1,0 +1,180 @@
+{
+  "date": "2026-12-22",
+  "independentQA": [
+    {
+      "task": "T3.6 part (d)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 1",
+      "headSha": "886b2f319481af0c5e3bbbef02ea0e3b14e03051",
+      "result": "accept",
+      "reRun": "build 0 errors; 405 passed / 18 skipped; web lint, tsc, 19 tests, build ok; both audits clean; four mutations in a copy outside the repository, each caught by the tests",
+      "criteria": "all four verified",
+      "scope": "none outside the plan",
+      "corrections": [],
+      "notVerifiedByQA": "Release build, Redis and MongoDB tests, E2E, CI state (no gh); npm ci not repeated. Residual, not blocking: if the cache itself fails during invalidation, an undelivered code may stay until its 5-minute expiry, still limited to five attempts"
+    },
+    {
+      "task": "T3.6 part (b)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 1",
+      "headSha": "fbf0141ee3de1fe262900c05a4116b4badf37820",
+      "result": "reject",
+      "reRun": "build 0 errors; 452 passed / 17 skipped; web checks and both audits clean; 12 mutations in copies (11 caught); probe over a real hub connection",
+      "criteria": "'valid calls unchanged' failed: automatic JoinGroup calls of the web client could use up the limit of edits and reactions; the others verified, sharing over nodes by reading only",
+      "scope": "none outside the plan; README update missing",
+      "corrections": "6, all applied: own limit for joins, test for the tempId limit of SendMessage, README, residual in D-41 with backlog HUB-ERRORS-IN-WEB, two wording fixes",
+      "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state"
+    },
+    {
+      "task": "T3.6 part (b)",
+      "date": "2026-12-22",
+      "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 2",
+      "headSha": "361ee76d0954f81d4672f5f39fe32c53363cda0e",
+      "result": "accept",
+      "reRun": "build 0 errors; 453 passed / 17 skipped; two mutations in copies (tempId limit, join limit), both caught",
+      "criteria": "all verified, except sharing over nodes (needs Redis): the Redis counter tests run in the CI backend job",
+      "scope": "none outside the plan",
+      "corrections": [],
+      "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state; web checks and audits not repeated (unchanged since pass 1). D-41 is not yet confirmed by the owner"
+    }
+  ],
+  "merge": [
+    {
+      "cmd": "merge-pr gates 1 to 8 and gh pr merge 117 --merge --delete-branch --match-head-commit",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "merge commit 9e4783a; CI green on the head fb8c75c; context.tokensUsed 171020 after the merge"
+    },
+    {
+      "cmd": "merge-pr gates 1 to 8 and gh pr merge 118 --merge --delete-branch --match-head-commit",
+      "date": "2026-12-22",
+      "result": "pass",
+      "detail": "merge commit d435713; CI green on the head eba781f; context.tokensUsed 277573 after the merge"
+    }
+  ],
+  "t36PartD": {
+    "plan": "Remove AuthController.VerifyOtp, VerifyOtpRequest, VerifyOtpRequestValidator and the verify-otp rule in appsettings.json. Tests: OtpAbuseIntegrationTests shares the budget over login and register only; AuthValidationContractTests drops its verify-otp case; add a test that the route answers 404. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS F-03 and F-26, ARCHITECTURE or README if they name it. Also from QA pass 2 of part (a): in SendOtp, invalidate the code when the sender throws. Check the other F-26 items (RefreshTokenRequest, Microsoft.AspNetCore.OpenApi) and remove them only if still unused. Rollback: revert the merge commit",
+    "acceptanceCriteria": [
+      "POST /api/auth/verify-otp answers 404 and no code, configuration or current document offers it",
+      "Login and register still share one attempt budget (tests)",
+      "A sender that throws leaves no usable code and keeps the cooldown (failing test first)",
+      "No other route or contract changes"
+    ],
+    "checks": [
+      {
+        "cmd": "check_handover.py; dotnet test (Debug)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "handover check at f1151a0: all PASS; 404 passed, 18 skipped, 0 failed; matches the session 24 record"
+      },
+      {
+        "cmd": "dotnet test, OtpAbuse and AuthValidationContract before the fix",
+        "date": "2026-12-22",
+        "result": "fail",
+        "detail": "expected: VerifyOtp_IsGone (200 instead of 404) and ThrowingSender (200 instead of 429) failed, 14 passed"
+      },
+      {
+        "cmd": "dotnet build (Debug, sandbox variant)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "0 errors; only the expected Six Labors license warning"
+      },
+      {
+        "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "46 + 359 = 405 passed, 1 + 17 = 18 skipped, 0 failed (two new tests, one removed verify-otp case)"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "all exit 0; 19 tests; 0 vulnerabilities"
+      },
+      {
+        "cmd": "dotnet build Release; Redis tests; E2E",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+      },
+      {
+        "cmd": "CI on 886b2f3 (run 51103678440) and on the head fb8c75c (runs 51104442609 and 51104427840)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Backend (Release build, Redis and MongoDB tests), Frontend, E2E and report gates all success"
+      }
+    ]
+  },
+  "t36PartB": {
+    "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, group joins and leaves 1000 per 10 s (after QA pass 1), everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
+    "acceptanceCriteria": [
+      "A user over a limit is refused on every connection and, through Redis, on every node; other users and other kinds of command are not affected",
+      "Every public ChatHub method is covered by a limit (test over all methods)",
+      "Input over the limits never reaches the services; the send methods answer invalid_request with the client message ID",
+      "A rate-limited send answers server_error with the client message ID, so the web queue retries it; TypingIndicator, MessageRead and MarkConversationAsRead stay silent",
+      "Valid calls and all REST contracts are unchanged"
+    ],
+    "checks": [
+      {
+        "cmd": "dotnet test, HubGuardIntegrationTests before the fix",
+        "date": "2026-12-22",
+        "result": "fail",
+        "detail": "expected: all 3 failed (5001 characters and the 21st send reached the hub method; invalid commands reached the service); the eviction tests passed with the moved HubSocket"
+      },
+      {
+        "cmd": "dotnet build (Debug, sandbox variant)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "0 errors; no compiler warnings"
+      },
+      {
+        "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "49 + 403 = 452 passed, 1 + 16 = 17 skipped, 0 failed; the F-13 characterization test, skipped until now, is replaced by the new tests"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "all exit 0; 19 tests; 0 vulnerabilities; npm ci ran earlier in the session, the lockfile is unchanged"
+      },
+      {
+        "cmd": "dotnet build Release; Redis tests; E2E",
+        "date": "2026-12-22",
+        "result": "not-run",
+        "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+      },
+      {
+        "cmd": "ManyJoins_DoNotUseUpTheLimitOfOtherCommands before the correction",
+        "date": "2026-12-22",
+        "result": "fail",
+        "detail": "expected: after 250 joins an edit did not reach the service"
+      },
+      {
+        "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "50 + 403 = 453 passed, 1 + 16 = 17 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
+      },
+      {
+        "cmd": "CI on the head eba781f (runs 51108868862 and 51108889563)",
+        "date": "2026-12-22",
+        "result": "pass",
+        "detail": "Backend (Release build, Redis and MongoDB tests), Frontend, E2E and report gates all success"
+      }
+    ]
+  }
+}

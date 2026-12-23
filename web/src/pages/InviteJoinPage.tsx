@@ -56,7 +56,7 @@ export const InviteJoinPage: React.FC = () => {
           <>
             <div className="text-center space-y-3">
               <div className="flex justify-center">
-                <Avatar user={{ id: preview.groupId, displayName: preview.name, avatarUrl: preview.avatarUrl, phoneNumber: '', createdAt: new Date().toISOString() }} size="lg" fallbackColor="#BBF7D0" />
+                <Avatar user={{ id: preview.groupId, displayName: preview.name, avatarUrl: preview.avatarUrl, createdAt: new Date().toISOString() }} size="lg" fallbackColor="#BBF7D0" />
               </div>
               <h1 className="text-2xl font-black">Join {preview.name}</h1>
               {preview.description && <p className="font-bold text-gray-600">{preview.description}</p>}

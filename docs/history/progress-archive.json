@@ -374,6 +374,24 @@
         "src/MessagingApp.Api/Services/AttemptCounter.cs",
         "docs/guides/DEPLOYMENT_CONFIGURATION.md"
       ]
+    },
+    {
+      "id": "T3.6 part (d)",
+      "date": "2026-12-22",
+      "summary": "PR 117 (9e4783a): POST /api/auth/verify-otp and RefreshTokenRequest removed (F-26, D-40); a throwing email sender leaves no usable code",
+      "artifacts": [
+        "src/MessagingApp.Api/Controllers/AuthController.cs",
+        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
+      ]
+    },
+    {
+      "id": "T3.6 part (b)",
+      "date": "2026-12-22",
+      "summary": "PR 118 (d435713): HubGuardFilter limits every hub call per user (shared through Redis) and validates its arguments (F-13, D-41)",
+      "artifacts": [
+        "src/MessagingApp.Api/Hubs/HubGuardFilter.cs",
+        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
+      ]
     }
   ],
   "tasks": [

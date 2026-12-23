@@ -7,6 +7,7 @@ import type {
   RegisterRequest,
   SendOtpRequest,
   User,
+  CurrentUser,
   UpdateProfileRequest,
   Conversation,
   ConversationListItem,
@@ -200,17 +201,17 @@ class ApiService {
   }
 
   // User endpoints
-  async getCurrentUser(): Promise<User> {
+  async getCurrentUser(): Promise<CurrentUser> {
     const response = await this.api.get('/users/me');
     return response.data;
   }
 
-  async updateProfile(data: UpdateProfileRequest): Promise<User> {
+  async updateProfile(data: UpdateProfileRequest): Promise<CurrentUser> {
     const response = await this.api.put('/users/me', data);
     return response.data;
   }
 
-  async updatePrivacy(data: { showReadReceipts?: boolean; showLastSeen?: boolean }): Promise<User> {
+  async updatePrivacy(data: { showReadReceipts?: boolean; showLastSeen?: boolean }): Promise<CurrentUser> {
     const response = await this.api.put('/users/me/privacy', data);
     return response.data;
   }

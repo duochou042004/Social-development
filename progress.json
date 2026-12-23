@@ -5,125 +5,42 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.6, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; next T3.7",
+    "status": "P3 in progress: T3.1 to T3.7, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; next T3.8",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-7-refresh-tokens",
+    "working": "fix/t3-8-public-user-dtos",
     "base": "develop",
-    "baseCommit": "6667e44",
+    "baseCommit": "35ebac9",
     "committed": true,
-    "note": "Session 26 merge record and handover only; T3.7 continues here. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 27 merge record, handover and the tolerance of one timing test (AttemptCounterTests, not yet reviewed: include it in the QA of T3.8). Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.7",
-    "title": "Refresh-token hashing, conditional rotation, families, cleanup",
+    "id": "T3.8",
+    "title": "Public/private user DTOs; exact-match search",
     "findings": [
-      "F-10"
+      "F-09"
     ],
     "phase": "in-progress",
-    "status": "in progress (session 27)",
-    "plan": "One part, one pull request. (1) Digest: plain SHA-256, upper-case hex, in the existing Token column. The token is 64 random bytes, so a guess against the digest is not feasible and an HMAC adds only a key to lose; SQL Server can compute the same value (HASHBYTES over the text converted to varchar). (2) Rotation: IsRevoked becomes an EF concurrency token, so one SaveChanges revokes the old row where IsRevoked is still false and inserts the new row in one transaction (same condition as ExecuteUpdate, works with the retry strategy and EF InMemory). (3) Families: FamilyId (default NEWID(), so the previous version can still insert) and nullable RotatedAt. (D-44) A rotated token used again after 10 s revokes the active tokens of its family; within 10 s it is only refused and the cookie is kept, because another tab may just have rotated it. Logout revokes the family. (4) Web client: refreshes take a Web Lock, so tabs that share the cookie refresh one after another. (5) Cleanup: hourly hosted service deletes rows past ExpiresAt in batches of 1000; revoked rows stay until they expire because reuse detection needs them. (6) Migration: add the columns and indexes on FamilyId and ExpiresAt, convert the stored tokens. Tests: unit (EF InMemory), controller, and real SQL Server tests (SqlFact, MESSAGING_TEST_SQL) with a new sqlserver service in the CI backend job for the migration, the race and the cleanup. Files: AuthService, AuthController, RefreshToken, MessagingDbContext, new RefreshTokenCleanupHostedService, Program.cs, Migrations, web/src/services/api.ts, ci.yml, tests, docs. Rollback: revert the merge commit; the columns stay compatible. The previous version compares the raw cookie with the stored value, so a leaked digest would work as a token there: revoke all rows on a rollback (the Down migration does it)",
+    "status": "implemented and verified locally (session 28); independent QA next",
+    "plan": "Backend: add PublicUserDto (id, displayName, avatarUrl, createdAt, lastSeenAt, showReadReceipts, showLastSeen) with one mapping from User that hides lastSeenAt when showLastSeen is off. UserDto stays the DTO of the account owner (AuthResponse, GET/PUT users/me, PUT users/me/privacy). PublicUserDto is used by GET users/search, GET users/{id} (the caller's own id still returns UserDto), ConversationDto.participants and ConversationListDto.otherUser. Fields are removed, not sent empty (D-45). Search: display name contains the query, or email equals the trimmed lower-case query; phone is no longer searched. Checked: no hub event, group member or channel DTO carries email or phone; the JWT claims belong to the caller and stay. Web: type User loses email and phoneNumber, new type CurrentUser has them for the own account; the compiler then finds every read. Tests: Integration/PublicUserContractTests over HTTP. No schema change. Rollback: revert the merge commit. Not split: 108K at start plus about 116K stays below 300K",
     "acceptanceCriteria": [
-      "A database dump contains no refresh token that can be replayed",
-      "Two concurrent refreshes with one token give one new session",
-      "Using a rotated token again revokes its whole family (within 10 s of the rotation it is only refused, D-44)",
-      "Expired and revoked rows are removed by a bounded job (tested)",
-      "The refresh and logout contracts and the cookie are unchanged",
-      "A session from before the migration can still refresh after it (D-43)"
+      "Other-user, search and conversation responses omit email and phone",
+      "The own profile keeps the required account fields",
+      "Search finds by exact normalized email or by display name, not by a part of an email or phone",
+      "Contract tests prevent a regression",
+      "The web client works without the removed values",
+      "GET users/{id} hides lastSeenAt of a user who turned it off, as search and conversations do"
     ],
-    "nextStep": "Re-check of the corrections by the verifier, CI, then the pull request and .claude/skills/merge-pr/SKILL.md",
+    "nextStep": "Independent QA (verifier) of the head of fix/t3-8-public-user-dtos, then the pull request into develop; record the verdict in progress.json",
     "evidence": [
-      {
-        "cmd": "session start: check_handover.py; dotnet test (Debug)",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "PASS; 482 passed / 18 skipped as recorded; context 114850 tokens"
-      },
-      {
-        "cmd": "dotnet test --filter RefreshTokenTests before the change",
-        "date": "2026-12-23",
-        "result": "fail",
-        "detail": "expected: 5 of 6 new tests failed on the old AuthService (the expiry test already held)"
-      },
-      {
-        "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "0 errors, 1 expected Six Labors license warning"
-      },
-      {
-        "cmd": "dotnet test (Debug)",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "490 passed / 23 skipped / 0 failed; 5 of the skipped are the new SqlFact tests, which run in the CI backend job"
-      },
-      {
-        "cmd": "dotnet ef migrations has-pending-model-changes; migrations script",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "no pending changes; script read, not run against any existing data"
-      },
-      {
-        "cmd": "dotnet list <project> package --vulnerable --include-transitive (both projects)",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "no vulnerable packages"
-      },
-      {
-        "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "all exit 0; 19 tests; 0 vulnerabilities"
-      },
-      {
-        "cmd": "Release build",
-        "date": "2026-12-23",
-        "result": "not-run",
-        "detail": "needs the Six Labors key (D-22); CI backend job"
-      },
-      {
-        "cmd": "CI run 51255693020 on 52e42df",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "Backend (Release) 516 passed / 2 skipped, 0 warnings, all 5 RefreshTokenSqlTests passed on SQL Server 2022; Frontend, E2E and Report gates success"
-      },
-      {
-        "cmd": "QA first pass at 52e42df (verifier subagent)",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "accept with 4 non-blocking corrections, all applied: rollback order, large-table note, D-44 residual with backlog item, 30 s timeout on the refresh request"
-      },
-      {
-        "cmd": "web after the corrections: tsc -b, lint, npm test, build",
-        "date": "2026-12-23",
-        "result": "pass",
-        "detail": "all exit 0; 19 tests"
-      }
+      "evidence.session28.checks"
     ],
-    "selfCheck": "All criteria covered by tests; the migration, the race and the cleanup only on SQL Server in CI. Not tested: the Web Lock across two real tabs"
+    "selfCheck": "All criteria covered by PublicUserContractTests (HTTP, raw JSON) and by the web type-check: User has no email or phoneNumber. Search by a whole email still tells whether an account exists; the specification accepts this. ConversationDto.participants now carries the real showReadReceipts and showLastSeen values instead of the default true. How the web pages look was not checked in a browser"
   },
   "completed": [
-    {
-      "id": "T3.6 part (d)",
-      "date": "2026-12-22",
-      "summary": "PR 117 (9e4783a): POST /api/auth/verify-otp and RefreshTokenRequest removed (F-26, D-40); a throwing email sender leaves no usable code",
-      "artifacts": [
-        "src/MessagingApp.Api/Controllers/AuthController.cs",
-        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
-      ]
-    },
-    {
-      "id": "T3.6 part (b)",
-      "date": "2026-12-22",
-      "summary": "PR 118 (d435713): HubGuardFilter limits every hub call per user (shared through Redis) and validates its arguments (F-13, D-41)",
-      "artifacts": [
-        "src/MessagingApp.Api/Hubs/HubGuardFilter.cs",
-        "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
-      ]
-    },
     {
       "id": "T3.6 part (c)",
       "date": "2026-12-23",
@@ -133,189 +50,19 @@
         "src/MessagingApp.Api/Configuration/IpRateLimitSettings.cs",
         "docs/guides/DEPLOYMENT_CONFIGURATION.md"
       ]
+    },
+    {
+      "id": "T3.7",
+      "date": "2026-12-23",
+      "summary": "PR 120 (35ebac9): refresh tokens stored as digests, conditional rotation, families with reuse detection, hourly cleanup, stored tokens converted in the migration (F-10, D-43, D-44)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/AuthService.cs",
+        "src/MessagingApp.Api/Services/RefreshTokenCleanupHostedService.cs",
+        "docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md"
+      ]
     }
   ],
   "evidence": {
-    "session25": {
-      "date": "2026-12-22",
-      "independentQA": [
-        {
-          "task": "T3.6 part (d)",
-          "date": "2026-12-22",
-          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 1",
-          "headSha": "886b2f319481af0c5e3bbbef02ea0e3b14e03051",
-          "result": "accept",
-          "reRun": "build 0 errors; 405 passed / 18 skipped; web lint, tsc, 19 tests, build ok; both audits clean; four mutations in a copy outside the repository, each caught by the tests",
-          "criteria": "all four verified",
-          "scope": "none outside the plan",
-          "corrections": [],
-          "notVerifiedByQA": "Release build, Redis and MongoDB tests, E2E, CI state (no gh); npm ci not repeated. Residual, not blocking: if the cache itself fails during invalidation, an undelivered code may stay until its 5-minute expiry, still limited to five attempts"
-        },
-        {
-          "task": "T3.6 part (b)",
-          "date": "2026-12-22",
-          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 1",
-          "headSha": "fbf0141ee3de1fe262900c05a4116b4badf37820",
-          "result": "reject",
-          "reRun": "build 0 errors; 452 passed / 17 skipped; web checks and both audits clean; 12 mutations in copies (11 caught); probe over a real hub connection",
-          "criteria": "'valid calls unchanged' failed: automatic JoinGroup calls of the web client could use up the limit of edits and reactions; the others verified, sharing over nodes by reading only",
-          "scope": "none outside the plan; README update missing",
-          "corrections": "6, all applied: own limit for joins, test for the tempId limit of SendMessage, README, residual in D-41 with backlog HUB-ERRORS-IN-WEB, two wording fixes",
-          "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state"
-        },
-        {
-          "task": "T3.6 part (b)",
-          "date": "2026-12-22",
-          "reviewer": "verifier subagent (did not write the change), launched from session 25; pass 2",
-          "headSha": "361ee76d0954f81d4672f5f39fe32c53363cda0e",
-          "result": "accept",
-          "reRun": "build 0 errors; 453 passed / 17 skipped; two mutations in copies (tempId limit, join limit), both caught",
-          "criteria": "all verified, except sharing over nodes (needs Redis): the Redis counter tests run in the CI backend job",
-          "scope": "none outside the plan",
-          "corrections": [],
-          "notVerifiedByQA": "Release build, Redis, MongoDB, E2E, CI state; web checks and audits not repeated (unchanged since pass 1). D-41 is not yet confirmed by the owner"
-        }
-      ],
-      "merge": [
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 117 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-22",
-          "result": "pass",
-          "detail": "merge commit 9e4783a; CI green on the head fb8c75c; context.tokensUsed 171020 after the merge"
-        },
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 118 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-22",
-          "result": "pass",
-          "detail": "merge commit d435713; CI green on the head eba781f; context.tokensUsed 277573 after the merge"
-        }
-      ],
-      "t36PartD": {
-        "plan": "Remove AuthController.VerifyOtp, VerifyOtpRequest, VerifyOtpRequestValidator and the verify-otp rule in appsettings.json. Tests: OtpAbuseIntegrationTests shares the budget over login and register only; AuthValidationContractTests drops its verify-otp case; add a test that the route answers 404. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS F-03 and F-26, ARCHITECTURE or README if they name it. Also from QA pass 2 of part (a): in SendOtp, invalidate the code when the sender throws. Check the other F-26 items (RefreshTokenRequest, Microsoft.AspNetCore.OpenApi) and remove them only if still unused. Rollback: revert the merge commit",
-        "acceptanceCriteria": [
-          "POST /api/auth/verify-otp answers 404 and no code, configuration or current document offers it",
-          "Login and register still share one attempt budget (tests)",
-          "A sender that throws leaves no usable code and keeps the cooldown (failing test first)",
-          "No other route or contract changes"
-        ],
-        "checks": [
-          {
-            "cmd": "check_handover.py; dotnet test (Debug)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "handover check at f1151a0: all PASS; 404 passed, 18 skipped, 0 failed; matches the session 24 record"
-          },
-          {
-            "cmd": "dotnet test, OtpAbuse and AuthValidationContract before the fix",
-            "date": "2026-12-22",
-            "result": "fail",
-            "detail": "expected: VerifyOtp_IsGone (200 instead of 404) and ThrowingSender (200 instead of 429) failed, 14 passed"
-          },
-          {
-            "cmd": "dotnet build (Debug, sandbox variant)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "0 errors; only the expected Six Labors license warning"
-          },
-          {
-            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "46 + 359 = 405 passed, 1 + 17 = 18 skipped, 0 failed (two new tests, one removed verify-otp case)"
-          },
-          {
-            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "no vulnerable packages"
-          },
-          {
-            "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "all exit 0; 19 tests; 0 vulnerabilities"
-          },
-          {
-            "cmd": "dotnet build Release; Redis tests; E2E",
-            "date": "2026-12-22",
-            "result": "not-run",
-            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
-          },
-          {
-            "cmd": "CI on 886b2f3 (run 51103678440) and on the head fb8c75c (runs 51104442609 and 51104427840)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "Backend (Release build, Redis and MongoDB tests), Frontend, E2E and report gates all success"
-          }
-        ]
-      },
-      "t36PartB": {
-        "plan": "One IHubFilter (Hubs/HubGuardFilter.cs), registered in Program.cs, runs before every client call of ChatHub. (1) Limit per user over all connections and nodes with IAttemptCounter (fixed windows): sends 20 per 5 s, forwards 10 per 60 s, read reports 1000 per 60 s, group joins and leaves 1000 per 10 s (after QA pass 1), everything else 200 per 10 s. (2) Validate arguments from DataAnnotations on the hub parameters and on SendMessageRequest: content, edit and comment 5000, reaction 32 (some emoji are longer than the 10 of the REST request, which stays), 50 forward targets, 100 mentions, client message ID 128; required IDs. Media URLs and types are already checked by MessageService; metadata is bounded by the 32 KB message size. Refusal: the send methods return a failed SendAck, invalid_request for bad input and server_error for a limit (the only code existing clients retry), plus MessageError; TypingIndicator, MessageRead and MarkConversationAsRead stay silent; the others raise MessageError. No web change, no new SendAck code. Tests: unit tests of the filter over every hub method, integration tests over a real hub connection (HubSocket moves out of GroupEvictionIntegrationTests); the skipped F-13 characterization test is replaced. Docs: FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, README known issues, RISK_DECISION_LOG D-41. Rollback: revert the merge commit",
-        "acceptanceCriteria": [
-          "A user over a limit is refused on every connection and, through Redis, on every node; other users and other kinds of command are not affected",
-          "Every public ChatHub method is covered by a limit (test over all methods)",
-          "Input over the limits never reaches the services; the send methods answer invalid_request with the client message ID",
-          "A rate-limited send answers server_error with the client message ID, so the web queue retries it; TypingIndicator, MessageRead and MarkConversationAsRead stay silent",
-          "Valid calls and all REST contracts are unchanged"
-        ],
-        "checks": [
-          {
-            "cmd": "dotnet test, HubGuardIntegrationTests before the fix",
-            "date": "2026-12-22",
-            "result": "fail",
-            "detail": "expected: all 3 failed (5001 characters and the 21st send reached the hub method; invalid commands reached the service); the eviction tests passed with the moved HubSocket"
-          },
-          {
-            "cmd": "dotnet build (Debug, sandbox variant)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "0 errors; no compiler warnings"
-          },
-          {
-            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "49 + 403 = 452 passed, 1 + 16 = 17 skipped, 0 failed; the F-13 characterization test, skipped until now, is replaced by the new tests"
-          },
-          {
-            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "no vulnerable packages"
-          },
-          {
-            "cmd": "lint, tsc -b, npm test, build, npm audit --omit=dev",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "all exit 0; 19 tests; 0 vulnerabilities; npm ci ran earlier in the session, the lockfile is unchanged"
-          },
-          {
-            "cmd": "dotnet build Release; Redis tests; E2E",
-            "date": "2026-12-22",
-            "result": "not-run",
-            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
-          },
-          {
-            "cmd": "ManyJoins_DoNotUseUpTheLimitOfOtherCommands before the correction",
-            "date": "2026-12-22",
-            "result": "fail",
-            "detail": "expected: after 250 joins an edit did not reach the service"
-          },
-          {
-            "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "50 + 403 = 453 passed, 1 + 16 = 17 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
-          },
-          {
-            "cmd": "CI on the head eba781f (runs 51108868862 and 51108889563)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "Backend (Release build, Redis and MongoDB tests), Frontend, E2E and report gates all success"
-          }
-        ]
-      }
-    },
     "session26": {
       "date": "2026-12-23",
       "independentQA": [
@@ -498,6 +245,172 @@
           "scope": "none: the 4 files are the corrections and the task record",
           "corrections": [],
           "notVerifiedByQA": "CI on 7904de6 was still running; the merge must wait for it to be green. The timeout has no automated test, and neither it nor the Web Lock was tried in a browser with two tabs. The Frontend, E2E and Report gates results on 52e42df are as reported by the caller."
+        }
+      ],
+      "t37": [
+        {
+          "cmd": "session start: check_handover.py; dotnet test (Debug)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "PASS; 482 passed / 18 skipped as recorded; context 114850 tokens"
+        },
+        {
+          "cmd": "dotnet test --filter RefreshTokenTests before the change",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "expected: 5 of 6 new tests failed on the old AuthService (the expiry test already held)"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 expected Six Labors license warning"
+        },
+        {
+          "cmd": "dotnet test (Debug)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "490 passed / 23 skipped / 0 failed; 5 of the skipped are the new SqlFact tests, which run in the CI backend job"
+        },
+        {
+          "cmd": "dotnet ef migrations has-pending-model-changes; migrations script",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "no pending changes; script read, not run against any existing data"
+        },
+        {
+          "cmd": "dotnet list <project> package --vulnerable --include-transitive (both projects)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "all exit 0; 19 tests; 0 vulnerabilities"
+        },
+        {
+          "cmd": "Release build",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "needs the Six Labors key (D-22); CI backend job"
+        },
+        {
+          "cmd": "CI run 51255693020 on 52e42df",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "Backend (Release) 516 passed / 2 skipped, 0 warnings, all 5 RefreshTokenSqlTests passed on SQL Server 2022; Frontend, E2E and Report gates success"
+        },
+        {
+          "cmd": "QA first pass at 52e42df (verifier subagent)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "accept with 4 non-blocking corrections, all applied: rollback order, large-table note, D-44 residual with backlog item, 30 s timeout on the refresh request"
+        },
+        {
+          "cmd": "web after the corrections: tsc -b, lint, npm test, build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "all exit 0; 19 tests"
+        }
+      ],
+      "merge": [
+        {
+          "cmd": "CI on the PR head 56bf031 (runs 51256454863 and 51256461175)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "run 51256461175 first failed in AttemptCounterTests.InMemory_WindowStartsAtTheFirstIncrement (200.2 ms left, limit 200 ms: the test's own timing, T3.6, not touched by this pull request); the failed job was run again and passed"
+        },
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 120 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit 35ebac9; branch deleted on origin and locally; context.tokensUsed 230608 after the merge"
+        }
+      ]
+    },
+    "session28": {
+      "date": "2026-12-23",
+      "checks": [
+        {
+          "cmd": "handover check at session start",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "check_handover.py exit 0; 35ebac9 (PR 120) is in origin/develop; Debug tests at ffe0479: 490 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "PublicUserContractTests before the change",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "expected: 3 failed, 1 passed (the own profile). Failures: email/phone present, search by whole email with other letter case and spaces finds nothing, lastSeenAt shown although turned off"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox flags)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (Six Labors license, expected in Debug); Release build: not run locally (D-22), taken from CI"
+        },
+        {
+          "cmd": "dotnet test (Debug, --no-build, two filters in parallel)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "integration 81 passed / 2 skipped, others 413 passed / 21 skipped: 494 passed, 23 skipped, 0 failed"
+        },
+        {
+          "cmd": "npm ci; npm run lint; npx tsc -b; npm test; npm run build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "all exit 0; 19 web tests passed"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "dotnet format --verify-no-changes",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "MSBuild workspace fails to open in the sandbox; the CI report gate runs it"
+        },
+        {
+          "cmd": "Playwright E2E",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "Chromium cannot start in the sandbox; CI runs it on the push to the fix/ branch"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "T3.8",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent, independent QA (not the author)",
+          "headSha": "1c4fd0cd201a6b7e11192f1caad2a20d2c9f1dca",
+          "result": "accept",
+          "reRun": "At 1c4fd0c against 35ebac9. Debug build: 0 errors, 1 warning (license, expected). Tests: 81 + 413 = 494 passed, 23 skipped, 0 failed. Web lint, tsc -b, 19 tests and vite build: ok. npm audit --omit=dev: 0 vulnerabilities. dotnet list package --vulnerable: none in both projects. check_handover.py: PASS with 1 WARN (no session 28 handover entry yet). The new contract tests on the source of 35ebac9: 3 failed, 1 passed, as recorded. Six mutations in a copy under $TMPDIR, each caught by PublicUserContractTests (email back, empty phoneNumber back, lastSeenAt always shown, email by substring, exact phone match, UserDto for another ID). A sliding in-memory window fails AttemptCounterTests (599.98 ms left, limit 300 ms). SQL Server query text: DisplayName LIKE @p ESCAPE OR Email = @email, TOP 20",
+          "criteria": {
+            "Other-user, search and conversation responses omit email and phone": "verified: HTTP tests and mutations; no group, channel, invite, pin, message or receipt DTO and no hub event found that carries them",
+            "The own profile keeps the required account fields": "verified: GET and PUT users/me, PUT users/me/privacy and GET users/{own id}",
+            "Search finds by exact normalized email or by display name, not by a part of an email or phone": "verified on EF InMemory with tests and mutations; for SQL Server the query text was checked, not executed",
+            "Contract tests prevent a regression": "verified: six mutations caught; the tests read raw JSON, so an empty field also fails",
+            "The web client works without the removed values": "verified by type-check, lint, unit tests, build and reading; rendering in a browser is not verifiable here and needs the CI E2E run",
+            "GET users/{id} hides lastSeenAt of a user who turned it off, as search and conversations do": "verified: one mapping serves all of them; test and mutation"
+          },
+          "scope": "none outside the plan; the session 27 records and the AttemptCounterTests tolerance are declared in branch.note, and the wider tolerance still tells a fixed window from a sliding one",
+          "corrections": [
+            "1. (non-blocking) web/src/pages/ChatPage.tsx:990-994: a one-to-one chat header renders an empty <p> -> render it only for Group and Channel",
+            "2. (non-blocking) src/MessagingApp.Api/Services/UserService.cs:102-104: a display name typed with a leading or trailing space finds nothing, as before this change -> trim the query once for both comparisons",
+            "3. (non-blocking, when the task is closed) docs/RISK_AND_ISSUES.md R-05 and docs/modernization/AUDIT_FINDINGS.md F-09 still describe the exposure as current -> mark both fixed (T3.8)"
+          ],
+          "notVerifiedByQA": "CI on this head (Release build, dotnet format, Playwright E2E); the author must cite the green run. Search was not executed on a real SQL Server. The 23 skipped tests include those that need Redis, MongoDB or SQL Server. npm ci was not re-run"
         }
       ]
     }
@@ -787,16 +700,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.6 done (T3.6: PRs 116, 117, 118, 119); next T3.7"
+      "status": "in progress: T3.1 to T3.7 done (T3.7: PR 120); next T3.8"
     }
   ],
   "nextTask": {
-    "id": "T3.7",
-    "title": "Refresh-token hashing, conditional rotation, families, cleanup (F-10)",
-    "spec": "docs/modernization/ROADMAP.md row T3.7; docs/DEVELOPMENT_PLAN.md S7; docs/modernization/AUDIT_FINDINGS.md F-10",
-    "precondition": "T3.6 merged (PRs 116 to 119)"
+    "id": "T3.8",
+    "title": "Public/private user DTOs; exact-match search (F-09)",
+    "spec": "docs/modernization/ROADMAP.md row T3.8; docs/DEVELOPMENT_PLAN.md S5; docs/modernization/AUDIT_FINDINGS.md F-09",
+    "precondition": "T3.7 merged (PR 120)"
   },
-  "handoff": "Session 26 merged T3.6 part (c) (PR 119, 6667e44): the IP limits are shared through Redis and AspNetCoreRateLimit is gone, so T3.6 is done. T3.7 (refresh tokens) is next on fix/t3-7-refresh-tokens; its plan is a draft. The owner decided to convert the stored tokens in the migration (D-43).",
+  "handoff": "Session 27 merged T3.7 (PR 120, 35ebac9): refresh tokens are stored as digests, a reused token revokes its family, and an hourly job deletes expired rows (D-44). T3.8 (public user DTOs) is next on fix/t3-8-public-user-dtos; its plan is a draft. The owner decided to remove the email and phone fields (D-45).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -1009,12 +922,17 @@
       "date": "2026-12-23",
       "from": "session 26",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 27",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 199507,
+    "tokensUsed": 173611,
     "date": "2026-12-23",
-    "session": "session 27",
-    "note": "get_usage after the first QA pass of T3.7; 114850 at start, 190910 before QA"
+    "session": "session 28",
+    "note": "get_usage before QA; 107975 at start"
   }
 }
