@@ -47,7 +47,7 @@ Redis remains optional. Without `ConnectionStrings__RedisConnection`, the API
 uses process-local SignalR, OTP storage and OTP attempt counters and should
 therefore run as a single instance only.
 
-### Client address behind a reverse proxy
+### Client address and scheme behind a reverse proxy
 
 IP rate limits use the address of the socket peer. The API
 reads `X-Forwarded-For` only when that peer is listed in
@@ -55,12 +55,24 @@ reads `X-Forwarded-For` only when that peer is listed in
 itself a trusted proxy. `X-Real-IP` is no longer read.
 
 **Behind a proxy, set this value before upgrading** and make the proxy send
-`X-Forwarded-For`. Without it, all clients share the limits of the proxy address
+`X-Forwarded-For` and `X-Forwarded-Proto`. Without it, all clients share the limits of the proxy address
 (for example three OTP requests in five minutes for everyone); the API logs a
 warning at startup in Production. List only addresses that you control: any host
 in a listed network can choose the client address. Networks larger
 than `/8` (IPv4) or `/7` (IPv6) are refused. Do not set
 `ASPNETCORE_FORWARDEDHEADERS_ENABLED`: it trusts headers from every peer.
+
+`X-Forwarded-Proto` is trusted from the same peers. The proxy that terminates TLS must
+overwrite it with the scheme the client used (nginx: `proxy_set_header X-Forwarded-Proto $scheme;`),
+and an inner proxy must pass it on. When the scheme is `https`:
+
+- The refresh cookie is `Secure` and `SameSite=None`, so a web app on another site can restore its
+  session. Over HTTP it is `SameSite=Lax` without `Secure`, and a cross-site web app is logged out on reload.
+- Responses carry `Strict-Transport-Security: max-age=2592000` (30 days, this host only; never in
+  Development or for `localhost`). Browsers then refuse plain HTTP for the API host for that time, also after a rollback.
+
+Let the proxy redirect HTTP to HTTPS. The API redirects by itself only when it knows an HTTPS port, for
+example from `ASPNETCORE_HTTPS_PORT=443`; that then also redirects health probes sent directly over HTTP.
 
 ### IP rate limits
 

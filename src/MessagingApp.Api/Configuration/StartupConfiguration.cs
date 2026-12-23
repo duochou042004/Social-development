@@ -15,7 +15,7 @@ public sealed class DeploymentSettings
     public string PublicBaseUrl { get; set; } = DefaultPublicBaseUrl;
     public string CorsAllowedOrigins { get; set; } = string.Empty;
 
-    // Reverse proxies whose X-Forwarded-For is trusted: IP addresses or CIDR networks.
+    // Reverse proxies whose X-Forwarded-For and X-Forwarded-Proto are trusted: IP addresses or CIDR networks.
     public string TrustedProxies { get; set; } = string.Empty;
 
     public string[] GetCorsAllowedOrigins() => SplitList(CorsAllowedOrigins);
@@ -27,7 +27,7 @@ public sealed class DeploymentSettings
     {
         var options = new ForwardedHeadersOptions
         {
-            ForwardedHeaders = ForwardedHeaders.XForwardedFor,
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
             ForwardLimit = null,
         };
         options.KnownProxies.Clear();

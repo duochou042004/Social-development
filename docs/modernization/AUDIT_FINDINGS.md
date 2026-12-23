@@ -325,6 +325,11 @@ affected rows, token families with reuse detection, cleanup job.
 `Request.IsHttps` (line 190). Confidence is Medium because the impact depends on the
 unspecified production topology.
 
+**Status (2026-12-23)**: fixed in T3.6 part (a) (client address) and T3.9. `X-Forwarded-For` and `X-Forwarded-Proto`
+count only from `Deployment:TrustedProxies`, so the cookie flags, HSTS and the HTTPS redirect follow the scheme the
+client used. HSTS is sent outside Development (D-50). Residual: without configured proxies a TLS-terminated
+deployment still gets Lax cookies without Secure; the API logs a warning at startup in Production.
+
 ## Medium
 
 ### F-12 npm advisories (R-16, updated)

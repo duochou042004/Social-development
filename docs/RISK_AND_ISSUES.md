@@ -257,6 +257,8 @@ Acceptance:
 
 ### R-08 — Reverse-proxy and refresh-cookie deployment risk
 
+Status: fixed in T3.6 (trusted proxies, client address) and T3.9 (scheme, HSTS); the evidence below is the state before.
+
 Evidence:
 
 - `AuthController` chooses `Secure`/`SameSite` based on `Request.IsHttps`.
