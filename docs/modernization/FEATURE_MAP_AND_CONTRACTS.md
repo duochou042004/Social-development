@@ -158,7 +158,7 @@ Delivery semantics today (facts, not intent):
 
 | Store | Owns | Key invariants to preserve |
 | --- | --- | --- |
-| SQL Server (EF Core, 11 migrations) | Users, Conversations, UserConversations (unread, archive), Groups, UserGroups, GroupSettings, GroupInviteLinks, Channels, UserChannels, PinnedMessages, RefreshTokens, StickerPacks/Stickers/UserStickerPacks, MediaAssets, WebPushSubscriptions | Unique email (filtered), unique non-empty phone, one membership row per user/group/channel/conversation, unique invite token, unique storage key, unique push endpoint hash |
+| SQL Server (EF Core, 12 migrations) | Users, Conversations, UserConversations (unread, archive), Groups, UserGroups, GroupSettings, GroupInviteLinks, Channels, UserChannels, PinnedMessages, RefreshTokens, StickerPacks/Stickers/UserStickerPacks, MediaAssets, WebPushSubscriptions | Unique email (filtered), unique non-empty phone, one membership row per user/group/channel/conversation, unique invite token, unique storage key, unique push endpoint hash |
 | MongoDB `messages` | Message documents (content, type, media, reply, reactions, mentions, flags, `DeliveredTo`, `ViewedBy`, `DeletedForUsers`, scheduling) | GUIDs stored with `GuidRepresentation.Standard`; indexes created at startup in `MongoDbContext.CreateIndexesAsync` (differs from `scripts/mongo-init.js`) |
 | Redis (optional) | OTP codes (5 min), SignalR backplane, presence sets (90 s TTL, T3.2b) | Single-instance fallback when absent |
 | Object storage (filesystem/S3) | Media objects under user/asset keys; legacy `/media/...` files | Stable `/api/media/assets/{uuid}` URLs are embedded in stored messages: any change to URL format is a data migration |

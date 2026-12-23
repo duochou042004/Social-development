@@ -149,13 +149,18 @@ public class AuthController : ControllerBase
         {
             var result = await _authService.RefreshTokenAsync(refreshToken);
 
-            if (result == null)
+            if (result.Response == null)
             {
-                ClearRefreshCookie();
+                // Clearing would delete the cookie that the other request has just set.
+                if (!result.Superseded)
+                {
+                    ClearRefreshCookie();
+                }
+
                 return Unauthorized(new { message = "Invalid or expired refresh token" });
             }
 
-            return Ok(IssueRefreshCookie(result));
+            return Ok(IssueRefreshCookie(result.Response));
         }
         catch (Exception ex)
         {

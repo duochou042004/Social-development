@@ -72,7 +72,7 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 **Tests that run only in CI**
 
 - Redis tests: sandboxed commands cannot connect to a container's published port. `MongoFact` tests: the
-  CI backend job has the MongoDB service.
+  CI backend job has the MongoDB service. `SqlFact` tests: the same with SQL Server.
 - E2E: Chromium cannot start in the sandbox. A push to a `fix/` branch starts it without a pull request.
 - Release build: agents never handle the Six Labors key (D-22); build Debug locally.
 - Integration tests that send realtime events need `ConnectionStrings:RedisConnection` set to an empty string

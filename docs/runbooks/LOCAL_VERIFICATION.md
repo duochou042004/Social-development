@@ -54,6 +54,8 @@ sets it to its Redis service; locally, start `e2e-redis` (section "Full-stack E2
 record these tests as `not-run` locally and cite the CI backend job.
 The client message ID index tests (`ClientMessageIdIndexTests`, T3.5) work the same way with a real
 MongoDB and `MESSAGING_TEST_MONGO` (connection string); each test drops only the database it created.
+The refresh token tests on SQL Server (`RefreshTokenSqlTests`, T3.7) do the same with
+`MESSAGING_TEST_SQL` (a connection string without a database).
 
 ```bash
 dotnet list MessagingApp.sln package --vulnerable --include-transitive

@@ -88,7 +88,7 @@ Details and environment limits: [BASELINE_2026-11-30.md](BASELINE_2026-11-30.md)
 | F-07 | High | Messages can be lost or duplicated around disconnects (fixed: T3.5) |
 | F-08 | High | One connection per user, process-local presence |
 | F-09 | High | Email enumeration via 2-character user search; phone/email exposed |
-| F-10 | High | Raw refresh tokens; concurrent rotation succeeds twice |
+| F-10 | High | Raw refresh tokens; concurrent rotation succeeds twice (fixed: T3.7) |
 | F-11 | High | No forwarded-header handling for cookies behind TLS |
 | F-34 | High | Members waiting for approval can already read the group (session 15; fixed: PENDING-MEMBER-ACCESS) |
 | F-35 | High | Banned channel subscribers can still read the channel (session 16; fixed: CHANNEL-BAN-SUBSCRIPTION) |

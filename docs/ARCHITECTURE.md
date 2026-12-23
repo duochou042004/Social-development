@@ -160,13 +160,15 @@ sequenceDiagram
     A->>E: Deliver OTP email
     B->>A: POST /auth/register or /login (email + OTP)
     A->>C: Validate and consume OTP
-    A->>S: Create/load user + store refresh token
+    A->>S: Create/load user + store refresh token digest
     A-->>B: Access token in JSON
     A-->>B: Refresh token in HttpOnly cookie
     B->>A: POST /auth/refresh-token (cookie)
-    A->>S: Revoke old + store rotated token
+    A->>S: Revoke old + store digest of rotated token
     A-->>B: New access token + rotated cookie
 ```
+
+SQL Server holds only the SHA-256 digest of a refresh token. All tokens of one login share a `FamilyId`. Of several requests with the same token one succeeds; using a rotated token again after 10 seconds, or logging out, revokes the whole family. Within the 10 seconds the request is only refused (401, cookie kept), because another tab may have rotated the token. Tabs take a Web Lock, so they refresh one after another. `RefreshTokenCleanupHostedService` deletes expired rows every hour.
 
 The access token is held only in `authToken.ts` memory. Axios adds it to API requests. SignalR obtains it through `accessTokenFactory`.
 

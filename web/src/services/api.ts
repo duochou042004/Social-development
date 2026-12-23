@@ -173,7 +173,12 @@ class ApiService {
 
   async refreshSession(): Promise<AuthResponse> {
     if (!this.refreshPromise) {
-      this.refreshPromise = this.refreshToken().finally(() => {
+      // Tabs share the cookie, so they refresh one after another. Without Web Locks (plain HTTP on
+      // another host than localhost) the server refuses the second of two simultaneous refreshes.
+      const refresh = async () => navigator.locks
+        ? await navigator.locks.request('refresh-session', () => this.refreshToken())
+        : await this.refreshToken();
+      this.refreshPromise = refresh().finally(() => {
         this.refreshPromise = null;
       });
     }
