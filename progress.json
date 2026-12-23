@@ -25,13 +25,14 @@
     ],
     "phase": "not-started",
     "status": "not started",
-    "plan": "Draft, to be completed before the first change. Store only a digest of the refresh token (S7 prefers an HMAC with a separate server key; decide whether plain SHA-256 is enough for a random token, and record it), rotate with a conditional update (ExecuteUpdate where IsRevoked is false, check the affected rows), add a family ID and revoke the family when a rotated token is used again, and remove expired and revoked rows in a bounded job. Needs an EF migration: keep it additive, and decide with the owner what happens to the raw tokens already stored (hash them in the migration, or sign everyone out). Decide how two tabs that refresh at the same moment avoid a false replay. EF InMemory does not support ExecuteUpdate, so check how the tests can cover the race. Rollback: revert the merge commit; the migration must stay compatible with the previous version",
+    "plan": "Draft, to be completed before the first change. Store only a digest of the refresh token (S7 prefers an HMAC with a separate server key; decide whether plain SHA-256 is enough for a random token, and record it), rotate with a conditional update (ExecuteUpdate where IsRevoked is false, check the affected rows), add a family ID and revoke the family when a rotated token is used again, and remove expired and revoked rows in a bounded job. Needs an EF migration: keep it additive, and convert the raw tokens already stored to their digest in it, so nobody is signed out (D-43, owner); after a rollback the previous version cannot read the converted tokens, so users then sign in again. Decide how two tabs that refresh at the same moment avoid a false replay. EF InMemory does not support ExecuteUpdate, so check how the tests can cover the race. Rollback: revert the merge commit; the migration must stay compatible with the previous version",
     "acceptanceCriteria": [
       "A database dump contains no refresh token that can be replayed",
       "Two concurrent refreshes with one token give one new session",
       "Using a rotated token again revokes its whole family",
       "Expired and revoked rows are removed by a bounded job (tested)",
-      "The refresh and logout contracts and the cookie are unchanged"
+      "The refresh and logout contracts and the cookie are unchanged",
+      "A session from before the migration can still refresh after it (D-43)"
     ],
     "nextStep": "Read src/MessagingApp.Api/Services/AuthService.cs lines 105 to 170 and how web/src/services/api.ts refreshes, then complete the plan in currentTask",
     "evidence": [],
@@ -613,6 +614,12 @@
       "summary": "T3.6 part (c): IP limits as a small middleware on IAttemptCounter, not Microsoft.AspNetCore.RateLimiting; without Redis each node counts alone",
       "status": "decided by the agent 2026-12-23 (session 26); owner informed at the end of the session",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-43",
+      "summary": "T3.7: stored refresh tokens are converted to their digest in the migration; nobody is signed out",
+      "status": "decided by the owner 2026-12-23 (session 26)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -670,7 +677,7 @@
     "spec": "docs/modernization/ROADMAP.md row T3.7; docs/DEVELOPMENT_PLAN.md S7; docs/modernization/AUDIT_FINDINGS.md F-10",
     "precondition": "T3.6 merged (PRs 116 to 119)"
   },
-  "handoff": "Session 26 merged T3.6 part (c) (PR 119, 6667e44): the IP limits are shared through Redis and AspNetCoreRateLimit is gone, so T3.6 is done. T3.7 (refresh tokens) is next on fix/t3-7-refresh-tokens; its plan is a draft and its migration needs an owner decision about the tokens already stored.",
+  "handoff": "Session 26 merged T3.6 part (c) (PR 119, 6667e44): the IP limits are shared through Redis and AspNetCoreRateLimit is gone, so T3.6 is done. T3.7 (refresh tokens) is next on fix/t3-7-refresh-tokens; its plan is a draft. The owner decided to convert the stored tokens in the migration (D-43).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
