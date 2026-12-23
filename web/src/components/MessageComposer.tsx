@@ -244,7 +244,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
                       </button>
                       {mentionSuggestions.map(member => (
                         <button key={member.userId} type="button" onClick={() => insertMention(member)} className="w-full text-left p-2 hover:bg-yellow-50 flex items-center gap-2">
-                          <Avatar user={{ id: member.userId, displayName: member.displayName, avatarUrl: member.avatarUrl, phoneNumber: '', createdAt: member.joinedAt }} size="sm" />
+                          <Avatar user={{ id: member.userId, displayName: member.displayName, avatarUrl: member.avatarUrl, createdAt: member.joinedAt }} size="sm" />
                           <span className="font-bold">{member.displayName}</span>
                           <span className="text-xs font-bold text-gray-500">{member.role}</span>
                         </button>

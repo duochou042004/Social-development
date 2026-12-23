@@ -114,5 +114,5 @@ internal static class CharacterizationData
             CreatedAt = createdAt ?? DateTime.UtcNow,
         };
 
-    public static UserDto Participant(User user) => new() { Id = user.Id, DisplayName = user.DisplayName };
+    public static PublicUserDto Participant(User user) => new() { Id = user.Id, DisplayName = user.DisplayName };
 }

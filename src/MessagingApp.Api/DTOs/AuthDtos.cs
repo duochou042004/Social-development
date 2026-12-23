@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MessagingApp.Api.Models;
 
 namespace MessagingApp.Api.DTOs;
 
@@ -30,6 +31,7 @@ public class AuthResponse
     public UserDto User { get; set; } = null!;
 }
 
+/// <summary>The account owner's own data. Responses about other users use <see cref="PublicUserDto"/> (F-09).</summary>
 public class UserDto
 {
     public Guid Id { get; set; }
@@ -41,6 +43,29 @@ public class UserDto
     public DateTime? LastSeenAt { get; set; }
     public bool ShowReadReceipts { get; set; } = true;
     public bool ShowLastSeen { get; set; } = true;
+}
+
+/// <summary>What any signed-in user may see of another user: no email, no phone (F-09, D-45).</summary>
+public class PublicUserDto
+{
+    public Guid Id { get; set; }
+    public string DisplayName { get; set; } = string.Empty;
+    public string? AvatarUrl { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? LastSeenAt { get; set; }
+    public bool ShowReadReceipts { get; set; } = true;
+    public bool ShowLastSeen { get; set; } = true;
+
+    public static PublicUserDto From(User user) => new()
+    {
+        Id = user.Id,
+        DisplayName = user.DisplayName,
+        AvatarUrl = user.AvatarUrl,
+        CreatedAt = user.CreatedAt,
+        LastSeenAt = user.ShowLastSeen ? user.LastSeenAt : null,
+        ShowReadReceipts = user.ShowReadReceipts,
+        ShowLastSeen = user.ShowLastSeen
+    };
 }
 
 public class UpdateProfileRequest

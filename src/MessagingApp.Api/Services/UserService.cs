@@ -8,8 +8,9 @@ namespace MessagingApp.Api.Services;
 public interface IUserService
 {
     Task<UserDto?> GetUserByIdAsync(Guid userId);
+    Task<PublicUserDto?> GetPublicUserByIdAsync(Guid userId);
     Task<UserDto?> UpdateProfileAsync(Guid userId, UpdateProfileRequest request);
-    Task<List<UserDto>> SearchUsersAsync(string query);
+    Task<List<PublicUserDto>> SearchUsersAsync(string query);
     Task UpdateLastSeenAsync(Guid userId);
     Task<string> UploadAvatarAsync(
         Guid userId,
@@ -60,6 +61,12 @@ public class UserService : IUserService
         };
     }
 
+    public async Task<PublicUserDto?> GetPublicUserByIdAsync(Guid userId)
+    {
+        var user = await _dbContext.Users.FindAsync(userId);
+        return user == null ? null : PublicUserDto.From(user);
+    }
+
     public async Task<UserDto?> UpdateProfileAsync(Guid userId, UpdateProfileRequest request)
     {
         var user = await _dbContext.Users.FindAsync(userId);
@@ -89,25 +96,16 @@ public class UserService : IUserService
         };
     }
 
-    public async Task<List<UserDto>> SearchUsersAsync(string query)
+    public async Task<List<PublicUserDto>> SearchUsersAsync(string query)
     {
+        // Emails are stored normalized. Matching a part of an email or phone would let any user collect them (F-09).
+        var email = query.Trim().ToLowerInvariant();
         var users = await _dbContext.Users
-            .Where(u => u.PhoneNumber.Contains(query) || u.DisplayName.Contains(query) || (u.Email != null && u.Email.Contains(query)))
+            .Where(u => u.DisplayName.Contains(query) || u.Email == email)
             .Take(20)
             .ToListAsync();
 
-        return users.Select(u => new UserDto
-        {
-            Id = u.Id,
-            Email = u.Email,
-            PhoneNumber = u.PhoneNumber,
-            DisplayName = u.DisplayName,
-            AvatarUrl = u.AvatarUrl,
-            CreatedAt = u.CreatedAt,
-            LastSeenAt = u.ShowLastSeen ? u.LastSeenAt : null,
-            ShowReadReceipts = u.ShowReadReceipts,
-            ShowLastSeen = u.ShowLastSeen
-        }).ToList();
+        return users.Select(PublicUserDto.From).ToList();
     }
 
     public async Task UpdateLastSeenAsync(Guid userId)

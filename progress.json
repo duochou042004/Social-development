@@ -23,19 +23,22 @@
     "findings": [
       "F-09"
     ],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. Separate the user DTO of the account owner from a public one without email and phone, use the public one for search, other profiles and conversation participants, and search by exact normalized email or by display name only. First list every response and hub event that carries a user, and every place in web/src that reads email or phone of another user. The fields are removed, not sent empty (D-45, owner). Rollback: revert the merge commit; no schema change expected",
+    "phase": "in-progress",
+    "status": "implemented and verified locally (session 28); independent QA next",
+    "plan": "Backend: add PublicUserDto (id, displayName, avatarUrl, createdAt, lastSeenAt, showReadReceipts, showLastSeen) with one mapping from User that hides lastSeenAt when showLastSeen is off. UserDto stays the DTO of the account owner (AuthResponse, GET/PUT users/me, PUT users/me/privacy). PublicUserDto is used by GET users/search, GET users/{id} (the caller's own id still returns UserDto), ConversationDto.participants and ConversationListDto.otherUser. Fields are removed, not sent empty (D-45). Search: display name contains the query, or email equals the trimmed lower-case query; phone is no longer searched. Checked: no hub event, group member or channel DTO carries email or phone; the JWT claims belong to the caller and stay. Web: type User loses email and phoneNumber, new type CurrentUser has them for the own account; the compiler then finds every read. Tests: Integration/PublicUserContractTests over HTTP. No schema change. Rollback: revert the merge commit. Not split: 108K at start plus about 116K stays below 300K",
     "acceptanceCriteria": [
       "Other-user, search and conversation responses omit email and phone",
       "The own profile keeps the required account fields",
       "Search finds by exact normalized email or by display name, not by a part of an email or phone",
       "Contract tests prevent a regression",
-      "The web client works without the removed values"
+      "The web client works without the removed values",
+      "GET users/{id} hides lastSeenAt of a user who turned it off, as search and conversations do"
     ],
-    "nextStep": "Read src/MessagingApp.Api/Services/UserService.cs and list the uses of UserDto in src/ and web/src, then complete the plan in currentTask",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA (verifier) of the head of fix/t3-8-public-user-dtos, then the pull request into develop; record the verdict in progress.json",
+    "evidence": [
+      "evidence.session28.checks"
+    ],
+    "selfCheck": "All criteria covered by PublicUserContractTests (HTTP, raw JSON) and by the web type-check: User has no email or phoneNumber. Search by a whole email still tells whether an account exists; the specification accepts this. ConversationDto.participants now carries the real showReadReceipts and showLastSeen values instead of the default true. How the web pages look was not checked in a browser"
   },
   "completed": [
     {
@@ -326,6 +329,66 @@
           "detail": "merge commit 35ebac9; branch deleted on origin and locally; context.tokensUsed 230608 after the merge"
         }
       ]
+    },
+    "session28": {
+      "date": "2026-12-23",
+      "checks": [
+        {
+          "cmd": "handover check at session start",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "check_handover.py exit 0; 35ebac9 (PR 120) is in origin/develop; Debug tests at ffe0479: 490 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "PublicUserContractTests before the change",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "expected: 3 failed, 1 passed (the own profile). Failures: email/phone present, search by whole email with other letter case and spaces finds nothing, lastSeenAt shown although turned off"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox flags)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (Six Labors license, expected in Debug); Release build: not run locally (D-22), taken from CI"
+        },
+        {
+          "cmd": "dotnet test (Debug, --no-build, two filters in parallel)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "integration 81 passed / 2 skipped, others 413 passed / 21 skipped: 494 passed, 23 skipped, 0 failed"
+        },
+        {
+          "cmd": "npm ci; npm run lint; npx tsc -b; npm test; npm run build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "all exit 0; 19 web tests passed"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "no vulnerable packages"
+        },
+        {
+          "cmd": "dotnet format --verify-no-changes",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "MSBuild workspace fails to open in the sandbox; the CI report gate runs it"
+        },
+        {
+          "cmd": "Playwright E2E",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "Chromium cannot start in the sandbox; CI runs it on the push to the fix/ branch"
+        }
+      ],
+      "independentQA": []
     }
   },
   "blockers": [
@@ -843,9 +906,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 230608,
+    "tokensUsed": 173611,
     "date": "2026-12-23",
-    "session": "session 27",
-    "note": "get_usage after the PR 120 merge; 114850 at start, 190910 before QA. Loop cost: about 116K with two QA passes and two CI rounds; one more loop would cross 300K"
+    "session": "session 28",
+    "note": "get_usage before QA; 107975 at start"
   }
 }

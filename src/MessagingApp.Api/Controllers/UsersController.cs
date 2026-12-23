@@ -94,7 +94,9 @@ public class UsersController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetUserById(Guid id)
     {
-        var user = await _userService.GetUserByIdAsync(id);
+        object? user = id == GetUserId()
+            ? await _userService.GetUserByIdAsync(id)
+            : await _userService.GetPublicUserByIdAsync(id);
 
         if (user == null)
         {

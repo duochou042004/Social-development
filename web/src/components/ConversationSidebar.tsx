@@ -5,10 +5,10 @@ import Avatar from './Avatar';
 import { ConversationListSkeleton } from './LoadingSkeleton';
 import { ConnectionBanner } from './ConnectionBanner';
 import { SwipeableConversation } from './SwipeableConversation';
-import type { ConversationListItem, User } from '../types';
+import type { ConversationListItem, CurrentUser, User } from '../types';
 
 interface ConversationSidebarProps {
-  user: User | null;
+  user: CurrentUser | null;
   conversations: ConversationListItem[];
   currentConversationId: string | null;
   searchQuery: string;
@@ -182,7 +182,6 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
                       <Avatar user={result} size="md" />
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-base sm:text-lg truncate">{result.displayName}</p>
-                        <p className="text-xs sm:text-sm text-gray-600 font-medium truncate">{result.phoneNumber}</p>
                       </div>
                     </div>
                   </div>

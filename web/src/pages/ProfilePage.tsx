@@ -176,16 +176,18 @@ const ProfilePage: React.FC = () => {
               )}
             </div>
 
-            {/* Email (Read-only) */}
-            <div>
-              <label className="block font-bold text-lg mb-2">Email</label>
-              <div className="brutal-card-secondary p-4">
-                <span className="font-bold text-xl">{user.email || user.phoneNumber || '-'}</span>
-                <p className="text-sm text-gray-600 font-medium mt-1">
-                  Email cannot be changed
-                </p>
+            {/* Email (Read-only, own profile only) */}
+            {isOwnProfile && (
+              <div>
+                <label className="block font-bold text-lg mb-2">Email</label>
+                <div className="brutal-card-secondary p-4">
+                  <span className="font-bold text-xl">{currentUser?.email || currentUser?.phoneNumber || '-'}</span>
+                  <p className="text-sm text-gray-600 font-medium mt-1">
+                    Email cannot be changed
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Account Info */}
             <div>

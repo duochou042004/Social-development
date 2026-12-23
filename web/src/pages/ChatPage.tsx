@@ -401,7 +401,6 @@ const ChatPage: React.FC = () => {
     if (conv.type === 'Group' || conv.type === 'Channel') {
       return {
         id: conv.groupId || conv.id,
-        phoneNumber: conv.type === 'Channel' ? `${conv.memberCount || 0} subscribers` : `${conv.memberCount || 0} members`,
         displayName: conv.groupName || (conv.type === 'Channel' ? 'Channel' : 'Group'),
         avatarUrl: conv.groupAvatarUrl,
         createdAt: conv.createdAt
@@ -415,7 +414,6 @@ const ChatPage: React.FC = () => {
     if (!message.senderDisplayName && !message.senderAvatarUrl) return undefined;
     return {
       id: message.senderId,
-      phoneNumber: '',
       displayName: message.senderDisplayName || 'Member',
       avatarUrl: message.senderAvatarUrl,
       createdAt: message.createdAt
@@ -992,7 +990,7 @@ const ChatPage: React.FC = () => {
                     <p className="text-xs sm:text-sm font-medium text-gray-600 truncate">
                       {currentConversation.type === 'Group' || currentConversation.type === 'Channel'
                         ? `${currentConversation.memberCount || 0} ${currentConversation.type === 'Channel' ? 'subscribers' : 'members'} · ${currentConversation.currentUserRole || 'Member'}`
-                        : currentConversation.otherUser?.phoneNumber}
+                        : null}
                     </p>
                   </div>
                 </div>

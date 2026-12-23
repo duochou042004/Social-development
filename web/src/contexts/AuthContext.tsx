@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import type { User, AuthResponse, LoginRequest, RegisterRequest } from '../types';
+import type { CurrentUser, AuthResponse, LoginRequest, RegisterRequest } from '../types';
 import { apiService, browserNotifications, signalRService } from '../services';
 
 interface AuthContextType {
-  user: User | null;
+  user: CurrentUser | null;
   loading: boolean;
   login: (data: LoginRequest) => Promise<void>;
   register: (data: RegisterRequest) => Promise<void>;
@@ -15,7 +15,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

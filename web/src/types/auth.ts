@@ -1,7 +1,6 @@
+// What the API returns about any user; only the own account has an email and phone (CurrentUser).
 export interface User {
   id: string;
-  email?: string;
-  phoneNumber: string;
   displayName: string;
   avatarUrl?: string;
   createdAt: string;
@@ -10,10 +9,15 @@ export interface User {
   showLastSeen?: boolean;
 }
 
+export interface CurrentUser extends User {
+  email?: string;
+  phoneNumber: string;
+}
+
 export interface AuthResponse {
   accessToken: string;
   expiresAt: string;
-  user: User;
+  user: CurrentUser;
 }
 
 export interface LoginRequest {
