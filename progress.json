@@ -376,6 +376,20 @@
             "2. (non-blocking) D-51: after a failed revocation the old session can be extended by refreshing -> say so"
           ],
           "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders of correction 1 were derived from code and probe, not reproduced in a browser"
+        },
+        {
+          "task": "REVOKE-OLD-FAMILY-ON-LOGIN",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 30), not the author; second pass on the corrections",
+          "headSha": "bdb8d868e775047187727d7cb365bf0f88869aa4",
+          "result": "accept",
+          "reRun": "git diff 6d0a6fa..bdb8d86: only RISK_DECISION_LOG.md and progress.json; src, tests and web unchanged. check_handover.py exit 0. The full checks passed at 6d0a6fa in the first pass",
+          "criteria": {
+            "all four": "verified as in the first pass; both corrections applied"
+          },
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "CI, Release build, SqlFact, Redis and Playwright tests, dotnet format; the cookie orders behind SIGN-IN-REFRESH-LOCK were not reproduced in a browser"
         }
       ]
     }
