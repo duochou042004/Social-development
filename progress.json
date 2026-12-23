@@ -39,15 +39,6 @@
   },
   "completed": [
     {
-      "id": "T3.6 part (a)",
-      "date": "2026-12-22",
-      "summary": "PR 116 (44a6d77): OTP attempt budget and resend cooldown per email, shared through Redis; client IP only from X-Forwarded-For of Deployment:TrustedProxies",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/AttemptCounter.cs",
-        "docs/guides/DEPLOYMENT_CONFIGURATION.md"
-      ]
-    },
-    {
       "id": "T3.6 part (d)",
       "date": "2026-12-22",
       "summary": "PR 117 (9e4783a): POST /api/auth/verify-otp and RefreshTokenRequest removed (F-26, D-40); a throwing email sender leaves no usable code",
@@ -77,116 +68,6 @@
     }
   ],
   "evidence": {
-    "session24": {
-      "date": "2026-12-22",
-      "independentQA": [
-        {
-          "task": "T3.6 part (a)",
-          "date": "2026-12-22",
-          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 1",
-          "headSha": "bd20c1fa2833cf01ba3a1c53d9d90e7e8aa56b56",
-          "result": "reject",
-          "reRun": "build 0 errors; 400 passed / 18 skipped; web lint, tsc, 19 tests, build ok; both audits clean; mutation tests and a failing-sender experiment in a copy",
-          "criteria": "criterion 3 failed: a failed delivery cleared the cooldown and left the code usable",
-          "scope": "none outside the plan",
-          "corrections": "2 blocking (failed delivery; matching documentation) and 5 non-blocking, all applied in 4441533",
-          "notVerifiedByQA": "Release build, Redis tests, E2E (CI only)"
-        },
-        {
-          "task": "T3.6 part (a)",
-          "date": "2026-12-22",
-          "reviewer": "verifier subagent (did not write the change), launched from session 24; pass 2",
-          "headSha": "4441533064dc0fc3f3a82b5e11cab4eb02155bac",
-          "result": "accept",
-          "reRun": "build 0 errors; 404 passed / 18 skipped; failing-sender experiment now 1 code and 429; throwing sender keeps the cooldown; mutation back to the old behavior fails 2 tests; trusted proxy edge cases refused",
-          "criteria": "all verified except the two-node criterion (needs Redis): covered by the CI backend job, where only 3 older characterization tests are skipped",
-          "scope": "none outside the plan",
-          "corrections": "1 non-blocking, deferred to part (d), which edits the same controller: also invalidate the code when the sender throws (not a bypass; BrevoEmailSender does not throw)",
-          "notVerifiedByQA": "CI state, Release build, Redis and MongoDB tests, E2E; frontend and audits not repeated because those files did not change after pass 1"
-        }
-      ],
-      "merge": [
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 116 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-22",
-          "result": "pass",
-          "detail": "merge commit 44a6d77; CI green on the head cb65954 (runs 51100990090 and 51101008660, including the Release build, Redis tests and E2E); context.tokensUsed 266884 after the merge"
-        }
-      ],
-      "t36PartA": {
-        "plan": "Part (a). New IAttemptCounter (atomic fixed-window counter: Redis script when Redis is configured, process memory otherwise; reusable by parts b and c). OtpService counts every validation per normalized email before comparing; the 5th wrong code invalidates the OTP, a new code starts a new budget, and register, login and verify-otp share it because all use ValidateOtpAsync. AuthController send-otp gets a 60 s per-email cooldown, cleared by a successful validation; a failed delivery deletes the code but keeps the cooldown. During it no new code is sent; 200 while the earlier code is usable, 429 otherwise. Remove RealIpHeader; Deployment:TrustedProxies (semicolon-separated IPs or CIDRs, validated at startup) enables ForwardedHeaders for X-Forwarded-For from those peers only. Tests: OtpServiceTests, AuthControllerTests, AttemptCounterTests (Redis two-node in CI), StartupConfigurationValidatorTests, integration tests through Program.cs. Docs: DEPLOYMENT_CONFIGURATION, FEATURE_MAP_AND_CONTRACTS, AUDIT_FINDINGS, RISK_DECISION_LOG. Out of scope: X-Forwarded-Proto, HSTS and cookies (T3.9). Rollback: revert the merge commit; no data migration",
-        "acceptanceCriteria": [
-          "After 5 wrong codes for an email the correct code is refused, also when the guesses run in parallel and when the email is written with other casing; a newly issued code works",
-          "The attempt budget and the cooldown hold across two API nodes sharing one Redis (CI backend job)",
-          "A second send-otp for the same email within 60 s sends no email and does not renew the budget; the behavior does not depend on whether the account exists; a failed delivery leaves no usable code and no way to start a new budget earlier",
-          "Spoofed X-Real-IP or X-Forwarded-For from an untrusted peer does not change the client identity used by the IP limits; X-Forwarded-For from a configured proxy does",
-          "An invalid or trust-everyone Deployment:TrustedProxies value stops startup",
-          "Public contracts change only additively; verify-otp is removed separately in part (d)"
-        ],
-        "checks": [
-          {
-            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "handover check at c77c2e1: 34 + 341 = 375 passed, 1 + 15 = 16 skipped, 0 failed; matches the session 23 record"
-          },
-          {
-            "cmd": "dotnet test, new integration tests before the fix",
-            "date": "2026-12-22",
-            "result": "fail",
-            "detail": "expected: OtpAbuseIntegrationTests 2 failed (sixth attempt accepted; second send-otp sent an email); ClientIpRateLimitTests 4 failed (rotating X-Real-IP never limited; X-Forwarded-For of a trusted proxy ignored)"
-          },
-          {
-            "cmd": "dotnet build (Debug, sandbox variant)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "0 errors; only the expected Six Labors license warning"
-          },
-          {
-            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "44 + 356 = 400 passed, 1 + 17 = 18 skipped, 0 failed; the 2 new skips are the Redis counter tests"
-          },
-          {
-            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "no vulnerable packages"
-          },
-          {
-            "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "all exit 0; 0 vulnerabilities"
-          },
-          {
-            "cmd": "dotnet build Release; Redis tests; E2E",
-            "date": "2026-12-22",
-            "result": "not-run",
-            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
-          },
-          {
-            "cmd": "CI run 51099604198 (push, bd20c1f)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "Backend (Release build and tests with Redis and MongoDB), Frontend, E2E and report gates all success"
-          },
-          {
-            "cmd": "independent QA pass 1 at bd20c1f",
-            "date": "2026-12-22",
-            "result": "reject",
-            "detail": "verifier subagent: after a failed delivery the cooldown was cleared while the code stayed usable, so new budgets were unlimited. Fixed with FailedDelivery_LeavesNoUsableCode_AndKeepsTheCooldown (failed first: 502 instead of 429); the five non-blocking corrections are applied too"
-          },
-          {
-            "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
-            "date": "2026-12-22",
-            "result": "pass",
-            "detail": "45 + 359 = 404 passed, 1 + 17 = 18 skipped, 0 failed; frontend and dependencies unchanged, not rerun"
-          }
-        ]
-      }
-    },
     "session25": {
       "date": "2026-12-22",
       "independentQA": [
