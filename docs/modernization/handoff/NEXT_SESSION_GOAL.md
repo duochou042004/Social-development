@@ -2,7 +2,7 @@ Continue the Social-development modernization as session 28. Work only from repo
 
 START
 1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2 and its section 3 (working notes). Open other files only when a step needs them, by line range. Do not load docs/history/.
-2. Branch fix/t3-8-public-user-dtos (from develop 35ebac9, pushed, no PR yet) holds the session 27 merge record and a wider tolerance in tests/MessagingApp.Tests/AttemptCounterTests.cs (include it in the QA). Never reset, clean or overwrite.
+2. Branch fix/t3-8-public-user-dtos (from develop 35ebac9, pushed, no PR yet) holds the session 27 merge record and a wider tolerance in the test AttemptCounterTests (include it in the QA). Never reset, clean or overwrite.
 3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 35ebac9 (PR 120) is in develop, and one recorded check: dotnet test in Debug (490 passed / 23 skipped recorded).
 4. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 
