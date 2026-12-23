@@ -13,14 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 27 (2026-12-23): handover record verified (checker PASS, 482 / 18). T3.7 merged through PR 120
-  (merge commit `35ebac9`): refresh tokens are stored as SHA-256 digests (the migration converted the old
-  ones), one of several simultaneous refreshes wins, reuse and logout revoke the family, an hourly job
-  deletes expired rows (D-44). The CI backend job now has SQL Server (`SqlFact`). QA accept at `52e42df`
-  with four small corrections and at `7904de6`; 490 / 23 locally, 516 / 2 in CI. One CI run failed in an older
-  timing test and passed when run again; its tolerance is fixed on the next branch. New backlog
-  REVOKE-OLD-FAMILY-ON-LOGIN. Context 230.6K after the merge, so the session handed over. Next: T3.8 on
-  `fix/t3-8-public-user-dtos`.
 - Session 28 (2026-12-23): handover record verified (checker PASS, 490 / 23). T3.8 merged through PR 121
   (merge commit `da7685d`): `PublicUserDto` without email and phone for search, other profiles and
   conversations; search matches a display name or a whole email; `GET /api/users/{id}` hides last seen when turned
@@ -28,6 +20,12 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   USER-SEARCH-POLISH. CI green; 494 / 23 locally. Context 212.8K after the merge and about 105K per loop, so the
   session handed over. Afterwards, at the owner's request: T3.8 checked on real SQL Server, MongoDB and Redis in Docker
   (520 / 2) and in the browser, and D-46 to D-48 decided; 269.0K. Next: T3.9 on `fix/t3-9-edge-security`.
+- Session 29 (2026-12-23): handover record verified (checker PASS, 494 / 23). T3.9 merged through PR 122
+  (merge commit `46d5edf`): `X-Forwarded-Proto` counts only from `Deployment:TrustedProxies`, so the refresh cookie is
+  Secure and SameSite=None behind TLS, and HSTS is sent outside Development (D-50). QA accept at `5f06020`, and at
+  `91c7741` with its four small notes applied; checked live in Docker in Development and Staging. CI green; 505 / 23
+  locally. Context 182.6K after the merge and about 72K per loop; another loop and its handover could pass 300K, so the
+  session handed over. Next: REVOKE-OLD-FAMILY-ON-LOGIN on `fix/revoke-old-family-on-login`.
 
 ## 3. Environment facts and working notes
 
@@ -70,6 +68,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
   tests run in `mcr.microsoft.com/dotnet/sdk:10.0` with `MESSAGING_TEST_*` from an env file and `dotnet vstest <test dll>`.
 - A Debug build has absolute paths in it: mount a scratch copy (with `obj/Debug/net10.0/compressed`) at the repository path, with
   `--user 1000:1000`. Bind everything to 127.0.0.1.
+- For a few `curl` probes only, mount `src/MessagingApp.Api` read-only at its own path, set
+  `MediaStorage__FileSystemRoot=/tmp/media` and `HOME=/tmp`, and start the built DLL from that folder (session 29).
 
 **Git in the sandbox**
 

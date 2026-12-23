@@ -89,7 +89,7 @@ Details and environment limits: [BASELINE_2026-11-30.md](BASELINE_2026-11-30.md)
 | F-08 | High | One connection per user, process-local presence |
 | F-09 | High | Email enumeration via 2-character user search; phone/email exposed (fixed: T3.8) |
 | F-10 | High | Raw refresh tokens; concurrent rotation succeeds twice (fixed: T3.7) |
-| F-11 | High | No forwarded-header handling for cookies behind TLS |
+| F-11 | High | No forwarded-header handling for cookies behind TLS (fixed: T3.9) |
 | F-34 | High | Members waiting for approval can already read the group (session 15; fixed: PENDING-MEMBER-ACCESS) |
 | F-35 | High | Banned channel subscribers can still read the channel (session 16; fixed: CHANNEL-BAN-SUBSCRIPTION) |
 | F-29 | High | Brevo API key still downloadable from a public GitHub pull-request ref (session 2) |

@@ -380,3 +380,11 @@ Verified environment facts (2026-11-30, session 2; details in
   dropped its rule silently), accept at `1a5cae8` and `5ffd5b6`; CI green; 482 / 18 locally. Context 245.5K
   after the merge; one more loop could cross 300K, so the session handed over. Next: T3.7 on
   `fix/t3-7-refresh-tokens`.
+- Session 27 (2026-12-23): handover record verified (checker PASS, 482 / 18). T3.7 merged through PR 120
+  (merge commit `35ebac9`): refresh tokens are stored as SHA-256 digests (the migration converted the old
+  ones), one of several simultaneous refreshes wins, reuse and logout revoke the family, an hourly job
+  deletes expired rows (D-44). The CI backend job now has SQL Server (`SqlFact`). QA accept at `52e42df`
+  with four small corrections and at `7904de6`; 490 / 23 locally, 516 / 2 in CI. One CI run failed in an older
+  timing test and passed when run again; its tolerance is fixed on the next branch. New backlog
+  REVOKE-OLD-FAMILY-ON-LOGIN. Context 230.6K after the merge, so the session handed over. Next: T3.8 on
+  `fix/t3-8-public-user-dtos`.
