@@ -13,12 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 26 (2026-12-23): handover record verified (checker PASS, 453 / 17). T3.6 part (c) merged through
-  PR 119 (merge commit `6667e44`): `IpRateLimitMiddleware` shares the IP limits through Redis and
-  AspNetCoreRateLimit is gone (D-42); T3.6 is done. QA reject at `4ad5a61` (a limit that is not a number
-  dropped its rule silently), accept at `1a5cae8` and `5ffd5b6`; CI green; 482 / 18 locally. Context 245.5K
-  after the merge; one more loop could cross 300K, so the session handed over. Next: T3.7 on
-  `fix/t3-7-refresh-tokens`.
 - Session 27 (2026-12-23): handover record verified (checker PASS, 482 / 18). T3.7 merged through PR 120
   (merge commit `35ebac9`): refresh tokens are stored as SHA-256 digests (the migration converted the old
   ones), one of several simultaneous refreshes wins, reuse and logout revoke the family, an hourly job
@@ -27,6 +21,13 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   timing test and passed when run again; its tolerance is fixed on the next branch. New backlog
   REVOKE-OLD-FAMILY-ON-LOGIN. Context 230.6K after the merge, so the session handed over. Next: T3.8 on
   `fix/t3-8-public-user-dtos`.
+- Session 28 (2026-12-23): handover record verified (checker PASS, 490 / 23). T3.8 merged through PR 121
+  (merge commit `da7685d`): `PublicUserDto` without email and phone for search, other profiles and
+  conversations; search matches a display name or a whole email; `GET /api/users/{id}` hides last seen when turned
+  off (D-45). QA accept at `1c4fd0c` in one pass; its two small code corrections are backlog
+  USER-SEARCH-POLISH. CI green; 494 / 23 locally. Context 212.8K after the merge and about 105K per loop, so the
+  session handed over. Afterwards, at the owner's request: T3.8 checked on real SQL Server, MongoDB and Redis in Docker
+  (520 / 2) and in the browser, and D-46 to D-48 decided; 269.0K. Next: T3.9 on `fix/t3-9-edge-security`.
 
 ## 3. Environment facts and working notes
 
@@ -46,6 +47,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 - Bash cannot write `.claude/skills`, `.claude/hooks` or `.claude/agents`; the Edit tool can. Agents edit only
   skill and documentation text there (D-26); the owner applies hooks and scripts.
 
+- Wait for CI with `gh event listen --resource <PR url> --event com.github.pull_request.check_suite.status.changed.v1
+  --count 2 --timeout 40m` in the background (a `fix/` branch with a pull request has two runs), then read `gh pr checks` once.
 - `gh api .../actions/jobs/<id>/logs` needs `--allow-escape-sequences` and no `--jq`; run it in the
   background and search its output file. Only 2 characterization tests are skipped in CI.
 
@@ -60,6 +63,13 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
   `DOTNET_ROOT` set and `--no-build`. EF InMemory has no transactions: a failed SaveChanges can leave rows behind.
 - `IpRateLimiting:EnableInTesting` turns the IP limits on in a test host (`IpRateLimitTests`).
 - `GET /health/ready` in a test host is slow: it asks dependencies that do not exist. Clear the registered checks.
+
+**Live check in Docker** (used in session 28; plain one-line `docker` commands, services as in the runbook)
+
+- The sandbox cannot reach the containers, but other containers with `--network host` and the built-in browser can. The skipped
+  tests run in `mcr.microsoft.com/dotnet/sdk:10.0` with `MESSAGING_TEST_*` from an env file and `dotnet vstest <test dll>`.
+- A Debug build has absolute paths in it: mount a scratch copy (with `obj/Debug/net10.0/compressed`) at the repository path, with
+  `--user 1000:1000`. Bind everything to 127.0.0.1.
 
 **Git in the sandbox**
 
@@ -93,7 +103,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 
 **Open points**
 
-- Media files need a persistent volume or S3 before the first .NET 10 deployment (K-17, owner decision).
+- Media files go to S3 or an S3-compatible service in Production (D-46); the owner sets up the bucket before the first .NET 10
+  deployment (K-17).
 - `.env.example` lacks the optional `Deployment__TrustedProxies` (masked in the sandbox); the owner can add it.
 - The configuration binder silently drops an array element with a value it cannot convert; bind such values as
   text and parse them (T3.6 part (c)).

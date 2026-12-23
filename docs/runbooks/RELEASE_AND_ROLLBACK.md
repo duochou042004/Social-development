@@ -17,7 +17,7 @@
 
 1. Merge `develop` -> `release/x.y.z` (existing convention in `.github/copilot-instructions.md`).
 2. Build, scan and tag images with the commit SHA and version.
-3. Take backups: SQL Server full backup, MongoDB dump/snapshot, object-store versioning enabled.
+3. Check that `MediaStorage__Provider` is `S3` and the private bucket exists (K-17, D-46). Take backups: SQL Server full backup, MongoDB dump/snapshot, object-store versioning enabled.
 4. (future) Run the migration job once (`--migrate` mode) and verify it completed.
 5. Deploy API replicas; wait for `/health/ready`; then deploy the web image.
 6. Smoke test: OTP login, 1:1 send/receive across two browsers, group message, media upload,

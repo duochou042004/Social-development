@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-23",
+  "independentQA": [
+    {
+      "task": "T3.6 part (c)",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 1",
+      "headSha": "4ad5a617d3b88024919511a45e3517c9fcdb6dac",
+      "result": "reject",
+      "reRun": "build 0 errors; 474 passed / 18 skipped; web lint, tsc, 19 tests and both audits clean; the same 14 path and method spellings on the old package and on this head gave identical status codes; 8 mutations, 7 caught",
+      "criteria": "all verified for the shipped settings; sharing over nodes through Redis and E2E not verifiable locally",
+      "scope": "none outside the plan",
+      "corrections": "5, all applied: a Limit that is not a number dropped its rule silently (now text, parsed, stops the start); every request waited 1 s per rule during a Redis outage (now a 5 s pause); stale records in RISK_AND_ISSUES, K-03 and progress.json; a test for the rule order; IPv4-mapped networks refused",
+      "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; npm ci and the web build not repeated"
+    },
+    {
+      "task": "T3.6 part (c)",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 2",
+      "headSha": "1a5cae8b2cd637898a927493df007a0b5c9b2400",
+      "result": "accept",
+      "reRun": "build 0 errors; 482 passed / 18 skipped; Limit probes stop the start; with Redis unreachable only the first request waits and Redis is tried again after 5 s; 5 mutations, 4 caught",
+      "criteria": "all verified, except sharing through a real Redis and E2E (CI)",
+      "scope": "none outside the plan",
+      "corrections": "1, not blocking, applied: Redis_IsUsedAgainAfterAPause did not prove that Redis is tried again",
+      "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; web checks and audits not repeated (unchanged since pass 1)"
+    },
+    {
+      "task": "T3.6 part (c)",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 3",
+      "headSha": "5ffd5b6f7bf7db23feb069dc0a3d4f5063624e2d",
+      "result": "accept",
+      "reRun": "build 0 errors; 482 passed / 18 skipped; the mutation with an endless Redis pause is now caught",
+      "criteria": "all verified, except sharing through a real Redis and E2E (CI)",
+      "scope": "none outside the plan; no product code changed since 1a5cae8",
+      "corrections": [],
+      "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; web checks and audits not repeated (unchanged since pass 1)"
+    }
+  ],
+  "t36PartC": {
+    "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change, and try Redis again after 5 s (QA pass 1); send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
+    "acceptanceCriteria": [
+      "AspNetCoreRateLimit is gone from code, configuration and project files",
+      "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
+      "The limits hold across two API nodes sharing one Redis (CI backend job)",
+      "The client IP still comes only from Deployment:TrustedProxies (ClientIpRateLimitTests)",
+      "CI and E2E still run without being limited"
+    ],
+    "checks": [
+      {
+        "cmd": "check_handover.py; dotnet test (Debug)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "handover check at 64e32d7: all PASS; 453 passed, 17 skipped, 0 failed; matches the session 25 record"
+      },
+      {
+        "cmd": "Probe of AspNetCoreRateLimit 5.0.0 through the test host",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "limits 100/1m, 3/5m, 5/1h, 10/15m count per client, method and path; 429 with Retry-After and a text body; only GET /health is exempt"
+      },
+      {
+        "cmd": "dotnet test, IpRateLimitTests before the change",
+        "date": "2026-12-23",
+        "result": "fail",
+        "detail": "expected: 9 failed (two nodes with one counter did not share the limits; unsupported settings were accepted; IPv4-mapped whitelist entries), 18 passed: the kept behavior"
+      },
+      {
+        "cmd": "dotnet build (Debug, sandbox variant)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "0 errors; only the expected Six Labors license warning"
+      },
+      {
+        "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "71 + 403 = 474 passed, 2 + 16 = 18 skipped, 0 failed (one new test needs Redis)"
+      },
+      {
+        "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "no vulnerable packages"
+      },
+      {
+        "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "all exit 0; 0 vulnerabilities"
+      },
+      {
+        "cmd": "dotnet build Release; Redis tests; E2E",
+        "date": "2026-12-23",
+        "result": "not-run",
+        "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+      },
+      {
+        "cmd": "CI on 4ad5a61 (run 51249815338)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "Backend (Release build; 495 of 497 passed, so the two-node Redis test ran), Frontend, E2E and report gates all success"
+      },
+      {
+        "cmd": "dotnet test, IpRateLimitTests before the QA corrections",
+        "date": "2026-12-23",
+        "result": "fail",
+        "detail": "expected: 8 failed (five limits that are not whole numbers, an IPv4-mapped network, the repeated wait for Redis twice)"
+      },
+      {
+        "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed; build 0 errors; frontend and dependencies unchanged, not rerun"
+      },
+      {
+        "cmd": "dotnet test after the assertion of QA pass 2 (Debug, two parallel runs)",
+        "date": "2026-12-23",
+        "result": "pass",
+        "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed"
+      }
+    ]
+  },
+  "merge": [
+    {
+      "cmd": "merge-pr gates 1 to 8 and gh pr merge 119 --merge --delete-branch --match-head-commit",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "merge commit 6667e44; CI green on the head bd2fb57 (runs 51252170882 and 51252180932); branch deleted on origin and locally; context.tokensUsed 245537 after the merge"
+    }
+  ]
+}

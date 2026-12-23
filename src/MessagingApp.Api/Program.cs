@@ -309,8 +309,8 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Resolve the client address first, because the rate limits use it. Without
-// configured proxies, forwarded headers are ignored and the socket peer is the client.
+// Resolve the client address and scheme first: the rate limits, HSTS, the HTTPS redirect and the
+// refresh cookie use them. Without configured proxies, forwarded headers are ignored.
 if (deploymentSettings.GetTrustedProxies().Length > 0)
 {
     app.UseForwardedHeaders(deploymentSettings.CreateForwardedHeadersOptions());
@@ -318,7 +318,7 @@ if (deploymentSettings.GetTrustedProxies().Length > 0)
 else if (app.Environment.IsProduction())
 {
     app.Logger.LogWarning(
-        "Deployment:TrustedProxies is empty: behind a reverse proxy all clients share one IP rate limit.");
+        "Deployment:TrustedProxies is empty: behind a reverse proxy all clients share one IP rate limit, and behind TLS termination the refresh cookie is not Secure.");
 }
 
 // Global exception handling must sit at the front of the pipeline.
@@ -332,6 +332,10 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+}
+else
+{
+    app.UseHsts();
 }
 
 app.UseHttpsRedirection();

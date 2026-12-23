@@ -5,52 +5,41 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.7, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 undecided; next T3.8",
+    "status": "P3 in progress: T3.1 to T3.8, their follow-ups and CHANNEL-BAN-SUBSCRIPTION merged; CONTEXT-HANDOFF phases 1 to 3 merged, its phase 4 not built (D-47); next T3.9",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/t3-8-public-user-dtos",
+    "working": "fix/t3-9-edge-security",
     "base": "develop",
-    "baseCommit": "35ebac9",
+    "baseCommit": "da7685d",
     "committed": true,
-    "note": "Session 27 merge record, handover and the tolerance of one timing test (AttemptCounterTests, not yet reviewed: include it in the QA of T3.8). Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 28 merge record and handover, then T3.9 (session 29)",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "T3.8",
-    "title": "Public/private user DTOs; exact-match search",
+    "id": "T3.9",
+    "title": "Forwarded headers, HSTS, cookie policy behind TLS",
     "findings": [
-      "F-09"
+      "F-11"
     ],
     "phase": "in-progress",
-    "status": "implemented and verified locally (session 28); independent QA next",
-    "plan": "Backend: add PublicUserDto (id, displayName, avatarUrl, createdAt, lastSeenAt, showReadReceipts, showLastSeen) with one mapping from User that hides lastSeenAt when showLastSeen is off. UserDto stays the DTO of the account owner (AuthResponse, GET/PUT users/me, PUT users/me/privacy). PublicUserDto is used by GET users/search, GET users/{id} (the caller's own id still returns UserDto), ConversationDto.participants and ConversationListDto.otherUser. Fields are removed, not sent empty (D-45). Search: display name contains the query, or email equals the trimmed lower-case query; phone is no longer searched. Checked: no hub event, group member or channel DTO carries email or phone; the JWT claims belong to the caller and stay. Web: type User loses email and phoneNumber, new type CurrentUser has them for the own account; the compiler then finds every read. Tests: Integration/PublicUserContractTests over HTTP. No schema change. Rollback: revert the merge commit. Not split: 108K at start plus about 116K stays below 300K",
+    "status": "implemented and verified by the author; waiting for independent QA",
+    "plan": "One part (110K used at start, about 105K per loop). Files: StartupConfiguration.cs (CreateForwardedHeadersOptions also reads X-Forwarded-Proto, same trusted proxies), Program.cs (UseHsts after the exception handler, outside Development; the empty-TrustedProxies warning also names HTTPS), docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/RISK_AND_ISSUES.md R-08. AuthController stays: its flags follow Request.IsHttps, which becomes right. HSTS keeps the framework defaults (30 days, no includeSubDomains, no preload, not for localhost). UseHttpsRedirection stays: it redirects only when an HTTPS port is known. Tests first: Integration/EdgeSecurityIntegrationTests.cs with a trusted and an untrusted peer: cookie flags at register, login, refresh and logout, HSTS, redirect. Development cannot boot in the test host (Mongo and SQL), so HSTS there is checked live in Docker. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "Other-user, search and conversation responses omit email and phone",
-      "The own profile keeps the required account fields",
-      "Search finds by exact normalized email or by display name, not by a part of an email or phone",
-      "Contract tests prevent a regression",
-      "The web client works without the removed values",
-      "GET users/{id} hides lastSeenAt of a user who turned it off, as search and conversations do"
+      "HTTPS through a trusted proxy gives a refresh cookie with Secure, HttpOnly and SameSite=None, at login, refresh and logout",
+      "X-Forwarded-Proto from a peer that is not trusted is ignored",
+      "HSTS is sent on HTTPS responses outside Development and never in Development",
+      "Local HTTP development keeps working (Lax cookie, no redirect loop)",
+      "docs/guides/DEPLOYMENT_CONFIGURATION.md describes the proxy settings"
     ],
-    "nextStep": "Independent QA (verifier) of the head of fix/t3-8-public-user-dtos, then the pull request into develop; record the verdict in progress.json",
+    "nextStep": "Short re-check of the corrections by the verifier, then the pull request into develop and the merge-pr skill",
     "evidence": [
-      "evidence.session28.checks"
+      "evidence.session29"
     ],
-    "selfCheck": "All criteria covered by PublicUserContractTests (HTTP, raw JSON) and by the web type-check: User has no email or phoneNumber. Search by a whole email still tells whether an account exists; the specification accepts this. ConversationDto.participants now carries the real showReadReceipts and showLastSeen values instead of the default true. How the web pages look was not checked in a browser"
+    "selfCheck": "Trusted, untrusted and missing X-Forwarded-Proto covered over HTTP. Register and login share IssueRefreshCookie, so the test uses register, refresh and logout. The test host cannot start in Development; that part was checked live. Without TrustedProxies the behaviour stays as before (warning in Production)"
   },
   "completed": [
-    {
-      "id": "T3.6 part (c)",
-      "date": "2026-12-23",
-      "summary": "PR 119 (6667e44): IP limits shared by all nodes through Redis; AspNetCoreRateLimit removed (F-19, F-03, D-42). T3.6 is done",
-      "artifacts": [
-        "src/MessagingApp.Api/Middleware/IpRateLimitMiddleware.cs",
-        "src/MessagingApp.Api/Configuration/IpRateLimitSettings.cs",
-        "docs/guides/DEPLOYMENT_CONFIGURATION.md"
-      ]
-    },
     {
       "id": "T3.7",
       "date": "2026-12-23",
@@ -60,142 +49,19 @@
         "src/MessagingApp.Api/Services/RefreshTokenCleanupHostedService.cs",
         "docs/modernization/UPGRADE_AND_ROLLBACK_PLAN.md"
       ]
+    },
+    {
+      "id": "T3.8",
+      "date": "2026-12-23",
+      "summary": "PR 121 (da7685d): responses about other users have no email and phone, search matches a display name or a whole email, a profile hides last seen when turned off (F-09, D-45)",
+      "artifacts": [
+        "src/MessagingApp.Api/DTOs/AuthDtos.cs",
+        "src/MessagingApp.Api/Services/UserService.cs",
+        "tests/MessagingApp.Tests/Integration/PublicUserContractTests.cs"
+      ]
     }
   ],
   "evidence": {
-    "session26": {
-      "date": "2026-12-23",
-      "independentQA": [
-        {
-          "task": "T3.6 part (c)",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 1",
-          "headSha": "4ad5a617d3b88024919511a45e3517c9fcdb6dac",
-          "result": "reject",
-          "reRun": "build 0 errors; 474 passed / 18 skipped; web lint, tsc, 19 tests and both audits clean; the same 14 path and method spellings on the old package and on this head gave identical status codes; 8 mutations, 7 caught",
-          "criteria": "all verified for the shipped settings; sharing over nodes through Redis and E2E not verifiable locally",
-          "scope": "none outside the plan",
-          "corrections": "5, all applied: a Limit that is not a number dropped its rule silently (now text, parsed, stops the start); every request waited 1 s per rule during a Redis outage (now a 5 s pause); stale records in RISK_AND_ISSUES, K-03 and progress.json; a test for the rule order; IPv4-mapped networks refused",
-          "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; npm ci and the web build not repeated"
-        },
-        {
-          "task": "T3.6 part (c)",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 2",
-          "headSha": "1a5cae8b2cd637898a927493df007a0b5c9b2400",
-          "result": "accept",
-          "reRun": "build 0 errors; 482 passed / 18 skipped; Limit probes stop the start; with Redis unreachable only the first request waits and Redis is tried again after 5 s; 5 mutations, 4 caught",
-          "criteria": "all verified, except sharing through a real Redis and E2E (CI)",
-          "scope": "none outside the plan",
-          "corrections": "1, not blocking, applied: Redis_IsUsedAgainAfterAPause did not prove that Redis is tried again",
-          "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; web checks and audits not repeated (unchanged since pass 1)"
-        },
-        {
-          "task": "T3.6 part (c)",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 3",
-          "headSha": "5ffd5b6f7bf7db23feb069dc0a3d4f5063624e2d",
-          "result": "accept",
-          "reRun": "build 0 errors; 482 passed / 18 skipped; the mutation with an endless Redis pause is now caught",
-          "criteria": "all verified, except sharing through a real Redis and E2E (CI)",
-          "scope": "none outside the plan; no product code changed since 1a5cae8",
-          "corrections": [],
-          "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; web checks and audits not repeated (unchanged since pass 1)"
-        }
-      ],
-      "t36PartC": {
-        "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change, and try Redis again after 5 s (QA pass 1); send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
-        "acceptanceCriteria": [
-          "AspNetCoreRateLimit is gone from code, configuration and project files",
-          "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
-          "The limits hold across two API nodes sharing one Redis (CI backend job)",
-          "The client IP still comes only from Deployment:TrustedProxies (ClientIpRateLimitTests)",
-          "CI and E2E still run without being limited"
-        ],
-        "checks": [
-          {
-            "cmd": "check_handover.py; dotnet test (Debug)",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "handover check at 64e32d7: all PASS; 453 passed, 17 skipped, 0 failed; matches the session 25 record"
-          },
-          {
-            "cmd": "Probe of AspNetCoreRateLimit 5.0.0 through the test host",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "limits 100/1m, 3/5m, 5/1h, 10/15m count per client, method and path; 429 with Retry-After and a text body; only GET /health is exempt"
-          },
-          {
-            "cmd": "dotnet test, IpRateLimitTests before the change",
-            "date": "2026-12-23",
-            "result": "fail",
-            "detail": "expected: 9 failed (two nodes with one counter did not share the limits; unsupported settings were accepted; IPv4-mapped whitelist entries), 18 passed: the kept behavior"
-          },
-          {
-            "cmd": "dotnet build (Debug, sandbox variant)",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "0 errors; only the expected Six Labors license warning"
-          },
-          {
-            "cmd": "dotnet test (Debug, integration classes and all others as two parallel runs)",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "71 + 403 = 474 passed, 2 + 16 = 18 skipped, 0 failed (one new test needs Redis)"
-          },
-          {
-            "cmd": "dotnet list package --vulnerable --include-transitive (both projects)",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "no vulnerable packages"
-          },
-          {
-            "cmd": "npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "all exit 0; 0 vulnerabilities"
-          },
-          {
-            "cmd": "dotnet build Release; Redis tests; E2E",
-            "date": "2026-12-23",
-            "result": "not-run",
-            "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
-          },
-          {
-            "cmd": "CI on 4ad5a61 (run 51249815338)",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "Backend (Release build; 495 of 497 passed, so the two-node Redis test ran), Frontend, E2E and report gates all success"
-          },
-          {
-            "cmd": "dotnet test, IpRateLimitTests before the QA corrections",
-            "date": "2026-12-23",
-            "result": "fail",
-            "detail": "expected: 8 failed (five limits that are not whole numbers, an IPv4-mapped network, the repeated wait for Redis twice)"
-          },
-          {
-            "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed; build 0 errors; frontend and dependencies unchanged, not rerun"
-          },
-          {
-            "cmd": "dotnet test after the assertion of QA pass 2 (Debug, two parallel runs)",
-            "date": "2026-12-23",
-            "result": "pass",
-            "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed"
-          }
-        ]
-      },
-      "merge": [
-        {
-          "cmd": "merge-pr gates 1 to 8 and gh pr merge 119 --merge --delete-branch --match-head-commit",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit 6667e44; CI green on the head bd2fb57 (runs 51252170882 and 51252180932); branch deleted on origin and locally; context.tokensUsed 245537 after the merge"
-        }
-      ]
-    },
     "session27": {
       "date": "2026-12-23",
       "independentQA": [
@@ -411,6 +277,152 @@
             "3. (non-blocking, when the task is closed) docs/RISK_AND_ISSUES.md R-05 and docs/modernization/AUDIT_FINDINGS.md F-09 still describe the exposure as current -> mark both fixed (T3.8)"
           ],
           "notVerifiedByQA": "CI on this head (Release build, dotnet format, Playwright E2E); the author must cite the green run. Search was not executed on a real SQL Server. The 23 skipped tests include those that need Redis, MongoDB or SQL Server. npm ci was not re-run"
+        }
+      ],
+      "merge": [
+        {
+          "cmd": "CI on the PR head db97d57 (runs 51351541629 and 51351554440)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "Backend (Release), Frontend, E2E and Report gates succeeded in both runs"
+        },
+        {
+          "cmd": "merge-pr gates 1 to 8 and gh pr merge 121 --merge --delete-branch --match-head-commit",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "merge commit da7685d; branch deleted on origin and locally; context.tokensUsed 212828 after the merge"
+        }
+      ],
+      "t38": {
+        "plan": "Backend: add PublicUserDto (id, displayName, avatarUrl, createdAt, lastSeenAt, showReadReceipts, showLastSeen) with one mapping from User that hides lastSeenAt when showLastSeen is off. UserDto stays the DTO of the account owner (AuthResponse, GET/PUT users/me, PUT users/me/privacy). PublicUserDto is used by GET users/search, GET users/{id} (the caller's own id still returns UserDto), ConversationDto.participants and ConversationListDto.otherUser. Fields are removed, not sent empty (D-45). Search: display name contains the query, or email equals the trimmed lower-case query; phone is no longer searched. Checked: no hub event, group member or channel DTO carries email or phone; the JWT claims belong to the caller and stay. Web: type User loses email and phoneNumber, new type CurrentUser has them for the own account; the compiler then finds every read. Tests: Integration/PublicUserContractTests over HTTP. No schema change. Rollback: revert the merge commit. Not split: 108K at start plus about 116K stays below 300K",
+        "selfCheck": "All criteria covered by PublicUserContractTests (HTTP, raw JSON) and by the web type-check: User has no email or phoneNumber. Search by a whole email still tells whether an account exists; the specification accepts this. ConversationDto.participants now carries the real showReadReceipts and showLastSeen values instead of the default true. How the web pages look was not checked in a browser"
+      },
+      "liveCheck": [
+        {
+          "cmd": "Full test suite in a .NET 10 SDK container with real SQL Server 2022, MongoDB 7.0 and Redis 7.2 (Docker, loopback only)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "520 passed, 2 skipped (the two characterization tests that are always skipped), 0 failed; the code equals da7685d"
+        },
+        {
+          "cmd": "Merged API (Debug, Development) on the same services; user search and profiles called over HTTP",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "found by whole email (any letter case, spaces around it) and by a part of the display name; nothing found for a part of an email, '@example', a whole or partial phone, '%%' or '__'; no email or phone in search, profile, participants or otherUser; the own profile has both; lastSeenAt null when turned off. 'Marker ' with a trailing space finds nothing (USER-SEARCH-POLISH)"
+        },
+        {
+          "cmd": "Changed pages in the built-in browser: search results, one-to-one chat header, another profile, own profile",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "only the name is shown for another user, the own profile shows the email; the empty line in the chat header is not visible; no console error except the expected 401 before sign-in"
+        },
+        {
+          "cmd": "Cleanup",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "the five e2e- containers and the scratch copy were removed; the pulled images stay for later runs"
+        }
+      ]
+    },
+    "session29": {
+      "date": "2026-12-23",
+      "checks": [
+        {
+          "cmd": "handover check at session start",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "check_handover.py exit 0; da7685d (PR 121) is in origin/develop; Debug tests at b83a0c3: 494 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "EdgeSecurityIntegrationTests before the change",
+          "date": "2026-12-23",
+          "result": "fail",
+          "detail": "expected: 3 failed, 7 passed; the failures are the cookie, HSTS and redirect cases with X-Forwarded-Proto https from the trusted proxy"
+        },
+        {
+          "cmd": "dotnet build MessagingApp.sln (Debug, sandbox variant)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 errors, 1 warning (Six Labors license, expected)"
+        },
+        {
+          "cmd": "dotnet test (Debug, two filtered runs in parallel)",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "91 + 413 = 504 passed, 23 skipped, 0 failed"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, npm run build",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "all exit 0; 19 tests passed"
+        },
+        {
+          "cmd": "npm audit --omit=dev; dotnet list package --vulnerable per project",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "0 vulnerabilities; no vulnerable packages in both projects"
+        },
+        {
+          "cmd": "dotnet format; Release build; Playwright E2E",
+          "date": "2026-12-23",
+          "result": "not-run",
+          "detail": "format crashes in the sandbox, no license key, no Chromium; evidence comes from CI"
+        },
+        {
+          "cmd": "CI push run 51363165788 on 5f06020",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "gh run watch exit 0"
+        },
+        {
+          "cmd": "EdgeSecurityIntegrationTests after the QA corrections",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "11 passed; all four corrections applied"
+        }
+      ],
+      "liveCheck": [
+        {
+          "cmd": "API (Debug build) in the .NET 10 SDK container with real SQL Server, MongoDB and Redis, TrustedProxies 127.0.0.1, called with curl",
+          "date": "2026-12-23",
+          "result": "pass",
+          "detail": "Development: no HSTS with X-Forwarded-Proto https and a public Host; register over plain local HTTP 200, no redirect, SameSite=Lax. Staging: HSTS max-age=2592000; refresh with the old Lax cookie gives Secure and SameSite=None. Staging with another trusted address: header ignored, no HSTS. Containers removed"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "T3.9",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 29), not the author",
+          "headSha": "5f06020c42980e51faf2b1b2349d0a0256f220fb",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 504 passed, 23 skipped; web checks and both audits clean; the new tests on the old source: 3 failed, 7 passed; six mutations, all caught; probes with several proxies, several values, spoofed, missing, malformed and wss values",
+          "criteria": {
+            "all five": "verified; HSTS in Development by reading only (the author's live check was not re-run)"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) guide: a 500 from an unhandled exception has no HSTS -> say so",
+            "2. (non-blocking) guide: say why the proxy must overwrite X-Forwarded-Proto",
+            "3. (non-blocking) guide: a proxy that sends wss is not treated as HTTPS -> say so",
+            "4. (non-blocking) add a test with two proto values"
+          ],
+          "notVerifiedByQA": "CI, Docker live check, real proxy and TLS, browser cookie behaviour. By design SameSite=None lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
+        },
+        {
+          "task": "T3.9",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (session 29), not the author; second pass on the corrections",
+          "headSha": "91c77417bcbf3c948652939dfcedae284d9ab6de",
+          "result": "accept",
+          "reRun": "git diff 5f06020..91c7741: guide, one test case, progress.json; src unchanged. Fresh copy: build 0 errors, EdgeSecurityIntegrationTests 11 passed. check_handover.py exit 0. Full checks passed at 5f06020 in the first pass",
+          "criteria": {
+            "all five": "verified; Development by reading only, the author's live check was not re-run"
+          },
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "CI, dotnet format, Release build, Playwright E2E, Docker live check, a real proxy with TLS, a real WebSocket upgrade, browser cookie behaviour. Unchanged risk: SameSite=None by design lets another site trigger logout or refresh-token; CORS keeps it from reading the response"
         }
       ]
     }
@@ -652,6 +664,30 @@
       "summary": "T3.7: stored refresh tokens are converted to their digest in the migration; nobody is signed out",
       "status": "decided by the owner 2026-12-23 (session 26)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-46",
+      "summary": "K-17: Production media storage is S3 or S3-compatible, not a volume; the code already refuses the filesystem provider in Production",
+      "status": "decided by the agent 2026-12-23 (session 28) at the owner's request",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-47",
+      "summary": "Audit phase 4 (warning hook) is not built; look again if a session passes 300K",
+      "status": "decided by the agent 2026-12-23 (session 28) at the owner's request",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-48",
+      "summary": "Backlog order after T3.9, starting with REVOKE-OLD-FAMILY-ON-LOGIN",
+      "status": "decided by the agent 2026-12-23 (session 28) at the owner's request",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-49",
+      "summary": "Posts scheduled by a channel administrator before a ban are not published after it",
+      "status": "decided by the owner 2026-12-23 (session 28)",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -692,7 +728,7 @@
       "id": "K-17",
       "summary": "MediaStorage Provider FileSystem keeps uploads in the container App_Data; without a persistent volume (or S3) a redeploy or rollback loses media files while message records remain (seen in the G2 rollback rehearsal)",
       "severity": "medium",
-      "status": "open: deployment must mount App_Data or use the S3 provider; check in the release runbook before the first .NET 10 deploy"
+      "status": "open: S3 chosen (D-46); the owner still picks the service and sets up the bucket before the first .NET 10 deploy"
     }
   ],
   "tasks": [
@@ -700,16 +736,16 @@
       "id": "T3.1-T3.10",
       "title": "Security and correctness hardening (see ROADMAP)",
       "phase": "P3",
-      "status": "in progress: T3.1 to T3.7 done (T3.7: PR 120); next T3.8"
+      "status": "in progress: T3.1 to T3.8 done (T3.8: PR 121); next T3.9"
     }
   ],
   "nextTask": {
-    "id": "T3.8",
-    "title": "Public/private user DTOs; exact-match search (F-09)",
-    "spec": "docs/modernization/ROADMAP.md row T3.8; docs/DEVELOPMENT_PLAN.md S5; docs/modernization/AUDIT_FINDINGS.md F-09",
-    "precondition": "T3.7 merged (PR 120)"
+    "id": "T3.9",
+    "title": "Forwarded headers, HSTS, cookie policy behind TLS (F-11)",
+    "spec": "docs/modernization/ROADMAP.md row T3.9; docs/DEVELOPMENT_PLAN.md S8; docs/modernization/AUDIT_FINDINGS.md F-11",
+    "precondition": "T3.8 merged (PR 121)"
   },
-  "handoff": "Session 27 merged T3.7 (PR 120, 35ebac9): refresh tokens are stored as digests, a reused token revokes its family, and an hourly job deletes expired rows (D-44). T3.8 (public user DTOs) is next on fix/t3-8-public-user-dtos; its plan is a draft. The owner decided to remove the email and phone fields (D-45).",
+  "handoff": "Session 28 merged T3.8 (PR 121, da7685d): email and phone reach only the account owner, and search matches a display name or a whole email (D-45). T3.9 (forwarded headers, HSTS, cookies behind TLS) is next on fix/t3-9-edge-security; its plan is a draft.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -743,7 +779,7 @@
     },
     {
       "id": "SCHEDULED-POST-AFTER-BAN",
-      "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). The owner decides the intended behavior first",
+      "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). Intended behavior: do not publish it (D-49, owner)",
       "status": "open"
     },
     {
@@ -764,7 +800,7 @@
     {
       "id": "CONTEXT-HANDOFF",
       "note": "Audit with findings C-01 to C-09 and a five-phase roadmap: docs/harness/CONTEXT_HANDOFF_AUDIT.md. Before T3.6 (D-36). Phases 1 to 3 approved (D-37)",
-      "status": "phases 1 to 3 done (PRs 113, 114, 115); phase 4 undecided until the effect of phases 1 to 3 is measured"
+      "status": "done: phases 1 to 3 (PRs 113, 114, 115); phase 4 not built (D-47)"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -779,6 +815,11 @@
     {
       "id": "REVOKE-OLD-FAMILY-ON-LOGIN",
       "title": "Login and register do not revoke the refresh-token family of the cookie they replace. If a thief rotated a stolen token and the owner's client used it within the 10 s grace, the reuse is then never seen and the thief's family stays active (D-44 residual). Found by the QA of T3.7",
+      "status": "open"
+    },
+    {
+      "id": "USER-SEARCH-POLISH",
+      "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
       "status": "open"
     }
   ],
@@ -927,12 +968,17 @@
       "date": "2026-12-23",
       "from": "session 27",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-23",
+      "from": "session 28",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 173611,
+    "tokensUsed": 110317,
     "date": "2026-12-23",
-    "session": "session 28",
-    "note": "get_usage before QA; 107975 at start"
+    "session": "session 29",
+    "note": "get_usage at session start, before the T3.9 loop"
   }
 }

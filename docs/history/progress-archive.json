@@ -392,6 +392,16 @@
         "src/MessagingApp.Api/Hubs/HubGuardFilter.cs",
         "docs/modernization/FEATURE_MAP_AND_CONTRACTS.md"
       ]
+    },
+    {
+      "id": "T3.6 part (c)",
+      "date": "2026-12-23",
+      "summary": "PR 119 (6667e44): IP limits shared by all nodes through Redis; AspNetCoreRateLimit removed (F-19, F-03, D-42). T3.6 is done",
+      "artifacts": [
+        "src/MessagingApp.Api/Middleware/IpRateLimitMiddleware.cs",
+        "src/MessagingApp.Api/Configuration/IpRateLimitSettings.cs",
+        "docs/guides/DEPLOYMENT_CONFIGURATION.md"
+      ]
     }
   ],
   "tasks": [
