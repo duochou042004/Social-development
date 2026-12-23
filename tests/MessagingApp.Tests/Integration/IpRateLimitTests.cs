@@ -103,10 +103,9 @@ public class IpRateLimitTests(ApiWebApplicationFactory factory)
             : Task.FromException<long>(new RedisConnectionException(ConnectionFailureType.UnableToConnect, "down")));
         using var node = Node(services => services.AddSingleton(broken.Object));
 
-        // Together, because each request waits for the Redis timeout.
-        var statuses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => SendAsync(node, "POST", SendOtp, 1)));
-
-        Assert.Equal(new[] { 400, 400, 400, 429 }, statuses.Select(s => s[0]).Order());
+        await ExpectAsync(node, "POST", SendOtp, 400, 400, 400, 429);
+        // Only the first request waits for Redis.
+        broken.Verify(c => c.IncrementAsync(It.IsAny<string>(), It.IsAny<TimeSpan>()), Times.Once);
     }
 
     [Theory]
@@ -114,8 +113,14 @@ public class IpRateLimitTests(ApiWebApplicationFactory factory)
     [InlineData("IpRateLimiting:GeneralRules:0:Endpoint", "/api/auth/login")]
     [InlineData("IpRateLimiting:GeneralRules:0:Period", "1")]
     [InlineData("IpRateLimiting:GeneralRules:0:Period", "0m")]
+    [InlineData("IpRateLimiting:GeneralRules:1:Limit", "abc")]
+    [InlineData("IpRateLimiting:GeneralRules:1:Limit", "")]
+    [InlineData("IpRateLimiting:GeneralRules:1:Limit", "3.0")]
+    [InlineData("IpRateLimiting:GeneralRules:1:Limit", "-1")]
+    [InlineData("IpRateLimiting:GeneralRules:1:Limit", "99999999999999999999")]
     [InlineData("IpRateLimiting:EndpointWhitelist:0", "get:health")]
     [InlineData("IpRateLimiting:IpWhitelist:0", "10.0.0.0-10.0.0.9")]
+    [InlineData("IpRateLimiting:IpWhitelist:0", "::ffff:10.0.0.0/104")]
     public void UnsupportedSettings_StopTheStart(string key, string value)
     {
         using var node = Node(settings: (key, value));

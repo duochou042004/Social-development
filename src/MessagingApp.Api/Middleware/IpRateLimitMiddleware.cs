@@ -18,6 +18,8 @@ public sealed class IpRateLimitMiddleware
     private sealed record Rule(string Endpoint, string Period, TimeSpan Window, long Limit);
 
     private static readonly TimeSpan RedisTimeout = TimeSpan.FromSeconds(1);
+    // After a failure, so that not every request of an outage waits for the timeout.
+    internal static readonly TimeSpan RedisPause = TimeSpan.FromSeconds(5);
 
     private readonly RequestDelegate _next;
     private readonly IAttemptCounter _counter;
@@ -26,6 +28,7 @@ public sealed class IpRateLimitMiddleware
     private readonly Rule[] _rules;
     private readonly string[] _exemptEndpoints;
     private readonly IPNetwork[] _exemptNetworks;
+    private long _redisPausedUntil;
 
     public IpRateLimitMiddleware(
         RequestDelegate next,
@@ -43,7 +46,8 @@ public sealed class IpRateLimitMiddleware
         // Shortest window first: a request that it refuses does not count for the longer ones.
         _rules = settings.GeneralRules
             .Select(r => new Rule(
-                IpRateLimitSettings.ParseEndpoint(r.Endpoint), r.Period, IpRateLimitSettings.ParsePeriod(r.Period), r.Limit))
+                IpRateLimitSettings.ParseEndpoint(r.Endpoint), r.Period, IpRateLimitSettings.ParsePeriod(r.Period),
+                IpRateLimitSettings.ParseLimit(r.Limit)))
             .OrderBy(r => r.Window)
             .ToArray();
         _exemptEndpoints = settings.EndpointWhitelist.Select(IpRateLimitSettings.ParseEndpoint).ToArray();
@@ -77,6 +81,11 @@ public sealed class IpRateLimitMiddleware
     // The time until the client can try again, or null when the request is allowed.
     private async Task<TimeSpan?> CheckAsync(Rule rule, IPAddress client, string key)
     {
+        if (Environment.TickCount64 < Volatile.Read(ref _redisPausedUntil))
+        {
+            return await CountAsync(_local, rule, client, key);
+        }
+
         try
         {
             return await CountAsync(_counter, rule, client, key).WaitAsync(RedisTimeout);
@@ -85,6 +94,7 @@ public sealed class IpRateLimitMiddleware
         {
             // Without Redis each node limits alone, so an outage does not stop the whole API.
             // The OTP service still refuses to work without its counters.
+            Volatile.Write(ref _redisPausedUntil, Environment.TickCount64 + (long)RedisPause.TotalMilliseconds);
             if (await _local.IncrementAsync("ip-limit-fallback", TimeSpan.FromMinutes(1)) == 1)
             {
                 _logger.LogWarning(ex, "Redis is not available: IP limits count per API instance.");

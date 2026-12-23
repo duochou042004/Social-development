@@ -25,14 +25,14 @@
       "F-03"
     ],
     "phase": "in-progress",
-    "status": "part (c) implemented and verified locally; independent QA and CI next",
+    "status": "part (c): QA pass 1 rejected at 4ad5a61, corrections applied; pass 2 next",
     "split": [
       "(a) done: PR 116",
       "(d) done: PR 117",
       "(b) done: PR 118",
-      "(c) Redis-backed limits with the built-in rate limiter, replacing AspNetCoreRateLimit (F-19, and the rest of F-03: limits per instance), next"
+      "(c) IP limits shared through Redis by a small middleware (D-42), replacing AspNetCoreRateLimit (F-19, and the rest of F-03)"
     ],
-    "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change; send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
+    "plan": "Behavior of AspNetCoreRateLimit 5.0.0 measured first with a probe test: every rule counts per client IP, verb and path (so 100/min is per endpoint, not per client), fixed window from the first request, shorter periods first and a refused request does not count for the longer ones; 429 with Retry-After and a text body. Change: a small IpRateLimitMiddleware on IAttemptCounter in the same pipeline place, instead of Microsoft.AspNetCore.RateLimiting (its limiters are per process, so it would need a custom limiter with more code). Settings: keep the section IpRateLimiting with GeneralRules, EndpointWhitelist, IpWhitelist (addresses and CIDR) and EnableInTesting, so CI, the runbook and deployment overrides do not change; remove the unused keys and IpRateLimitPolicies; an unsupported rule stops the start. IAttemptCounter gets RemainingAsync for Retry-After. The path is hashed in the key (length, invite codes). Redis failure: after 1 s count in the process, as before this change, and try Redis again after 5 s (QA pass 1); send-otp, register and login still fail closed in OtpService. Not kept: X-Rate-Limit-* response headers (no client reads them, CORS does not expose them). Files: Program.cs, Middleware/IpRateLimitMiddleware.cs, Configuration/IpRateLimitSettings.cs, Services/AttemptCounter.cs, appsettings.json, MessagingApp.Api.csproj, tests, docs/guides/DEPLOYMENT_CONFIGURATION.md, docs/modernization records. Tests: per rule, per endpoint, exemption, whitelist, two nodes (shared counter locally, Redis in CI), Redis failure, invalid settings. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "AspNetCoreRateLimit is gone from code, configuration and project files",
       "The rules, the exempt health endpoints and the 429 status are unchanged for a client (tests per rule)",
@@ -366,7 +366,20 @@
     },
     "session26": {
       "date": "2026-12-23",
-      "independentQA": [],
+      "independentQA": [
+        {
+          "task": "T3.6 part (c)",
+          "date": "2026-12-23",
+          "reviewer": "verifier subagent (did not write the change), launched from session 26; pass 1",
+          "headSha": "4ad5a617d3b88024919511a45e3517c9fcdb6dac",
+          "result": "reject",
+          "reRun": "build 0 errors; 474 passed / 18 skipped; web lint, tsc, 19 tests and both audits clean; the same 14 path and method spellings on the old package and on this head gave identical status codes; 8 mutations, 7 caught",
+          "criteria": "all verified for the shipped settings; sharing over nodes through Redis and E2E not verifiable locally",
+          "scope": "none outside the plan",
+          "corrections": "5, all applied: a Limit that is not a number dropped its rule silently (now text, parsed, stops the start); every request waited 1 s per rule during a Redis outage (now a 5 s pause); stale records in RISK_AND_ISSUES, K-03 and progress.json; a test for the rule order; IPv4-mapped networks refused",
+          "notVerifiedByQA": "Release build, Redis tests, E2E, CI state; npm ci and the web build not repeated"
+        }
+      ],
       "t36PartC": {
         "checks": [
           {
@@ -416,6 +429,24 @@
             "date": "2026-12-23",
             "result": "not-run",
             "detail": "no license key, Redis or browser in the sandbox; CI on the pushed head"
+          },
+          {
+            "cmd": "CI on 4ad5a61 (run 51249815338)",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "Backend (Release build; 495 of 497 passed, so the two-node Redis test ran), Frontend, E2E and report gates all success"
+          },
+          {
+            "cmd": "dotnet test, IpRateLimitTests before the QA corrections",
+            "date": "2026-12-23",
+            "result": "fail",
+            "detail": "expected: 8 failed (five limits that are not whole numbers, an IPv4-mapped network, the repeated wait for Redis twice)"
+          },
+          {
+            "cmd": "dotnet test after the QA corrections (Debug, two parallel runs)",
+            "date": "2026-12-23",
+            "result": "pass",
+            "detail": "77 + 405 = 482 passed, 2 + 16 = 18 skipped, 0 failed; build 0 errors; frontend and dependencies unchanged, not rerun"
           }
         ]
       }
@@ -915,9 +946,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 120951,
+    "tokensUsed": 207842,
     "date": "2026-12-23",
     "session": "session 26",
-    "note": "get_usage at the start, before part (c)"
+    "note": "get_usage before QA pass 1 of part (c); 120951 at the start"
   }
 }

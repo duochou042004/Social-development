@@ -67,16 +67,17 @@ than `/8` (IPv4) or `/7` (IPv6) are refused. Do not set
 The rules are in the section `IpRateLimiting` of `appsettings.json`. Each rule counts per client
 address, HTTP method and path in a fixed window, so the general rule (100 requests per minute)
 applies to every endpoint on its own. A refused request gets 429 with `Retry-After`. With
-`ConnectionStrings__RedisConnection` set, all API instances share the counters; if Redis does not
-answer within a second, each instance counts alone until it is back.
+`ConnectionStrings__RedisConnection` set, all API instances share the counters. If Redis does not
+answer within a second, the instance counts alone for five seconds and then tries Redis again, so
+during an outage a few requests take a second longer.
 
 | Variable | Value |
 | --- | --- |
 | `IpRateLimiting__GeneralRules__<n>__Endpoint` | `*` or `verb:/path` (the verb can be `*`); no other wildcards |
 | `IpRateLimiting__GeneralRules__<n>__Period` | Number and unit `s`, `m`, `h` or `d`, for example `15m` |
-| `IpRateLimiting__GeneralRules__<n>__Limit` | Requests allowed per period |
+| `IpRateLimiting__GeneralRules__<n>__Limit` | Requests allowed per period, a whole number |
 | `IpRateLimiting__EndpointWhitelist__<n>` | Endpoint without limits, written as above |
-| `IpRateLimiting__IpWhitelist__<n>` | Client address or CIDR network without limits |
+| `IpRateLimiting__IpWhitelist__<n>` | Client address or CIDR network without limits (IPv4 in IPv4 form) |
 
 An unsupported value stops the start. The other keys of the former AspNetCoreRateLimit package
 (`IpRateLimitPolicies`, `RealIpHeader`, `ClientWhitelist`, `HttpStatusCode` and so on) and its

@@ -21,7 +21,9 @@ public sealed partial class IpRateLimitSettings
 
         // A number and a unit: s, m, h or d.
         public string Period { get; set; } = string.Empty;
-        public long Limit { get; set; }
+
+        // Text, because the configuration binder drops a rule whose number it cannot convert.
+        public string Limit { get; set; } = string.Empty;
     }
 
     // The parsers throw on a value they do not support: a limit must not be dropped silently.
@@ -48,6 +50,11 @@ public sealed partial class IpRateLimitSettings
         };
     }
 
+    internal static long ParseLimit(string value)
+        => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var limit)
+            ? limit
+            : throw Invalid(value, "must be a whole number that is not negative");
+
     internal static IPNetwork ParseNetwork(string value)
     {
         if (IPAddress.TryParse(value, out var address))
@@ -56,9 +63,9 @@ public sealed partial class IpRateLimitSettings
             return new IPNetwork(address, address.GetAddressBytes().Length * 8);
         }
 
-        return IPNetwork.TryParse(value, out var network)
+        return IPNetwork.TryParse(value, out var network) && !network.BaseAddress.IsIPv4MappedToIPv6
             ? network
-            : throw Invalid(value, "must be an IP address or a CIDR network");
+            : throw Invalid(value, "must be an IP address or a CIDR network (IPv4 networks in IPv4 form)");
     }
 
     internal static string NormalizePath(string path) => path.ToLowerInvariant().TrimEnd('/');
