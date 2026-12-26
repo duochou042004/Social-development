@@ -24,18 +24,18 @@
       "QA pass 1 rejected a2da501: the controller still sent GroupRemoved to the member, on which the web client drops the conversation; fixed with an integration test"
     ],
     "phase": "in-progress",
-    "status": "implemented and verified by the author; independent QA pending",
-    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, ChannelsController.Unsubscribe (GroupRemoved only for a user who lost the conversation; added after QA pass 1), the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema or contract change. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
+    "status": "QA pass 2 accepted 08a4bd2; pull request and update from develop next",
+    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, ChannelsController.Unsubscribe (GroupRemoved only for a user who lost the conversation; added after QA pass 1), the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema change and no change to routes, payloads or event names; the behavior for approved members is in the contract note. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
     "acceptanceCriteria": [
       "An approved member who unsubscribes keeps the list entry, live events and read access, and is no longer counted as a subscriber",
       "A subscriber without an active member row loses the row and the connections, as before",
       "What an unsubscribed member gets as push is decided, recorded and tested"
     ],
-    "nextStep": "Second pass of the verifier on the pushed head, then the pull request into develop",
+    "nextStep": "Open the pull request, gh pr update-branch, short re-check of the merged head by the verifier, then merge-pr",
     "evidence": [
       "evidence.session34"
     ],
-    "selfCheck": "Diff matches the plan. All three criteria have tests. No schema, contract or web change"
+    "selfCheck": "Diff matches the plan. All three criteria have tests. No schema or web change; no change to routes, payloads or event names; the behavior for approved members is documented"
   },
   "completed": [
     {
@@ -441,6 +441,24 @@
             "5. Non-blocking: comment in ChannelPushTests"
           ],
           "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser"
+        },
+        {
+          "task": "CHANNEL-MEMBER-UNSUBSCRIBE",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (independent; not the author), session 34, pass 2",
+          "headSha": "08a4bd244abb9a7134cb8c8492f4caa8fec58259",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 551 passed / 23 skipped; the new integration cases fail with the controller from a2da501",
+          "criteria": {
+            "member keeps list entry, live events and access": "verified",
+            "subscriber without active member row loses them": "verified",
+            "push rule decided, recorded, tested": "verified"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. Non-blocking: plan and selfCheck said 'no contract change'; reworded"
+          ],
+          "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser; the head after the update from develop"
         }
       ]
     }
