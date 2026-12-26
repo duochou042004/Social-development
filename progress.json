@@ -392,6 +392,20 @@
           "headSha": "5acb4a48f442adcfe9f4fd1e5b24de395cf5d770",
           "result": "reject",
           "detail": "541 passed, 23 skipped; SQL tests 7 passed. Blocking: RejectPendingMemberAsync deletes the member row and leaves the conversation row, which the filter then counted again; D-57, the code comment and the count script did not cover such rows. Non-blocking: OtherUser of a group in the conversation list can be a banned member's public profile (not changed: no access or content, and the field has no meaning for a group)"
+        },
+        {
+          "task": "BANNED-LEGACY-ROWS",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (session 33), not the author; second pass",
+          "headSha": "093f3fae6bdc9715cd87d5a1147192f5616f5a78",
+          "result": "accept",
+          "reRun": "Debug build; 544 passed, 23 skipped; SQL Server tests in Docker 7 passed; reject probe through the real service; filter against CanAccessConversationAsync in 43 cases, 0 mismatches",
+          "criteria": "all four verified; the corrections of the first pass are resolved",
+          "corrections": [
+            "1. (non-blocking, older than this change) AddMembersAsync and JoinByInviteAsync add a conversation row without checking for one left by a reject; the unique index should refuse it on SQL Server -> backlog, with the merge record",
+            "2. (non-blocking) the runbook could mention it for RowsWithoutMember -> with that backlog item"
+          ],
+          "notVerifiedByQA": "CI, Release build, dotnet format, the count on real data; correction 1 is inferred from the index"
         }
       ]
     }
