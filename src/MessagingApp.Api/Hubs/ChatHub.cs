@@ -53,7 +53,7 @@ public class ChatHub : Hub
             _logger.LogInformation("User {UserId} connected with connectionId {ConnectionId}",
                 userId.Value, Context.ConnectionId);
 
-            var conversationIdsQuery = _dbContext.UserConversations
+            var conversationIdsQuery = _dbContext.ActiveUserConversations
                 .AsNoTracking()
                 .Where(uc => uc.UserId == userId.Value)
                 .Select(uc => uc.ConversationId);

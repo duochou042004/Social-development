@@ -587,11 +587,12 @@ unbanning someone who was pending before the ban no longer creates a conversatio
 by invite answers a pending member with the preview data plus identifiers and basic group fields
 (no members or settings).
 Pending members can still withdraw the request, and can be approved, rejected, removed or banned.
-Residual, only for rows left from before the fix (backlog PENDING-LEGACY-ROWS): a pending member
-who was banned and unbanned has a conversation row, which alone still opens the conversation entry
-with its last message, message search, delivery of missed messages and the SignalR group on
-connect; and a pending member who was made owner keeps the owner actions (settings, roles,
-transfer, delete), which check only `Group.OwnerId`.
+Rows left from before the fix (a pending member who was banned and unbanned has a conversation row)
+give nothing since session 33 (PENDING-LEGACY-ROWS, D-57): the conversation entry and list, message
+search, delivery of missed messages, the SignalR group on connect and the live events skip them.
+Residual: a pending member who was made owner before the fix keeps the owner actions (settings,
+roles, transfer, delete), which check only `Group.OwnerId`; `scripts/count_legacy_member_rows.sql`
+counts such owners, and an administrator can approve them.
 
 ### F-35 A channel ban does not end a subscription (New, High)
 
@@ -608,11 +609,11 @@ delete own posts.
 **Status (2026-12-22)**: fixed in CHANNEL-BAN-SUBSCRIPTION. A ban overrides a subscription in the
 access check, so rows left by older bans give no access either; a banned user cannot subscribe or
 add views; a ban removes the subscription and lowers `SubscriberCount`. An unbanned member has
-access again as a member and can subscribe again. Residual: a user who was banned and subscribed
-again before the fix still has a conversation row, which keeps the realtime group on connect, the
-conversation list entry, message search, delivery of missed messages, and the live message, edit,
-delete, reaction and typing events sent to conversation participants; banning them again removes it
-(backlog BANNED-LEGACY-ROWS). The same row can remain if a subscribe request runs at the same moment as the ban (no lock). A
+access again as a member and can subscribe again. A user who was banned and subscribed again before
+the fix, or whose subscribe request ran at the same moment as the ban (no lock), can still have a
+conversation row. Since session 33 (BANNED-LEGACY-ROWS, D-57) it gives nothing: the conversation
+entry and list, message search, missed messages, the realtime group on connect and the live events
+to participants skip it. The rows stay in the database; `scripts/count_legacy_member_rows.sql` counts them. A
 user who is only a subscriber, without a membership row, cannot be banned (as before).
 
 ### Scanner results that add no new finding

@@ -26,6 +26,14 @@ public class MessagingDbContext : DbContext
     public DbSet<WebPushSubscription> WebPushSubscriptions { get; set; } = null!;
     public DbSet<MediaAsset> MediaAssets { get; set; } = null!;
 
+    // The conversation rows that give access, by the rule of MessageService.CanAccessConversationAsync: not one
+    // left next to a banned member row, or next to a pending one without a channel subscription (F-34, F-35).
+    // Code that adds or removes rows uses UserConversations, where a user has at most one row per conversation.
+    public IQueryable<UserConversation> ActiveUserConversations => UserConversations.Where(uc =>
+        !UserGroups.Any(ug => ug.UserId == uc.UserId && ug.Group.ConversationId == uc.ConversationId
+            && (ug.IsBanned
+                || (!ug.IsApproved && !UserChannels.Any(s => s.ChannelId == ug.GroupId && s.UserId == ug.UserId)))));
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

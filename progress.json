@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Social-development messaging platform",
-  "updated": "2026-12-23",
+  "updated": "2026-12-26",
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
@@ -24,18 +24,20 @@
       "F-34",
       "F-35"
     ],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. (1) Read-only count (D-48): a SELECT that counts UserConversations rows whose user has a UserGroups row in the same conversation with IsBanned = 1 or IsApproved = 0. The agent has no database with real data, so the owner runs it or names the database. (2) Independent of the count, weigh making the read paths that trust the conversation row alone ignore banned and pending members: this needs no data change and also covers a subscribe that runs at the same moment as a ban. Cleaning rows is a data change and needs the owner. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implemented; waiting for independent QA",
+    "plan": "(1) scripts/count_legacy_member_rows.sql: read-only count of conversation rows next to a banned or pending member row, and of owners whose member row is banned or pending. (2) MessagingDbContext.ActiveUserConversations: the conversation rows that give access, by the rule of CanAccessConversationAsync. Used by GetConversationByIdAsync (entry, participants of live events, message search, hub commands), GetUserConversationsAsync, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync. Unchanged, because an access check runs first, the conversation is one-to-one, or they maintain rows: the other uses of UserConversations. (3) Docs and D-57. No data change. Tests: LegacyMemberRowTests (EF InMemory) and LegacyMemberRowSqlTests (SQL Server). Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A read-only query that counts both kinds of rows exists, was tested on SQL Server and changes nothing",
-      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation, if the code option is chosen",
+      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation; a pending member who is subscribed to the channel reads as a subscriber",
       "Members in good standing, subscribers and one-to-one conversations behave as before",
       "No data is changed without the owner"
     ],
-    "nextStep": "List the readers of UserConversations in src/MessagingApp.Api (ConversationService, MessageService search and GetPendingMessagesForUserAsync, ChatHub.OnConnectedAsync), then complete the plan",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA of the head of fix/legacy-member-rows, then the pull request into develop",
+    "evidence": [
+      "evidence.session33"
+    ],
+    "selfCheck": "All criteria covered by tests; the count on real data is not run (needs the owner)"
   },
   "completed": [
     {
@@ -311,6 +313,72 @@
           "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; NuGet and web checks ran at ff88859, nothing there changed since"
         }
       ]
+    },
+    "session33": {
+      "date": "2026-12-26",
+      "checks": [
+        {
+          "cmd": "handover record: check_handover.py, git status, bbb00de in develop, dotnet test Debug",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "checker exit 0; 531 passed, 22 skipped, as recorded"
+        },
+        {
+          "cmd": "LegacyMemberRowTests before the change",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: 7 failed, 3 passed (controls), 1 skipped (SQL)"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, in two parallel parts",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors, only the known license warning; 541 passed, 23 skipped. The first run had one failure, AttemptCounterTests.InMemory_WindowStartsAtTheFirstIncrement (a time window, code not touched), while a second test run and Docker started beside it; it passed on the rerun"
+        },
+        {
+          "cmd": "SQL Server tests in Docker (mssql 2022, sdk:10.0, filter ~Sql)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "7 passed, with LegacyMemberRowSqlTests"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: lint, tsc -b, npm test, build",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests; node_modules already present, npm ci not run"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "fail",
+          "detail": "1 moderate, new since session 32 and not from this change: axios GHSA-26pv-57r2-4g6r (backlog NPM-AXIOS-2026-12)"
+        },
+        {
+          "cmd": "dotnet format --verify-no-changes, changed files",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "the tool stops in the sandbox while it opens the workspace"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "no license key here; taken from CI"
+        },
+        {
+          "cmd": "count_legacy_member_rows.sql on real data",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "needs the owner"
+        }
+      ],
+      "independentQA": []
     }
   },
   "blockers": [
@@ -610,6 +678,12 @@
       "summary": "A scheduled channel post is canceled if its author is not an owner or administrator of the channel when it is due (demoted, left or removed), as after a ban",
       "status": "decided by the owner 2026-12-23 (session 32)",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-57",
+      "summary": "Conversation rows left next to banned or pending member rows are ignored when read, not deleted; a pending owner keeps the owner actions",
+      "status": "decided by the agent 2026-12-26 (session 33), reported to the owner",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -732,6 +806,11 @@
     {
       "id": "SCHEDULED-POST-DELETED-CHANNEL",
       "note": "QA of D-56, from code reading: a due post in a soft-deleted channel is still marked as published, counted and broadcast. No push is sent, and deleting removes the conversation rows and evicts the connections, so nobody was found to see it",
+      "status": "open"
+    },
+    {
+      "id": "NPM-AXIOS-2026-12",
+      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12",
       "status": "open"
     }
   ],
@@ -908,9 +987,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 242619,
-    "date": "2026-12-23",
-    "session": "session 32",
-    "note": "get_usage after the PR 127 merge. Loop cost in this context: about 28K (PR 126) and 26K (PR 127), verifier not included"
+    "tokensUsed": 115981,
+    "date": "2026-12-26",
+    "session": "session 33",
+    "note": "get_usage at the start of the task"
   }
 }
