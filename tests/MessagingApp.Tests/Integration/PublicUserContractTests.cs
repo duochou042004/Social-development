@@ -89,12 +89,28 @@ public class PublicUserContractTests : IDisposable
         Assert.Equal([other.Id], await SearchAsync(caller, other.Email));
         Assert.Equal([other.Id], await SearchAsync(caller, $" {other.Email.ToUpperInvariant()} "));
         Assert.Equal([other.Id], await SearchAsync(caller, other.DisplayName[3..^3]));
+        Assert.Equal([other.Id], await SearchAsync(caller, $" {other.DisplayName}  "));
 
         Assert.Empty(await SearchAsync(caller, other.Email[..^1]));
         Assert.Empty(await SearchAsync(caller, other.Email[1..]));
         Assert.Empty(await SearchAsync(caller, "@example"));
         Assert.Empty(await SearchAsync(caller, other.Phone));
         Assert.Empty(await SearchAsync(caller, other.Phone[..8]));
+    }
+
+    [Theory]
+    [InlineData("N ")]
+    [InlineData(" N ")]
+    public async Task Search_NeedsTwoCharactersWithoutTheSpacesAround(string query)
+    {
+        var caller = await RegisterAsync();
+
+        var response = await caller.Client.GetAsync($"/api/users/search?q={Uri.EscapeDataString(query)}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(
+            "Query must be at least 2 characters",
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
     }
 
     [Fact]

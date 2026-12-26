@@ -21,15 +21,15 @@
     "id": "USER-SEARCH-POLISH",
     "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
     "findings": [],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. (1) UserService.SearchUsersAsync: match DisplayName with the trimmed query, as the email already is. UsersController.SearchUsers checks the length of the untrimmed text, so check at least 2 characters after trimming (same 400 answer). (2) web/src/pages/ChatPage.tsx, about line 987: render the <p> in the chat header only for a group or channel. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implementing",
+    "plan": "(1) UserService.SearchUsersAsync: trim the query once and match DisplayName and email with it. UsersController.SearchUsers counts the characters after trimming (same 400 answer). (2) web/src/pages/ChatPage.tsx: render the <p> in the chat header only for a group or channel; handleSearch and handleMemberSearch also count the characters after trimming, because handleMemberSearch does not catch the 400 that such a query now gets. Tests: PublicUserContractTests (spaces around the name, 400 for one character with spaces) and web/e2e/messaging/realtime.spec.ts (no <p> beside the name), pushed before the fix so that CI shows it failing; the group header stays covered by openGroupManagement in the group E2E tests. Docs: FEATURE_MAP_AND_CONTRACTS.md section 2. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A display name searched with leading or trailing spaces is found",
       "A query with fewer than 2 characters after trimming gets the existing 400",
       "The one-to-one chat header has no empty <p>; group and channel headers are unchanged"
     ],
-    "nextStep": "Complete the plan, then write the failing tests for UserService.SearchUsersAsync in tests/MessagingApp.Tests",
+    "nextStep": "Push the failing tests, then change src/MessagingApp.Api/Services/UserService.cs",
     "evidence": [],
     "selfCheck": "not started"
   },
