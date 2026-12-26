@@ -447,6 +447,25 @@
             "1. (non-blocking, no change needed) web/src/pages/ChatPage.tsx:430: handleMemberSearch has no catch, so a failed search (500, network) is an unhandled rejection, as before this change"
           ],
           "notVerifiedByQA": "E2E, Release build, the 23 skipped backend tests and CI status (CI only)"
+        },
+        {
+          "task": "NPM-SEMVER-2026-12",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (session 35), not the author",
+          "headSha": "364d8b53c70a68549182c5b9d7fc4afd1006db81",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 553 passed, 23 skipped; web npm ci, lint, tsc -b, build, 29 tests; npm audit 0 (1 moderate with the lockfile of develop); integrity and URL of semver 6.3.2 equal the npm registry; registry signatures verified",
+          "criteria": {
+            "npm audit for all packages of web/ reports 0 vulnerabilities": "verified",
+            "Only the semver entry of web/package-lock.json changes, within major 6; package.json is unchanged": "verified",
+            "Lint, type-check, tests, build and CI E2E pass": "verified except CI E2E, which QA cannot see"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) the ranges are constants in Babel or come from installed Babel plugins and helpers, not from our own packages; use that wording in the pull request",
+            "2. (non-blocking) progress.json handoff still names USER-SEARCH-POLISH as next; update it with the session 35 handover"
+          ],
+          "notVerifiedByQA": "E2E, Release build, CI status, the 23 skipped backend tests, the CVE number, the upstream code difference"
         }
       ]
     }
