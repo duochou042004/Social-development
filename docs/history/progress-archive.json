@@ -717,6 +717,11 @@
       "id": "USER-SEARCH-POLISH",
       "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
       "status": "done (PR 131)"
+    },
+    {
+      "id": "REJOIN-AFTER-REJECT",
+      "note": "QA of PR 129, by code reading and an EF InMemory probe, not run on SQL Server: RejectPendingMemberAsync leaves the conversation row of a legacy pending member; AddMembersAsync and JoinByInviteAsync then add a second row without checking for the first, which the unique index on UserId and ConversationId should refuse, so that user cannot be added or rejoin without approval, and one such user fails the whole AddMembers request. Fix: check for an existing row in both, as SubscribeAsync does. Then mention it in docs/runbooks/RELEASE_AND_ROLLBACK.md for RowsWithoutMember",
+      "status": "done (PR 133)"
     }
   ],
   "risks": [

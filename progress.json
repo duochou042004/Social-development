@@ -839,11 +839,6 @@
       "status": "open"
     },
     {
-      "id": "REJOIN-AFTER-REJECT",
-      "note": "QA of PR 129, by code reading and an EF InMemory probe, not run on SQL Server: RejectPendingMemberAsync leaves the conversation row of a legacy pending member; AddMembersAsync and JoinByInviteAsync then add a second row without checking for the first, which the unique index on UserId and ConversationId should refuse, so that user cannot be added or rejoin without approval, and one such user fails the whole AddMembers request. Fix: check for an existing row in both, as SubscribeAsync does. Then mention it in docs/runbooks/RELEASE_AND_ROLLBACK.md for RowsWithoutMember",
-      "status": "done (PR 133)"
-    },
-    {
       "id": "CHANNEL-MEMBER-LEAVE",
       "note": "Residual of D-58, from code reading: web/src/components/GroupManagementModal.tsx shows Leave only for a group. An approved channel member can press Unsubscribe, but since D-58 that no longer takes the channel off their list, and for a member who never subscribed it changes nothing. The API already lets a member remove themself (DELETE /api/groups/{id}/members/{userId}); see REMOVED-MEMBER-SUBSCRIPTION first, because that leaves the subscription row",
       "status": "open"
