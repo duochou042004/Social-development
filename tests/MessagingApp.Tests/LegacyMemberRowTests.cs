@@ -166,6 +166,80 @@ public class LegacyMemberRowTests
         await AssertHasAccessAsync(_leftover, direct.Id);
     }
 
+    // The row must not be added twice, which the unique index refuses, and counts as a new one.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALeftoverRow_IsRenewed_WhenTheRejectedUserIsAddedOrJoinsAgain(bool byInvite)
+    {
+        var group = GivenLeftoverRow("Group", isBanned: false, isApproved: false);
+        var row = AgeRow(_db, group, _leftover);
+        Assert.True(await Groups(_db).RejectPendingMemberAsync(group.Id, _owner.Id, _leftover.Id));
+
+        await AddOrJoinAsync(_db, group, byInvite, _owner, _leftover);
+
+        var renewed = RowOf(_db, group, _leftover);
+        Assert.True(renewed.JoinedAt > row.JoinedAt);
+        Assert.Equal((0, false, null), (renewed.UnreadCount, renewed.IsArchived, renewed.ArchivedAt));
+        _store.Seed(NewMessage(group.ConversationId, _owner.Id, "news"));
+        Assert.Contains(await Conversations.GetUserConversationsAsync(_leftover.Id), c => c.Id == group.ConversationId);
+        Assert.True(await Messages.CanAccessConversationAsync(_leftover.Id, group.ConversationId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASubscriber_KeepsTheRow_WhenBecomingAMember(bool byInvite)
+    {
+        var channel = GivenLeftoverRow("Channel", isBanned: true, isApproved: true);
+        var subscriber = AddUser(_db, "Sam");
+        _db.UserChannels.Add(new UserChannel { ChannelId = channel.Id, UserId = subscriber.Id });
+        AddConversationRow(_db, channel, subscriber);
+        var row = AgeRow(_db, channel, subscriber);
+
+        await AddOrJoinAsync(_db, channel, byInvite, _owner, subscriber);
+
+        var kept = RowOf(_db, channel, subscriber);
+        Assert.Equal((row.Id, row.JoinedAt, 3, true), (kept.Id, kept.JoinedAt, kept.UnreadCount, kept.IsArchived));
+    }
+
+    private static GroupService Groups(MessagingDbContext db) => new(
+        db,
+        Mock.Of<IMessageService>(),
+        new ConversationGroupEvictor(
+            new RecordingHubContext(new RecordingGroupManager()), new ConnectionRegistry(), NullLogger<ConversationGroupEvictor>.Instance),
+        NullLogger<GroupService>.Instance);
+
+    internal static UserConversation RowOf(MessagingDbContext db, Group group, User user)
+        => db.UserConversations.AsNoTracking().Single(uc => uc.ConversationId == group.ConversationId && uc.UserId == user.Id);
+
+    internal static UserConversation AgeRow(MessagingDbContext db, Group group, User user)
+    {
+        var row = db.UserConversations.Single(uc => uc.ConversationId == group.ConversationId && uc.UserId == user.Id);
+        row.JoinedAt = DateTime.UtcNow.AddDays(-30);
+        row.UnreadCount = 3;
+        row.IsArchived = true;
+        row.ArchivedAt = DateTime.UtcNow.AddDays(-20);
+        db.SaveChanges();
+        return RowOf(db, group, user);
+    }
+
+    internal static async Task AddOrJoinAsync(MessagingDbContext db, Group group, bool byInvite, User owner, params User[] users)
+    {
+        if (!byInvite)
+        {
+            var request = new AddGroupMembersRequest { UserIds = users.Select(u => u.Id).ToList() };
+            Assert.True(await Groups(db).AddMembersAsync(group.Id, owner.Id, request));
+        }
+        else
+        {
+            var link = await Groups(db).CreateInviteLinkAsync(group.Id, owner.Id, new CreateGroupInviteLinkRequest());
+            foreach (var user in users) Assert.NotNull(await Groups(db).JoinByInviteAsync(link!.Token, user.Id));
+        }
+
+        Assert.All(users, user => Assert.True(db.UserGroups.AsNoTracking().Single(ug => ug.GroupId == group.Id && ug.UserId == user.Id).IsApproved));
+    }
+
     private async Task AssertHasAccessAsync(User user, Guid conversationId)
     {
         var conversation = await Conversations.GetConversationByIdAsync(conversationId, user.Id);
@@ -251,5 +325,33 @@ public class LegacyMemberRowSqlTests : IAsyncLifetime
         Assert.DoesNotContain(active, id => id == banned.Id || id == bannedPending.Id || id == pending.Id || id == rejected.Id);
         Assert.Contains(subscribed.Id, active);
         Assert.Contains(subscriber.Id, active);
+    }
+
+    // EF InMemory does not enforce the unique index.
+    [SqlFact]
+    public async Task UsersWithAConversationRow_CanBeAddedWithOthers_AndCanJoinByInvite()
+    {
+        using var db = Db();
+        await db.Database.MigrateAsync();
+        var owner = AddUser(db, "Olivia");
+        var group = AddGroup(db, owner);
+        var channel = AddGroup(db, owner, type: "Channel", name: "News");
+        db.Channels.Add(new Channel { Id = channel.Id });
+        var rejected = AddUser(db, "Rob");
+        var rejoining = AddUser(db, "Ria");
+        var subscriber = AddUser(db, "Sam");
+        var newcomer = AddUser(db, "Nia");
+        LegacyMemberRowTests.AddConversationRow(db, group, rejected);
+        LegacyMemberRowTests.AddConversationRow(db, group, rejoining);
+        db.UserChannels.Add(new UserChannel { ChannelId = channel.Id, UserId = subscriber.Id });
+        LegacyMemberRowTests.AddConversationRow(db, channel, subscriber);
+        var old = LegacyMemberRowTests.AgeRow(db, group, rejected);
+
+        await LegacyMemberRowTests.AddOrJoinAsync(db, group, byInvite: false, owner, rejected, newcomer);
+        await LegacyMemberRowTests.AddOrJoinAsync(db, group, byInvite: true, owner, rejoining);
+        await LegacyMemberRowTests.AddOrJoinAsync(db, channel, byInvite: false, owner, subscriber, newcomer);
+
+        Assert.True(LegacyMemberRowTests.RowOf(db, group, rejected).JoinedAt > old.JoinedAt);
+        Assert.Equal(6, await db.ActiveUserConversations.CountAsync(uc => uc.UserId != owner.Id || uc.ConversationId == group.ConversationId));
     }
 }

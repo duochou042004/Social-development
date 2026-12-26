@@ -5,47 +5,38 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to USER-SEARCH-POLISH merged; next NPM-SEMVER-2026-12, the last item of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and all items of D-48 merged; next REJOIN-AFTER-REJECT",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/deps-semver-2026-12",
+    "working": "fix/rejoin-after-reject",
     "base": "develop",
-    "baseCommit": "79a5955",
+    "baseCommit": "4a36558",
     "committed": true,
-    "note": "NPM-SEMVER-2026-12, with the PR 131 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "REJOIN-AFTER-REJECT, with the session 35 merge record and handover",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "NPM-SEMVER-2026-12",
-    "title": "semver 6.3.1 to 6.3.2 in the development packages of web/ (GHSA-rfgr-cjwv-66j6)",
+    "id": "REJOIN-AFTER-REJECT",
+    "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
     "findings": [],
     "phase": "in-progress",
     "status": "implemented; independent QA next",
-    "plan": "Runbook DEPENDENCY_SECURITY_PATCHING.md. Advisory read 2026-12-26 from the GitHub Advisory Database: CVE-2026-137201, moderate, ReDoS in range parsing, >= 6.0.0 < 6.3.2, fixed in 6.3.2. Reachability: only @babel/core and @babel/helper-compilation-targets (through @vitejs/plugin-react) use it at build time, on ranges from our own packages; it is not in the production tree. Fix: patch release in the same major, only the node_modules/semver entry of web/package-lock.json; package.json unchanged. The failing check is npm audit. Rollback: revert the merge commit",
+    "plan": "In src/MessagingApp.Api/Services/GroupService.cs, AddMembersAsync and JoinByInviteAsync add a UserConversation without checking for an existing one, which the unique index on UserId and ConversationId refuses. This hits a user with a row left from a rejected request, and also a channel subscriber who becomes a member (found while planning; not only old data). One private helper for both: no row, add one; a row that counts for nothing (not in ActiveUserConversations), renew it as if new (JoinedAt, because older messages must not count as unread, UnreadCount, archive state); a subscriber's row stays as it is. ApprovePendingMemberAsync already checks and does not change. Tests: LegacyMemberRowTests (EF InMemory) and one SqlFact for the unique index, pushed before the fix. Docs: RELEASE_AND_ROLLBACK.md. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "npm audit for all packages of web/ reports 0 vulnerabilities",
-      "Only the semver entry of web/package-lock.json changes, within major 6; package.json is unchanged",
-      "Lint, type-check, tests, build and CI E2E pass"
+      "A user with a left-over conversation row can be added by an administrator and can join by an invite without approval, and has exactly one row afterwards, which counts from the new join",
+      "A channel subscriber can be added as a member and can join by an invite, and keeps the same row with its read state",
+      "One such user does not fail an AddMembers request with other users",
+      "Users without a left-over row, and joining with approval, behave as before"
     ],
     "nextStep": "Independent QA by the verifier, then the pull request into develop and the merge-pr skill (progress.json holds the verdict)",
     "evidence": [
       "progress.json evidence.session35"
     ],
-    "selfCheck": "All criteria met locally; E2E comes from CI"
+    "selfCheck": "All criteria met; the unique index itself is proven only by the SqlFact in CI"
   },
   "completed": [
-    {
-      "id": "BANNED-LEGACY-ROWS",
-      "date": "2026-12-26",
-      "summary": "PR 129 (e2beff2), with PENDING-LEGACY-ROWS: in a group or channel a conversation row counts only for an approved member or subscriber who is not banned; a read-only script counts the leftover rows (F-34, F-35, D-57)",
-      "artifacts": [
-        "src/MessagingApp.Api/Data/MessagingDbContext.cs",
-        "scripts/count_legacy_member_rows.sql",
-        "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
-      ]
-    },
     {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
       "date": "2026-12-26",
@@ -67,135 +58,17 @@
         "web/src/pages/ChatPage.tsx",
         "web/e2e/messaging/realtime.spec.ts"
       ]
+    },
+    {
+      "id": "NPM-SEMVER-2026-12",
+      "date": "2026-12-26",
+      "summary": "PR 132 (4a36558): semver 6.3.2 in the development packages of web/ (GHSA-rfgr-cjwv-66j6); npm audit reports 0",
+      "artifacts": [
+        "web/package-lock.json"
+      ]
     }
   ],
   "evidence": {
-    "session33": {
-      "date": "2026-12-26",
-      "checks": [
-        {
-          "cmd": "handover record: check_handover.py, git status, bbb00de in develop, dotnet test Debug",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "checker exit 0; 531 passed, 22 skipped, as recorded"
-        },
-        {
-          "cmd": "LegacyMemberRowTests before the change",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "failed as expected: 7 failed, 3 passed (controls), 1 skipped (SQL)"
-        },
-        {
-          "cmd": "dotnet build and test, Debug, in two parallel parts",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "0 errors, only the known license warning; 541 passed, 23 skipped. The first run had one failure, AttemptCounterTests.InMemory_WindowStartsAtTheFirstIncrement (a time window, code not touched), while a second test run and Docker started beside it; it passed on the rerun"
-        },
-        {
-          "cmd": "SQL Server tests in Docker (mssql 2022, sdk:10.0, filter ~Sql)",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "7 passed, with LegacyMemberRowSqlTests"
-        },
-        {
-          "cmd": "dotnet list package --vulnerable, both projects",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "none"
-        },
-        {
-          "cmd": "web: lint, tsc -b, npm test, build",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "29 tests; node_modules already present, npm ci not run"
-        },
-        {
-          "cmd": "npm audit --omit=dev",
-          "date": "2026-12-26",
-          "result": "fail",
-          "detail": "1 moderate, new since session 32 and not from this change: axios GHSA-26pv-57r2-4g6r (backlog NPM-AXIOS-2026-12)"
-        },
-        {
-          "cmd": "dotnet format --verify-no-changes, changed files",
-          "date": "2026-12-26",
-          "result": "not-run",
-          "detail": "the tool stops in the sandbox while it opens the workspace"
-        },
-        {
-          "cmd": "Release build and test",
-          "date": "2026-12-26",
-          "result": "not-run",
-          "detail": "no license key here; taken from CI"
-        },
-        {
-          "cmd": "count_legacy_member_rows.sql on real data",
-          "date": "2026-12-26",
-          "result": "not-run",
-          "detail": "needs the owner"
-        },
-        {
-          "cmd": "after the first review: new reject tests before and after the correction; dotnet build and test, Debug; SQL Server tests in Docker",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "the 3 reject tests failed before the correction; then 544 passed, 23 skipped; SQL Server 7 passed. Web not changed"
-        },
-        {
-          "cmd": "CI on ee92833 (runs 51952582685 and 51952555982)",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "all 8 checks green; backend job 160627562177: Release build 0 warnings, 0 errors; 572 tests passed, with LegacyMemberRowSqlTests"
-        },
-        {
-          "cmd": "merge-pr gates and merge of PR 129",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "Merged PR 129 into develop (merge commit e2beff2). Remote and local branch deleted. tokensUsed 214296 before the merge"
-        },
-        {
-          "cmd": "PR 128 (axios 1.21.1 to 1.22.0) at 3043e37, clean copy: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "29 tests, 0 vulnerabilities; lockfile diff: only axios, and proxy-from-env removed. GHSA-26pv-57r2-4g6r (medium, published 2026-12-04) is fixed in 1.22.0; not reachable here, the baseURL always ends in /api. CI run 51953392269: 4 checks green"
-        },
-        {
-          "cmd": "merge of PR 128",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "Merge commit 8a5812d, asked for by the owner in session 33. Exception to the merge-pr gates: a dependabot/ branch carries no progress.json record, so the verdict is here and not in the pull request"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "BANNED-LEGACY-ROWS",
-          "date": "2026-12-26",
-          "reviewer": "verifier subagent (session 33), not the author; first pass",
-          "headSha": "5acb4a48f442adcfe9f4fd1e5b24de395cf5d770",
-          "result": "reject",
-          "detail": "541 passed, 23 skipped; SQL tests 7 passed. Blocking: RejectPendingMemberAsync deletes the member row and leaves the conversation row, which the filter then counted again; D-57, the code comment and the count script did not cover such rows. Non-blocking: OtherUser of a group in the conversation list can be a banned member's public profile (not changed: no access or content, and the field has no meaning for a group)"
-        },
-        {
-          "task": "BANNED-LEGACY-ROWS",
-          "date": "2026-12-26",
-          "reviewer": "verifier subagent (session 33), not the author; second pass",
-          "headSha": "093f3fae6bdc9715cd87d5a1147192f5616f5a78",
-          "result": "accept",
-          "reRun": "Debug build; 544 passed, 23 skipped; SQL Server tests in Docker 7 passed; reject probe through the real service; filter against CanAccessConversationAsync in 43 cases, 0 mismatches",
-          "criteria": "all four verified; the corrections of the first pass are resolved",
-          "corrections": [
-            "1. (non-blocking, older than this change) AddMembersAsync and JoinByInviteAsync add a conversation row without checking for one left by a reject; the unique index should refuse it on SQL Server -> backlog, with the merge record",
-            "2. (non-blocking) the runbook could mention it for RowsWithoutMember -> with that backlog item"
-          ],
-          "notVerifiedByQA": "CI, Release build, dotnet format, the count on real data; correction 1 is inferred from the index"
-        },
-        {
-          "task": "NPM-AXIOS-2026-12",
-          "date": "2026-12-26",
-          "reviewer": "session 33 agent; the author is Dependabot",
-          "headSha": "3043e37cd5393fd31f32cb3779567cdbb62b18e0",
-          "result": "accept"
-        }
-      ]
-    },
     "session34": {
       "date": "2026-12-26",
       "checks": [
@@ -427,6 +300,48 @@
           "date": "2026-12-26",
           "result": "not-run",
           "detail": "run in CI"
+        },
+        {
+          "cmd": "merge-pr: PR 132 (NPM-SEMVER-2026-12)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all gates held; CI green on b3157b3; merge commit 4a36558; branch deleted; no open pull request; context 196.0K after the merge"
+        },
+        {
+          "cmd": "git range-diff of fix/t3-4-read-receipts (071d5fb, 48dbcee) against PR 107",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "both commits are patch-identical to c8c841b and 9605d7a in develop; nothing on that local branch is unique. fix/t3-6-rate-limits is merged in develop"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: new LegacyMemberRowTests before the change",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: 4 (two rows for one user); 13 others passed"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: dotnet build and test, Debug, in two parallel parts; vulnerable packages",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors, only the known license warning; 557 passed, 24 skipped; none vulnerable"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: web npm ci, lint, tsc -b, npm test, build, npm audit",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests; 0 vulnerabilities"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: Release build, E2E, Redis, MongoDB and SQL Server tests",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "run in CI; among them the new SqlFact for the unique index"
+        },
+        {
+          "cmd": "CI on the test-only commit 48ce550 (run 51963857085) and on da7cd05 (run 51963966812)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "48ce550 backend failed as expected: 5 new tests, the SqlFact with 'Cannot insert duplicate key row' on IX_UserConversations_UserId_ConversationId; the backend job of da7cd05 passed"
         }
       ],
       "independentQA": [
@@ -466,6 +381,27 @@
             "2. (non-blocking) progress.json handoff still names USER-SEARCH-POLISH as next; update it with the session 35 handover"
           ],
           "notVerifiedByQA": "E2E, Release build, CI status, the 23 skipped backend tests, the CVE number, the upstream code difference"
+        },
+        {
+          "task": "REJOIN-AFTER-REJECT",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (session 35), not the author",
+          "headSha": "da7cd050ec4c182930e1f52477761792142f1083",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 557 passed, 24 skipped; web npm ci, lint, tsc -b, build, 29 tests; npm audit 0; no vulnerable NuGet packages. With the old GroupService.cs in a scratch copy the 4 new cases fail. Two own probes passed: a mixed AddMembers request, and the translation of both queries for SQL Server. check_handover.py PASS; check_records_archive.py 0 lost",
+          "criteria": {
+            "One row after adding or joining again, which counts from the new join": "verified on EF InMemory; the unique index only in CI",
+            "A channel subscriber keeps the same row with its read state": "verified on EF InMemory",
+            "One such user does not fail an AddMembers request with other users": "verified by code reading and a probe; the unique index only in CI",
+            "Users without a left-over row, and joining with approval, behave as before": "verified"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) SubscribeAsync and ApprovePendingMemberAsync keep a left-over row unchanged, so old messages can count as unread; existing behavior, add a backlog item",
+            "2. (non-blocking) RELEASE_AND_ROLLBACK.md: RowsWithoutMember also counts rows of deleted groups, where nobody can be added",
+            "3. (non-blocking) refresh the handover records after the merge"
+          ],
+          "notVerifiedByQA": "SqlFact, the other skipped backend tests, E2E, Release build and CI status (CI only); two joins of one user at the same moment"
         }
       ]
     }
@@ -837,12 +773,12 @@
     }
   ],
   "nextTask": {
-    "id": "NPM-SEMVER-2026-12",
-    "title": "semver advisory in the development packages of web/",
-    "spec": "progress.json currentTask; D-48",
-    "precondition": "PR 131 merged"
+    "id": "REJOIN-AFTER-REJECT",
+    "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
+    "spec": "progress.json backlog REJOIN-AFTER-REJECT",
+    "precondition": "PR 132 merged; new device set up with docs/runbooks/NEW_DEVICE_SETUP.md"
   },
-  "handoff": "Session 34 merged CHANNEL-MEMBER-UNSUBSCRIBE (PR 130, 433ba74; D-58), after one QA reject. USER-SEARCH-POLISH is next on fix/user-search-polish; its plan is a draft. New in the backlog: CHANNEL-MEMBER-LEAVE. The owner changes devices after session 35: that session first merges USER-SEARCH-POLISH and NPM-SEMVER-2026-12, then does the handover for the new device (last section of NEXT_SESSION_GOAL.md).",
+  "handoff": "Session 35 merged USER-SEARCH-POLISH (PR 131, 79a5955) and NPM-SEMVER-2026-12 (PR 132, 4a36558), each with an independent QA accept and green CI; the order of D-48 is finished. The owner changes devices now: session 36 starts from a fresh clone with docs/runbooks/NEW_DEVICE_SETUP.md, on fix/rejoin-after-reject. REJOIN-AFTER-REJECT is next; its plan is a draft.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -868,16 +804,6 @@
       "id": "APPROVAL-NOTICE",
       "note": "GroupsController.ApprovePendingMember sends no realtime event, so a newly approved member sees the group and joins its SignalR group only after a reload or the next message sent in the group. Existed before F-34 (code reading, 2026-12-22)",
       "status": "open"
-    },
-    {
-      "id": "NPM-SEMVER-2026-12",
-      "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
-      "status": "open"
-    },
-    {
-      "id": "USER-SEARCH-POLISH",
-      "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
-      "status": "done (PR 131)"
     },
     {
       "id": "CHANNEL-SUBSCRIBER-MUTE",
@@ -1090,12 +1016,17 @@
       "date": "2026-12-26",
       "from": "session 34",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-26",
+      "from": "session 35",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 173840,
+    "tokensUsed": 196000,
     "date": "2026-12-26",
     "session": "session 35",
-    "note": "get_usage after the merge of PR 131"
+    "note": "get_usage after the merge of PR 132; no new task loop started because of the device switch"
   }
 }

@@ -13,13 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 33 (2026-12-26): handover record verified (checker PASS, 531 / 22). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged
-  through PR 129 (merge commit `e2beff2`; D-57): a group or channel conversation row counts only for an approved member or
-  subscriber who is not banned. QA rejected once (a rejected pending member got access back), then accepted at `093f3fa`.
-  CI green; 544 / 23 locally, SQL Server tests also run in Docker. New backlog: REJOIN-AFTER-REJECT.
-  At the owner's request axios 1.22.0 was merged through Dependabot PR 128 (merge commit `8a5812d`).
-  Context 220.9K after the merge, about 100K for the loop, so the session handed over.
-  Next: CHANNEL-MEMBER-UNSUBSCRIBE on `fix/channel-member-unsubscribe`.
 - Session 34 (2026-12-26): handover record verified (checker PASS, 544 / 23). CHANNEL-MEMBER-UNSUBSCRIBE merged through PR 130
   (merge commit `433ba74`; D-58): an approved channel member who unsubscribes keeps the conversation, live events and access, and
   push stops through the member's own notification level. QA rejected once (the controller still sent `GroupRemoved`, on which the
@@ -27,13 +20,19 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   locally. New backlog: CHANNEL-MEMBER-LEAVE. Context 200.0K after the merge, so another loop could pass 300K.
   After the handover the owner answered the deployment questions (D-59; new backlog item R2-UPLOAD-SETTINGS).
   Next: USER-SEARCH-POLISH on `fix/user-search-polish`.
+- Session 35 (2026-12-26): handover record verified (checker PASS, 551 / 23). USER-SEARCH-POLISH merged through PR 131 (merge
+  commit `79a5955`): user search ignores spaces around the query, and the one-to-one chat header has no empty `<p>`.
+  NPM-SEMVER-2026-12 merged through PR 132 (merge commit `4a36558`): semver 6.3.2, `npm audit` reports 0. QA accepted both the
+  first time; CI green; 553 / 23 locally. The order of D-48 is finished. `fix/t3-4-read-receipts` holds nothing that is not in
+  `develop`. Context 196.0K after the second merge; no new task because the owner changes devices.
+  Next: a fresh clone (`docs/runbooks/NEW_DEVICE_SETUP.md`), then REJOIN-AFTER-REJECT on `fix/rejoin-after-reject`.
 
 ## 3. Environment facts and working notes
 
 Only what still holds; correct or remove a note when it stops being true. Sandbox variants of the
 build, test and scan commands are in `docs/runbooks/LOCAL_VERIFICATION.md`.
 
-**Device** (Debian, checked in session 23, 2026-12-22): .NET SDK 10.0.405, Node 26.15.1, Python 3.13.5,
+**Old device** (Debian, until session 35, 2026-12-26; check the new one again): .NET SDK 10.0.405, Node 26.15.1, Python 3.13.5,
 Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 
 **Outside the sandbox**
@@ -91,7 +90,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 
 - Redis tests: sandboxed commands cannot connect to a container's published port. `MongoFact` tests: the
   CI backend job has the MongoDB service. `SqlFact` tests: the same with SQL Server.
-- E2E: Chromium cannot start in the sandbox. A push to a `fix/` branch starts it without a pull request.
+- E2E: Chromium cannot start in the sandbox. A push to a `fix/` branch starts it without a pull request; push the test alone
+  first to see it fail (session 35).
 - Release build: agents never handle the Six Labors key (D-22); build Debug locally.
 - Integration tests that send realtime events need `ConnectionStrings:RedisConnection` set to an empty string
   when they run without Redis.
