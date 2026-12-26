@@ -236,15 +236,9 @@ public class GroupService : IGroupService
                 Role = "Member",
                 JoinedAt = DateTime.UtcNow
             });
-
-            _dbContext.UserConversations.Add(new UserConversation
-            {
-                ConversationId = group.ConversationId,
-                UserId = userId,
-                JoinedAt = DateTime.UtcNow
-            });
         }
 
+        await AddConversationRowsAsync(group.ConversationId, newMemberIds);
         await _dbContext.SaveChangesAsync();
         var actorName = await GetUserDisplayNameAsync(currentUserId);
         var addedNames = await GetUserDisplayNamesAsync(newMemberIds);
@@ -656,12 +650,7 @@ public class GroupService : IGroupService
 
         if (!requireApproval)
         {
-            _dbContext.UserConversations.Add(new UserConversation
-            {
-                ConversationId = link.Group.ConversationId,
-                UserId = currentUserId,
-                JoinedAt = DateTime.UtcNow
-            });
+            await AddConversationRowsAsync(link.Group.ConversationId, [currentUserId]);
         }
 
         link.UsedCount++;
@@ -767,6 +756,34 @@ public class GroupService : IGroupService
         return group.UserGroups.Any(ug => ug.UserId == userId && !ug.IsBanned && ug.IsApproved);
     }
 
+
+    // Call it before the new member rows are saved. A user can already have a row, and there is one per user and conversation:
+    // a channel subscriber's row stays as it is, one left from a rejected request starts again.
+    private async Task AddConversationRowsAsync(Guid conversationId, List<Guid> userIds)
+    {
+        var rows = await _dbContext.UserConversations
+            .Where(uc => uc.ConversationId == conversationId && userIds.Contains(uc.UserId))
+            .ToListAsync();
+        var activeUserIds = await _dbContext.ActiveUserConversations
+            .Where(uc => uc.ConversationId == conversationId && userIds.Contains(uc.UserId))
+            .Select(uc => uc.UserId)
+            .ToListAsync();
+
+        foreach (var userId in userIds.Except(activeUserIds))
+        {
+            var row = rows.FirstOrDefault(uc => uc.UserId == userId);
+            if (row == null)
+            {
+                row = new UserConversation { ConversationId = conversationId, UserId = userId };
+                _dbContext.UserConversations.Add(row);
+            }
+
+            row.JoinedAt = DateTime.UtcNow;
+            row.UnreadCount = 0;
+            row.IsArchived = false;
+            row.ArchivedAt = null;
+        }
+    }
 
     private async Task CreateSystemMessageAsync(Group group, Guid actorId, string type, string content)
     {

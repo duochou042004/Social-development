@@ -22,7 +22,7 @@
     "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
     "findings": [],
     "phase": "in-progress",
-    "status": "implementing (session 35; the owner asked to do it before the device switch)",
+    "status": "implemented; independent QA next",
     "plan": "In src/MessagingApp.Api/Services/GroupService.cs, AddMembersAsync and JoinByInviteAsync add a UserConversation without checking for an existing one, which the unique index on UserId and ConversationId refuses. This hits a user with a row left from a rejected request, and also a channel subscriber who becomes a member (found while planning; not only old data). One private helper for both: no row, add one; a row that counts for nothing (not in ActiveUserConversations), renew it as if new (JoinedAt, because older messages must not count as unread, UnreadCount, archive state); a subscriber's row stays as it is. ApprovePendingMemberAsync already checks and does not change. Tests: LegacyMemberRowTests (EF InMemory) and one SqlFact for the unique index, pushed before the fix. Docs: RELEASE_AND_ROLLBACK.md. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A user with a left-over conversation row can be added by an administrator and can join by an invite without approval, and has exactly one row afterwards, which counts from the new join",
@@ -30,9 +30,11 @@
       "One such user does not fail an AddMembers request with other users",
       "Users without a left-over row, and joining with approval, behave as before"
     ],
-    "nextStep": "Add the helper to src/MessagingApp.Api/Services/GroupService.cs",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA by the verifier, then the pull request into develop and the merge-pr skill (progress.json holds the verdict)",
+    "evidence": [
+      "progress.json evidence.session35"
+    ],
+    "selfCheck": "All criteria met; the unique index itself is proven only by the SqlFact in CI"
   },
   "completed": [
     {
@@ -310,6 +312,30 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "both commits are patch-identical to c8c841b and 9605d7a in develop; nothing on that local branch is unique. fix/t3-6-rate-limits is merged in develop"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: new LegacyMemberRowTests before the change",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: 4 (two rows for one user); 13 others passed"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: dotnet build and test, Debug, in two parallel parts; vulnerable packages",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors, only the known license warning; 557 passed, 24 skipped; none vulnerable"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: web npm ci, lint, tsc -b, npm test, build, npm audit",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests; 0 vulnerabilities"
+        },
+        {
+          "cmd": "REJOIN-AFTER-REJECT: Release build, E2E, Redis, MongoDB and SQL Server tests",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "run in CI; among them the new SqlFact for the unique index"
         }
       ],
       "independentQA": [

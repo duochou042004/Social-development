@@ -61,7 +61,9 @@ Not needed during development. Do these when a deployment is planned:
 `scripts/count_legacy_member_rows.sql` is read-only and counts conversation rows left by banned, pending
 or rejected members, and owners whose own member row is banned or pending. The API ignores such
 conversation rows, so a count above zero does not block a release. Deleting rows changes data: the owner
-decides, after a backup. An administrator of the group can approve a pending owner in the app. Rolling
+decides, after a backup. An administrator of the group can approve a pending owner in the app. A user
+counted in `RowsWithoutMember` can be added or join by invite again; the row is then renewed
+(REJOIN-AFTER-REJECT). A version without that fix refuses it, together with everyone else in the same request. Rolling
 back to a version before D-57 makes the rows count again.
 
 ## Rollback
