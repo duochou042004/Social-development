@@ -42,8 +42,6 @@ public class ConversationService : IConversationService
     public async Task<ConversationDto?> GetConversationByIdAsync(Guid conversationId, Guid currentUserId)
     {
         var conversation = await _dbContext.Conversations
-            .Include(c => c.UserConversations)
-            .ThenInclude(uc => uc.User)
             .FirstOrDefaultAsync(c => c.Id == conversationId);
 
         if (conversation == null)
@@ -51,8 +49,14 @@ public class ConversationService : IConversationService
             return null;
         }
 
+        // The participants also get the live events of the conversation.
+        var participants = await _dbContext.ActiveUserConversations
+            .Include(uc => uc.User)
+            .Where(uc => uc.ConversationId == conversationId)
+            .ToListAsync();
+
         // Check if current user is part of conversation
-        var userConversation = conversation.UserConversations
+        var userConversation = participants
             .FirstOrDefault(uc => uc.UserId == currentUserId);
 
         if (userConversation == null)
@@ -70,7 +74,7 @@ public class ConversationService : IConversationService
             Id = conversation.Id,
             Type = conversation.Type,
             CreatedAt = conversation.CreatedAt,
-            Participants = conversation.UserConversations.Select(uc => PublicUserDto.From(uc.User)).ToList(),
+            Participants = participants.Select(uc => PublicUserDto.From(uc.User)).ToList(),
             LastMessage = lastMessage,
             UnreadCount = userConversation.UnreadCount,
             GroupId = groupInfo?.GroupId,
@@ -83,7 +87,7 @@ public class ConversationService : IConversationService
 
     public async Task<List<ConversationListDto>> GetUserConversationsAsync(Guid userId)
     {
-        var userConversations = await _dbContext.UserConversations
+        var userConversations = await _dbContext.ActiveUserConversations
             .Include(uc => uc.Conversation)
             .ThenInclude(c => c.UserConversations)
             .ThenInclude(uc => uc.User)

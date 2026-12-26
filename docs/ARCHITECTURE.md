@@ -101,7 +101,7 @@ Key service responsibilities:
 EF Core entities in `Data/MessagingDbContext.cs`:
 
 - `Users`
-- `Conversations`, `UserConversations`
+- `Conversations`, `UserConversations` (read for access through `ActiveUserConversations`, which skips rows left by banned, pending or rejected members, D-57)
 - `Groups`, `UserGroups`, `GroupSettings`, `GroupInviteLinks`
 - `Channels`, `UserChannels`
 - `PinnedMessages`
