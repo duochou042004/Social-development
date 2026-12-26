@@ -417,6 +417,12 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "0 errors; 551 passed, 23 skipped. No web change, so the web checks were not repeated"
+        },
+        {
+          "cmd": "web on the merged head 3359237: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests; 0 vulnerabilities (axios 1.22.0 from develop)"
         }
       ],
       "independentQA": [
@@ -459,6 +465,20 @@
             "1. Non-blocking: plan and selfCheck said 'no contract change'; reworded"
           ],
           "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser; the head after the update from develop"
+        },
+        {
+          "task": "CHANNEL-MEMBER-UNSUBSCRIBE",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (independent; not the author), session 34, re-check of the merged head of PR 130",
+          "headSha": "3359237a22487850879cd6626650f6bd7943486f",
+          "result": "accept",
+          "reRun": "diff since 08a4bd2 is progress.json and the axios change, web equals develop; lint, tsc, 29 tests, build, npm audit clean; backend unchanged since pass 2",
+          "criteria": {
+            "all three": "verified in pass 2 at 08a4bd2, code unchanged"
+          },
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser or E2E; CI status"
         }
       ]
     }
