@@ -1189,8 +1189,8 @@ public class MessageService : IMessageService
                         .Select(uc => new { uc.UserId, Level = uc.NotificationSetting, uc.MutedUntil })
                         .ToListAsync());
 
-                    // Unsubscribing leaves a member row, and removing a member leaves a subscription row;
-                    // both take the conversation row away.
+                    // Removing a member leaves a subscription row, and unsubscribing left a member row before D-58;
+                    // both took the conversation row away.
                     var inChannel = (await _dbContext.UserConversations
                         .AsNoTracking()
                         .Where(uc => uc.ConversationId == message.ConversationId)

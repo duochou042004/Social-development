@@ -76,6 +76,45 @@ public class ConversationGroupEvictorTests
         Assert.True(groups.Contains(name, "owner"));
     }
 
+    // D-58: an approved member keeps access without the subscription, so the conversation must stay too.
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public async Task Unsubscribe_LeavesTheConversationOnlyToAnActiveMember(bool isApproved, bool isBanned, bool stays)
+    {
+        using MessagingDbContext db = CreateContext();
+        var member = AddUser(db, "Max");
+        var group = AddGroup(db, AddUser(db, "Olivia"), type: "Channel");
+        var channel = new Channel { Id = group.Id, SubscriberCount = 2 };
+        db.Channels.Add(channel);
+        AddMember(db, group, member, isApproved: isApproved, isBanned: isBanned);
+        db.UserChannels.Add(new UserChannel { ChannelId = group.Id, UserId = member.Id });
+        if (!db.UserConversations.Any(uc => uc.UserId == member.Id))
+        {
+            db.UserConversations.Add(new UserConversation { UserId = member.Id, ConversationId = group.ConversationId });
+        }
+
+        await db.SaveChangesAsync();
+        var groups = new RecordingGroupManager();
+        var name = $"conversation:{group.ConversationId}";
+        _registry.AddConnection(member.Id, "phone");
+        await groups.AddToGroupAsync("phone", name);
+        var service = new ChannelService(
+            db,
+            Mock.Of<IMessageService>(),
+            new ConversationGroupEvictor(new RecordingHubContext(groups), _registry, NullLogger<ConversationGroupEvictor>.Instance),
+            NullLogger<ChannelService>.Instance);
+
+        Assert.True(await service.UnsubscribeAsync(group.Id, member.Id));
+
+        Assert.Equal(stays, groups.Contains(name, "phone"));
+        Assert.Equal(stays, db.UserConversations.Any(uc => uc.UserId == member.Id));
+        Assert.Equal(stays, db.ActiveUserConversations.Any(uc => uc.UserId == member.Id));
+        Assert.False(db.UserChannels.Any(uc => uc.UserId == member.Id));
+        Assert.Equal(1, channel.SubscriberCount);
+    }
+
     private Moq.Language.Flow.ISetup<IGroupManager, Task> Setup(string connection)
         => _groups.Setup(g => g.RemoveFromGroupAsync(connection, It.IsAny<string>(), It.IsAny<CancellationToken>()));
 }

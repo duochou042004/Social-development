@@ -170,8 +170,8 @@ public class ChannelService : IChannelService
         var channel = await _dbContext.Channels.Include(c => c.Group).FirstOrDefaultAsync(c => c.Id == channelId && !c.Group.IsDeleted);
         if (channel == null) return false;
 
-        var isBanned = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && ug.IsBanned);
-        if (isBanned) return false;
+        var member = await _dbContext.UserGroups.FirstOrDefaultAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId);
+        if (member?.IsBanned == true) return false;
 
         var alreadySubscribed = await _dbContext.UserChannels.AnyAsync(uc => uc.ChannelId == channelId && uc.UserId == currentUserId);
         if (alreadySubscribed) return true;
@@ -193,6 +193,11 @@ public class ChannelService : IChannelService
                 JoinedAt = DateTime.UtcNow
             });
         }
+        // Unsubscribing turned the member's push off (D-58).
+        if (member?.NotificationLevel == "None")
+        {
+            member.NotificationLevel = "All";
+        }
         channel.SubscriberCount++;
         await _dbContext.SaveChangesAsync();
         return true;
@@ -203,19 +208,27 @@ public class ChannelService : IChannelService
         var channel = await _dbContext.Channels.Include(c => c.Group).FirstOrDefaultAsync(c => c.Id == channelId);
         if (channel == null) return false;
 
-        var owner = await _dbContext.UserGroups.AnyAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId && ug.Role == "Owner");
-        if (owner) return false;
+        var member = await _dbContext.UserGroups.FirstOrDefaultAsync(ug => ug.GroupId == channelId && ug.UserId == currentUserId);
+        if (member?.Role == "Owner") return false;
 
         var subscription = await _dbContext.UserChannels.FirstOrDefaultAsync(uc => uc.ChannelId == channelId && uc.UserId == currentUserId);
         if (subscription == null) return true;
 
         _dbContext.UserChannels.Remove(subscription);
+        channel.SubscriberCount = Math.Max(0, channel.SubscriberCount - 1);
+        // An active member keeps access, so only the push stops; they can turn it on again (D-58).
+        if (member is { IsApproved: true, IsBanned: false })
+        {
+            member.NotificationLevel = "None";
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+
         var userConversation = await _dbContext.UserConversations.FirstOrDefaultAsync(uc => uc.ConversationId == channel.Group.ConversationId && uc.UserId == currentUserId);
         if (userConversation != null)
         {
             _dbContext.UserConversations.Remove(userConversation);
         }
-        channel.SubscriberCount = Math.Max(0, channel.SubscriberCount - 1);
         await _dbContext.SaveChangesAsync();
         await _evictor.EvictAsync(channel.Group.ConversationId, [currentUserId]);
         return true;

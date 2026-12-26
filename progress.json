@@ -14,24 +14,26 @@
     "base": "develop",
     "baseCommit": "e2beff2",
     "committed": true,
-    "note": "Session 33 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner. develop is ahead by PR 128 (axios): run gh pr update-branch once the pull request exists, then npm ci in web/",
+    "note": "CHANNEL-MEMBER-UNSUBSCRIBE, implemented. develop is ahead by PR 128 (axios): run gh pr update-branch once the pull request exists, then npm ci in web/",
     "uncommitted": []
   },
   "currentTask": {
     "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
     "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
     "findings": [],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections also when the user is an approved, not banned member, who keeps read access. Proposal: for such a member remove only the subscription and lower SubscriberCount; keep the row and the connections. Check the push rule in MessageService.DispatchPushNotificationsAsync, which relies on the row being gone after an unsubscribe: without it, a member who unsubscribed gets pushes again by the member settings. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implemented and verified by the author; independent QA pending",
+    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema or contract change. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
     "acceptanceCriteria": [
       "An approved member who unsubscribes keeps the list entry, live events and read access, and is no longer counted as a subscriber",
       "A subscriber without an active member row loses the row and the connections, as before",
       "What an unsubscribed member gets as push is decided, recorded and tested"
     ],
-    "nextStep": "Read ChannelService.UnsubscribeAsync and the channel part of DispatchPushNotificationsAsync, then complete the plan",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA of the pushed head with the verifier subagent, then the pull request into develop",
+    "evidence": [
+      "evidence.session34"
+    ],
+    "selfCheck": "Diff matches the plan. All three criteria have tests. No schema, contract or web change"
   },
   "completed": [
     {
@@ -350,6 +352,59 @@
           "result": "accept"
         }
       ]
+    },
+    "session34": {
+      "date": "2026-12-26",
+      "checks": [
+        {
+          "cmd": "handover record: check_handover.py, git status, e2beff2 in develop, dotnet test Debug",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "checker exit 0; 544 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "new tests before the change (ChannelPushTests, ConversationGroupEvictorTests)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: 2 failed, 8 passed (controls)"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, in two parallel parts",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors, only the known license warning; 549 passed, 23 skipped"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "fail",
+          "detail": "1 moderate, axios GHSA-26pv-57r2-4g6r; fixed in develop by PR 128, which this branch gets with gh pr update-branch"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "no license key here; taken from CI"
+        },
+        {
+          "cmd": "Redis, MongoDB and SQL Server tests",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "23 skipped locally; they run in the CI backend job"
+        }
+      ]
     }
   },
   "blockers": [
@@ -655,6 +710,12 @@
       "summary": "In a group or channel, a conversation row counts only for an approved member or subscriber who is not banned; leftover rows are ignored when read, not deleted; a pending owner keeps the owner actions",
       "status": "decided by the agent 2026-12-26 (session 33), reported to the owner",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-58",
+      "summary": "An approved channel member who unsubscribes keeps the conversation, live events and read access; the member's notification level becomes None, and subscribing again sets it back to All",
+      "status": "decided by the agent 2026-12-26 (session 34), reported to the owner",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -958,9 +1019,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 220893,
+    "tokensUsed": 165752,
     "date": "2026-12-26",
-    "session": "session 33",
-    "note": "get_usage after the PR 129 merge; the loop took about 100K, verifier not included"
+    "session": "session 34",
+    "note": "get_usage before QA of CHANNEL-MEMBER-UNSUBSCRIBE"
   }
 }

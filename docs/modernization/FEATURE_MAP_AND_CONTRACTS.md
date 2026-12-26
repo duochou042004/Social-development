@@ -73,6 +73,11 @@ Banned channel members (F-35): a ban also removes the channel subscription and l
 subscribed until they subscribe again (a ban from before this fix kept the subscription row, so
 that user is still subscribed after the unban).
 
+Unsubscribing as a channel member (D-58): `DELETE /api/channels/{id}/subscribe` by an approved member who is not
+banned removes only the subscription, lowers `subscriberCount` and sets the member's `notificationLevel` to `None`.
+The conversation stays in the list, live events go on and no `GroupRemoved` is sent. Subscribing again sets `None`
+back to `All`. For everybody else it takes the conversation away, as before.
+
 Error shapes are mixed: `ProblemDetails` from the global handler and model validation, ad-hoc
 `{ message }` / `{ error }` bodies from controller catch blocks (R-18).
 
