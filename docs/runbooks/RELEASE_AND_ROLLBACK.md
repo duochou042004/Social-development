@@ -47,8 +47,8 @@ longer to become ready. While duplicates remain, every start of every API server
 
 ## Leftover member rows (F-34, F-35, D-57)
 
-`scripts/count_legacy_member_rows.sql` is read-only and counts conversation rows left next to banned or
-pending member rows, and owners whose own member row is banned or pending. The API ignores such
+`scripts/count_legacy_member_rows.sql` is read-only and counts conversation rows left by banned, pending
+or rejected members, and owners whose own member row is banned or pending. The API ignores such
 conversation rows, so a count above zero does not block a release. Deleting rows changes data: the owner
 decides, after a backup. An administrator of the group can approve a pending owner in the app. Rolling
 back to a version before D-57 makes the rows count again.

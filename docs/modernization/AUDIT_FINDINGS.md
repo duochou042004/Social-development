@@ -587,8 +587,8 @@ unbanning someone who was pending before the ban no longer creates a conversatio
 by invite answers a pending member with the preview data plus identifiers and basic group fields
 (no members or settings).
 Pending members can still withdraw the request, and can be approved, rejected, removed or banned.
-Rows left from before the fix (a pending member who was banned and unbanned has a conversation row)
-give nothing since session 33 (PENDING-LEGACY-ROWS, D-57): the conversation entry and list, message
+Rows left from before the fix (a pending member who was banned and unbanned has a conversation row,
+and rejecting the request does not remove it) give nothing since session 33 (PENDING-LEGACY-ROWS, D-57): the conversation entry and list, message
 search, delivery of missed messages, the SignalR group on connect and the live events skip them.
 Residual: a pending member who was made owner before the fix keeps the owner actions (settings,
 roles, transfer, delete), which check only `Group.OwnerId`; `scripts/count_legacy_member_rows.sql`

@@ -25,11 +25,11 @@
       "F-35"
     ],
     "phase": "in-progress",
-    "status": "implemented; waiting for independent QA",
-    "plan": "(1) scripts/count_legacy_member_rows.sql: read-only count of conversation rows next to a banned or pending member row, and of owners whose member row is banned or pending. (2) MessagingDbContext.ActiveUserConversations: the conversation rows that give access, by the rule of CanAccessConversationAsync. Used by GetConversationByIdAsync (entry, participants of live events, message search, hub commands), GetUserConversationsAsync, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync. Unchanged, because an access check runs first, the conversation is one-to-one, or they maintain rows: the other uses of UserConversations. (3) Docs and D-57. No data change. Tests: LegacyMemberRowTests (EF InMemory) and LegacyMemberRowSqlTests (SQL Server). Rollback: revert the merge commit",
+    "status": "corrected after the first review; waiting for the second",
+    "plan": "(1) scripts/count_legacy_member_rows.sql: read-only count of the group and channel conversation rows that give no access, and of owners whose member row is banned or pending. (2) MessagingDbContext.ActiveUserConversations: the conversation rows that give access, by the rule of CanAccessConversationAsync. Used by GetConversationByIdAsync (entry, participants of live events, message search, hub commands), GetUserConversationsAsync, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync. Unchanged, because an access check runs first, the conversation is one-to-one, or they maintain rows: the other uses of UserConversations. (3) Docs and D-57. No data change. Tests: LegacyMemberRowTests (EF InMemory) and LegacyMemberRowSqlTests (SQL Server). Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A read-only query that counts both kinds of rows exists, was tested on SQL Server and changes nothing",
-      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation; a pending member who is subscribed to the channel reads as a subscriber",
+      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation; a pending member who is subscribed to the channel reads as a subscriber; this also holds after the pending member is rejected",
       "Members in good standing, subscribers and one-to-one conversations behave as before",
       "No data is changed without the owner"
     ],
@@ -376,9 +376,24 @@
           "date": "2026-12-26",
           "result": "not-run",
           "detail": "needs the owner"
+        },
+        {
+          "cmd": "after the first review: new reject tests before and after the correction; dotnet build and test, Debug; SQL Server tests in Docker",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "the 3 reject tests failed before the correction; then 544 passed, 23 skipped; SQL Server 7 passed. Web not changed"
         }
       ],
-      "independentQA": []
+      "independentQA": [
+        {
+          "task": "BANNED-LEGACY-ROWS",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (session 33), not the author; first pass",
+          "headSha": "5acb4a48f442adcfe9f4fd1e5b24de395cf5d770",
+          "result": "reject",
+          "detail": "541 passed, 23 skipped; SQL tests 7 passed. Blocking: RejectPendingMemberAsync deletes the member row and leaves the conversation row, which the filter then counted again; D-57, the code comment and the count script did not cover such rows. Non-blocking: OtherUser of a group in the conversation list can be a banned member's public profile (not changed: no access or content, and the field has no meaning for a group)"
+        }
+      ]
     }
   },
   "blockers": [
@@ -681,7 +696,7 @@
     },
     {
       "id": "D-57",
-      "summary": "Conversation rows left next to banned or pending member rows are ignored when read, not deleted; a pending owner keeps the owner actions",
+      "summary": "In a group or channel, a conversation row counts only for an approved member or subscriber who is not banned; leftover rows are ignored when read, not deleted; a pending owner keeps the owner actions",
       "status": "decided by the agent 2026-12-26 (session 33), reported to the owner",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
@@ -987,9 +1002,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 115981,
+    "tokensUsed": 185229,
     "date": "2026-12-26",
     "session": "session 33",
-    "note": "get_usage at the start of the task"
+    "note": "get_usage before the first QA"
   }
 }

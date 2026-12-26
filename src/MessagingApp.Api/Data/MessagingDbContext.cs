@@ -26,13 +26,16 @@ public class MessagingDbContext : DbContext
     public DbSet<WebPushSubscription> WebPushSubscriptions { get; set; } = null!;
     public DbSet<MediaAsset> MediaAssets { get; set; } = null!;
 
-    // The conversation rows that give access, by the rule of MessageService.CanAccessConversationAsync: not one
-    // left next to a banned member row, or next to a pending one without a channel subscription (F-34, F-35).
-    // Code that adds or removes rows uses UserConversations, where a user has at most one row per conversation.
+    // The conversation rows that give access, by the rule of MessageService.CanAccessConversationAsync (keep both
+    // the same): in a group or channel, a row left behind by a banned, pending or rejected member does not count
+    // (F-34, F-35). Code that adds or removes rows uses UserConversations, which has one row per user and conversation.
     public IQueryable<UserConversation> ActiveUserConversations => UserConversations.Where(uc =>
-        !UserGroups.Any(ug => ug.UserId == uc.UserId && ug.Group.ConversationId == uc.ConversationId
-            && (ug.IsBanned
-                || (!ug.IsApproved && !UserChannels.Any(s => s.ChannelId == ug.GroupId && s.UserId == ug.UserId)))));
+        (uc.Conversation.Type != "Group" && uc.Conversation.Type != "Channel")
+        || Groups.Any(g => g.ConversationId == uc.ConversationId && !g.IsDeleted
+            && !g.UserGroups.Any(ug => ug.UserId == uc.UserId && ug.IsBanned)
+            && (g.UserGroups.Any(ug => ug.UserId == uc.UserId && ug.IsApproved)
+                || (uc.Conversation.Type == "Channel"
+                    && UserChannels.Any(s => s.ChannelId == g.Id && s.UserId == uc.UserId)))));
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

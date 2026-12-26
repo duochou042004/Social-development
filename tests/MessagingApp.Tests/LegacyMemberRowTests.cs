@@ -76,6 +76,37 @@ public class LegacyMemberRowTests
         var group = GivenLeftoverRow(type, isBanned, isApproved);
         _store.Seed(NewMessage(group.ConversationId, _owner.Id, "secret"));
 
+        await AssertRowGivesNothingAsync(group);
+
+        // Live events go to the participants.
+        var conversation = await Conversations.GetConversationByIdAsync(group.ConversationId, _owner.Id);
+        Assert.Equal(new[] { _owner.Id, _member.Id }.Order(), conversation!.Participants.Select(p => p.Id).Order());
+        await Hub(_owner).SendMessage(new SendMessageRequest { ConversationId = group.ConversationId, Content = "new" });
+        Assert.Empty(_clients.To($"user:{_leftover.Id}"));
+        Assert.Equal(0, _db.UserConversations.AsNoTracking().Single(uc => uc.UserId == _leftover.Id).UnreadCount);
+    }
+
+    // Rejecting deletes the member row but not the conversation row.
+    [Theory]
+    [InlineData("Group", false)]
+    [InlineData("Group", true)]
+    [InlineData("Channel", false)]
+    public async Task ALeftoverRow_GivesNothingAfterTheMemberIsRejected(string type, bool isBanned)
+    {
+        var group = GivenLeftoverRow(type, isBanned, isApproved: false);
+        _store.Seed(NewMessage(group.ConversationId, _owner.Id, "secret"));
+        var evictor = new ConversationGroupEvictor(
+            new RecordingHubContext(_signalRGroups), _registry, NullLogger<ConversationGroupEvictor>.Instance);
+        var groups = new GroupService(_db, Messages, evictor, NullLogger<GroupService>.Instance);
+
+        Assert.True(await groups.RejectPendingMemberAsync(group.Id, _owner.Id, _leftover.Id));
+
+        Assert.False(_db.UserGroups.Any(ug => ug.UserId == _leftover.Id));
+        await AssertRowGivesNothingAsync(group);
+    }
+
+    private async Task AssertRowGivesNothingAsync(Group group)
+    {
         // The entry is also the check in front of message search and of every hub command.
         Assert.Null(await Conversations.GetConversationByIdAsync(group.ConversationId, _leftover.Id));
         Assert.Empty(await Conversations.GetUserConversationsAsync(_leftover.Id));
@@ -84,13 +115,6 @@ public class LegacyMemberRowTests
         await Hub(_leftover).OnConnectedAsync();
         Assert.False(_signalRGroups.Contains(ChatHub.GetSignalRGroupName(group.ConversationId), "conn"));
         Assert.Empty(_clients.Method("ReceiveMessage"));
-
-        // Live events go to the participants.
-        var conversation = await Conversations.GetConversationByIdAsync(group.ConversationId, _owner.Id);
-        Assert.Equal(new[] { _owner.Id, _member.Id }.Order(), conversation!.Participants.Select(p => p.Id).Order());
-        await Hub(_owner).SendMessage(new SendMessageRequest { ConversationId = group.ConversationId, Content = "new" });
-        Assert.Empty(_clients.To($"user:{_leftover.Id}"));
-        Assert.Equal(0, _db.UserConversations.AsNoTracking().Single(uc => uc.UserId == _leftover.Id).UnreadCount);
     }
 
     [Theory]
@@ -172,7 +196,7 @@ public class LegacyMemberRowSqlTests : IAsyncLifetime
         await db.Database.EnsureDeletedAsync();
     }
 
-    private sealed record Counts(int BannedRows, int PendingRows, int OwnersWithoutAccess);
+    private sealed record Counts(int BannedRows, int PendingRows, int RowsWithoutMember, int OwnersWithoutAccess);
 
     private static string Script()
     {
@@ -203,6 +227,13 @@ public class LegacyMemberRowSqlTests : IAsyncLifetime
         var pending = Leftover("Pia", group, isBanned: false, isApproved: false);
         var subscribed = Leftover("Sue", channel, isBanned: false, isApproved: false);
         db.UserChannels.Add(new UserChannel { ChannelId = channel.Id, UserId = subscribed.Id });
+        // As after a rejected request, and a subscriber and a one-to-one conversation, which count as active.
+        var rejected = AddUser(db, "Rob");
+        LegacyMemberRowTests.AddConversationRow(db, group, rejected);
+        var subscriber = AddUser(db, "Sam");
+        LegacyMemberRowTests.AddConversationRow(db, channel, subscriber);
+        db.UserChannels.Add(new UserChannel { ChannelId = channel.Id, UserId = subscriber.Id });
+        AddOneToOne(db, owner, banned);
         // Pending and owner, but without a conversation row.
         var pendingOwner = AddUser(db, "Paul");
         AddMember(db, group, pendingOwner, isApproved: false);
@@ -213,11 +244,12 @@ public class LegacyMemberRowSqlTests : IAsyncLifetime
 
         var counts = await db.Database.SqlQueryRaw<Counts>(Script()).ToListAsync();
 
-        Assert.Equal(new Counts(2, 1, 1), Assert.Single(counts));
+        Assert.Equal(new Counts(2, 1, 1, 1), Assert.Single(counts));
         Assert.Equal(before, await db.UserConversations.CountAsync());
-        var active = await db.ActiveUserConversations.Select(uc => uc.UserId).ToListAsync();
-        Assert.Equal(before - 3, active.Count);
-        Assert.DoesNotContain(active, id => id == banned.Id || id == bannedPending.Id || id == pending.Id);
+        var active = await db.ActiveUserConversations.Where(uc => uc.Conversation.Type != "OneToOne").Select(uc => uc.UserId).ToListAsync();
+        Assert.Equal(before - 4, await db.ActiveUserConversations.CountAsync());
+        Assert.DoesNotContain(active, id => id == banned.Id || id == bannedPending.Id || id == pending.Id || id == rejected.Id);
         Assert.Contains(subscribed.Id, active);
+        Assert.Contains(subscriber.Id, active);
     }
 }
