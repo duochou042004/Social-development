@@ -5,35 +5,33 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to USER-SEARCH-POLISH merged; next NPM-SEMVER-2026-12, the last item of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and all items of D-48 merged; next REJOIN-AFTER-REJECT",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/deps-semver-2026-12",
+    "working": "fix/rejoin-after-reject",
     "base": "develop",
-    "baseCommit": "79a5955",
+    "baseCommit": "4a36558",
     "committed": true,
-    "note": "NPM-SEMVER-2026-12, with the PR 131 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 35 merge record and handover only; no product change yet. On the old device only: fix/t3-4-read-receipts, whose two commits are patch-identical to commits of PR 107 in develop",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "NPM-SEMVER-2026-12",
-    "title": "semver 6.3.1 to 6.3.2 in the development packages of web/ (GHSA-rfgr-cjwv-66j6)",
+    "id": "REJOIN-AFTER-REJECT",
+    "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
     "findings": [],
-    "phase": "in-progress",
-    "status": "implemented; independent QA next",
-    "plan": "Runbook DEPENDENCY_SECURITY_PATCHING.md. Advisory read 2026-12-26 from the GitHub Advisory Database: CVE-2026-137201, moderate, ReDoS in range parsing, >= 6.0.0 < 6.3.2, fixed in 6.3.2. Reachability: only @babel/core and @babel/helper-compilation-targets (through @vitejs/plugin-react) use it at build time, on ranges from our own packages; it is not in the production tree. Fix: patch release in the same major, only the node_modules/semver entry of web/package-lock.json; package.json unchanged. The failing check is npm audit. Rollback: revert the merge commit",
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. In src/MessagingApp.Api/Services/GroupService.cs, AddMembersAsync (line 202) and JoinByInviteAsync (line 625) add a UserConversation without checking for an existing one; the unique index on UserId and ConversationId should then refuse the save. Check first, as ChannelService.SubscribeAsync does (line 187), and decide whether the reused row needs a new JoinedAt or cleared archive state. EF InMemory does not enforce the index: assert exactly one row, and use a SqlFact test for the index. Then mention the case in docs/runbooks/RELEASE_AND_ROLLBACK.md. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "npm audit for all packages of web/ reports 0 vulnerabilities",
-      "Only the semver entry of web/package-lock.json changes, within major 6; package.json is unchanged",
-      "Lint, type-check, tests, build and CI E2E pass"
+      "A user with a left-over conversation row can be added by an administrator and can join by an invite without approval, and has exactly one row afterwards",
+      "One such user does not fail an AddMembers request with other users",
+      "Users without a left-over row, and joining with approval, behave as before"
     ],
-    "nextStep": "Independent QA by the verifier, then the pull request into develop and the merge-pr skill (progress.json holds the verdict)",
-    "evidence": [
-      "progress.json evidence.session35"
-    ],
-    "selfCheck": "All criteria met locally; E2E comes from CI"
+    "nextStep": "Complete the plan, then write the failing tests for GroupService.AddMembersAsync and JoinByInviteAsync in tests/MessagingApp.Tests/LegacyMemberRowTests.cs",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -66,6 +64,14 @@
         "src/MessagingApp.Api/Controllers/UsersController.cs",
         "web/src/pages/ChatPage.tsx",
         "web/e2e/messaging/realtime.spec.ts"
+      ]
+    },
+    {
+      "id": "NPM-SEMVER-2026-12",
+      "date": "2026-12-26",
+      "summary": "PR 132 (4a36558): semver 6.3.2 in the development packages of web/ (GHSA-rfgr-cjwv-66j6); npm audit reports 0",
+      "artifacts": [
+        "web/package-lock.json"
       ]
     }
   ],
@@ -427,6 +433,18 @@
           "date": "2026-12-26",
           "result": "not-run",
           "detail": "run in CI"
+        },
+        {
+          "cmd": "merge-pr: PR 132 (NPM-SEMVER-2026-12)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all gates held; CI green on b3157b3; merge commit 4a36558; branch deleted; no open pull request; context 196.0K after the merge"
+        },
+        {
+          "cmd": "git range-diff of fix/t3-4-read-receipts (071d5fb, 48dbcee) against PR 107",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "both commits are patch-identical to c8c841b and 9605d7a in develop; nothing on that local branch is unique. fix/t3-6-rate-limits is merged in develop"
         }
       ],
       "independentQA": [
@@ -837,12 +855,12 @@
     }
   ],
   "nextTask": {
-    "id": "NPM-SEMVER-2026-12",
-    "title": "semver advisory in the development packages of web/",
-    "spec": "progress.json currentTask; D-48",
-    "precondition": "PR 131 merged"
+    "id": "REJOIN-AFTER-REJECT",
+    "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
+    "spec": "progress.json backlog REJOIN-AFTER-REJECT",
+    "precondition": "PR 132 merged; new device set up with docs/runbooks/NEW_DEVICE_SETUP.md"
   },
-  "handoff": "Session 34 merged CHANNEL-MEMBER-UNSUBSCRIBE (PR 130, 433ba74; D-58), after one QA reject. USER-SEARCH-POLISH is next on fix/user-search-polish; its plan is a draft. New in the backlog: CHANNEL-MEMBER-LEAVE. The owner changes devices after session 35: that session first merges USER-SEARCH-POLISH and NPM-SEMVER-2026-12, then does the handover for the new device (last section of NEXT_SESSION_GOAL.md).",
+  "handoff": "Session 35 merged USER-SEARCH-POLISH (PR 131, 79a5955) and NPM-SEMVER-2026-12 (PR 132, 4a36558), each with an independent QA accept and green CI; the order of D-48 is finished. The owner changes devices now: session 36 starts from a fresh clone with docs/runbooks/NEW_DEVICE_SETUP.md, on fix/rejoin-after-reject. REJOIN-AFTER-REJECT is next; its plan is a draft.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -872,7 +890,7 @@
     {
       "id": "NPM-SEMVER-2026-12",
       "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
-      "status": "open"
+      "status": "done (PR 132)"
     },
     {
       "id": "USER-SEARCH-POLISH",
@@ -1090,12 +1108,17 @@
       "date": "2026-12-26",
       "from": "session 34",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-26",
+      "from": "session 35",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 173840,
+    "tokensUsed": 196000,
     "date": "2026-12-26",
     "session": "session 35",
-    "note": "get_usage after the merge of PR 131"
+    "note": "get_usage after the merge of PR 132; no new task loop started because of the device switch"
   }
 }

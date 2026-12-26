@@ -8,13 +8,17 @@
 > At that point `develop` was at the PR 98 merge plus the session 13 record PR, with no unpushed
 > branches, no stashes and no open agent pull requests; only `develop`, `main` and `preventive`
 > remain on origin. The reinstall is a new device for this runbook: redo section 2 and 3.
+>
+> Used again 2026-12-26 (session 35): the owner changes devices. `develop` is at the PR 132 merge (`4a36558`); the handover record
+> is on the pushed branch `fix/rejoin-after-reject`. No stashes and no open agent pull requests. One branch exists only on the old
+> device, `fix/t3-4-read-receipts`; its two commits are patch-identical to commits of PR 107 in `develop`, so nothing is lost.
 
 ## 1. What is already on GitHub (nothing to copy)
 
 - `develop` holds every merged task, the records (`progress.json`,
   `docs/modernization/*`, `docs/modernization/RISK_DECISION_LOG.md`) and the next session's
-  prompt `docs/modernization/handoff/NEXT_SESSION_GOAL.md`. At the move there were no unpushed
-  branches, no stashes and no open agent pull requests; `main` is unchanged since the initial
+  prompt `docs/modernization/handoff/NEXT_SESSION_GOAL.md`. After a handover the newest records and prompt are on the
+  branch in `progress.json` `branch.working`, which is ahead of `develop`. `main` is unchanged since the initial
   commit. Remote branch `preventive` (left alone, D-16) is not work in progress; the leftover
   `dependabot/*` branches were gone by 2026-12-19.
 - Agent configuration is committed in `.claude/`: `settings.json` (sandbox, network allowlist,
@@ -45,22 +49,22 @@ Versions in use on the old devices (2026-12-03; before the 2026-12-19 reinstall)
 
 | Tool | Old device | Requirement |
 | --- | --- | --- |
-| .NET SDK | 10.0.404 (2026-12-19: 10.0.405) | `global.json`: 10.0.100 or later feature band (`rollForward: latestFeature`) |
-| Node.js | 26.13.1 (2026-12-19: 26.15.1) | `.nvmrc` 24 and `web/package.json` `engines`; CI uses Node 24, prefer 24 |
+| .NET SDK | 10.0.404 (since 2026-12-19: 10.0.405) | `global.json`: 10.0.100 or later feature band (`rollForward: latestFeature`) |
+| Node.js | 26.13.1 (since 2026-12-19: 26.15.1) | `.nvmrc` 24 and `web/package.json` `engines`; CI uses Node 24, prefer 24 |
 | Python 3 | system | Required: both Claude Code hooks run `python3 -I` |
 | Docker (with Compose plugin) or Podman (with podman-compose) | Podman (session 9-13 device: Docker 29.10.2) | One engine is enough, whichever the distribution ships; local E2E, image builds and Gate checks only. Commands use `$CE` (`docs/runbooks/LOCAL_VERIFICATION.md`, "Container engine"). No engine: record container steps as not-run |
 | Playwright browsers | `~/.cache/ms-playwright` | `cd web && npx playwright install chromium` before local E2E |
-| trivy, semgrep, osv-scanner | installed | Optional scanner section of the runbook |
+| trivy, semgrep, osv-scanner, gitleaks | installed | Optional scanner section of the runbook |
 
 ## 4. First session on the new device
 
-1. Clone and check out `develop`:
+1. Clone and check out the branch of the handover:
    `git clone https://github.com/duochou042004/Social-development.git`, then
-   `git switch develop`.
+   `git switch fix/rejoin-after-reject` (2026-12-26). If that branch is gone, it was merged: use `develop`.
 2. Confirm the handover record: `python3 -I .claude/skills/handover/scripts/check_handover.py`
    must print only PASS lines.
-3. Spot check: `dotnet test tests/MessagingApp.Tests -c Debug` (recorded 279 passed / 9
-   skipped on 2026-12-19) and `cd web && npm ci && npm run lint`. Inside the Claude Code sandbox use the
+3. Spot check: `dotnet test tests/MessagingApp.Tests -c Debug` (recorded 553 passed / 23
+   skipped on 2026-12-26) and `cd web && npm ci && npm run lint`. Inside the Claude Code sandbox use the
    variants in `docs/runbooks/LOCAL_VERIFICATION.md`.
 4. Start Claude Code in the clone and give it the prompt in
    `docs/modernization/handoff/NEXT_SESSION_GOAL.md` (next task in `progress.json` `nextTask`).
