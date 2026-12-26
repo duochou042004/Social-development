@@ -13,13 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 33 (2026-12-26): handover record verified (checker PASS, 531 / 22). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged
-  through PR 129 (merge commit `e2beff2`; D-57): a group or channel conversation row counts only for an approved member or
-  subscriber who is not banned. QA rejected once (a rejected pending member got access back), then accepted at `093f3fa`.
-  CI green; 544 / 23 locally, SQL Server tests also run in Docker. New backlog: REJOIN-AFTER-REJECT.
-  At the owner's request axios 1.22.0 was merged through Dependabot PR 128 (merge commit `8a5812d`).
-  Context 220.9K after the merge, about 100K for the loop, so the session handed over.
-  Next: CHANNEL-MEMBER-UNSUBSCRIBE on `fix/channel-member-unsubscribe`.
 - Session 34 (2026-12-26): handover record verified (checker PASS, 544 / 23). CHANNEL-MEMBER-UNSUBSCRIBE merged through PR 130
   (merge commit `433ba74`; D-58): an approved channel member who unsubscribes keeps the conversation, live events and access, and
   push stops through the member's own notification level. QA rejected once (the controller still sent `GroupRemoved`, on which the

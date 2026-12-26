@@ -481,6 +481,16 @@
         "src/MessagingApp.Api/Services/MessageService.cs",
         "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
       ]
+    },
+    {
+      "id": "BANNED-LEGACY-ROWS",
+      "date": "2026-12-26",
+      "summary": "PR 129 (e2beff2), with PENDING-LEGACY-ROWS: in a group or channel a conversation row counts only for an approved member or subscriber who is not banned; a read-only script counts the leftover rows (F-34, F-35, D-57)",
+      "artifacts": [
+        "src/MessagingApp.Api/Data/MessagingDbContext.cs",
+        "scripts/count_legacy_member_rows.sql",
+        "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
+      ]
     }
   ],
   "tasks": [
@@ -697,6 +707,16 @@
       "id": "NPM-AXIOS-2026-12",
       "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12. Dependabot opened PR 128 (1.21.1 to 1.22.0) for it; it was not reviewed in session 33",
       "status": "done 2026-12-26: Dependabot PR 128 (8a5812d), axios 1.22.0"
+    },
+    {
+      "id": "NPM-SEMVER-2026-12",
+      "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
+      "status": "done (PR 132)"
+    },
+    {
+      "id": "USER-SEARCH-POLISH",
+      "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
+      "status": "done (PR 131)"
     }
   ],
   "risks": [

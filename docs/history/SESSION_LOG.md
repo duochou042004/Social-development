@@ -419,3 +419,10 @@ Verified environment facts (2026-11-30, session 2; details in
   QA accepted both; its notes are applied, and one became SCHEDULED-POST-DELETED-CHANNEL in the backlog. CI green; 531 / 22 locally.
   The owner also ran the Release build and tests of PR 126 locally with the license file: 528 / 22. Context 242.6K after the
   second merge, so the session handed over. Next: BANNED-LEGACY-ROWS on `fix/legacy-member-rows`.
+- Session 33 (2026-12-26): handover record verified (checker PASS, 531 / 22). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged
+  through PR 129 (merge commit `e2beff2`; D-57): a group or channel conversation row counts only for an approved member or
+  subscriber who is not banned. QA rejected once (a rejected pending member got access back), then accepted at `093f3fa`.
+  CI green; 544 / 23 locally, SQL Server tests also run in Docker. New backlog: REJOIN-AFTER-REJECT.
+  At the owner's request axios 1.22.0 was merged through Dependabot PR 128 (merge commit `8a5812d`).
+  Context 220.9K after the merge, about 100K for the loop, so the session handed over.
+  Next: CHANNEL-MEMBER-UNSUBSCRIBE on `fix/channel-member-unsubscribe`.

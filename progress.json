@@ -35,16 +35,6 @@
   },
   "completed": [
     {
-      "id": "BANNED-LEGACY-ROWS",
-      "date": "2026-12-26",
-      "summary": "PR 129 (e2beff2), with PENDING-LEGACY-ROWS: in a group or channel a conversation row counts only for an approved member or subscriber who is not banned; a read-only script counts the leftover rows (F-34, F-35, D-57)",
-      "artifacts": [
-        "src/MessagingApp.Api/Data/MessagingDbContext.cs",
-        "scripts/count_legacy_member_rows.sql",
-        "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
-      ]
-    },
-    {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
       "date": "2026-12-26",
       "summary": "PR 130 (433ba74): an approved channel member who unsubscribes keeps the conversation, live events and access; push stops through the member's notification level (D-58)",
@@ -76,132 +66,6 @@
     }
   ],
   "evidence": {
-    "session33": {
-      "date": "2026-12-26",
-      "checks": [
-        {
-          "cmd": "handover record: check_handover.py, git status, bbb00de in develop, dotnet test Debug",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "checker exit 0; 531 passed, 22 skipped, as recorded"
-        },
-        {
-          "cmd": "LegacyMemberRowTests before the change",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "failed as expected: 7 failed, 3 passed (controls), 1 skipped (SQL)"
-        },
-        {
-          "cmd": "dotnet build and test, Debug, in two parallel parts",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "0 errors, only the known license warning; 541 passed, 23 skipped. The first run had one failure, AttemptCounterTests.InMemory_WindowStartsAtTheFirstIncrement (a time window, code not touched), while a second test run and Docker started beside it; it passed on the rerun"
-        },
-        {
-          "cmd": "SQL Server tests in Docker (mssql 2022, sdk:10.0, filter ~Sql)",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "7 passed, with LegacyMemberRowSqlTests"
-        },
-        {
-          "cmd": "dotnet list package --vulnerable, both projects",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "none"
-        },
-        {
-          "cmd": "web: lint, tsc -b, npm test, build",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "29 tests; node_modules already present, npm ci not run"
-        },
-        {
-          "cmd": "npm audit --omit=dev",
-          "date": "2026-12-26",
-          "result": "fail",
-          "detail": "1 moderate, new since session 32 and not from this change: axios GHSA-26pv-57r2-4g6r (backlog NPM-AXIOS-2026-12)"
-        },
-        {
-          "cmd": "dotnet format --verify-no-changes, changed files",
-          "date": "2026-12-26",
-          "result": "not-run",
-          "detail": "the tool stops in the sandbox while it opens the workspace"
-        },
-        {
-          "cmd": "Release build and test",
-          "date": "2026-12-26",
-          "result": "not-run",
-          "detail": "no license key here; taken from CI"
-        },
-        {
-          "cmd": "count_legacy_member_rows.sql on real data",
-          "date": "2026-12-26",
-          "result": "not-run",
-          "detail": "needs the owner"
-        },
-        {
-          "cmd": "after the first review: new reject tests before and after the correction; dotnet build and test, Debug; SQL Server tests in Docker",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "the 3 reject tests failed before the correction; then 544 passed, 23 skipped; SQL Server 7 passed. Web not changed"
-        },
-        {
-          "cmd": "CI on ee92833 (runs 51952582685 and 51952555982)",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "all 8 checks green; backend job 160627562177: Release build 0 warnings, 0 errors; 572 tests passed, with LegacyMemberRowSqlTests"
-        },
-        {
-          "cmd": "merge-pr gates and merge of PR 129",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "Merged PR 129 into develop (merge commit e2beff2). Remote and local branch deleted. tokensUsed 214296 before the merge"
-        },
-        {
-          "cmd": "PR 128 (axios 1.21.1 to 1.22.0) at 3043e37, clean copy: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "29 tests, 0 vulnerabilities; lockfile diff: only axios, and proxy-from-env removed. GHSA-26pv-57r2-4g6r (medium, published 2026-12-04) is fixed in 1.22.0; not reachable here, the baseURL always ends in /api. CI run 51953392269: 4 checks green"
-        },
-        {
-          "cmd": "merge of PR 128",
-          "date": "2026-12-26",
-          "result": "pass",
-          "detail": "Merge commit 8a5812d, asked for by the owner in session 33. Exception to the merge-pr gates: a dependabot/ branch carries no progress.json record, so the verdict is here and not in the pull request"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "BANNED-LEGACY-ROWS",
-          "date": "2026-12-26",
-          "reviewer": "verifier subagent (session 33), not the author; first pass",
-          "headSha": "5acb4a48f442adcfe9f4fd1e5b24de395cf5d770",
-          "result": "reject",
-          "detail": "541 passed, 23 skipped; SQL tests 7 passed. Blocking: RejectPendingMemberAsync deletes the member row and leaves the conversation row, which the filter then counted again; D-57, the code comment and the count script did not cover such rows. Non-blocking: OtherUser of a group in the conversation list can be a banned member's public profile (not changed: no access or content, and the field has no meaning for a group)"
-        },
-        {
-          "task": "BANNED-LEGACY-ROWS",
-          "date": "2026-12-26",
-          "reviewer": "verifier subagent (session 33), not the author; second pass",
-          "headSha": "093f3fae6bdc9715cd87d5a1147192f5616f5a78",
-          "result": "accept",
-          "reRun": "Debug build; 544 passed, 23 skipped; SQL Server tests in Docker 7 passed; reject probe through the real service; filter against CanAccessConversationAsync in 43 cases, 0 mismatches",
-          "criteria": "all four verified; the corrections of the first pass are resolved",
-          "corrections": [
-            "1. (non-blocking, older than this change) AddMembersAsync and JoinByInviteAsync add a conversation row without checking for one left by a reject; the unique index should refuse it on SQL Server -> backlog, with the merge record",
-            "2. (non-blocking) the runbook could mention it for RowsWithoutMember -> with that backlog item"
-          ],
-          "notVerifiedByQA": "CI, Release build, dotnet format, the count on real data; correction 1 is inferred from the index"
-        },
-        {
-          "task": "NPM-AXIOS-2026-12",
-          "date": "2026-12-26",
-          "reviewer": "session 33 agent; the author is Dependabot",
-          "headSha": "3043e37cd5393fd31f32cb3779567cdbb62b18e0",
-          "result": "accept"
-        }
-      ]
-    },
     "session34": {
       "date": "2026-12-26",
       "checks": [
@@ -886,16 +750,6 @@
       "id": "APPROVAL-NOTICE",
       "note": "GroupsController.ApprovePendingMember sends no realtime event, so a newly approved member sees the group and joins its SignalR group only after a reload or the next message sent in the group. Existed before F-34 (code reading, 2026-12-22)",
       "status": "open"
-    },
-    {
-      "id": "NPM-SEMVER-2026-12",
-      "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
-      "status": "done (PR 132)"
-    },
-    {
-      "id": "USER-SEARCH-POLISH",
-      "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
-      "status": "done (PR 131)"
     },
     {
       "id": "CHANNEL-SUBSCRIBER-MUTE",
