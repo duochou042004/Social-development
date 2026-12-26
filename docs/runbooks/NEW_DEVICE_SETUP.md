@@ -58,8 +58,8 @@ Versions in use on the old devices (2026-12-03; before the 2026-12-19 reinstall)
 
 ## 4. First session on the new device
 
-1. Clone and check out the branch of the handover:
-   `git clone https://github.com/duochou042004/Social-development.git`, then
+1. The owner clones: `git clone https://github.com/duochou042004/Social-development.git`. The session
+   then checks out the branch of the handover itself, as its prompt says:
    `git switch fix/removed-member-subscription` (2026-12-26). If that branch is gone, it was merged: use `develop`.
 2. Confirm the handover record: `python3 -I .claude/skills/handover/scripts/check_handover.py`
    must print only PASS lines.
@@ -67,7 +67,7 @@ Versions in use on the old devices (2026-12-03; before the 2026-12-19 reinstall)
    skipped on 2026-12-26) and `cd web && npm ci && npm run lint`. Inside the Claude Code sandbox use the
    variants in `docs/runbooks/LOCAL_VERIFICATION.md`.
 4. Start Claude Code in the clone and give it the prompt in
-   `docs/modernization/handoff/NEXT_SESSION_GOAL.md` (next task in `progress.json` `nextTask`).
+   `docs/modernization/handoff/NEXT_SESSION_GOAL.md` of the handover branch, not of `develop` (next task in `progress.json` `nextTask`).
 
 Sandbox differences between devices (masked hidden files, blocked paths) are expected; record
 them in `docs/modernization/HANDOFF.md` section 3 rather than changing `.claude/settings.json`

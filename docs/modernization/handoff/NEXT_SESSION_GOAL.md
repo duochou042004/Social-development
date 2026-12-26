@@ -1,7 +1,7 @@
 Continue the Social-development modernization as session 36, on a new device. Work only from repository files; there is no chat history. (Owner: paste this as a normal message. To use /goal as well, give it only the text under DONE WHEN.)
 
 START
-1. This is a fresh clone. Read docs/runbooks/NEW_DEVICE_SETUP.md and do its section 4. Section 2 is the owner's part (.env, gh login, git identity): if something there is missing, ask the owner; never ask for or print a value. Check the tools of section 3.
+1. This is a fresh clone, probably on develop, whose records are older. First run git fetch origin and git switch fix/removed-member-subscription yourself; do not ask the owner to do it. Then read docs/runbooks/NEW_DEVICE_SETUP.md and do its section 4. Section 2 is the owner's part (.env, gh login, git identity): if something there is missing, ask the owner; never ask for or print a value. Check the tools of section 3.
 2. Branch fix/removed-member-subscription (from develop 87a0bc9, pushed, no PR yet) holds only the session 35 merge record and handover. Never reset, clean or overwrite.
 3. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2 and its section 3 (working notes). Open other files only when a step needs them, by line range. Do not load docs/history/.
 4. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 87a0bc9 (PR 133) is in develop, and one recorded check: dotnet test in Debug (557 passed / 24 skipped recorded).
