@@ -14,22 +14,23 @@
     "base": "develop",
     "baseCommit": "4a36558",
     "committed": true,
-    "note": "Session 35 merge record and handover only; no product change yet. On the old device only: fix/t3-4-read-receipts, whose two commits are patch-identical to commits of PR 107 in develop",
+    "note": "REJOIN-AFTER-REJECT, with the session 35 merge record and handover",
     "uncommitted": []
   },
   "currentTask": {
     "id": "REJOIN-AFTER-REJECT",
     "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
     "findings": [],
-    "phase": "not-started",
-    "status": "not started",
-    "plan": "Draft, to be completed before the first change. In src/MessagingApp.Api/Services/GroupService.cs, AddMembersAsync (line 202) and JoinByInviteAsync (line 625) add a UserConversation without checking for an existing one; the unique index on UserId and ConversationId should then refuse the save. Check first, as ChannelService.SubscribeAsync does (line 187), and decide whether the reused row needs a new JoinedAt or cleared archive state. EF InMemory does not enforce the index: assert exactly one row, and use a SqlFact test for the index. Then mention the case in docs/runbooks/RELEASE_AND_ROLLBACK.md. Rollback: revert the merge commit",
+    "phase": "in-progress",
+    "status": "implementing (session 35; the owner asked to do it before the device switch)",
+    "plan": "In src/MessagingApp.Api/Services/GroupService.cs, AddMembersAsync and JoinByInviteAsync add a UserConversation without checking for an existing one, which the unique index on UserId and ConversationId refuses. This hits a user with a row left from a rejected request, and also a channel subscriber who becomes a member (found while planning; not only old data). One private helper for both: no row, add one; a row that counts for nothing (not in ActiveUserConversations), renew it as if new (JoinedAt, because older messages must not count as unread, UnreadCount, archive state); a subscriber's row stays as it is. ApprovePendingMemberAsync already checks and does not change. Tests: LegacyMemberRowTests (EF InMemory) and one SqlFact for the unique index, pushed before the fix. Docs: RELEASE_AND_ROLLBACK.md. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "A user with a left-over conversation row can be added by an administrator and can join by an invite without approval, and has exactly one row afterwards",
+      "A user with a left-over conversation row can be added by an administrator and can join by an invite without approval, and has exactly one row afterwards, which counts from the new join",
+      "A channel subscriber can be added as a member and can join by an invite, and keeps the same row with its read state",
       "One such user does not fail an AddMembers request with other users",
       "Users without a left-over row, and joining with approval, behave as before"
     ],
-    "nextStep": "Complete the plan, then write the failing tests for GroupService.AddMembersAsync and JoinByInviteAsync in tests/MessagingApp.Tests/LegacyMemberRowTests.cs",
+    "nextStep": "Add the helper to src/MessagingApp.Api/Services/GroupService.cs",
     "evidence": [],
     "selfCheck": "not started"
   },
