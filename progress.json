@@ -336,6 +336,12 @@
           "date": "2026-12-26",
           "result": "not-run",
           "detail": "run in CI; among them the new SqlFact for the unique index"
+        },
+        {
+          "cmd": "CI on the test-only commit 48ce550 (run 51963857085) and on da7cd05 (run 51963966812)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "48ce550 backend failed as expected: 5 new tests, the SqlFact with 'Cannot insert duplicate key row' on IX_UserConversations_UserId_ConversationId; the backend job of da7cd05 passed"
         }
       ],
       "independentQA": [
@@ -375,6 +381,27 @@
             "2. (non-blocking) progress.json handoff still names USER-SEARCH-POLISH as next; update it with the session 35 handover"
           ],
           "notVerifiedByQA": "E2E, Release build, CI status, the 23 skipped backend tests, the CVE number, the upstream code difference"
+        },
+        {
+          "task": "REJOIN-AFTER-REJECT",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (session 35), not the author",
+          "headSha": "da7cd050ec4c182930e1f52477761792142f1083",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 557 passed, 24 skipped; web npm ci, lint, tsc -b, build, 29 tests; npm audit 0; no vulnerable NuGet packages. With the old GroupService.cs in a scratch copy the 4 new cases fail. Two own probes passed: a mixed AddMembers request, and the translation of both queries for SQL Server. check_handover.py PASS; check_records_archive.py 0 lost",
+          "criteria": {
+            "One row after adding or joining again, which counts from the new join": "verified on EF InMemory; the unique index only in CI",
+            "A channel subscriber keeps the same row with its read state": "verified on EF InMemory",
+            "One such user does not fail an AddMembers request with other users": "verified by code reading and a probe; the unique index only in CI",
+            "Users without a left-over row, and joining with approval, behave as before": "verified"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking) SubscribeAsync and ApprovePendingMemberAsync keep a left-over row unchanged, so old messages can count as unread; existing behavior, add a backlog item",
+            "2. (non-blocking) RELEASE_AND_ROLLBACK.md: RowsWithoutMember also counts rows of deleted groups, where nobody can be added",
+            "3. (non-blocking) refresh the handover records after the merge"
+          ],
+          "notVerifiedByQA": "SqlFact, the other skipped backend tests, E2E, Release build and CI status (CI only); two joins of one user at the same moment"
         }
       ]
     }
