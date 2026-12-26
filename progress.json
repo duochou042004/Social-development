@@ -14,7 +14,7 @@
     "base": "develop",
     "baseCommit": "e2beff2",
     "committed": true,
-    "note": "Session 33 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 33 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner. develop is ahead by PR 128 (axios): run gh pr update-branch once the pull request exists, then npm ci in web/",
     "uncommitted": []
   },
   "currentTask": {
@@ -305,6 +305,18 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "Merged PR 129 into develop (merge commit e2beff2). Remote and local branch deleted. tokensUsed 214296 before the merge"
+        },
+        {
+          "cmd": "PR 128 (axios 1.21.1 to 1.22.0) at 3043e37, clean copy: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests, 0 vulnerabilities; lockfile diff: only axios, and proxy-from-env removed. GHSA-26pv-57r2-4g6r (medium, published 2026-12-04) is fixed in 1.22.0; not reachable here, the baseURL always ends in /api. CI run 51953392269: 4 checks green"
+        },
+        {
+          "cmd": "merge of PR 128",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "Merge commit 8a5812d, asked for by the owner in session 33. Exception to the merge-pr gates: a dependabot/ branch carries no progress.json record, so the verdict is here and not in the pull request"
         }
       ],
       "independentQA": [
@@ -329,6 +341,13 @@
             "2. (non-blocking) the runbook could mention it for RowsWithoutMember -> with that backlog item"
           ],
           "notVerifiedByQA": "CI, Release build, dotnet format, the count on real data; correction 1 is inferred from the index"
+        },
+        {
+          "task": "NPM-AXIOS-2026-12",
+          "date": "2026-12-26",
+          "reviewer": "session 33 agent; the author is Dependabot",
+          "headSha": "3043e37cd5393fd31f32cb3779567cdbb62b18e0",
+          "result": "accept"
         }
       ]
     }
@@ -693,7 +712,7 @@
     "spec": "progress.json backlog CHANNEL-MEMBER-UNSUBSCRIBE; D-48 in docs/modernization/RISK_DECISION_LOG.md",
     "precondition": "PR 129 merged"
   },
-  "handoff": "Session 33 merged BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS (PR 129, e2beff2; D-57). CHANNEL-MEMBER-UNSUBSCRIBE is next on fix/channel-member-unsubscribe; its plan is a draft. New in the backlog: REJOIN-AFTER-REJECT and NPM-AXIOS-2026-12 (Dependabot PR 128 is open).",
+  "handoff": "Session 33 merged BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS (PR 129, e2beff2; D-57). CHANNEL-MEMBER-UNSUBSCRIBE is next on fix/channel-member-unsubscribe; its plan is a draft. New in the backlog: REJOIN-AFTER-REJECT. axios 1.22.0 is merged too (Dependabot PR 128, 8a5812d), after this branch was cut.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -753,7 +772,7 @@
     {
       "id": "NPM-AXIOS-2026-12",
       "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12. Dependabot opened PR 128 (1.21.1 to 1.22.0) for it; it was not reviewed in session 33",
-      "status": "open"
+      "status": "done 2026-12-26: Dependabot PR 128 (8a5812d), axios 1.22.0"
     },
     {
       "id": "REJOIN-AFTER-REJECT",
