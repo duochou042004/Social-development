@@ -2,12 +2,12 @@ Continue the Social-development modernization as session 35. Work only from repo
 
 START
 1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2 and its section 3 (working notes). Open other files only when a step needs them, by line range. Do not load docs/history/.
-2. Branch fix/user-search-polish (from develop 433ba74, pushed, no PR yet) holds only the session 34 merge record. Never reset, clean or overwrite.
-3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 433ba74 (PR 130) is in develop, and one recorded check: dotnet test in Debug (551 passed / 23 skipped recorded).
+2. Branch fix/deps-semver-2026-12 (from develop 79a5955, pushed) holds NPM-SEMVER-2026-12; PR 131 (USER-SEARCH-POLISH) is merged. Never reset, clean or overwrite.
+3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 79a5955 (PR 131) is in develop, and one recorded check: dotnet test in Debug (553 passed / 23 skipped recorded).
 4. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 
 GOAL
-1. USER-SEARCH-POLISH (D-48): a display name searched with spaces around it finds nothing, and the one-to-one chat header renders an empty <p>. The plan in progress.json currentTask is a draft: complete it before the first change.
+1. USER-SEARCH-POLISH: merged.
 2. Then NPM-SEMVER-2026-12 (D-48): the semver advisory in the development packages of web/. Then close both backlog items; REJOIN-AFTER-REJECT becomes nextTask.
 3. Each task: failing test first, change, verify skill, independent QA, PR into develop, merge-pr.
 4. Start another task only if the budget check allows it; otherwise hand over.
@@ -31,7 +31,7 @@ Or, only if a blocker outside the session or the 300K limit stops the work: the 
 BEFORE THE DEVICE SWITCH
 The owner changes devices after this session. A handover alone does not finish it: complete A, then B.
 A. Work, in this order
-1. USER-SEARCH-POLISH: all acceptance criteria met, merged.
+1. USER-SEARCH-POLISH: merged (PR 131).
 2. NPM-SEMVER-2026-12: the same.
 3. No open pull request or half-done change of this session is left.
 B. Safe handover, only after A

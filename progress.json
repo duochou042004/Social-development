@@ -5,35 +5,35 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to CHANNEL-MEMBER-UNSUBSCRIBE merged; next USER-SEARCH-POLISH, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to USER-SEARCH-POLISH merged; next NPM-SEMVER-2026-12, the last item of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/user-search-polish",
+    "working": "fix/deps-semver-2026-12",
     "base": "develop",
-    "baseCommit": "433ba74",
+    "baseCommit": "79a5955",
     "committed": true,
-    "note": "USER-SEARCH-POLISH, with the session 34 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "NPM-SEMVER-2026-12, with the PR 131 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "USER-SEARCH-POLISH",
-    "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
+    "id": "NPM-SEMVER-2026-12",
+    "title": "semver 6.3.1 to 6.3.2 in the development packages of web/ (GHSA-rfgr-cjwv-66j6)",
     "findings": [],
     "phase": "in-progress",
     "status": "implemented; independent QA next",
-    "plan": "(1) UserService.SearchUsersAsync: trim the query once and match DisplayName and email with it. UsersController.SearchUsers counts the characters after trimming (same 400 answer). (2) web/src/pages/ChatPage.tsx: render the <p> in the chat header only for a group or channel; handleSearch and handleMemberSearch also count the characters after trimming, because handleMemberSearch does not catch the 400 that such a query now gets; ConversationSidebar.tsx does the same for its \"No users found\" text. Tests: PublicUserContractTests (spaces around the name, 400 for one character with spaces) and web/e2e/messaging/realtime.spec.ts (no <p> beside the name), pushed before the fix so that CI shows it failing; the group header stays covered by openGroupManagement in the group E2E tests. Docs: FEATURE_MAP_AND_CONTRACTS.md section 2. Rollback: revert the merge commit",
+    "plan": "Runbook DEPENDENCY_SECURITY_PATCHING.md. Advisory read 2026-12-26 from the GitHub Advisory Database: CVE-2026-137201, moderate, ReDoS in range parsing, >= 6.0.0 < 6.3.2, fixed in 6.3.2. Reachability: only @babel/core and @babel/helper-compilation-targets (through @vitejs/plugin-react) use it at build time, on ranges from our own packages; it is not in the production tree. Fix: patch release in the same major, only the node_modules/semver entry of web/package-lock.json; package.json unchanged. The failing check is npm audit. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "A display name searched with leading or trailing spaces is found",
-      "A query with fewer than 2 characters after trimming gets the existing 400",
-      "The one-to-one chat header has no empty <p>; group and channel headers are unchanged"
+      "npm audit for all packages of web/ reports 0 vulnerabilities",
+      "Only the semver entry of web/package-lock.json changes, within major 6; package.json is unchanged",
+      "Lint, type-check, tests, build and CI E2E pass"
     ],
     "nextStep": "Independent QA by the verifier, then the pull request into develop and the merge-pr skill (progress.json holds the verdict)",
     "evidence": [
       "progress.json evidence.session35"
     ],
-    "selfCheck": "All three criteria met in code; the header criterion is proven only by the CI E2E job"
+    "selfCheck": "All criteria met locally; E2E comes from CI"
   },
   "completed": [
     {
@@ -55,6 +55,17 @@
         "src/MessagingApp.Api/Controllers/ChannelsController.cs",
         "tests/MessagingApp.Tests/ChannelPushTests.cs",
         "tests/MessagingApp.Tests/Integration/GroupEvictionIntegrationTests.cs"
+      ]
+    },
+    {
+      "id": "USER-SEARCH-POLISH",
+      "date": "2026-12-26",
+      "summary": "PR 131 (79a5955): user search ignores spaces around the query; no empty <p> in the one-to-one chat header",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/UserService.cs",
+        "src/MessagingApp.Api/Controllers/UsersController.cs",
+        "web/src/pages/ChatPage.tsx",
+        "web/e2e/messaging/realtime.spec.ts"
       ]
     }
   ],
@@ -380,6 +391,42 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "failed as expected: backend, and E2E only in realtime.spec.ts (one <p> beside the name, 0 expected); the other 24 E2E tests passed"
+        },
+        {
+          "cmd": "merge-pr: PR 131 (USER-SEARCH-POLISH)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all gates held; CI green on 9dbf039; merge commit 79a5955; branch deleted; context 173.8K after the merge"
+        },
+        {
+          "cmd": "npm audit before the NPM-SEMVER-2026-12 change",
+          "date": "2026-12-26",
+          "result": "fail",
+          "detail": "1 moderate, semver 6.3.1, GHSA-rfgr-cjwv-66j6, as recorded in the backlog"
+        },
+        {
+          "cmd": "npm audit and npm audit --omit=dev after the change",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 vulnerabilities; npm ls semver: 6.3.2 and 7.8.6"
+        },
+        {
+          "cmd": "NPM-SEMVER-2026-12: web npm ci, lint, tsc -b, npm test, build",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests"
+        },
+        {
+          "cmd": "NPM-SEMVER-2026-12: dotnet build and test, Debug, in two parallel parts; vulnerable packages",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors; 553 passed, 23 skipped; none vulnerable"
+        },
+        {
+          "cmd": "NPM-SEMVER-2026-12: Release build, E2E, Redis, MongoDB and SQL Server tests",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "run in CI"
         }
       ],
       "independentQA": [
@@ -771,10 +818,10 @@
     }
   ],
   "nextTask": {
-    "id": "USER-SEARCH-POLISH",
-    "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
-    "spec": "progress.json backlog USER-SEARCH-POLISH; D-48 in docs/modernization/RISK_DECISION_LOG.md",
-    "precondition": "PR 130 merged"
+    "id": "NPM-SEMVER-2026-12",
+    "title": "semver advisory in the development packages of web/",
+    "spec": "progress.json currentTask; D-48",
+    "precondition": "PR 131 merged"
   },
   "handoff": "Session 34 merged CHANNEL-MEMBER-UNSUBSCRIBE (PR 130, 433ba74; D-58), after one QA reject. USER-SEARCH-POLISH is next on fix/user-search-polish; its plan is a draft. New in the backlog: CHANNEL-MEMBER-LEAVE. The owner changes devices after session 35: that session first merges USER-SEARCH-POLISH and NPM-SEMVER-2026-12, then does the handover for the new device (last section of NEXT_SESSION_GOAL.md).",
   "backlog": [
@@ -811,7 +858,7 @@
     {
       "id": "USER-SEARCH-POLISH",
       "title": "T3.8 QA corrections 1 and 2: the one-to-one chat header renders an empty <p> (web/src/pages/ChatPage.tsx); a display name searched with a leading or trailing space finds nothing (UserService.SearchUsersAsync)",
-      "status": "open"
+      "status": "done (PR 131)"
     },
     {
       "id": "CHANNEL-SUBSCRIBER-MUTE",
@@ -1027,9 +1074,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 258437,
+    "tokensUsed": 173840,
     "date": "2026-12-26",
-    "session": "session 34",
-    "note": "get_usage while recording D-59, after the handover; no new task loop started"
+    "session": "session 35",
+    "note": "get_usage after the merge of PR 131"
   }
 }
