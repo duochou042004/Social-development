@@ -26,6 +26,12 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   At the owner's request axios 1.22.0 was merged through Dependabot PR 128 (merge commit `8a5812d`).
   Context 220.9K after the merge, about 100K for the loop, so the session handed over.
   Next: CHANNEL-MEMBER-UNSUBSCRIBE on `fix/channel-member-unsubscribe`.
+- Session 34 (2026-12-26): handover record verified (checker PASS, 544 / 23). CHANNEL-MEMBER-UNSUBSCRIBE merged through PR 130
+  (merge commit `433ba74`; D-58): an approved channel member who unsubscribes keeps the conversation, live events and access, and
+  push stops through the member's own notification level. QA rejected once (the controller still sent `GroupRemoved`, on which the
+  web client drops the conversation), then accepted at `08a4bd2` and at the merged head. CI green, 579 backend tests; 551 / 23
+  locally. New backlog: CHANNEL-MEMBER-LEAVE. Context 200.0K after the merge, so another loop could pass 300K.
+  Next: USER-SEARCH-POLISH on `fix/user-search-polish`.
 
 ## 3. Environment facts and working notes
 

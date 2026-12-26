@@ -5,37 +5,33 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged; next CHANNEL-MEMBER-UNSUBSCRIBE, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to CHANNEL-MEMBER-UNSUBSCRIBE merged; next USER-SEARCH-POLISH, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/channel-member-unsubscribe",
+    "working": "fix/user-search-polish",
     "base": "develop",
-    "baseCommit": "e2beff2",
+    "baseCommit": "433ba74",
     "committed": true,
-    "note": "CHANNEL-MEMBER-UNSUBSCRIBE, implemented. develop is ahead by PR 128 (axios): run gh pr update-branch once the pull request exists, then npm ci in web/",
+    "note": "Session 34 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
-    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
-    "findings": [
-      "QA pass 1 rejected a2da501: the controller still sent GroupRemoved to the member, on which the web client drops the conversation; fixed with an integration test"
-    ],
-    "phase": "in-progress",
-    "status": "QA pass 2 accepted 08a4bd2; pull request and update from develop next",
-    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, ChannelsController.Unsubscribe (GroupRemoved only for a user who lost the conversation; added after QA pass 1), the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema change and no change to routes, payloads or event names; the behavior for approved members is in the contract note. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
+    "id": "USER-SEARCH-POLISH",
+    "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
+    "findings": [],
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. (1) UserService.SearchUsersAsync: match DisplayName with the trimmed query, as the email already is. UsersController.SearchUsers checks the length of the untrimmed text, so check at least 2 characters after trimming (same 400 answer). (2) web/src/pages/ChatPage.tsx, about line 987: render the <p> in the chat header only for a group or channel. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "An approved member who unsubscribes keeps the list entry, live events and read access, and is no longer counted as a subscriber",
-      "A subscriber without an active member row loses the row and the connections, as before",
-      "What an unsubscribed member gets as push is decided, recorded and tested"
+      "A display name searched with leading or trailing spaces is found",
+      "A query with fewer than 2 characters after trimming gets the existing 400",
+      "The one-to-one chat header has no empty <p>; group and channel headers are unchanged"
     ],
-    "nextStep": "Open the pull request, gh pr update-branch, short re-check of the merged head by the verifier, then merge-pr",
-    "evidence": [
-      "evidence.session34"
-    ],
-    "selfCheck": "Diff matches the plan. All three criteria have tests. No schema or web change; no change to routes, payloads or event names; the behavior for approved members is documented"
+    "nextStep": "Complete the plan, then write the failing tests for UserService.SearchUsersAsync in tests/MessagingApp.Tests",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -64,6 +60,17 @@
         "src/MessagingApp.Api/Data/MessagingDbContext.cs",
         "scripts/count_legacy_member_rows.sql",
         "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
+      ]
+    },
+    {
+      "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+      "date": "2026-12-26",
+      "summary": "PR 130 (433ba74): an approved channel member who unsubscribes keeps the conversation, live events and access; push stops through the member's notification level (D-58)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/ChannelService.cs",
+        "src/MessagingApp.Api/Controllers/ChannelsController.cs",
+        "tests/MessagingApp.Tests/ChannelPushTests.cs",
+        "tests/MessagingApp.Tests/Integration/GroupEvictionIntegrationTests.cs"
       ]
     }
   ],
@@ -423,6 +430,18 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "29 tests; 0 vulnerabilities (axios 1.22.0 from develop)"
+        },
+        {
+          "cmd": "CI on 5423a12 (PR 130), runs 51957276448 and 51957274360",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all 8 checks green, Release build included; backend 579 passed"
+        },
+        {
+          "cmd": "merge-pr gates and merge of PR 130",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "Merged PR 130 into develop (merge commit 433ba74). Remote and local branch deleted. tokensUsed 199976 after the merge"
         }
       ],
       "independentQA": [
@@ -844,12 +863,12 @@
     }
   ],
   "nextTask": {
-    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
-    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
-    "spec": "progress.json backlog CHANNEL-MEMBER-UNSUBSCRIBE; D-48 in docs/modernization/RISK_DECISION_LOG.md",
-    "precondition": "PR 129 merged"
+    "id": "USER-SEARCH-POLISH",
+    "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
+    "spec": "progress.json backlog USER-SEARCH-POLISH; D-48 in docs/modernization/RISK_DECISION_LOG.md",
+    "precondition": "PR 130 merged"
   },
-  "handoff": "Session 33 merged BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS (PR 129, e2beff2; D-57). CHANNEL-MEMBER-UNSUBSCRIBE is next on fix/channel-member-unsubscribe; its plan is a draft. New in the backlog: REJOIN-AFTER-REJECT. axios 1.22.0 is merged too (Dependabot PR 128, 8a5812d), after this branch was cut.",
+  "handoff": "Session 34 merged CHANNEL-MEMBER-UNSUBSCRIBE (PR 130, 433ba74; D-58), after one QA reject. USER-SEARCH-POLISH is next on fix/user-search-polish; its plan is a draft. New in the backlog: CHANNEL-MEMBER-LEAVE.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -879,7 +898,7 @@
     {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
       "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
-      "status": "open"
+      "status": "done 2026-12-26: PR 130 (433ba74), D-58"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -914,6 +933,11 @@
     {
       "id": "REJOIN-AFTER-REJECT",
       "note": "QA of PR 129, by code reading and an EF InMemory probe, not run on SQL Server: RejectPendingMemberAsync leaves the conversation row of a legacy pending member; AddMembersAsync and JoinByInviteAsync then add a second row without checking for the first, which the unique index on UserId and ConversationId should refuse, so that user cannot be added or rejoin without approval, and one such user fails the whole AddMembers request. Fix: check for an existing row in both, as SubscribeAsync does. Then mention it in docs/runbooks/RELEASE_AND_ROLLBACK.md for RowsWithoutMember",
+      "status": "open"
+    },
+    {
+      "id": "CHANNEL-MEMBER-LEAVE",
+      "note": "Residual of D-58, from code reading: web/src/components/GroupManagementModal.tsx shows Leave only for a group. An approved channel member can press Unsubscribe, but since D-58 that no longer takes the channel off their list, and for a member who never subscribed it changes nothing. The API already lets a member remove themself (DELETE /api/groups/{id}/members/{userId}); see REMOVED-MEMBER-SUBSCRIPTION first, because that leaves the subscription row",
       "status": "open"
     }
   ],
@@ -1092,12 +1116,17 @@
       "date": "2026-12-26",
       "from": "session 33",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-26",
+      "from": "session 34",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 165752,
+    "tokensUsed": 199976,
     "date": "2026-12-26",
     "session": "session 34",
-    "note": "get_usage before QA of CHANNEL-MEMBER-UNSUBSCRIBE"
+    "note": "get_usage after the PR 130 merge; verifier not included. With the expected 110K for a loop the next one would pass 300K"
   }
 }
