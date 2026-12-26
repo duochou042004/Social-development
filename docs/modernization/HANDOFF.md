@@ -13,12 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 32 (2026-12-23): handover record verified (checker PASS, 525 / 22). SCHEDULED-POST-AFTER-BAN merged through PR 126
-  (merge commit `1b69523`; D-55) and SCHEDULED-POST-AUTHOR-ROLE through PR 127 (merge commit `bbb00de`; D-56, owner): a scheduled
-  post is canceled and stays hidden unless its author is an approved owner or administrator who is not banned when it is due.
-  QA accepted both; its notes are applied, and one became SCHEDULED-POST-DELETED-CHANNEL in the backlog. CI green; 531 / 22 locally.
-  The owner also ran the Release build and tests of PR 126 locally with the license file: 528 / 22. Context 242.6K after the
-  second merge, so the session handed over. Next: BANNED-LEGACY-ROWS on `fix/legacy-member-rows`.
 - Session 33 (2026-12-26): handover record verified (checker PASS, 531 / 22). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged
   through PR 129 (merge commit `e2beff2`; D-57): a group or channel conversation row counts only for an approved member or
   subscriber who is not banned. QA rejected once (a rejected pending member got access back), then accepted at `093f3fa`.

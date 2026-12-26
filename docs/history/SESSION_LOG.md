@@ -413,3 +413,9 @@ Verified environment facts (2026-11-30, session 2; details in
   was reported as refused), then accepted at `eb22dc6`. CI green with 552 backend tests; locally 525 / 22 and 29 web tests.
   Context 315.8K after the merge: the loop took about 208K, much of it from reading whole files. Read by line range.
   Next: SCHEDULED-POST-AFTER-BAN on `fix/scheduled-post-after-ban`.
+- Session 32 (2026-12-23): handover record verified (checker PASS, 525 / 22). SCHEDULED-POST-AFTER-BAN merged through PR 126
+  (merge commit `1b69523`; D-55) and SCHEDULED-POST-AUTHOR-ROLE through PR 127 (merge commit `bbb00de`; D-56, owner): a scheduled
+  post is canceled and stays hidden unless its author is an approved owner or administrator who is not banned when it is due.
+  QA accepted both; its notes are applied, and one became SCHEDULED-POST-DELETED-CHANNEL in the backlog. CI green; 531 / 22 locally.
+  The owner also ran the Release build and tests of PR 126 locally with the license file: 528 / 22. Context 242.6K after the
+  second merge, so the session handed over. Next: BANNED-LEGACY-ROWS on `fix/legacy-member-rows`.

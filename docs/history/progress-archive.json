@@ -463,6 +463,24 @@
         "tests/MessagingApp.Tests/ReactionMongoTests.cs",
         "web/tests/hubCommands.test.ts"
       ]
+    },
+    {
+      "id": "SCHEDULED-POST-AFTER-BAN",
+      "date": "2026-12-23",
+      "summary": "PR 126 (1b69523): a scheduled post is canceled, not published, broadcast or pushed, if its author is banned when it is due (D-49, D-55)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
+      ]
+    },
+    {
+      "id": "SCHEDULED-POST-AUTHOR-ROLE",
+      "date": "2026-12-23",
+      "summary": "PR 127 (bbb00de): a scheduled post is also canceled if its author was demoted, left or was removed before it is due (D-56)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageService.cs",
+        "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
+      ]
     }
   ],
   "tasks": [
@@ -669,6 +687,16 @@
       "id": "BANNED-LEGACY-ROWS",
       "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
       "status": "done 2026-12-26: PR 129 (e2beff2), D-57; the count on real data and any cleaning stay with the owner"
+    },
+    {
+      "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+      "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
+      "status": "done 2026-12-26: PR 130 (433ba74), D-58"
+    },
+    {
+      "id": "NPM-AXIOS-2026-12",
+      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12. Dependabot opened PR 128 (1.21.1 to 1.22.0) for it; it was not reviewed in session 33",
+      "status": "done 2026-12-26: Dependabot PR 128 (8a5812d), axios 1.22.0"
     }
   ],
   "risks": [

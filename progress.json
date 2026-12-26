@@ -35,24 +35,6 @@
   },
   "completed": [
     {
-      "id": "SCHEDULED-POST-AFTER-BAN",
-      "date": "2026-12-23",
-      "summary": "PR 126 (1b69523): a scheduled post is canceled, not published, broadcast or pushed, if its author is banned when it is due (D-49, D-55)",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/MessageService.cs",
-        "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
-      ]
-    },
-    {
-      "id": "SCHEDULED-POST-AUTHOR-ROLE",
-      "date": "2026-12-23",
-      "summary": "PR 127 (bbb00de): a scheduled post is also canceled if its author was demoted, left or was removed before it is due (D-56)",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/MessageService.cs",
-        "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
-      ]
-    },
-    {
       "id": "BANNED-LEGACY-ROWS",
       "date": "2026-12-26",
       "summary": "PR 129 (e2beff2), with PENDING-LEGACY-ROWS: in a group or channel a conversation row counts only for an approved member or subscriber who is not banned; a read-only script counts the leftover rows (F-34, F-35, D-57)",
@@ -75,167 +57,6 @@
     }
   ],
   "evidence": {
-    "session32": {
-      "date": "2026-12-23",
-      "checks": [
-        {
-          "cmd": "handover record: check_handover.py, git status, efb9571 in develop, dotnet test Debug",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "checker exit 0; 525 passed, 22 skipped, as recorded"
-        },
-        {
-          "cmd": "ScheduledPostAfterBanTests before the change",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "2 of 3 fail as expected; the third guards against refusing too much"
-        },
-        {
-          "cmd": "dotnet build and test, Debug",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors, 1 warning (Six Labors license, expected); 528 passed, 22 skipped"
-        },
-        {
-          "cmd": "Release build and test",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "no license key (D-22); taken from the CI backend job"
-        },
-        {
-          "cmd": "MongoFact, SqlFact and Redis tests",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "not reachable in the sandbox; CI backend job"
-        },
-        {
-          "cmd": "dotnet list package --vulnerable, both projects",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "no vulnerable packages"
-        },
-        {
-          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "29 tests passed; npm ci reports the known development-only moderate advisory (NPM-SEMVER-2026-12)"
-        },
-        {
-          "cmd": "npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 vulnerabilities"
-        },
-        {
-          "cmd": "CI on 574c0dc (runs 51379823939 and 51379805833)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "backend (Release build and test), frontend, E2E and report gates green in both runs; 555 backend tests passed, 0 build warnings"
-        },
-        {
-          "cmd": "First Release build attempt by the owner in the terminal, outside the sandbox",
-          "date": "2026-12-23",
-          "result": "fail",
-          "detail": "stopped at the Six Labors check before compiling: the entered value had no Kind field, so it was not a complete key; tests not run; CI is the Release evidence"
-        },
-        {
-          "cmd": "merge-pr gates and merge of PR 126",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit 1b69523; branch deleted on origin and locally; context.tokensUsed 182682 (get_usage)"
-        },
-        {
-          "cmd": "dotnet build and test, Release, run by the owner in the terminal with the license file (outside the sandbox)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "on fix/legacy-member-rows after the merge (product code as in 1b69523); 528 passed, 22 skipped, 0 failed; build warnings not seen by the agent"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: new tests before the change",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "demoted, removed and pending all fail as expected"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: dotnet build and test, Debug",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors; 97 + 434 = 531 passed, 22 skipped (two filtered runs in parallel)"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: Release build and test; tests that need Redis, MongoDB or SQL Server",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "CI backend job"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: dotnet list package --vulnerable, both projects; npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "none; 0 vulnerabilities"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: web: lint, tsc -b, npm test, build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "29 tests; npm ci not repeated, web is unchanged"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: after the review notes",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "97 + 434 = 531 passed, 22 skipped; without the same-channel condition (scratch copy) three tests now fail"
-        },
-        {
-          "cmd": "CI on 0ff57a7 (runs 51383599743 and 51383583218)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "backend (Release build and test), frontend, E2E and report gates green in both runs; 558 backend tests passed"
-        },
-        {
-          "cmd": "merge-pr gates and merge of PR 127",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit bbb00de; branch deleted on origin and locally; context.tokensUsed 242619 (get_usage)"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "SCHEDULED-POST-AFTER-BAN",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 32), not the author",
-          "headSha": "b2f4cf631d38ea707e3ca511640db923bae4c839",
-          "result": "accept",
-          "reRun": "Debug build; 528 passed, 22 skipped; NuGet and npm audits clean; web lint, tsc and 29 tests; the new tests on the old source: 2 of 3 fail; five mutants, each caught",
-          "criteria": "all three verified; every reader keeps the canceled post hidden; D-55 and ARCHITECTURE.md match the code",
-          "scope": "none outside the plan",
-          "corrections": [
-            "1. (non-blocking) currentTask.evidence is empty -> point it at evidence.session32; applied with the merge record"
-          ],
-          "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; no test cancels a post on a real MongoDB server"
-        },
-        {
-          "task": "SCHEDULED-POST-AUTHOR-ROLE",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 32), not the author; first pass",
-          "headSha": "ff88859ea2eb3be5cf37d61c9fbe9fcefaea3b22",
-          "result": "accept",
-          "detail": "531 passed, 22 skipped; audits and web checks clean; ownership transfer, unban, leave, removal and demotion probed through GroupService. Three non-blocking notes (test for the same channel, outdated prompt line, deleted channel), all applied afterwards"
-        },
-        {
-          "task": "SCHEDULED-POST-AUTHOR-ROLE",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 32), not the author; second pass",
-          "headSha": "567162d062b6f7a22cf18b5b27eb140d22043c1c",
-          "result": "accept",
-          "reRun": "Debug build; 531 passed, 22 skipped; the mutant without the same-channel condition is now caught; check_handover.py exit 0",
-          "criteria": "all three verified; the three notes of the first pass are applied",
-          "scope": "none outside the plan",
-          "corrections": [],
-          "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; NuGet and web checks ran at ff88859, nothing there changed since"
-        }
-      ]
-    },
     "session33": {
       "date": "2026-12-26",
       "checks": [
@@ -896,11 +717,6 @@
       "status": "open"
     },
     {
-      "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
-      "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
-      "status": "done 2026-12-26: PR 130 (433ba74), D-58"
-    },
-    {
       "id": "NPM-SEMVER-2026-12",
       "title": "semver 6.3.1 (dev dependency tree of web/, moderate, GHSA-rfgr-cjwv-66j6), found 2026-12-22 by the session 23 verify; production tree has 0 vulnerabilities. Lockfile-only patch following docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md",
       "status": "open"
@@ -924,11 +740,6 @@
       "id": "SCHEDULED-POST-DELETED-CHANNEL",
       "note": "QA of D-56, from code reading: a due post in a soft-deleted channel is still marked as published, counted and broadcast. No push is sent, and deleting removes the conversation rows and evicts the connections, so nobody was found to see it",
       "status": "open"
-    },
-    {
-      "id": "NPM-AXIOS-2026-12",
-      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12. Dependabot opened PR 128 (1.21.1 to 1.22.0) for it; it was not reviewed in session 33",
-      "status": "done 2026-12-26: Dependabot PR 128 (8a5812d), axios 1.22.0"
     },
     {
       "id": "REJOIN-AFTER-REJECT",
