@@ -14,7 +14,7 @@
     "base": "develop",
     "baseCommit": "433ba74",
     "committed": true,
-    "note": "Session 34 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "USER-SEARCH-POLISH, with the session 34 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
@@ -22,16 +22,18 @@
     "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
     "findings": [],
     "phase": "in-progress",
-    "status": "implementing",
-    "plan": "(1) UserService.SearchUsersAsync: trim the query once and match DisplayName and email with it. UsersController.SearchUsers counts the characters after trimming (same 400 answer). (2) web/src/pages/ChatPage.tsx: render the <p> in the chat header only for a group or channel; handleSearch and handleMemberSearch also count the characters after trimming, because handleMemberSearch does not catch the 400 that such a query now gets. Tests: PublicUserContractTests (spaces around the name, 400 for one character with spaces) and web/e2e/messaging/realtime.spec.ts (no <p> beside the name), pushed before the fix so that CI shows it failing; the group header stays covered by openGroupManagement in the group E2E tests. Docs: FEATURE_MAP_AND_CONTRACTS.md section 2. Rollback: revert the merge commit",
+    "status": "implemented; independent QA next",
+    "plan": "(1) UserService.SearchUsersAsync: trim the query once and match DisplayName and email with it. UsersController.SearchUsers counts the characters after trimming (same 400 answer). (2) web/src/pages/ChatPage.tsx: render the <p> in the chat header only for a group or channel; handleSearch and handleMemberSearch also count the characters after trimming, because handleMemberSearch does not catch the 400 that such a query now gets; ConversationSidebar.tsx does the same for its \"No users found\" text. Tests: PublicUserContractTests (spaces around the name, 400 for one character with spaces) and web/e2e/messaging/realtime.spec.ts (no <p> beside the name), pushed before the fix so that CI shows it failing; the group header stays covered by openGroupManagement in the group E2E tests. Docs: FEATURE_MAP_AND_CONTRACTS.md section 2. Rollback: revert the merge commit",
     "acceptanceCriteria": [
       "A display name searched with leading or trailing spaces is found",
       "A query with fewer than 2 characters after trimming gets the existing 400",
       "The one-to-one chat header has no empty <p>; group and channel headers are unchanged"
     ],
-    "nextStep": "Push the failing tests, then change src/MessagingApp.Api/Services/UserService.cs",
-    "evidence": [],
-    "selfCheck": "not started"
+    "nextStep": "Independent QA by the verifier, then the pull request into develop and the merge-pr skill (progress.json holds the verdict)",
+    "evidence": [
+      "progress.json evidence.session35"
+    ],
+    "selfCheck": "All three criteria met in code; the header criterion is proven only by the CI E2E job"
   },
   "completed": [
     {
@@ -321,6 +323,60 @@
           "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser or E2E; CI status"
         }
       ]
+    },
+    "session35": {
+      "date": "2026-12-26",
+      "checks": [
+        {
+          "cmd": "handover record: check_handover.py, git status, 433ba74 in develop, dotnet test Debug",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "checker exit 0; 551 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "new PublicUserContractTests before the change",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: the name with spaces, 'N ' and ' N '"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, in two parallel parts",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors, only the known license warning; 553 passed, 23 skipped"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "no license key here; taken from CI"
+        },
+        {
+          "cmd": "Redis, MongoDB, SQL Server and E2E tests",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "23 skipped locally, Chromium cannot start in the sandbox; they run in CI"
+        }
+      ],
+      "independentQA": []
     }
   },
   "blockers": [

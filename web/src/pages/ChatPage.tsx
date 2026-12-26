@@ -371,7 +371,7 @@ const ChatPage: React.FC = () => {
 
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
-    if (query.length >= 2) {
+    if (query.trim().length >= 2) {
       try {
         const results = await apiService.searchUsers(query);
         setSearchResults(results);
@@ -422,7 +422,7 @@ const ChatPage: React.FC = () => {
 
   const handleMemberSearch = async (query: string) => {
     setMemberSearchQuery(query);
-    if (query.length < 2) {
+    if (query.trim().length < 2) {
       setMemberSearchResults([]);
       return;
     }
@@ -984,11 +984,11 @@ const ChatPage: React.FC = () => {
                     <h2 className="font-bold text-base sm:text-xl truncate">
                       {conversationUser(currentConversation)?.displayName}
                     </h2>
-                    <p className="text-xs sm:text-sm font-medium text-gray-600 truncate">
-                      {currentConversation.type === 'Group' || currentConversation.type === 'Channel'
-                        ? `${currentConversation.memberCount || 0} ${currentConversation.type === 'Channel' ? 'subscribers' : 'members'} · ${currentConversation.currentUserRole || 'Member'}`
-                        : null}
-                    </p>
+                    {(currentConversation.type === 'Group' || currentConversation.type === 'Channel') && (
+                      <p className="text-xs sm:text-sm font-medium text-gray-600 truncate">
+                        {`${currentConversation.memberCount || 0} ${currentConversation.type === 'Channel' ? 'subscribers' : 'members'} · ${currentConversation.currentUserRole || 'Member'}`}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <button

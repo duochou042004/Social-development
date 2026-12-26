@@ -186,7 +186,7 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
                     </div>
                   </div>
                 ))
-              ) : searchQuery.length >= 2 ? (
+              ) : searchQuery.trim().length >= 2 ? (
                 <p className="text-center text-gray-500 font-bold">No users found</p>
               ) : (
                 <p className="text-center text-gray-500 font-bold">Type to search...</p>

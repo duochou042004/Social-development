@@ -74,7 +74,7 @@ public class UsersController : ControllerBase
     [HttpGet("search")]
     public async Task<IActionResult> SearchUsers([FromQuery] string q)
     {
-        if (string.IsNullOrWhiteSpace(q) || q.Length < 2)
+        if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2)
         {
             return BadRequest(new { message = "Query must be at least 2 characters" });
         }

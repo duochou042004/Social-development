@@ -58,8 +58,8 @@ Public user data (F-09, T3.8, D-45): `GET /api/users/search`, `GET /api/users/{i
 the conversation fields `participants` and `otherUser` carry no `email` and no `phoneNumber`; these fields were
 removed, not emptied. `lastSeenAt` is null when that user turned `showLastSeen` off. The own account
 (`user` in the auth responses, `/api/users/me`, `/api/users/me/privacy`, and `/api/users/{id}` with the own ID)
-keeps both fields. Search matches a part of the display name or a whole email (trimmed, any letter case); it does not
-match a part of an email, or a phone number.
+keeps both fields. Search ignores spaces around the query, needs at least 2 characters without them, and matches a part of
+the display name or a whole email (any letter case); it does not match a part of an email, or a phone number.
 
 Joining by invite when approval is required (F-34): `POST /api/invite/{token}/join` still answers
 200 with a `GroupDto`, now with the additive field `isPendingApproval: true`, an empty `members`
