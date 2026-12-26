@@ -25,6 +25,11 @@ test.describe('Realtime messaging', () => {
       await loginViaUi(alicePage, request, alice.email)
       await openConversationWith(alicePage, bob.displayName)
 
+      // Only a group or channel header has a line under the name.
+      const headerName = alicePage.getByRole('heading', { name: bob.displayName })
+      await expect(headerName).toBeVisible()
+      await expect(headerName.locator('xpath=following-sibling::p')).toHaveCount(0)
+
       const text = `realtime ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       await sendMessage(alicePage, text)
 

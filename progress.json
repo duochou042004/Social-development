@@ -5,57 +5,37 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged; next CHANNEL-MEMBER-UNSUBSCRIBE, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to CHANNEL-MEMBER-UNSUBSCRIBE merged; next USER-SEARCH-POLISH, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/channel-member-unsubscribe",
+    "working": "fix/user-search-polish",
     "base": "develop",
-    "baseCommit": "e2beff2",
+    "baseCommit": "433ba74",
     "committed": true,
-    "note": "CHANNEL-MEMBER-UNSUBSCRIBE, implemented. develop is ahead by PR 128 (axios): run gh pr update-branch once the pull request exists, then npm ci in web/",
+    "note": "USER-SEARCH-POLISH, with the session 34 merge record. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
-    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
-    "findings": [
-      "QA pass 1 rejected a2da501: the controller still sent GroupRemoved to the member, on which the web client drops the conversation; fixed with an integration test"
-    ],
+    "id": "USER-SEARCH-POLISH",
+    "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
+    "findings": [],
     "phase": "in-progress",
-    "status": "QA pass 2 accepted 08a4bd2; pull request and update from develop next",
-    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, ChannelsController.Unsubscribe (GroupRemoved only for a user who lost the conversation; added after QA pass 1), the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema change and no change to routes, payloads or event names; the behavior for approved members is in the contract note. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
+    "status": "implemented; independent QA next",
+    "plan": "(1) UserService.SearchUsersAsync: trim the query once and match DisplayName and email with it. UsersController.SearchUsers counts the characters after trimming (same 400 answer). (2) web/src/pages/ChatPage.tsx: render the <p> in the chat header only for a group or channel; handleSearch and handleMemberSearch also count the characters after trimming, because handleMemberSearch does not catch the 400 that such a query now gets; ConversationSidebar.tsx does the same for its \"No users found\" text. Tests: PublicUserContractTests (spaces around the name, 400 for one character with spaces) and web/e2e/messaging/realtime.spec.ts (no <p> beside the name), pushed before the fix so that CI shows it failing; the group header stays covered by openGroupManagement in the group E2E tests. Docs: FEATURE_MAP_AND_CONTRACTS.md section 2. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "An approved member who unsubscribes keeps the list entry, live events and read access, and is no longer counted as a subscriber",
-      "A subscriber without an active member row loses the row and the connections, as before",
-      "What an unsubscribed member gets as push is decided, recorded and tested"
+      "A display name searched with leading or trailing spaces is found",
+      "A query with fewer than 2 characters after trimming gets the existing 400",
+      "The one-to-one chat header has no empty <p>; group and channel headers are unchanged"
     ],
-    "nextStep": "Open the pull request, gh pr update-branch, short re-check of the merged head by the verifier, then merge-pr",
+    "nextStep": "Independent QA by the verifier, then the pull request into develop and the merge-pr skill (progress.json holds the verdict)",
     "evidence": [
-      "evidence.session34"
+      "progress.json evidence.session35"
     ],
-    "selfCheck": "Diff matches the plan. All three criteria have tests. No schema or web change; no change to routes, payloads or event names; the behavior for approved members is documented"
+    "selfCheck": "All three criteria met in code; the header criterion is proven only by the CI E2E job"
   },
   "completed": [
-    {
-      "id": "SCHEDULED-POST-AFTER-BAN",
-      "date": "2026-12-23",
-      "summary": "PR 126 (1b69523): a scheduled post is canceled, not published, broadcast or pushed, if its author is banned when it is due (D-49, D-55)",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/MessageService.cs",
-        "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
-      ]
-    },
-    {
-      "id": "SCHEDULED-POST-AUTHOR-ROLE",
-      "date": "2026-12-23",
-      "summary": "PR 127 (bbb00de): a scheduled post is also canceled if its author was demoted, left or was removed before it is due (D-56)",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/MessageService.cs",
-        "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
-      ]
-    },
     {
       "id": "BANNED-LEGACY-ROWS",
       "date": "2026-12-26",
@@ -65,170 +45,20 @@
         "scripts/count_legacy_member_rows.sql",
         "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
       ]
+    },
+    {
+      "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+      "date": "2026-12-26",
+      "summary": "PR 130 (433ba74): an approved channel member who unsubscribes keeps the conversation, live events and access; push stops through the member's notification level (D-58)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/ChannelService.cs",
+        "src/MessagingApp.Api/Controllers/ChannelsController.cs",
+        "tests/MessagingApp.Tests/ChannelPushTests.cs",
+        "tests/MessagingApp.Tests/Integration/GroupEvictionIntegrationTests.cs"
+      ]
     }
   ],
   "evidence": {
-    "session32": {
-      "date": "2026-12-23",
-      "checks": [
-        {
-          "cmd": "handover record: check_handover.py, git status, efb9571 in develop, dotnet test Debug",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "checker exit 0; 525 passed, 22 skipped, as recorded"
-        },
-        {
-          "cmd": "ScheduledPostAfterBanTests before the change",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "2 of 3 fail as expected; the third guards against refusing too much"
-        },
-        {
-          "cmd": "dotnet build and test, Debug",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors, 1 warning (Six Labors license, expected); 528 passed, 22 skipped"
-        },
-        {
-          "cmd": "Release build and test",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "no license key (D-22); taken from the CI backend job"
-        },
-        {
-          "cmd": "MongoFact, SqlFact and Redis tests",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "not reachable in the sandbox; CI backend job"
-        },
-        {
-          "cmd": "dotnet list package --vulnerable, both projects",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "no vulnerable packages"
-        },
-        {
-          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "29 tests passed; npm ci reports the known development-only moderate advisory (NPM-SEMVER-2026-12)"
-        },
-        {
-          "cmd": "npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 vulnerabilities"
-        },
-        {
-          "cmd": "CI on 574c0dc (runs 51379823939 and 51379805833)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "backend (Release build and test), frontend, E2E and report gates green in both runs; 555 backend tests passed, 0 build warnings"
-        },
-        {
-          "cmd": "First Release build attempt by the owner in the terminal, outside the sandbox",
-          "date": "2026-12-23",
-          "result": "fail",
-          "detail": "stopped at the Six Labors check before compiling: the entered value had no Kind field, so it was not a complete key; tests not run; CI is the Release evidence"
-        },
-        {
-          "cmd": "merge-pr gates and merge of PR 126",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit 1b69523; branch deleted on origin and locally; context.tokensUsed 182682 (get_usage)"
-        },
-        {
-          "cmd": "dotnet build and test, Release, run by the owner in the terminal with the license file (outside the sandbox)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "on fix/legacy-member-rows after the merge (product code as in 1b69523); 528 passed, 22 skipped, 0 failed; build warnings not seen by the agent"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: new tests before the change",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "demoted, removed and pending all fail as expected"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: dotnet build and test, Debug",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors; 97 + 434 = 531 passed, 22 skipped (two filtered runs in parallel)"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: Release build and test; tests that need Redis, MongoDB or SQL Server",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "CI backend job"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: dotnet list package --vulnerable, both projects; npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "none; 0 vulnerabilities"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: web: lint, tsc -b, npm test, build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "29 tests; npm ci not repeated, web is unchanged"
-        },
-        {
-          "cmd": "SCHEDULED-POST-AUTHOR-ROLE: after the review notes",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "97 + 434 = 531 passed, 22 skipped; without the same-channel condition (scratch copy) three tests now fail"
-        },
-        {
-          "cmd": "CI on 0ff57a7 (runs 51383599743 and 51383583218)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "backend (Release build and test), frontend, E2E and report gates green in both runs; 558 backend tests passed"
-        },
-        {
-          "cmd": "merge-pr gates and merge of PR 127",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit bbb00de; branch deleted on origin and locally; context.tokensUsed 242619 (get_usage)"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "SCHEDULED-POST-AFTER-BAN",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 32), not the author",
-          "headSha": "b2f4cf631d38ea707e3ca511640db923bae4c839",
-          "result": "accept",
-          "reRun": "Debug build; 528 passed, 22 skipped; NuGet and npm audits clean; web lint, tsc and 29 tests; the new tests on the old source: 2 of 3 fail; five mutants, each caught",
-          "criteria": "all three verified; every reader keeps the canceled post hidden; D-55 and ARCHITECTURE.md match the code",
-          "scope": "none outside the plan",
-          "corrections": [
-            "1. (non-blocking) currentTask.evidence is empty -> point it at evidence.session32; applied with the merge record"
-          ],
-          "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; no test cancels a post on a real MongoDB server"
-        },
-        {
-          "task": "SCHEDULED-POST-AUTHOR-ROLE",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 32), not the author; first pass",
-          "headSha": "ff88859ea2eb3be5cf37d61c9fbe9fcefaea3b22",
-          "result": "accept",
-          "detail": "531 passed, 22 skipped; audits and web checks clean; ownership transfer, unban, leave, removal and demotion probed through GroupService. Three non-blocking notes (test for the same channel, outdated prompt line, deleted channel), all applied afterwards"
-        },
-        {
-          "task": "SCHEDULED-POST-AUTHOR-ROLE",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 32), not the author; second pass",
-          "headSha": "567162d062b6f7a22cf18b5b27eb140d22043c1c",
-          "result": "accept",
-          "reRun": "Debug build; 531 passed, 22 skipped; the mutant without the same-channel condition is now caught; check_handover.py exit 0",
-          "criteria": "all three verified; the three notes of the first pass are applied",
-          "scope": "none outside the plan",
-          "corrections": [],
-          "notVerifiedByQA": "Release build, the tests that need MongoDB, SQL Server or Redis, and CI; NuGet and web checks ran at ff88859, nothing there changed since"
-        }
-      ]
-    },
     "session33": {
       "date": "2026-12-26",
       "checks": [
@@ -423,6 +253,18 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "29 tests; 0 vulnerabilities (axios 1.22.0 from develop)"
+        },
+        {
+          "cmd": "CI on 5423a12 (PR 130), runs 51957276448 and 51957274360",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all 8 checks green, Release build included; backend 579 passed"
+        },
+        {
+          "cmd": "merge-pr gates and merge of PR 130",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "Merged PR 130 into develop (merge commit 433ba74). Remote and local branch deleted. tokensUsed 199976 after the merge"
         }
       ],
       "independentQA": [
@@ -479,6 +321,85 @@
           "scope": "none outside the plan",
           "corrections": [],
           "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser or E2E; CI status"
+        }
+      ]
+    },
+    "session35": {
+      "date": "2026-12-26",
+      "checks": [
+        {
+          "cmd": "handover record: check_handover.py, git status, 433ba74 in develop, dotnet test Debug",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "checker exit 0; 551 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "new PublicUserContractTests before the change",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: the name with spaces, 'N ' and ' N '"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, in two parallel parts",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors, only the known license warning; 553 passed, 23 skipped"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 vulnerabilities"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "no license key here; taken from CI"
+        },
+        {
+          "cmd": "Redis, MongoDB, SQL Server and E2E tests",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "23 skipped locally, Chromium cannot start in the sandbox; they run in CI"
+        },
+        {
+          "cmd": "CI on the test-only commit 1bcdfc8 (run 51961424609)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: backend, and E2E only in realtime.spec.ts (one <p> beside the name, 0 expected); the other 24 E2E tests passed"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "USER-SEARCH-POLISH",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (session 35), not the author",
+          "headSha": "869248ec77412365f30620dfb757e15649fedd52",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 553 passed, 23 skipped; web npm ci, lint, tsc -b, build, 29 tests; npm audit --omit=dev 0; no vulnerable NuGet packages. With the old source in a scratch copy the three new search cases fail. check_handover.py PASS",
+          "criteria": {
+            "A display name searched with leading or trailing spaces is found": "verified",
+            "A query with fewer than 2 characters after trimming gets the existing 400": "verified",
+            "The one-to-one chat header has no empty <p>; group and channel headers are unchanged": "verified by code reading; the E2E result comes from CI"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. (non-blocking, no change needed) web/src/pages/ChatPage.tsx:430: handleMemberSearch has no catch, so a failed search (500, network) is an unhandled rejection, as before this change"
+          ],
+          "notVerifiedByQA": "E2E, Release build, the 23 skipped backend tests and CI status (CI only)"
         }
       ]
     }
@@ -792,6 +713,12 @@
       "summary": "An approved channel member who unsubscribes keeps the conversation, live events and read access; the member's notification level becomes None, and subscribing again sets it back to All",
       "status": "decided by the agent 2026-12-26 (session 34), reported to the owner",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-59",
+      "summary": "Deployment items wait until development is done and live in the release runbook: Cloudflare R2 preferred for media (not final), one count of leftover member rows before the first release, TrustedProxies when the hosting is known",
+      "status": "decided 2026-12-26 (session 34): timing and R2 preference by the owner, the rest left to the agent",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -832,7 +759,7 @@
       "id": "K-17",
       "summary": "MediaStorage Provider FileSystem keeps uploads in the container App_Data; without a persistent volume (or S3) a redeploy or rollback loses media files while message records remain (seen in the G2 rollback rehearsal)",
       "severity": "medium",
-      "status": "open: S3 chosen (D-46); the owner still picks the service and sets up the bucket before the first .NET 10 deploy"
+      "status": "open, deferred to the first deployment (D-59): S3 chosen (D-46), Cloudflare R2 preferred"
     }
   ],
   "tasks": [
@@ -844,12 +771,12 @@
     }
   ],
   "nextTask": {
-    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
-    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
-    "spec": "progress.json backlog CHANNEL-MEMBER-UNSUBSCRIBE; D-48 in docs/modernization/RISK_DECISION_LOG.md",
-    "precondition": "PR 129 merged"
+    "id": "USER-SEARCH-POLISH",
+    "title": "One-to-one chat header without an empty <p>; user search ignores spaces around the name",
+    "spec": "progress.json backlog USER-SEARCH-POLISH; D-48 in docs/modernization/RISK_DECISION_LOG.md",
+    "precondition": "PR 130 merged"
   },
-  "handoff": "Session 33 merged BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS (PR 129, e2beff2; D-57). CHANNEL-MEMBER-UNSUBSCRIBE is next on fix/channel-member-unsubscribe; its plan is a draft. New in the backlog: REJOIN-AFTER-REJECT. axios 1.22.0 is merged too (Dependabot PR 128, 8a5812d), after this branch was cut.",
+  "handoff": "Session 34 merged CHANNEL-MEMBER-UNSUBSCRIBE (PR 130, 433ba74; D-58), after one QA reject. USER-SEARCH-POLISH is next on fix/user-search-polish; its plan is a draft. New in the backlog: CHANNEL-MEMBER-LEAVE. The owner changes devices after session 35: that session first merges USER-SEARCH-POLISH and NPM-SEMVER-2026-12, then does the handover for the new device (last section of NEXT_SESSION_GOAL.md).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -874,11 +801,6 @@
     {
       "id": "APPROVAL-NOTICE",
       "note": "GroupsController.ApprovePendingMember sends no realtime event, so a newly approved member sees the group and joins its SignalR group only after a reload or the next message sent in the group. Existed before F-34 (code reading, 2026-12-22)",
-      "status": "open"
-    },
-    {
-      "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
-      "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
       "status": "open"
     },
     {
@@ -907,14 +829,19 @@
       "status": "open"
     },
     {
-      "id": "NPM-AXIOS-2026-12",
-      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12. Dependabot opened PR 128 (1.21.1 to 1.22.0) for it; it was not reviewed in session 33",
-      "status": "done 2026-12-26: Dependabot PR 128 (8a5812d), axios 1.22.0"
-    },
-    {
       "id": "REJOIN-AFTER-REJECT",
       "note": "QA of PR 129, by code reading and an EF InMemory probe, not run on SQL Server: RejectPendingMemberAsync leaves the conversation row of a legacy pending member; AddMembersAsync and JoinByInviteAsync then add a second row without checking for the first, which the unique index on UserId and ConversationId should refuse, so that user cannot be added or rejoin without approval, and one such user fails the whole AddMembers request. Fix: check for an existing row in both, as SubscribeAsync does. Then mention it in docs/runbooks/RELEASE_AND_ROLLBACK.md for RowsWithoutMember",
       "status": "open"
+    },
+    {
+      "id": "CHANNEL-MEMBER-LEAVE",
+      "note": "Residual of D-58, from code reading: web/src/components/GroupManagementModal.tsx shows Leave only for a group. An approved channel member can press Unsubscribe, but since D-58 that no longer takes the channel off their list, and for a member who never subscribed it changes nothing. The API already lets a member remove themself (DELETE /api/groups/{id}/members/{userId}); see REMOVED-MEMBER-SUBSCRIPTION first, because that leaves the subscription row",
+      "status": "open"
+    },
+    {
+      "id": "R2-UPLOAD-SETTINGS",
+      "note": "Only when R2 is confirmed (D-59). Cloudflare's page for the AWS SDK for .NET (developers.cloudflare.com/r2/examples/aws/aws-sdk-net/) says PutObjectRequest needs DisablePayloadSigning = true and DisableDefaultChecksumValidation = true; src/MessagingApp.Api/Services/MediaObjectStorage.cs (about line 262) sets neither, so uploads to R2 probably fail. ServiceUrl, Region (auto) and the keys are already configurable. From code and documentation reading, not tried against R2. Keep the present behavior for AWS S3",
+      "status": "deferred (D-59)"
     }
   ],
   "handoffHistory": [
@@ -1092,12 +1019,17 @@
       "date": "2026-12-26",
       "from": "session 33",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-26",
+      "from": "session 34",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 165752,
+    "tokensUsed": 258437,
     "date": "2026-12-26",
     "session": "session 34",
-    "note": "get_usage before QA of CHANNEL-MEMBER-UNSUBSCRIBE"
+    "note": "get_usage while recording D-59, after the handover; no new task loop started"
   }
 }

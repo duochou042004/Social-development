@@ -99,9 +99,10 @@ public class UserService : IUserService
     public async Task<List<PublicUserDto>> SearchUsersAsync(string query)
     {
         // Emails are stored normalized. Matching a part of an email or phone would let any user collect them (F-09).
-        var email = query.Trim().ToLowerInvariant();
+        var text = query.Trim();
+        var email = text.ToLowerInvariant();
         var users = await _dbContext.Users
-            .Where(u => u.DisplayName.Contains(query) || u.Email == email)
+            .Where(u => u.DisplayName.Contains(text) || u.Email == email)
             .Take(20)
             .ToListAsync();
 

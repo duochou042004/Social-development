@@ -13,12 +13,6 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 32 (2026-12-23): handover record verified (checker PASS, 525 / 22). SCHEDULED-POST-AFTER-BAN merged through PR 126
-  (merge commit `1b69523`; D-55) and SCHEDULED-POST-AUTHOR-ROLE through PR 127 (merge commit `bbb00de`; D-56, owner): a scheduled
-  post is canceled and stays hidden unless its author is an approved owner or administrator who is not banned when it is due.
-  QA accepted both; its notes are applied, and one became SCHEDULED-POST-DELETED-CHANNEL in the backlog. CI green; 531 / 22 locally.
-  The owner also ran the Release build and tests of PR 126 locally with the license file: 528 / 22. Context 242.6K after the
-  second merge, so the session handed over. Next: BANNED-LEGACY-ROWS on `fix/legacy-member-rows`.
 - Session 33 (2026-12-26): handover record verified (checker PASS, 531 / 22). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged
   through PR 129 (merge commit `e2beff2`; D-57): a group or channel conversation row counts only for an approved member or
   subscriber who is not banned. QA rejected once (a rejected pending member got access back), then accepted at `093f3fa`.
@@ -26,6 +20,13 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   At the owner's request axios 1.22.0 was merged through Dependabot PR 128 (merge commit `8a5812d`).
   Context 220.9K after the merge, about 100K for the loop, so the session handed over.
   Next: CHANNEL-MEMBER-UNSUBSCRIBE on `fix/channel-member-unsubscribe`.
+- Session 34 (2026-12-26): handover record verified (checker PASS, 544 / 23). CHANNEL-MEMBER-UNSUBSCRIBE merged through PR 130
+  (merge commit `433ba74`; D-58): an approved channel member who unsubscribes keeps the conversation, live events and access, and
+  push stops through the member's own notification level. QA rejected once (the controller still sent `GroupRemoved`, on which the
+  web client drops the conversation), then accepted at `08a4bd2` and at the merged head. CI green, 579 backend tests; 551 / 23
+  locally. New backlog: CHANNEL-MEMBER-LEAVE. Context 200.0K after the merge, so another loop could pass 300K.
+  After the handover the owner answered the deployment questions (D-59; new backlog item R2-UPLOAD-SETTINGS).
+  Next: USER-SEARCH-POLISH on `fix/user-search-polish`.
 
 ## 3. Environment facts and working notes
 
@@ -107,8 +108,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 
 **Open points**
 
-- Media files go to S3 or an S3-compatible service in Production (D-46); the owner sets up the bucket before the first .NET 10
-  deployment (K-17).
+- Deployment items wait in `docs/runbooks/RELEASE_AND_ROLLBACK.md` until a deployment is planned (D-59); do not raise them each
+  session.
 - `.env.example` lacks the optional `Deployment__TrustedProxies` (masked in the sandbox); the owner can add it.
 - The configuration binder silently drops an array element with a value it cannot convert; bind such values as
   text and parse them (T3.6 part (c)).
