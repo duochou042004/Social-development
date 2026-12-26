@@ -20,16 +20,18 @@
   "currentTask": {
     "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
     "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
-    "findings": [],
+    "findings": [
+      "QA pass 1 rejected a2da501: the controller still sent GroupRemoved to the member, on which the web client drops the conversation; fixed with an integration test"
+    ],
     "phase": "in-progress",
     "status": "implemented and verified by the author; independent QA pending",
-    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema or contract change. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
+    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, ChannelsController.Unsubscribe (GroupRemoved only for a user who lost the conversation; added after QA pass 1), the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema or contract change. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
     "acceptanceCriteria": [
       "An approved member who unsubscribes keeps the list entry, live events and read access, and is no longer counted as a subscriber",
       "A subscriber without an active member row loses the row and the connections, as before",
       "What an unsubscribed member gets as push is decided, recorded and tested"
     ],
-    "nextStep": "Independent QA of the pushed head with the verifier subagent, then the pull request into develop",
+    "nextStep": "Second pass of the verifier on the pushed head, then the pull request into develop",
     "evidence": [
       "evidence.session34"
     ],
@@ -403,6 +405,42 @@
           "date": "2026-12-26",
           "result": "not-run",
           "detail": "23 skipped locally; they run in the CI backend job"
+        },
+        {
+          "cmd": "new integration test UnsubscribingAsAMember_KeepsBroadcastsAndSendsNoNotice before the controller fix",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: 2 failed (GroupRemoved received)"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, in two parallel parts, after the corrections of QA pass 1",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors; 551 passed, 23 skipped. No web change, so the web checks were not repeated"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "CHANNEL-MEMBER-UNSUBSCRIBE",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (independent; not the author), session 34, pass 1",
+          "headSha": "a2da5012d7329174684b977d2eb8a509a1748fe4",
+          "result": "reject",
+          "reRun": "Debug build, 549 passed / 23 skipped; web checks; audits; new tests fail without the change as recorded; own integration probe: GroupRemoved still arrives",
+          "criteria": {
+            "member keeps list entry, live events and access": "failed: ChannelsController sends GroupRemoved and the web client drops the conversation",
+            "subscriber without active member row loses them": "verified",
+            "push rule decided, recorded, tested": "verified"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. Blocking: send GroupRemoved only when the conversation is lost, also for a member without a subscription",
+            "2. Blocking: the contract note was false until then",
+            "3. Blocking: integration test over HTTP",
+            "4. Non-blocking: document the no-op for a member without a subscription",
+            "5. Non-blocking: comment in ChannelPushTests"
+          ],
+          "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser"
         }
       ]
     }

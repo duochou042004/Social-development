@@ -81,7 +81,7 @@ public class ChannelPushTests
         Assert.Equal(["All", "MemberToo", "Mentioned", "MuteOver"], _pushed.Order());
     }
 
-    // Rows that a ban, a removal or an unsubscribe can leave behind.
+    // Rows that a ban, a removal or (before D-58) an unsubscribe can leave behind.
     [Fact]
     public async Task APost_IsNotPushedToBannedUsersOrPeopleWhoLeft()
     {

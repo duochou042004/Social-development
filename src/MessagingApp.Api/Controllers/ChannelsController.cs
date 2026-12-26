@@ -94,7 +94,8 @@ public class ChannelsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         var unsubscribed = await _channelService.UnsubscribeAsync(id, userId.Value);
-        if (unsubscribed)
+        // An approved member keeps the conversation; the client drops it on this event (D-58).
+        if (unsubscribed && (await _channelService.GetChannelAsync(id, userId.Value))?.CurrentUserRole == null)
         {
             await NotifyUserAsync(userId.Value, "GroupRemoved", id);
         }
