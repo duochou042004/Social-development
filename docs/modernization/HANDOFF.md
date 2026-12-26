@@ -25,6 +25,7 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   push stops through the member's own notification level. QA rejected once (the controller still sent `GroupRemoved`, on which the
   web client drops the conversation), then accepted at `08a4bd2` and at the merged head. CI green, 579 backend tests; 551 / 23
   locally. New backlog: CHANNEL-MEMBER-LEAVE. Context 200.0K after the merge, so another loop could pass 300K.
+  After the handover the owner answered the deployment questions (D-59; new backlog item R2-UPLOAD-SETTINGS).
   Next: USER-SEARCH-POLISH on `fix/user-search-polish`.
 
 ## 3. Environment facts and working notes
@@ -107,8 +108,8 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 
 **Open points**
 
-- Media files go to S3 or an S3-compatible service in Production (D-46); the owner sets up the bucket before the first .NET 10
-  deployment (K-17).
+- Deployment items wait in `docs/runbooks/RELEASE_AND_ROLLBACK.md` until a deployment is planned (D-59); do not raise them each
+  session.
 - `.env.example` lacks the optional `Deployment__TrustedProxies` (masked in the sandbox); the owner can add it.
 - The configuration binder silently drops an array element with a value it cannot convert; bind such values as
   text and parse them (T3.6 part (c)).

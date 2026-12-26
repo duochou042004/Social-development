@@ -13,9 +13,7 @@ GOAL
 4. Start another task only if the budget check allows it; otherwise hand over.
 
 OPEN OWNER DECISIONS
-- Leftover member rows (D-57): the API ignores them. The owner may run scripts/count_legacy_member_rows.sql (read-only) on real data; cleaning rows needs the owner.
-- K-17: S3 is chosen (D-46); the owner picks the service and sets up the bucket before the first .NET 10 deployment.
-- Set Deployment__TrustedProxies before deploying behind a TLS proxy (docs/guides/DEPLOYMENT_CONFIGURATION.md).
+- None now. Deployment items (media storage, row count, trusted proxies) wait in docs/runbooks/RELEASE_AND_ROLLBACK.md until a deployment is planned (D-59); do not raise them each session.
 - The backlog order is decided: D-48 in docs/modernization/RISK_DECISION_LOG.md. Roadmap tasks and this order replace asking again.
 
 GUARDRAILS

@@ -632,6 +632,12 @@
       "summary": "An approved channel member who unsubscribes keeps the conversation, live events and read access; the member's notification level becomes None, and subscribing again sets it back to All",
       "status": "decided by the agent 2026-12-26 (session 34), reported to the owner",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-59",
+      "summary": "Deployment items wait until development is done and live in the release runbook: Cloudflare R2 preferred for media (not final), one count of leftover member rows before the first release, TrustedProxies when the hosting is known",
+      "status": "decided 2026-12-26 (session 34): timing and R2 preference by the owner, the rest left to the agent",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -672,7 +678,7 @@
       "id": "K-17",
       "summary": "MediaStorage Provider FileSystem keeps uploads in the container App_Data; without a persistent volume (or S3) a redeploy or rollback loses media files while message records remain (seen in the G2 rollback rehearsal)",
       "severity": "medium",
-      "status": "open: S3 chosen (D-46); the owner still picks the service and sets up the bucket before the first .NET 10 deploy"
+      "status": "open, deferred to the first deployment (D-59): S3 chosen (D-46), Cloudflare R2 preferred"
     }
   ],
   "tasks": [
@@ -750,6 +756,11 @@
       "id": "CHANNEL-MEMBER-LEAVE",
       "note": "Residual of D-58, from code reading: web/src/components/GroupManagementModal.tsx shows Leave only for a group. An approved channel member can press Unsubscribe, but since D-58 that no longer takes the channel off their list, and for a member who never subscribed it changes nothing. The API already lets a member remove themself (DELETE /api/groups/{id}/members/{userId}); see REMOVED-MEMBER-SUBSCRIPTION first, because that leaves the subscription row",
       "status": "open"
+    },
+    {
+      "id": "R2-UPLOAD-SETTINGS",
+      "note": "Only when R2 is confirmed (D-59). Cloudflare's page for the AWS SDK for .NET (developers.cloudflare.com/r2/examples/aws/aws-sdk-net/) says PutObjectRequest needs DisablePayloadSigning = true and DisableDefaultChecksumValidation = true; src/MessagingApp.Api/Services/MediaObjectStorage.cs (about line 262) sets neither, so uploads to R2 probably fail. ServiceUrl, Region (auto) and the keys are already configurable. From code and documentation reading, not tried against R2. Keep the present behavior for AWS S3",
+      "status": "deferred (D-59)"
     }
   ],
   "handoffHistory": [
@@ -935,9 +946,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 199976,
+    "tokensUsed": 258437,
     "date": "2026-12-26",
     "session": "session 34",
-    "note": "get_usage after the PR 130 merge; verifier not included. With the expected 110K for a loop the next one would pass 300K"
+    "note": "get_usage while recording D-59, after the handover; no new task loop started"
   }
 }

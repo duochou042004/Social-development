@@ -45,6 +45,17 @@ data: the owner decides, after a backup. Then restart the API and check that the
 The first start with this index waits for it to be built, so with many stored messages the API takes
 longer to become ready. While duplicates remain, every start of every API server repeats the build.
 
+## Before the first .NET 10 deployment (D-59)
+
+Not needed during development. Do these when a deployment is planned:
+
+- Choose the media storage (D-46). Cloudflare R2 is preferred. Finish R2-UPLOAD-SETTINGS (backlog in `progress.json`)
+  first and try an upload, a download with a range and a delete on a test bucket. Check whether R2 offers object
+  versioning; if not, the backup in step 3 above needs another way.
+- Run `scripts/count_legacy_member_rows.sql` once against the real database (next section).
+- Behind a TLS proxy, set `Deployment__TrustedProxies` to the addresses of that proxy only
+  (`docs/guides/DEPLOYMENT_CONFIGURATION.md`).
+
 ## Leftover member rows (F-34, F-35, D-57)
 
 `scripts/count_legacy_member_rows.sql` is read-only and counts conversation rows left by banned, pending
