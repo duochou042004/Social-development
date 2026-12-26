@@ -407,3 +407,9 @@ Verified environment facts (2026-11-30, session 2; details in
   belongs to another user goes to `/login` at once, and sign-in takes the refresh lock (D-52). QA accepted both; its notes are
   applied. CI green; 511 / 23 and 25 web tests locally. Context 222.3K after the merge and about 55K per loop, so another loop and
   its handover could pass 300K. Next: T3.10 with HUB-ERRORS-IN-WEB on `fix/t3-10-forward-reactions`.
+- Session 31 (2026-12-23): handover record verified (checker PASS, 511 / 23). T3.10 with HUB-ERRORS-IN-WEB merged through
+  PR 125 (merge commit `efb9571`; D-54): one forward command and fan-out (`MessageDeliveryService`), atomic reactions, push to
+  channel subscribers, and refused hub commands shown in the web client. QA rejected once (after a partial failure every target
+  was reported as refused), then accepted at `eb22dc6`. CI green with 552 backend tests; locally 525 / 22 and 29 web tests.
+  Context 315.8K after the merge: the loop took about 208K, much of it from reading whole files. Read by line range.
+  Next: SCHEDULED-POST-AFTER-BAN on `fix/scheduled-post-after-ban`.

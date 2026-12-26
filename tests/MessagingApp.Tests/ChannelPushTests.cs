@@ -40,6 +40,9 @@ public class ChannelPushTests
         }
     }
 
+    private static ConversationGroupEvictor Evictor
+        => new(new RecordingHubContext(new RecordingGroupManager()), new ConnectionRegistry(), NullLogger<ConversationGroupEvictor>.Instance);
+
     private User Subscribe(string name, string setting = "All", DateTime? mutedUntil = null, bool inConversation = true, User? user = null)
     {
         user ??= AddUser(_db, name);
@@ -78,7 +81,7 @@ public class ChannelPushTests
         Assert.Equal(["All", "MemberToo", "Mentioned", "MuteOver"], _pushed.Order());
     }
 
-    // Rows that a ban, a removal or an unsubscribe can leave behind.
+    // Rows that a ban, a removal or (before D-58) an unsubscribe can leave behind.
     [Fact]
     public async Task APost_IsNotPushedToBannedUsersOrPeopleWhoLeft()
     {
@@ -90,6 +93,40 @@ public class ChannelPushTests
         _db.UserConversations.RemoveRange(_db.UserConversations.Where(uc => uc.UserId == unsubscribed.Id));
         _db.SaveChanges();
 
+        await Messages.CreateMessageAsync(_owner.Id, Post());
+
+        Assert.Empty(_pushed);
+    }
+
+    // D-58: the member keeps the conversation, so the member setting is what stops the push.
+    [Fact]
+    public async Task AMemberWhoUnsubscribes_GetsNoPushUntilTheyAskForItAgain()
+    {
+        var member = AddUser(_db, "Member");
+        AddMember(_db, _channel, member, notificationLevel: "MentionOnly");
+        Subscribe("Member", user: member);
+        AddMember(_db, _channel, AddUser(_db, "NeverSubscribed"));
+        var channels = new ChannelService(_db, Messages, Evictor, NullLogger<ChannelService>.Instance);
+
+        Assert.True(await channels.UnsubscribeAsync(_channel.Id, member.Id));
+        await Messages.CreateMessageAsync(_owner.Id, Post(member.Id));
+        Assert.Equal(["NeverSubscribed"], _pushed);
+
+        _pushed.Clear();
+        Assert.True(await channels.SubscribeAsync(_channel.Id, member.Id));
+        await Messages.CreateMessageAsync(_owner.Id, Post());
+        Assert.Equal(["Member", "NeverSubscribed"], _pushed.Order());
+    }
+
+    // Only "None" is reset by subscribing; another level is the member's own choice.
+    [Fact]
+    public async Task Subscribing_KeepsTheMentionOnlySettingOfAMember()
+    {
+        var member = AddUser(_db, "Member");
+        AddMember(_db, _channel, member, notificationLevel: "MentionOnly");
+        var channels = new ChannelService(_db, Messages, Evictor, NullLogger<ChannelService>.Instance);
+
+        Assert.True(await channels.SubscribeAsync(_channel.Id, member.Id));
         await Messages.CreateMessageAsync(_owner.Id, Post());
 
         Assert.Empty(_pushed);

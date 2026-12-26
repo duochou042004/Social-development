@@ -328,8 +328,8 @@ Facts confirmed in code that refine the sections above:
 - **Losing access empties the SignalR group** (T3.3, `modernization/AUDIT_FINDINGS.md` F-05).
   Connections join `conversation:{id}` in `ChatHub.OnConnectedAsync` and `JoinGroup`, which
   re-check membership after joining. After remove, leave, ban, rejection of a pending member,
-  unsubscribe and group delete are committed, `ConversationGroupEvictor` takes all of the user's
-  connections on every node out of the group (IDs from `IConnectionRegistry`). It is best effort:
+  unsubscribe (except by an approved member, who keeps access; D-58) and group delete are
+  committed, `ConversationGroupEvictor` takes all of the user's connections on every node out of the group (IDs from `IConnectionRegistry`). It is best effort:
   a failure is logged and does not undo the membership change. While Redis is unavailable, only
   connections on the node that handles the request are evicted. A channel subscriber who
   unsubscribes and subscribes again gets live posts only after reconnecting, like a new

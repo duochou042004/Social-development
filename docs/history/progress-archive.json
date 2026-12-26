@@ -451,6 +451,18 @@
         "web/src/services/api.ts",
         "web/tests/session.test.ts"
       ]
+    },
+    {
+      "id": "T3.10",
+      "date": "2026-12-23",
+      "summary": "PR 125 (efb9571), with HUB-ERRORS-IN-WEB: one forward command and fan-out, atomic reactions, push to channel subscribers, refused hub commands visible in the web client (F-14, F-15, F-17, D-53, D-54)",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/MessageDeliveryService.cs",
+        "tests/MessagingApp.Tests/MessageForwardTests.cs",
+        "tests/MessagingApp.Tests/ChannelPushTests.cs",
+        "tests/MessagingApp.Tests/ReactionMongoTests.cs",
+        "web/tests/hubCommands.test.ts"
+      ]
     }
   ],
   "tasks": [
@@ -647,6 +659,16 @@
       "id": "SCHEDULED-POST-AFTER-BAN",
       "note": "QA of PR 106, from code reading, not reproduced: a post scheduled by a channel administrator before a ban is still published after it (ChannelPostSchedulerHostedService, PublishScheduledMessageAsync). Intended behavior: do not publish it (D-49, owner)",
       "status": "done 2026-12-23: PR 126 (1b69523), D-55"
+    },
+    {
+      "id": "PENDING-LEGACY-ROWS",
+      "note": "F-34 residual: UserGroup rows with IsApproved = false from before the fix may have a UserConversations row (banned, then unbanned) or be the group owner. ConversationService, message search, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync check only the conversation row; owner actions check only Group.OwnerId. Should be rare (the web client offers no ban for pending members). Fix: check the data for such rows with a read-only query, then clean them up (data change, needs the owner) or require IsApproved on these paths",
+      "status": "done 2026-12-26: PR 129 (e2beff2), D-57; the count on real data and any cleaning stay with the owner"
+    },
+    {
+      "id": "BANNED-LEGACY-ROWS",
+      "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
+      "status": "done 2026-12-26: PR 129 (e2beff2), D-57; the count on real data and any cleaning stay with the owner"
     }
   ],
   "risks": [

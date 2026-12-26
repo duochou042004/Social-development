@@ -113,6 +113,45 @@ public class GroupEvictionIntegrationTests
         Assert.DoesNotContain("Secret", ownerReceived);
     }
 
+    // D-58: an approved member keeps the conversation, so the client must not be told to drop it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UnsubscribingAsAMember_KeepsBroadcastsAndSendsNoNotice(bool isSubscribed)
+    {
+        await using var node = Node(redis: "");
+        using var ownerClient = node.CreateClient();
+        using var memberClient = node.CreateClient();
+        var owner = await RegisterAsync(ownerClient, "Owner");
+        var member = await RegisterAsync(memberClient, "Member");
+        Group group;
+        using (var scope = node.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
+            group = CharacterizationData.AddGroup(db, db.Users.Find(owner.UserId)!, type: "Channel");
+            db.Channels.Add(new Channel { Id = group.Id });
+            CharacterizationData.AddMember(db, group, db.Users.Find(member.UserId)!);
+            if (isSubscribed)
+            {
+                db.UserChannels.Add(new UserChannel { ChannelId = group.Id, UserId = member.UserId });
+            }
+
+            db.SaveChanges();
+        }
+
+        await using var socket = await HubSocket.ConnectAsync(node, member.AccessToken);
+        var hub = node.Services.GetRequiredService<IHubContext<ChatHub>>();
+
+        var response = await memberClient.DeleteAsync($"/api/channels/{group.Id}/subscribe");
+        Assert.True(response.IsSuccessStatusCode, response.StatusCode.ToString());
+
+        await hub.Clients.Group($"conversation:{group.ConversationId}").SendAsync("Live");
+        await hub.Clients.User(member.UserId.ToString()).SendAsync("Fence");
+        var received = await socket.ReadUntilAsync("Fence");
+        Assert.Contains("Live", received);
+        Assert.DoesNotContain("GroupRemoved", received);
+    }
+
     private WebApplicationFactory<Program> Node(string redis)
     {
         var messages = new Mock<IMessageService>();

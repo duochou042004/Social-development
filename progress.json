@@ -5,53 +5,39 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN, SESSION-USER-MISMATCH, HUB-ERRORS-IN-WEB and SCHEDULED-POST-AFTER-BAN with SCHEDULED-POST-AUTHOR-ROLE merged; next BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged; next CHANNEL-MEMBER-UNSUBSCRIBE, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/legacy-member-rows",
+    "working": "fix/channel-member-unsubscribe",
     "base": "develop",
-    "baseCommit": "bbb00de",
+    "baseCommit": "e2beff2",
     "committed": true,
-    "note": "Session 32 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "CHANNEL-MEMBER-UNSUBSCRIBE, implemented. develop is ahead by PR 128 (axios): run gh pr update-branch once the pull request exists, then npm ci in web/",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "BANNED-LEGACY-ROWS",
-    "title": "Conversation rows left next to a banned or pending member row, with PENDING-LEGACY-ROWS",
+    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
     "findings": [
-      "F-34",
-      "F-35"
+      "QA pass 1 rejected a2da501: the controller still sent GroupRemoved to the member, on which the web client drops the conversation; fixed with an integration test"
     ],
     "phase": "in-progress",
-    "status": "corrected after the first review; waiting for the second",
-    "plan": "(1) scripts/count_legacy_member_rows.sql: read-only count of the group and channel conversation rows that give no access, and of owners whose member row is banned or pending. (2) MessagingDbContext.ActiveUserConversations: the conversation rows that give access, by the rule of CanAccessConversationAsync. Used by GetConversationByIdAsync (entry, participants of live events, message search, hub commands), GetUserConversationsAsync, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync. Unchanged, because an access check runs first, the conversation is one-to-one, or they maintain rows: the other uses of UserConversations. (3) Docs and D-57. No data change. Tests: LegacyMemberRowTests (EF InMemory) and LegacyMemberRowSqlTests (SQL Server). Rollback: revert the merge commit",
+    "status": "QA pass 2 accepted 08a4bd2; pull request and update from develop next",
+    "plan": "Scope: ChannelService.UnsubscribeAsync and SubscribeAsync, ChannelsController.Unsubscribe (GroupRemoved only for a user who lost the conversation; added after QA pass 1), the comment in MessageService.DispatchPushNotificationsAsync, tests, docs. For an approved, not banned member, unsubscribing removes only the subscription and lowers SubscriberCount; the conversation row and the connections stay. Push rule (D-58): it also sets the member's own NotificationLevel to None, so posts are no longer pushed; the member can turn it on again in the channel's notification setting, and subscribing again sets None back to All. A member who never subscribed (added or invited) keeps the push by the member setting, which is why the rule cannot be 'no subscription, no push'. Everybody else (no member row, pending, banned) loses the row and the connections as before. No schema change and no change to routes, payloads or event names; the behavior for approved members is in the contract note. Tests first: ChannelPushTests, ConversationGroupEvictorTests. Rollback: revert the merge commit; members who unsubscribed meanwhile keep the row and the level None",
     "acceptanceCriteria": [
-      "A read-only query that counts both kinds of rows exists, was tested on SQL Server and changes nothing",
-      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation; a pending member who is subscribed to the channel reads as a subscriber; this also holds after the pending member is rejected",
-      "Members in good standing, subscribers and one-to-one conversations behave as before",
-      "No data is changed without the owner"
+      "An approved member who unsubscribes keeps the list entry, live events and read access, and is no longer counted as a subscriber",
+      "A subscriber without an active member row loses the row and the connections, as before",
+      "What an unsubscribed member gets as push is decided, recorded and tested"
     ],
-    "nextStep": "Independent QA of the head of fix/legacy-member-rows, then the pull request into develop",
+    "nextStep": "Open the pull request, gh pr update-branch, short re-check of the merged head by the verifier, then merge-pr",
     "evidence": [
-      "evidence.session33"
+      "evidence.session34"
     ],
-    "selfCheck": "All criteria covered by tests; the count on real data is not run (needs the owner)"
+    "selfCheck": "Diff matches the plan. All three criteria have tests. No schema or web change; no change to routes, payloads or event names; the behavior for approved members is documented"
   },
   "completed": [
-    {
-      "id": "T3.10",
-      "date": "2026-12-23",
-      "summary": "PR 125 (efb9571), with HUB-ERRORS-IN-WEB: one forward command and fan-out, atomic reactions, push to channel subscribers, refused hub commands visible in the web client (F-14, F-15, F-17, D-53, D-54)",
-      "artifacts": [
-        "src/MessagingApp.Api/Services/MessageDeliveryService.cs",
-        "tests/MessagingApp.Tests/MessageForwardTests.cs",
-        "tests/MessagingApp.Tests/ChannelPushTests.cs",
-        "tests/MessagingApp.Tests/ReactionMongoTests.cs",
-        "web/tests/hubCommands.test.ts"
-      ]
-    },
     {
       "id": "SCHEDULED-POST-AFTER-BAN",
       "date": "2026-12-23",
@@ -69,90 +55,19 @@
         "src/MessagingApp.Api/Services/MessageService.cs",
         "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
       ]
+    },
+    {
+      "id": "BANNED-LEGACY-ROWS",
+      "date": "2026-12-26",
+      "summary": "PR 129 (e2beff2), with PENDING-LEGACY-ROWS: in a group or channel a conversation row counts only for an approved member or subscriber who is not banned; a read-only script counts the leftover rows (F-34, F-35, D-57)",
+      "artifacts": [
+        "src/MessagingApp.Api/Data/MessagingDbContext.cs",
+        "scripts/count_legacy_member_rows.sql",
+        "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
+      ]
     }
   ],
   "evidence": {
-    "session31": {
-      "date": "2026-12-23",
-      "checks": [
-        {
-          "cmd": "F-14 and F-15 tests without Skip on 1e51462 (scratch copy)",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "both fail as expected before the change; push tests failed 3 of 3 before the push change"
-        },
-        {
-          "cmd": "dotnet build and test, Debug",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 errors, 1 warning (Six Labors license, expected); 524 passed, 22 skipped (baseline 511 / 23)"
-        },
-        {
-          "cmd": "Release build and test",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "no license key (D-22); taken from the CI backend job"
-        },
-        {
-          "cmd": "ReactionMongoTests, other MongoFact, SqlFact and Redis tests",
-          "date": "2026-12-23",
-          "result": "not-run",
-          "detail": "not reachable in the sandbox; CI backend job"
-        },
-        {
-          "cmd": "dotnet list package --vulnerable, both projects",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "no vulnerable packages"
-        },
-        {
-          "cmd": "web: lint, tsc -b, npm test, build",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "29 tests passed"
-        },
-        {
-          "cmd": "npm audit --omit=dev",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "0 vulnerabilities"
-        },
-        {
-          "cmd": "dotnet build and test, Debug, after the correction",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "new test failed first; 525 passed, 22 skipped"
-        }
-      ],
-      "independentQA": [
-        {
-          "task": "T3.10",
-          "headSha": "40a49f3a0c994ef5b1dd878db4b5920138a3a8bc",
-          "reviewer": "verifier subagent",
-          "result": "reject",
-          "detail": "REJECT: a target that fails with a server error made the hub report every target as refused, so a retry would post twice; reproduced. Two notes recorded in D-54 and F-17. Checks re-run by QA: 524 / 22, web 29"
-        },
-        {
-          "task": "T3.10",
-          "date": "2026-12-23",
-          "reviewer": "verifier subagent (session 31), not the author; second pass",
-          "headSha": "eb22dc64a8d5f34afe0a7717c5cc475ef64ed438",
-          "result": "accept",
-          "reRun": "Debug build; 97 + 428 = 525 passed, 22 skipped; web checks from the first pass (29 tests), unchanged since",
-          "corrections": [],
-          "notes": "REST forward answers 200 with only the comment if the comment is stored and the message then fails",
-          "notVerifiedByQA": "CI: Release build, real MongoDB, SQL, Redis, E2E"
-        }
-      ],
-      "merge": [
-        {
-          "cmd": "merge-pr PR 125",
-          "date": "2026-12-23",
-          "result": "pass",
-          "detail": "merge commit efb9571b78b202a18382d76f1ac8a36c6a5269bd, head 6c1ec24; CI runs 51376308698 and 51376328700 green (backend 552 passed, none failed, Release, with ReactionMongoTests; frontend; E2E); branch deleted on origin and locally; context.tokensUsed 315794"
-        }
-      ]
-    },
     "session32": {
       "date": "2026-12-23",
       "checks": [
@@ -382,6 +297,30 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "the 3 reject tests failed before the correction; then 544 passed, 23 skipped; SQL Server 7 passed. Web not changed"
+        },
+        {
+          "cmd": "CI on ee92833 (runs 51952582685 and 51952555982)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all 8 checks green; backend job 160627562177: Release build 0 warnings, 0 errors; 572 tests passed, with LegacyMemberRowSqlTests"
+        },
+        {
+          "cmd": "merge-pr gates and merge of PR 129",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "Merged PR 129 into develop (merge commit e2beff2). Remote and local branch deleted. tokensUsed 214296 before the merge"
+        },
+        {
+          "cmd": "PR 128 (axios 1.21.1 to 1.22.0) at 3043e37, clean copy: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests, 0 vulnerabilities; lockfile diff: only axios, and proxy-from-env removed. GHSA-26pv-57r2-4g6r (medium, published 2026-12-04) is fixed in 1.22.0; not reachable here, the baseURL always ends in /api. CI run 51953392269: 4 checks green"
+        },
+        {
+          "cmd": "merge of PR 128",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "Merge commit 8a5812d, asked for by the owner in session 33. Exception to the merge-pr gates: a dependabot/ branch carries no progress.json record, so the verdict is here and not in the pull request"
         }
       ],
       "independentQA": [
@@ -406,6 +345,140 @@
             "2. (non-blocking) the runbook could mention it for RowsWithoutMember -> with that backlog item"
           ],
           "notVerifiedByQA": "CI, Release build, dotnet format, the count on real data; correction 1 is inferred from the index"
+        },
+        {
+          "task": "NPM-AXIOS-2026-12",
+          "date": "2026-12-26",
+          "reviewer": "session 33 agent; the author is Dependabot",
+          "headSha": "3043e37cd5393fd31f32cb3779567cdbb62b18e0",
+          "result": "accept"
+        }
+      ]
+    },
+    "session34": {
+      "date": "2026-12-26",
+      "checks": [
+        {
+          "cmd": "handover record: check_handover.py, git status, e2beff2 in develop, dotnet test Debug",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "checker exit 0; 544 passed, 23 skipped, as recorded"
+        },
+        {
+          "cmd": "new tests before the change (ChannelPushTests, ConversationGroupEvictorTests)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: 2 failed, 8 passed (controls)"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, in two parallel parts",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors, only the known license warning; 549 passed, 23 skipped"
+        },
+        {
+          "cmd": "dotnet list package --vulnerable, both projects",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "none"
+        },
+        {
+          "cmd": "web: npm ci, lint, tsc -b, npm test, build",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests"
+        },
+        {
+          "cmd": "npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "fail",
+          "detail": "1 moderate, axios GHSA-26pv-57r2-4g6r; fixed in develop by PR 128, which this branch gets with gh pr update-branch"
+        },
+        {
+          "cmd": "Release build and test",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "no license key here; taken from CI"
+        },
+        {
+          "cmd": "Redis, MongoDB and SQL Server tests",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "23 skipped locally; they run in the CI backend job"
+        },
+        {
+          "cmd": "new integration test UnsubscribingAsAMember_KeepsBroadcastsAndSendsNoNotice before the controller fix",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "failed as expected: 2 failed (GroupRemoved received)"
+        },
+        {
+          "cmd": "dotnet build and test, Debug, in two parallel parts, after the corrections of QA pass 1",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "0 errors; 551 passed, 23 skipped. No web change, so the web checks were not repeated"
+        },
+        {
+          "cmd": "web on the merged head 3359237: npm ci, lint, tsc -b, npm test, build, npm audit --omit=dev",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "29 tests; 0 vulnerabilities (axios 1.22.0 from develop)"
+        }
+      ],
+      "independentQA": [
+        {
+          "task": "CHANNEL-MEMBER-UNSUBSCRIBE",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (independent; not the author), session 34, pass 1",
+          "headSha": "a2da5012d7329174684b977d2eb8a509a1748fe4",
+          "result": "reject",
+          "reRun": "Debug build, 549 passed / 23 skipped; web checks; audits; new tests fail without the change as recorded; own integration probe: GroupRemoved still arrives",
+          "criteria": {
+            "member keeps list entry, live events and access": "failed: ChannelsController sends GroupRemoved and the web client drops the conversation",
+            "subscriber without active member row loses them": "verified",
+            "push rule decided, recorded, tested": "verified"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. Blocking: send GroupRemoved only when the conversation is lost, also for a member without a subscription",
+            "2. Blocking: the contract note was false until then",
+            "3. Blocking: integration test over HTTP",
+            "4. Non-blocking: document the no-op for a member without a subscription",
+            "5. Non-blocking: comment in ChannelPushTests"
+          ],
+          "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser"
+        },
+        {
+          "task": "CHANNEL-MEMBER-UNSUBSCRIBE",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (independent; not the author), session 34, pass 2",
+          "headSha": "08a4bd244abb9a7134cb8c8492f4caa8fec58259",
+          "result": "accept",
+          "reRun": "Debug build 0 errors; 551 passed / 23 skipped; the new integration cases fail with the controller from a2da501",
+          "criteria": {
+            "member keeps list entry, live events and access": "verified",
+            "subscriber without active member row loses them": "verified",
+            "push rule decided, recorded, tested": "verified"
+          },
+          "scope": "none outside the plan",
+          "corrections": [
+            "1. Non-blocking: plan and selfCheck said 'no contract change'; reworded"
+          ],
+          "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser; the head after the update from develop"
+        },
+        {
+          "task": "CHANNEL-MEMBER-UNSUBSCRIBE",
+          "date": "2026-12-26",
+          "reviewer": "verifier subagent (independent; not the author), session 34, re-check of the merged head of PR 130",
+          "headSha": "3359237a22487850879cd6626650f6bd7943486f",
+          "result": "accept",
+          "reRun": "diff since 08a4bd2 is progress.json and the axios change, web equals develop; lint, tsc, 29 tests, build, npm audit clean; backend unchanged since pass 2",
+          "criteria": {
+            "all three": "verified in pass 2 at 08a4bd2, code unchanged"
+          },
+          "scope": "none outside the plan",
+          "corrections": [],
+          "notVerifiedByQA": "Release build; tests that need Redis, MongoDB, SQL Server; browser or E2E; CI status"
         }
       ]
     }
@@ -713,6 +786,12 @@
       "summary": "In a group or channel, a conversation row counts only for an approved member or subscriber who is not banned; leftover rows are ignored when read, not deleted; a pending owner keeps the owner actions",
       "status": "decided by the agent 2026-12-26 (session 33), reported to the owner",
       "ref": "docs/modernization/RISK_DECISION_LOG.md"
+    },
+    {
+      "id": "D-58",
+      "summary": "An approved channel member who unsubscribes keeps the conversation, live events and read access; the member's notification level becomes None, and subscribing again sets it back to All",
+      "status": "decided by the agent 2026-12-26 (session 34), reported to the owner",
+      "ref": "docs/modernization/RISK_DECISION_LOG.md"
     }
   ],
   "risks": [
@@ -765,12 +844,12 @@
     }
   ],
   "nextTask": {
-    "id": "BANNED-LEGACY-ROWS",
-    "title": "Conversation rows left next to a banned or pending member row, with PENDING-LEGACY-ROWS",
-    "spec": "progress.json backlog BANNED-LEGACY-ROWS and PENDING-LEGACY-ROWS; D-48 in docs/modernization/RISK_DECISION_LOG.md; F-34 and F-35 in docs/modernization/AUDIT_FINDINGS.md",
-    "precondition": "PR 127 merged"
+    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
+    "spec": "progress.json backlog CHANNEL-MEMBER-UNSUBSCRIBE; D-48 in docs/modernization/RISK_DECISION_LOG.md",
+    "precondition": "PR 129 merged"
   },
-  "handoff": "Session 32 merged SCHEDULED-POST-AFTER-BAN (PR 126, 1b69523; D-55) and SCHEDULED-POST-AUTHOR-ROLE (PR 127, bbb00de; D-56). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS is next on fix/legacy-member-rows; its plan is a draft, and the count on real data needs the owner.",
+  "handoff": "Session 33 merged BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS (PR 129, e2beff2; D-57). CHANNEL-MEMBER-UNSUBSCRIBE is next on fix/channel-member-unsubscribe; its plan is a draft. New in the backlog: REJOIN-AFTER-REJECT. axios 1.22.0 is merged too (Dependabot PR 128, 8a5812d), after this branch was cut.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -798,18 +877,8 @@
       "status": "open"
     },
     {
-      "id": "PENDING-LEGACY-ROWS",
-      "note": "F-34 residual: UserGroup rows with IsApproved = false from before the fix may have a UserConversations row (banned, then unbanned) or be the group owner. ConversationService, message search, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync check only the conversation row; owner actions check only Group.OwnerId. Should be rare (the web client offers no ban for pending members). Fix: check the data for such rows with a read-only query, then clean them up (data change, needs the owner) or require IsApproved on these paths",
-      "status": "open"
-    },
-    {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
       "note": "QA of CHANNEL-BAN-SUBSCRIPTION: ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections of a user who is also an approved member; they keep read access but lose the list entry and realtime. Not a security problem",
-      "status": "open"
-    },
-    {
-      "id": "BANNED-LEGACY-ROWS",
-      "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
       "status": "open"
     },
     {
@@ -839,7 +908,12 @@
     },
     {
       "id": "NPM-AXIOS-2026-12",
-      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12",
+      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12. Dependabot opened PR 128 (1.21.1 to 1.22.0) for it; it was not reviewed in session 33",
+      "status": "done 2026-12-26: Dependabot PR 128 (8a5812d), axios 1.22.0"
+    },
+    {
+      "id": "REJOIN-AFTER-REJECT",
+      "note": "QA of PR 129, by code reading and an EF InMemory probe, not run on SQL Server: RejectPendingMemberAsync leaves the conversation row of a legacy pending member; AddMembersAsync and JoinByInviteAsync then add a second row without checking for the first, which the unique index on UserId and ConversationId should refuse, so that user cannot be added or rejoin without approval, and one such user fails the whole AddMembers request. Fix: check for an existing row in both, as SubscribeAsync does. Then mention it in docs/runbooks/RELEASE_AND_ROLLBACK.md for RowsWithoutMember",
       "status": "open"
     }
   ],
@@ -1013,12 +1087,17 @@
       "date": "2026-12-23",
       "from": "session 32",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-26",
+      "from": "session 33",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 185229,
+    "tokensUsed": 165752,
     "date": "2026-12-26",
-    "session": "session 33",
-    "note": "get_usage before the first QA"
+    "session": "session 34",
+    "note": "get_usage before QA of CHANNEL-MEMBER-UNSUBSCRIBE"
   }
 }

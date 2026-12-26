@@ -1,0 +1,81 @@
+{
+  "date": "2026-12-23",
+  "checks": [
+    {
+      "cmd": "F-14 and F-15 tests without Skip on 1e51462 (scratch copy)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "both fail as expected before the change; push tests failed 3 of 3 before the push change"
+    },
+    {
+      "cmd": "dotnet build and test, Debug",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "0 errors, 1 warning (Six Labors license, expected); 524 passed, 22 skipped (baseline 511 / 23)"
+    },
+    {
+      "cmd": "Release build and test",
+      "date": "2026-12-23",
+      "result": "not-run",
+      "detail": "no license key (D-22); taken from the CI backend job"
+    },
+    {
+      "cmd": "ReactionMongoTests, other MongoFact, SqlFact and Redis tests",
+      "date": "2026-12-23",
+      "result": "not-run",
+      "detail": "not reachable in the sandbox; CI backend job"
+    },
+    {
+      "cmd": "dotnet list package --vulnerable, both projects",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "no vulnerable packages"
+    },
+    {
+      "cmd": "web: lint, tsc -b, npm test, build",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "29 tests passed"
+    },
+    {
+      "cmd": "npm audit --omit=dev",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "0 vulnerabilities"
+    },
+    {
+      "cmd": "dotnet build and test, Debug, after the correction",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "new test failed first; 525 passed, 22 skipped"
+    }
+  ],
+  "independentQA": [
+    {
+      "task": "T3.10",
+      "headSha": "40a49f3a0c994ef5b1dd878db4b5920138a3a8bc",
+      "reviewer": "verifier subagent",
+      "result": "reject",
+      "detail": "REJECT: a target that fails with a server error made the hub report every target as refused, so a retry would post twice; reproduced. Two notes recorded in D-54 and F-17. Checks re-run by QA: 524 / 22, web 29"
+    },
+    {
+      "task": "T3.10",
+      "date": "2026-12-23",
+      "reviewer": "verifier subagent (session 31), not the author; second pass",
+      "headSha": "eb22dc64a8d5f34afe0a7717c5cc475ef64ed438",
+      "result": "accept",
+      "reRun": "Debug build; 97 + 428 = 525 passed, 22 skipped; web checks from the first pass (29 tests), unchanged since",
+      "corrections": [],
+      "notes": "REST forward answers 200 with only the comment if the comment is stored and the message then fails",
+      "notVerifiedByQA": "CI: Release build, real MongoDB, SQL, Redis, E2E"
+    }
+  ],
+  "merge": [
+    {
+      "cmd": "merge-pr PR 125",
+      "date": "2026-12-23",
+      "result": "pass",
+      "detail": "merge commit efb9571b78b202a18382d76f1ac8a36c6a5269bd, head 6c1ec24; CI runs 51376308698 and 51376328700 green (backend 552 passed, none failed, Release, with ReactionMongoTests; frontend; E2E); branch deleted on origin and locally; context.tokensUsed 315794"
+    }
+  ]
+}

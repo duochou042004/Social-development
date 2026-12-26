@@ -13,18 +13,19 @@ The thresholds (250K, 300K, 400K), the triggers and the checklist are only in
 At handover, append the new entry; if more than two remain, move the oldest unchanged to the end of
 `docs/history/SESSION_LOG.md`.
 
-- Session 31 (2026-12-23): handover record verified (checker PASS, 511 / 23). T3.10 with HUB-ERRORS-IN-WEB merged through
-  PR 125 (merge commit `efb9571`; D-54): one forward command and fan-out (`MessageDeliveryService`), atomic reactions, push to
-  channel subscribers, and refused hub commands shown in the web client. QA rejected once (after a partial failure every target
-  was reported as refused), then accepted at `eb22dc6`. CI green with 552 backend tests; locally 525 / 22 and 29 web tests.
-  Context 315.8K after the merge: the loop took about 208K, much of it from reading whole files. Read by line range.
-  Next: SCHEDULED-POST-AFTER-BAN on `fix/scheduled-post-after-ban`.
 - Session 32 (2026-12-23): handover record verified (checker PASS, 525 / 22). SCHEDULED-POST-AFTER-BAN merged through PR 126
   (merge commit `1b69523`; D-55) and SCHEDULED-POST-AUTHOR-ROLE through PR 127 (merge commit `bbb00de`; D-56, owner): a scheduled
   post is canceled and stays hidden unless its author is an approved owner or administrator who is not banned when it is due.
   QA accepted both; its notes are applied, and one became SCHEDULED-POST-DELETED-CHANNEL in the backlog. CI green; 531 / 22 locally.
   The owner also ran the Release build and tests of PR 126 locally with the license file: 528 / 22. Context 242.6K after the
   second merge, so the session handed over. Next: BANNED-LEGACY-ROWS on `fix/legacy-member-rows`.
+- Session 33 (2026-12-26): handover record verified (checker PASS, 531 / 22). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged
+  through PR 129 (merge commit `e2beff2`; D-57): a group or channel conversation row counts only for an approved member or
+  subscriber who is not banned. QA rejected once (a rejected pending member got access back), then accepted at `093f3fa`.
+  CI green; 544 / 23 locally, SQL Server tests also run in Docker. New backlog: REJOIN-AFTER-REJECT.
+  At the owner's request axios 1.22.0 was merged through Dependabot PR 128 (merge commit `8a5812d`).
+  Context 220.9K after the merge, about 100K for the loop, so the session handed over.
+  Next: CHANNEL-MEMBER-UNSUBSCRIBE on `fix/channel-member-unsubscribe`.
 
 ## 3. Environment facts and working notes
 
@@ -61,6 +62,7 @@ Docker, gitleaks, trivy, semgrep, osv-scanner and glab installed; no Podman.
 - zsh does not split a command stored in a variable into words; use a function or `bash script`.
 - EF migrations: `dotnet tool install --tool-path "$TMPDIR/tools" dotnet-ef`, then run `$TMPDIR/tools/dotnet-ef` with
   `DOTNET_ROOT` set and `--no-build`. EF InMemory has no transactions: a failed SaveChanges can leave rows behind.
+- Many source files have CRLF or mixed line endings: Python's text mode rewrites them (open with `newline=''`); check `git diff --stat`.
 - `IpRateLimiting:EnableInTesting` turns the IP limits on in a test host (`IpRateLimitTests`).
 - `GET /health/ready` in a test host is slow: it asks dependencies that do not exist. Clear the registered checks.
 
