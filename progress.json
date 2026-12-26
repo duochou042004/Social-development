@@ -5,36 +5,33 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and all items of D-48 merged; next REJOIN-AFTER-REJECT",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and all items of D-48 and REJOIN-AFTER-REJECT merged; next REMOVED-MEMBER-SUBSCRIPTION",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/rejoin-after-reject",
+    "working": "fix/removed-member-subscription",
     "base": "develop",
-    "baseCommit": "4a36558",
+    "baseCommit": "87a0bc9",
     "committed": true,
-    "note": "REJOIN-AFTER-REJECT, with the session 35 merge record and handover",
+    "note": "Session 35 merge record and handover only; no product change yet. On the old device only: fix/t3-4-read-receipts, whose two commits are patch-identical to commits of PR 107 in develop; the owner decided to delete it",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "REJOIN-AFTER-REJECT",
-    "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
+    "id": "REMOVED-MEMBER-SUBSCRIPTION",
+    "title": "A removed or leaving channel member keeps no subscription and no read access",
     "findings": [],
-    "phase": "in-progress",
-    "status": "implemented; independent QA next",
-    "plan": "In src/MessagingApp.Api/Services/GroupService.cs, AddMembersAsync and JoinByInviteAsync add a UserConversation without checking for an existing one, which the unique index on UserId and ConversationId refuses. This hits a user with a row left from a rejected request, and also a channel subscriber who becomes a member (found while planning; not only old data). One private helper for both: no row, add one; a row that counts for nothing (not in ActiveUserConversations), renew it as if new (JoinedAt, because older messages must not count as unread, UnreadCount, archive state); a subscriber's row stays as it is. ApprovePendingMemberAsync already checks and does not change. Tests: LegacyMemberRowTests (EF InMemory) and one SqlFact for the unique index, pushed before the fix. Docs: RELEASE_AND_ROLLBACK.md. Rollback: revert the merge commit",
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. GroupService.RemoveMemberAsync deletes the member row and the conversation row but leaves the UserChannels row, which still gives read access (MessageService.CanAccessConversationAsync) and counts as subscribed. Remove it and lower Channel.SubscriberCount, as BanMemberAsync does. Confirm the finding with a failing test first; it comes from code reading. Decide whether a member who leaves by themself should also lose the subscription (proposal: yes, leaving means leaving; subscribing again stays possible). Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "A user with a left-over conversation row can be added by an administrator and can join by an invite without approval, and has exactly one row afterwards, which counts from the new join",
-      "A channel subscriber can be added as a member and can join by an invite, and keeps the same row with its read state",
-      "One such user does not fail an AddMembers request with other users",
-      "Users without a left-over row, and joining with approval, behave as before"
+      "A channel member who is removed, or who leaves, has no UserChannels row and cannot read the channel's messages",
+      "SubscriberCount goes down by one only if there was a subscription",
+      "Removing a member of a group, and a subscriber who was never a member, behave as before"
     ],
-    "nextStep": "Independent QA by the verifier, then the pull request into develop and the merge-pr skill (progress.json holds the verdict)",
-    "evidence": [
-      "progress.json evidence.session35"
-    ],
-    "selfCheck": "All criteria met; the unique index itself is proven only by the SqlFact in CI"
+    "nextStep": "Complete the plan, then write the failing tests for GroupService.RemoveMemberAsync in tests/MessagingApp.Tests",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -65,6 +62,15 @@
       "summary": "PR 132 (4a36558): semver 6.3.2 in the development packages of web/ (GHSA-rfgr-cjwv-66j6); npm audit reports 0",
       "artifacts": [
         "web/package-lock.json"
+      ]
+    },
+    {
+      "id": "REJOIN-AFTER-REJECT",
+      "date": "2026-12-26",
+      "summary": "PR 133 (87a0bc9): a user with an old conversation row, or a channel subscriber, can be added as a member or join by invite; one such user no longer fails the whole request",
+      "artifacts": [
+        "src/MessagingApp.Api/Services/GroupService.cs",
+        "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
       ]
     }
   ],
@@ -342,6 +348,18 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "48ce550 backend failed as expected: 5 new tests, the SqlFact with 'Cannot insert duplicate key row' on IX_UserConversations_UserId_ConversationId; the backend job of da7cd05 passed"
+        },
+        {
+          "cmd": "merge-pr: PR 133 (REJOIN-AFTER-REJECT)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all gates held; CI green on f034ac3; merge commit 87a0bc9; branch deleted; no open pull request; context 259.0K after the merge"
+        },
+        {
+          "cmd": "git branch -D fix/t3-4-read-receipts, asked for by the owner",
+          "date": "2026-12-26",
+          "result": "not-run",
+          "detail": "blocked by guard_bash.py; the owner runs it"
         }
       ],
       "independentQA": [
@@ -773,12 +791,12 @@
     }
   ],
   "nextTask": {
-    "id": "REJOIN-AFTER-REJECT",
-    "title": "A user whose request was rejected can be added again or rejoin when an old conversation row is left",
-    "spec": "progress.json backlog REJOIN-AFTER-REJECT",
-    "precondition": "PR 132 merged; new device set up with docs/runbooks/NEW_DEVICE_SETUP.md"
+    "id": "REMOVED-MEMBER-SUBSCRIPTION",
+    "title": "A removed or leaving channel member keeps no subscription and no read access",
+    "spec": "progress.json backlog REMOVED-MEMBER-SUBSCRIPTION",
+    "precondition": "PR 133 merged; new device set up with docs/runbooks/NEW_DEVICE_SETUP.md"
   },
-  "handoff": "Session 35 merged USER-SEARCH-POLISH (PR 131, 79a5955) and NPM-SEMVER-2026-12 (PR 132, 4a36558), each with an independent QA accept and green CI; the order of D-48 is finished. The owner changes devices now: session 36 starts from a fresh clone with docs/runbooks/NEW_DEVICE_SETUP.md, on fix/rejoin-after-reject. REJOIN-AFTER-REJECT is next; its plan is a draft.",
+  "handoff": "Session 35 merged USER-SEARCH-POLISH (PR 131), NPM-SEMVER-2026-12 (PR 132) and REJOIN-AFTER-REJECT (PR 133, 87a0bc9), each with an independent QA accept and green CI. The owner changes devices now: session 36 starts from a fresh clone with docs/runbooks/NEW_DEVICE_SETUP.md, on fix/removed-member-subscription. REMOVED-MEMBER-SUBSCRIPTION is next because it leaves access behind; its plan is a draft.",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -823,7 +841,7 @@
     {
       "id": "REJOIN-AFTER-REJECT",
       "note": "QA of PR 129, by code reading and an EF InMemory probe, not run on SQL Server: RejectPendingMemberAsync leaves the conversation row of a legacy pending member; AddMembersAsync and JoinByInviteAsync then add a second row without checking for the first, which the unique index on UserId and ConversationId should refuse, so that user cannot be added or rejoin without approval, and one such user fails the whole AddMembers request. Fix: check for an existing row in both, as SubscribeAsync does. Then mention it in docs/runbooks/RELEASE_AND_ROLLBACK.md for RowsWithoutMember",
-      "status": "open"
+      "status": "done (PR 133)"
     },
     {
       "id": "CHANNEL-MEMBER-LEAVE",
@@ -834,6 +852,11 @@
       "id": "R2-UPLOAD-SETTINGS",
       "note": "Only when R2 is confirmed (D-59). Cloudflare's page for the AWS SDK for .NET (developers.cloudflare.com/r2/examples/aws/aws-sdk-net/) says PutObjectRequest needs DisablePayloadSigning = true and DisableDefaultChecksumValidation = true; src/MessagingApp.Api/Services/MediaObjectStorage.cs (about line 262) sets neither, so uploads to R2 probably fail. ServiceUrl, Region (auto) and the keys are already configurable. From code and documentation reading, not tried against R2. Keep the present behavior for AWS S3",
       "status": "deferred (D-59)"
+    },
+    {
+      "id": "LEFTOVER-ROW-RENEWAL",
+      "note": "QA of PR 133, from code reading: ChannelService.SubscribeAsync and GroupService.ApprovePendingMemberAsync keep a left-over conversation row with its old JoinedAt, UnreadCount and archive state, so messages since the old date can count as unread. No access problem. Fix: use GroupService.AddConversationRowsAsync, or the same rule, in both",
+      "status": "open"
     }
   ],
   "handoffHistory": [
@@ -1024,9 +1047,9 @@
     }
   ],
   "context": {
-    "tokensUsed": 196000,
+    "tokensUsed": 258950,
     "date": "2026-12-26",
     "session": "session 35",
-    "note": "get_usage after the merge of PR 132; no new task loop started because of the device switch"
+    "note": "get_usage after the merge of PR 133; no new task loop started (over 250K)"
   }
 }

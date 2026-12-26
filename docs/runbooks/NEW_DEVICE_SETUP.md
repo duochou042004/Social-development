@@ -9,8 +9,8 @@
 > branches, no stashes and no open agent pull requests; only `develop`, `main` and `preventive`
 > remain on origin. The reinstall is a new device for this runbook: redo section 2 and 3.
 >
-> Used again 2026-12-26 (session 35): the owner changes devices. `develop` is at the PR 132 merge (`4a36558`); the handover record
-> is on the pushed branch `fix/rejoin-after-reject`. No stashes and no open agent pull requests. One branch exists only on the old
+> Used again 2026-12-26 (session 35): the owner changes devices. `develop` is at the PR 133 merge (`87a0bc9`); the handover record
+> is on the pushed branch `fix/removed-member-subscription`. No stashes and no open agent pull requests. One branch exists only on the old
 > device, `fix/t3-4-read-receipts`; its two commits are patch-identical to commits of PR 107 in `develop`, so nothing is lost.
 
 ## 1. What is already on GitHub (nothing to copy)
@@ -60,10 +60,10 @@ Versions in use on the old devices (2026-12-03; before the 2026-12-19 reinstall)
 
 1. Clone and check out the branch of the handover:
    `git clone https://github.com/duochou042004/Social-development.git`, then
-   `git switch fix/rejoin-after-reject` (2026-12-26). If that branch is gone, it was merged: use `develop`.
+   `git switch fix/removed-member-subscription` (2026-12-26). If that branch is gone, it was merged: use `develop`.
 2. Confirm the handover record: `python3 -I .claude/skills/handover/scripts/check_handover.py`
    must print only PASS lines.
-3. Spot check: `dotnet test tests/MessagingApp.Tests -c Debug` (recorded 553 passed / 23
+3. Spot check: `dotnet test tests/MessagingApp.Tests -c Debug` (recorded 557 passed / 24
    skipped on 2026-12-26) and `cd web && npm ci && npm run lint`. Inside the Claude Code sandbox use the
    variants in `docs/runbooks/LOCAL_VERIFICATION.md`.
 4. Start Claude Code in the clone and give it the prompt in

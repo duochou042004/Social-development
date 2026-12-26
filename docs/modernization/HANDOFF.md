@@ -22,10 +22,12 @@ At handover, append the new entry; if more than two remain, move the oldest unch
   Next: USER-SEARCH-POLISH on `fix/user-search-polish`.
 - Session 35 (2026-12-26): handover record verified (checker PASS, 551 / 23). USER-SEARCH-POLISH merged through PR 131 (merge
   commit `79a5955`): user search ignores spaces around the query, and the one-to-one chat header has no empty `<p>`.
-  NPM-SEMVER-2026-12 merged through PR 132 (merge commit `4a36558`): semver 6.3.2, `npm audit` reports 0. QA accepted both the
-  first time; CI green; 553 / 23 locally. The order of D-48 is finished. `fix/t3-4-read-receipts` holds nothing that is not in
-  `develop`. Context 196.0K after the second merge; no new task because the owner changes devices.
-  Next: a fresh clone (`docs/runbooks/NEW_DEVICE_SETUP.md`), then REJOIN-AFTER-REJECT on `fix/rejoin-after-reject`.
+  NPM-SEMVER-2026-12 merged through PR 132 (merge commit `4a36558`): semver 6.3.2, `npm audit` reports 0. The order of D-48
+  is finished. At the owner's request REJOIN-AFTER-REJECT followed before the device switch, through PR 133 (merge commit
+  `87a0bc9`): it also hit every channel subscriber who becomes a member. QA accepted all three the first time; CI green; 557 / 24
+  locally. New backlog: LEFTOVER-ROW-RENEWAL. `fix/t3-4-read-receipts` holds nothing that is not in `develop`; the owner decided
+  to delete it. Context 259.0K after the third merge, so the session handed over.
+  Next: a fresh clone (`docs/runbooks/NEW_DEVICE_SETUP.md`), then REMOVED-MEMBER-SUBSCRIPTION on `fix/removed-member-subscription`.
 
 ## 3. Environment facts and working notes
 

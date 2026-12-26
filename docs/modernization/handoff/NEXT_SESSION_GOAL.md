@@ -2,14 +2,14 @@ Continue the Social-development modernization as session 36, on a new device. Wo
 
 START
 1. This is a fresh clone. Read docs/runbooks/NEW_DEVICE_SETUP.md and do its section 4. Section 2 is the owner's part (.env, gh login, git identity): if something there is missing, ask the owner; never ask for or print a value. Check the tools of section 3.
-2. Branch fix/rejoin-after-reject (from develop 4a36558, pushed, no PR yet) holds only the session 35 merge record and handover. Never reset, clean or overwrite.
+2. Branch fix/removed-member-subscription (from develop 87a0bc9, pushed, no PR yet) holds only the session 35 merge record and handover. Never reset, clean or overwrite.
 3. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2 and its section 3 (working notes). Open other files only when a step needs them, by line range. Do not load docs/history/.
-4. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 4a36558 (PR 132) is in develop, and one recorded check: dotnet test in Debug (553 passed / 23 skipped recorded).
+4. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 87a0bc9 (PR 133) is in develop, and one recorded check: dotnet test in Debug (557 passed / 24 skipped recorded).
 5. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 6. Correct the device notes in HANDOFF.md section 3 (tool versions, what the sandbox blocks) for the new device.
 
 GOAL
-1. REJOIN-AFTER-REJECT: a user whose request was rejected and who has an old conversation row cannot be added again or rejoin, and fails the whole AddMembers request. The plan in progress.json currentTask is a draft: complete it before the first change.
+1. REMOVED-MEMBER-SUBSCRIPTION: a channel member who is removed or leaves keeps the subscription row, which still gives read access (from code reading; confirm it with a test). The plan in progress.json currentTask is a draft: complete it before the first change.
 2. Failing test first, change, verify skill, independent QA, PR into develop, merge-pr.
 3. Then propose an order for the rest of the backlog in progress.json (D-48 is finished), record it as a decision, and start the next task only if the budget check allows it; otherwise hand over.
 
@@ -25,5 +25,5 @@ HANDOVER
 Read context use at the points named in .claude/skills/handover/SKILL.md and do its budget check before a task loop. At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete.
 
 DONE WHEN
-The pull request for REJOIN-AFTER-REJECT is merged into develop with an independent QA accept and green CI, and progress.json nextTask names another task.
+The pull request for REMOVED-MEMBER-SUBSCRIPTION is merged into develop with an independent QA accept and green CI, and progress.json nextTask names another task.
 Or: the unfinished state is committed and pushed, check_handover.py exits 0, and the last handoffHistory entry in progress.json is from session 36.
