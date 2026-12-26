@@ -738,7 +738,7 @@ public class MessageService : IMessageService
 
     public async Task<List<MessageDto>> GetPendingMessagesForUserAsync(Guid userId)
     {
-        var conversationIds = await _dbContext.UserConversations
+        var conversationIds = await _dbContext.ActiveUserConversations
             .Where(uc => uc.UserId == userId)
             .Select(uc => uc.ConversationId)
             .ToListAsync();

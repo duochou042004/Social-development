@@ -2,8 +2,8 @@ Continue the Social-development modernization as session 33. Work only from repo
 
 START
 1. AGENTS.md is loaded already. From progress.json read with jq only phase, branch, currentTask, nextTask, blockers, handoff and context. Read the last session entry in docs/modernization/HANDOFF.md section 2 and its section 3 (working notes). Open other files only when a step needs them, by line range. Do not load docs/history/.
-2. Branch fix/legacy-member-rows (from develop 1b69523, pushed, no PR yet) holds only the session 32 merge record. Never reset, clean or overwrite.
-3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that 1b69523 (PR 126) is in develop, and one recorded check: dotnet test in Debug (528 passed / 22 skipped recorded).
+2. Branch fix/legacy-member-rows (from develop bbb00de, pushed, no PR yet) holds only the session 32 merge record. Never reset, clean or overwrite.
+3. Verify the record before new work: python3 -I .claude/skills/handover/scripts/check_handover.py, git status, that bbb00de (PR 127) is in develop, and one recorded check: dotnet test in Debug (531 passed / 22 skipped recorded).
 4. Sandbox variants of the commands: docs/runbooks/LOCAL_VERIFICATION.md. gh and git push only as the first word of a one-line command. Bash cannot write .claude/.
 
 GOAL
