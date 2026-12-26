@@ -695,7 +695,7 @@
     "spec": "progress.json backlog USER-SEARCH-POLISH; D-48 in docs/modernization/RISK_DECISION_LOG.md",
     "precondition": "PR 130 merged"
   },
-  "handoff": "Session 34 merged CHANNEL-MEMBER-UNSUBSCRIBE (PR 130, 433ba74; D-58), after one QA reject. USER-SEARCH-POLISH is next on fix/user-search-polish; its plan is a draft. New in the backlog: CHANNEL-MEMBER-LEAVE.",
+  "handoff": "Session 34 merged CHANNEL-MEMBER-UNSUBSCRIBE (PR 130, 433ba74; D-58), after one QA reject. USER-SEARCH-POLISH is next on fix/user-search-polish; its plan is a draft. New in the backlog: CHANNEL-MEMBER-LEAVE. The owner changes devices after session 35: that session first merges USER-SEARCH-POLISH and NPM-SEMVER-2026-12, then does the handover for the new device (last section of NEXT_SESSION_GOAL.md).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",

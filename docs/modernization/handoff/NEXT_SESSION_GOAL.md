@@ -8,7 +8,7 @@ START
 
 GOAL
 1. USER-SEARCH-POLISH (D-48): a display name searched with spaces around it finds nothing, and the one-to-one chat header renders an empty <p>. The plan in progress.json currentTask is a draft: complete it before the first change.
-2. When it is merged, close the backlog item and take the next item of D-48 (NPM-SEMVER-2026-12) as nextTask. New since D-48: REJOIN-AFTER-REJECT, CHANNEL-MEMBER-LEAVE.
+2. Then NPM-SEMVER-2026-12 (D-48): the semver advisory in the development packages of web/. Then close both backlog items; REJOIN-AFTER-REJECT becomes nextTask.
 3. Each task: failing test first, change, verify skill, independent QA, PR into develop, merge-pr.
 4. Start another task only if the budget check allows it; otherwise hand over.
 
@@ -25,5 +25,18 @@ HANDOVER
 Read context use at the points named in .claude/skills/handover/SKILL.md and do its budget check before a task loop. At 250K finish the current task loop and hand over; at 300K start nothing new; by 400K the handover is complete.
 
 DONE WHEN
-The pull request for USER-SEARCH-POLISH is merged into develop with an independent QA accept and green CI, and progress.json names the next task.
-Or: the unfinished state is committed and pushed, check_handover.py exits 0, and the last handoffHistory entry in progress.json is from session 35.
+The pull requests for USER-SEARCH-POLISH and NPM-SEMVER-2026-12 are merged into develop, each with an independent QA accept and green CI, and every item under BEFORE THE DEVICE SWITCH is met.
+Or, only if a blocker outside the session or the 300K limit stops the work: the final report names the blocker and each unfinished task, everything is pushed, and check_handover.py exits 0.
+
+BEFORE THE DEVICE SWITCH
+The owner changes devices after this session. A handover alone does not finish it: complete A, then B.
+A. Work, in this order
+1. USER-SEARCH-POLISH: all acceptance criteria met, merged.
+2. NPM-SEMVER-2026-12: the same.
+3. No open pull request or half-done change of this session is left.
+B. Safe handover, only after A
+1. Everything is pushed; the remote branch head equals HEAD.
+2. fix/t3-4-read-receipts has 2 commits only on this device (recorded as superseded). Check that against develop, then ask the owner: push or let go. Never delete it.
+3. Update docs/runbooks/NEW_DEVICE_SETUP.md (old: test counts, the branch to check out).
+4. Run the handover skill; the new prompt starts with a fresh clone, that runbook and the branch.
+5. Point the owner to section 2 of that runbook: what to recreate by hand. Never print values.
