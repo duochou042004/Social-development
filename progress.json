@@ -5,39 +5,33 @@
   "phase": {
     "id": "P3",
     "name": "Phase 3 - Security and correctness hardening",
-    "status": "P3 in progress: T3.1 to T3.10, their follow-ups, CHANNEL-BAN-SUBSCRIPTION, REVOKE-OLD-FAMILY-ON-LOGIN, SESSION-USER-MISMATCH, HUB-ERRORS-IN-WEB and SCHEDULED-POST-AFTER-BAN with SCHEDULED-POST-AUTHOR-ROLE merged; next BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS, then the order of D-48",
+    "status": "P3 in progress: T3.1 to T3.10, their follow-ups and the D-48 backlog up to BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS merged; next CHANNEL-MEMBER-UNSUBSCRIBE, then the order of D-48",
     "exitGate": "G3 (docs/modernization/ROADMAP.md)",
     "previous": "P2 complete: T2.1-T2.4 merged (PRs 84, 86, 88, 90); Gate G2 approved 2026-12-19 (D-30)"
   },
   "branch": {
-    "working": "fix/legacy-member-rows",
+    "working": "fix/channel-member-unsubscribe",
     "base": "develop",
-    "baseCommit": "bbb00de",
+    "baseCommit": "e2beff2",
     "committed": true,
-    "note": "Session 32 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
+    "note": "Session 33 merge record and handover only; no product change yet. Local fix/t3-6-rate-limits (an old handover record) and fix/t3-4-read-receipts (superseded copies) may be deleted by the owner",
     "uncommitted": []
   },
   "currentTask": {
-    "id": "BANNED-LEGACY-ROWS",
-    "title": "Conversation rows left next to a banned or pending member row, with PENDING-LEGACY-ROWS",
-    "findings": [
-      "F-34",
-      "F-35"
-    ],
-    "phase": "in-progress",
-    "status": "corrected after the first review; waiting for the second",
-    "plan": "(1) scripts/count_legacy_member_rows.sql: read-only count of the group and channel conversation rows that give no access, and of owners whose member row is banned or pending. (2) MessagingDbContext.ActiveUserConversations: the conversation rows that give access, by the rule of CanAccessConversationAsync. Used by GetConversationByIdAsync (entry, participants of live events, message search, hub commands), GetUserConversationsAsync, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync. Unchanged, because an access check runs first, the conversation is one-to-one, or they maintain rows: the other uses of UserConversations. (3) Docs and D-57. No data change. Tests: LegacyMemberRowTests (EF InMemory) and LegacyMemberRowSqlTests (SQL Server). Rollback: revert the merge commit",
+    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
+    "findings": [],
+    "phase": "not-started",
+    "status": "not started",
+    "plan": "Draft, to be completed before the first change. ChannelService.UnsubscribeAsync removes the conversation row and evicts the connections also when the user is an approved, not banned member, who keeps read access. Proposal: for such a member remove only the subscription and lower SubscriberCount; keep the row and the connections. Check the push rule in MessageService.DispatchPushNotificationsAsync, which relies on the row being gone after an unsubscribe: without it, a member who unsubscribed gets pushes again by the member settings. Rollback: revert the merge commit",
     "acceptanceCriteria": [
-      "A read-only query that counts both kinds of rows exists, was tested on SQL Server and changes nothing",
-      "A banned or pending member with a leftover conversation row gets no conversation entry, search result, missed message or live event of that conversation; a pending member who is subscribed to the channel reads as a subscriber; this also holds after the pending member is rejected",
-      "Members in good standing, subscribers and one-to-one conversations behave as before",
-      "No data is changed without the owner"
+      "An approved member who unsubscribes keeps the list entry, live events and read access, and is no longer counted as a subscriber",
+      "A subscriber without an active member row loses the row and the connections, as before",
+      "What an unsubscribed member gets as push is decided, recorded and tested"
     ],
-    "nextStep": "Independent QA of the head of fix/legacy-member-rows, then the pull request into develop",
-    "evidence": [
-      "evidence.session33"
-    ],
-    "selfCheck": "All criteria covered by tests; the count on real data is not run (needs the owner)"
+    "nextStep": "Read ChannelService.UnsubscribeAsync and the channel part of DispatchPushNotificationsAsync, then complete the plan",
+    "evidence": [],
+    "selfCheck": "not started"
   },
   "completed": [
     {
@@ -68,6 +62,16 @@
       "artifacts": [
         "src/MessagingApp.Api/Services/MessageService.cs",
         "tests/MessagingApp.Tests/ScheduledPostAfterBanTests.cs"
+      ]
+    },
+    {
+      "id": "BANNED-LEGACY-ROWS",
+      "date": "2026-12-26",
+      "summary": "PR 129 (e2beff2), with PENDING-LEGACY-ROWS: in a group or channel a conversation row counts only for an approved member or subscriber who is not banned; a read-only script counts the leftover rows (F-34, F-35, D-57)",
+      "artifacts": [
+        "src/MessagingApp.Api/Data/MessagingDbContext.cs",
+        "scripts/count_legacy_member_rows.sql",
+        "tests/MessagingApp.Tests/LegacyMemberRowTests.cs"
       ]
     }
   ],
@@ -382,6 +386,18 @@
           "date": "2026-12-26",
           "result": "pass",
           "detail": "the 3 reject tests failed before the correction; then 544 passed, 23 skipped; SQL Server 7 passed. Web not changed"
+        },
+        {
+          "cmd": "CI on ee92833 (runs 51952582685 and 51952555982)",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "all 8 checks green, with the Release build and the SQL Server tests in the backend job"
+        },
+        {
+          "cmd": "merge-pr gates and merge of PR 129",
+          "date": "2026-12-26",
+          "result": "pass",
+          "detail": "Merged PR 129 into develop (merge commit e2beff2). Remote and local branch deleted. tokensUsed 214296 before the merge"
         }
       ],
       "independentQA": [
@@ -765,12 +781,12 @@
     }
   ],
   "nextTask": {
-    "id": "BANNED-LEGACY-ROWS",
-    "title": "Conversation rows left next to a banned or pending member row, with PENDING-LEGACY-ROWS",
-    "spec": "progress.json backlog BANNED-LEGACY-ROWS and PENDING-LEGACY-ROWS; D-48 in docs/modernization/RISK_DECISION_LOG.md; F-34 and F-35 in docs/modernization/AUDIT_FINDINGS.md",
-    "precondition": "PR 127 merged"
+    "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
+    "title": "Unsubscribing takes the conversation away from a user who is also an approved channel member",
+    "spec": "progress.json backlog CHANNEL-MEMBER-UNSUBSCRIBE; D-48 in docs/modernization/RISK_DECISION_LOG.md",
+    "precondition": "PR 129 merged"
   },
-  "handoff": "Session 32 merged SCHEDULED-POST-AFTER-BAN (PR 126, 1b69523; D-55) and SCHEDULED-POST-AUTHOR-ROLE (PR 127, bbb00de; D-56). BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS is next on fix/legacy-member-rows; its plan is a draft, and the count on real data needs the owner.",
+  "handoff": "Session 33 merged BANNED-LEGACY-ROWS with PENDING-LEGACY-ROWS (PR 129, e2beff2; D-57). CHANNEL-MEMBER-UNSUBSCRIBE is next on fix/channel-member-unsubscribe; its plan is a draft. New in the backlog: REJOIN-AFTER-REJECT and NPM-AXIOS-2026-12 (Dependabot PR 128 is open).",
   "backlog": [
     {
       "id": "SWASHBUCKLE-10",
@@ -800,7 +816,7 @@
     {
       "id": "PENDING-LEGACY-ROWS",
       "note": "F-34 residual: UserGroup rows with IsApproved = false from before the fix may have a UserConversations row (banned, then unbanned) or be the group owner. ConversationService, message search, GetPendingMessagesForUserAsync and ChatHub.OnConnectedAsync check only the conversation row; owner actions check only Group.OwnerId. Should be rare (the web client offers no ban for pending members). Fix: check the data for such rows with a read-only query, then clean them up (data change, needs the owner) or require IsApproved on these paths",
-      "status": "open"
+      "status": "done 2026-12-26: PR 129 (e2beff2), D-57; the count on real data and any cleaning stay with the owner"
     },
     {
       "id": "CHANNEL-MEMBER-UNSUBSCRIBE",
@@ -810,7 +826,7 @@
     {
       "id": "BANNED-LEGACY-ROWS",
       "note": "Users banned and subscribed again before the F-35 fix still have a UserConversations row next to a banned UserGroups row (search, last message, live events). Banning again removes it; finding and cleaning such rows is a data change and needs the owner. Related: PENDING-LEGACY-ROWS",
-      "status": "open"
+      "status": "done 2026-12-26: PR 129 (e2beff2), D-57; the count on real data and any cleaning stay with the owner"
     },
     {
       "id": "NPM-SEMVER-2026-12",
@@ -839,7 +855,12 @@
     },
     {
       "id": "NPM-AXIOS-2026-12",
-      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12",
+      "note": "npm audit --omit=dev (2026-12-26): axios 1.0.0 - 1.21.1, moderate, GHSA-26pv-57r2-4g6r (allowAbsoluteUrls bypass with a slash-only baseURL). A production dependency; check whether web/ uses such a baseURL, then update by docs/runbooks/DEPENDENCY_SECURITY_PATCHING.md. Fits together with NPM-SEMVER-2026-12. Dependabot opened PR 128 (1.21.1 to 1.22.0) for it; it was not reviewed in session 33",
+      "status": "open"
+    },
+    {
+      "id": "REJOIN-AFTER-REJECT",
+      "note": "QA of PR 129, by code reading and an EF InMemory probe, not run on SQL Server: RejectPendingMemberAsync leaves the conversation row of a legacy pending member; AddMembersAsync and JoinByInviteAsync then add a second row without checking for the first, which the unique index on UserId and ConversationId should refuse, so that user cannot be added or rejoin without approval, and one such user fails the whole AddMembers request. Fix: check for an existing row in both, as SubscribeAsync does. Then mention it in docs/runbooks/RELEASE_AND_ROLLBACK.md for RowsWithoutMember",
       "status": "open"
     }
   ],
@@ -1013,12 +1034,17 @@
       "date": "2026-12-23",
       "from": "session 32",
       "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
+    },
+    {
+      "date": "2026-12-26",
+      "from": "session 33",
+      "prompt": "docs/modernization/handoff/NEXT_SESSION_GOAL.md"
     }
   ],
   "context": {
-    "tokensUsed": 185229,
+    "tokensUsed": 214296,
     "date": "2026-12-26",
     "session": "session 33",
-    "note": "get_usage before the first QA"
+    "note": "get_usage before the PR 129 merge; the loop took about 98K, verifier not included"
   }
 }
